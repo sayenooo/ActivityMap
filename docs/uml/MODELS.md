@@ -1,7 +1,4 @@
-# ActivityMap — UML and System Models
-
-**Version:** 1.0  
-**Status:** Final — Week 5
+#  UML and System Models
 
 ---
 
@@ -79,7 +76,7 @@ flowchart TB
 
 ---
 
-## 3. Sequence Diagram — Join Activity and Enter Chat
+## 3. Sequence Diagram - Join Activity and Enter Chat
 
 ```mermaid
 sequenceDiagram
@@ -114,7 +111,7 @@ sequenceDiagram
 
 ---
 
-## 4. Sequence Diagram — Send Chat Message
+## 4. Sequence Diagram - Send Chat Message
 
 ```mermaid
 sequenceDiagram
@@ -149,7 +146,7 @@ sequenceDiagram
 
 ---
 
-## 5. Sequence Diagram — Activity Ends and Chat Closes
+## 5. Sequence Diagram - Activity Ends and Chat Closes
 
 ```mermaid
 sequenceDiagram
