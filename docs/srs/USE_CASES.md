@@ -1,20 +1,12 @@
-# ActivityMap — Use Case Specification
+# ActivityMap - Use Case Specification
 
-**Version:** 1.0  
-**Status:** Week 2 Requirements Analysis  
 **Related document:** `docs/srs/README.md`
 
 ---
 
 ## 1. Purpose
 
-This document defines the principal use cases for the ActivityMap MVP.
-
-ActivityMap's core user journey is:
-
 > **Discover an activity on the map → view details → join → enter the participant chat → communicate → activity ends → chat closes.**
-
-The use cases below describe system behavior from the point of view of the main actors and connect the SRS requirements to concrete user interactions.
 
 ---
 
@@ -76,7 +68,7 @@ The Guest chooses to create an account.
 
 ---
 
-## UC-02 — Log In
+## UC-02 - Log In
 
 **Primary actor:** Guest  
 **Goal:** Authenticate and access protected ActivityMap functionality.
@@ -117,7 +109,7 @@ The Guest submits login credentials.
 
 ---
 
-## UC-03 — Discover Activities on the Map
+## UC-03 - Discover Activities on the Map
 
 **Primary actor:** Guest or Registered User  
 **Goal:** Find available activities geographically.
@@ -160,7 +152,7 @@ The user opens the Activity Map.
 
 ---
 
-## UC-04 — View Activity Details
+## UC-04 - View Activity Details
 
 **Primary actor:** Guest or Registered User  
 **Goal:** Understand what an activity is, where it happens, and when it happens.
@@ -201,7 +193,7 @@ The user opens the selected activity.
 
 ---
 
-## UC-05 — Join Activity
+## UC-05 - Join Activity
 
 **Primary actor:** Registered User  
 **Goal:** Become a participant and receive access to the activity chat.
@@ -254,7 +246,7 @@ The user selects **Join** on an activity.
 
 ---
 
-## UC-06 — Participate in Activity Chat
+## UC-06 - Participate in Activity Chat
 
 **Primary actor:** Registered User who joined the activity  
 **Goal:** Communicate with other participants of the same activity.
@@ -306,7 +298,7 @@ The participant opens the activity chat.
 
 ---
 
-## UC-07 — Leave Activity
+## UC-07 - Leave Activity
 
 **Primary actor:** Registered User  
 **Goal:** Stop participating in an activity.
@@ -348,7 +340,7 @@ The participant selects **Leave**.
 
 ---
 
-## UC-08 — Create Activity
+## UC-08 - Create Activity
 
 **Primary actor:** Registered User  
 **Goal:** Publish a new activity at a selected map location.
@@ -397,7 +389,7 @@ The user selects **Create Activity**.
 
 ---
 
-## UC-09 — Manage Own Activity
+## UC-09 - Manage Own Activity
 
 **Primary actor:** Organizer  
 **Goal:** Update or cancel an activity created by the organizer.
@@ -412,7 +404,7 @@ The user selects **Create Activity**.
 
 The organizer opens management controls for their activity.
 
-### Main Flow — Edit
+### Main Flow - Edit
 
 1. The organizer opens the activity editor.
 2. The system verifies activity ownership.
@@ -421,7 +413,7 @@ The organizer opens management controls for their activity.
 5. The system validates the updated activity.
 6. The system stores valid changes.
 
-### Main Flow — Cancel
+### Main Flow - Cancel
 
 1. The organizer selects Cancel Activity.
 2. The system verifies activity ownership.
@@ -449,7 +441,7 @@ The organizer opens management controls for their activity.
 
 ---
 
-## UC-10 — View My Activities
+## UC-10 - View My Activities
 
 **Primary actor:** Registered User  
 **Goal:** Track activities the user joined or created.
@@ -487,7 +479,7 @@ The user opens **My Activities**.
 
 ---
 
-## UC-11 — Report Activity
+## UC-11 - Report Activity
 
 **Primary actor:** Registered User  
 **Goal:** Report inappropriate or misleading activity content.
@@ -525,7 +517,7 @@ The user selects the activity's Report action.
 
 ---
 
-## UC-12 — Moderate Reported Activity
+## UC-12 - Moderate Reported Activity
 
 **Primary actor:** Administrator  
 **Goal:** Review reports and take permitted moderation action.
@@ -564,7 +556,7 @@ The administrator opens moderation functionality.
 
 ---
 
-## UC-13 — Complete Activity and Close Chat
+## UC-13 - Complete Activity and Close Chat
 
 **Primary actor:** System  
 **Supporting actor:** Organizer where manual completion is permitted  
