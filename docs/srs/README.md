@@ -1,7 +1,5 @@
-# ActivityMap — Software Requirements Specification (SRS)
+# Software Requirements Specification (SRS)
 
-**Version:** 1.0  
-**Status:** Requirements baseline  
 **Project:** ActivityMap mobile application
 
 ---
