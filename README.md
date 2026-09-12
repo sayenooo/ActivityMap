@@ -62,8 +62,6 @@ ActivityMap/
 
 ## Current project status
 
-**Pre-development planning through Week 6 is complete.**
-
 Completed planning artifacts include:
 
 - requirements baseline and use cases;
