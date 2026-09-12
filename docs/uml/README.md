@@ -1,7 +1,5 @@
 # UML and System Models
 
-**Status:** Week 5 completed
-
 The approved ActivityMap UML/system models are stored in [`MODELS.md`](./MODELS.md).
 
 Included models:
