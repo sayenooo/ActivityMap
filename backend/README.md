@@ -11,7 +11,9 @@ Implemented:
 - FastAPI application entry point;
 - application settings via environment variables;
 - SQLAlchemy engine/session foundation;
+- six initial ORM models: User, Activity, Participation, Chat, Message, Report;
 - PostgreSQL connection configuration;
+- Alembic migration foundation;
 - basic API root endpoint;
 - `/health` application health endpoint;
 - `/health/db` database connectivity check.
@@ -86,3 +88,19 @@ Then open:
 3. Create the initial PostgreSQL schema.
 4. Add repository/service layers.
 5. Implement registration and login.
+
+
+## Database migration workflow
+
+After PostgreSQL is running and `.env` contains the correct `DATABASE_URL`:
+
+```bash
+alembic revision --autogenerate -m "create initial tables"
+alembic upgrade head
+```
+
+Run the first backend test with:
+
+```bash
+pytest
+```
