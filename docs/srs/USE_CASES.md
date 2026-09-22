@@ -6,7 +6,7 @@
 
 ## 1. Purpose
 
-> **Discover an activity on the map → view details → join → enter the participant chat → communicate → activity ends → chat closes.**
+> **Discover an activity on the map → view details → join → enter the participant chat → communicate → activity ends → chat remains open for 24 hours → chat closes.**
 
 ---
 
@@ -277,7 +277,7 @@ The participant opens the activity chat.
 
 - If the user is not a current participant, chat messaging is rejected.
 - If the user left the activity, chat messaging is rejected.
-- If the activity ended and the chat is closed, new messages are rejected.
+- If more than 24 hours have passed since the activity ended and the chat is closed, new messages are rejected.
 - If message input is invalid, the system rejects it with feedback.
 
 ### Postconditions
@@ -556,11 +556,11 @@ The administrator opens moderation functionality.
 
 ---
 
-## UC-13 - Complete Activity and Close Chat
+## UC-13 - Complete Activity and Close Chat After 24 Hours
 
 **Primary actor:** System  
 **Supporting actor:** Organizer where manual completion is permitted  
-**Goal:** End an activity lifecycle and prevent further participant chat messages.
+**Goal:** End an activity lifecycle, keep the participant chat available for 24 hours, and then prevent further messages.
 
 ### Preconditions
 
@@ -577,20 +577,22 @@ The configured activity end time is reached, or a valid manual completion event 
 2. The system changes or treats the activity state as `COMPLETED`.
 3. The system marks the activity as no longer joinable.
 4. The system identifies the chat associated with the activity.
-5. The system changes the chat state to `CLOSED`.
-6. The system rejects all future attempts to send new messages to that chat.
-7. Existing stored messages are retained according to persistence rules.
+5. The system calculates a chat closure deadline 24 hours after the activity end/completion time.
+6. The chat remains `ACTIVE` during this 24-hour post-activity period, and eligible participants may continue to read and send messages.
+7. When the 24-hour deadline is reached, the system changes the chat state to `CLOSED`.
+8. The system rejects all future attempts to send new messages to that chat.
+9. Existing stored messages are retained according to persistence rules.
 
 ### Alternative / Error Flows
 
-- If the activity is already cancelled, no new completion transition is required; the chat must already be closed.
-- If a lifecycle inconsistency is detected, the system must not allow the completed activity to retain an active writable chat.
+- If the activity is already cancelled, no new completion transition is required; the chat must already be closed immediately.
+- If a lifecycle inconsistency is detected, the system must not allow the completed activity to retain an active writable chat beyond the 24-hour post-activity period.
 
 ### Postconditions
 
-- The activity is not joinable.
-- The associated chat is closed.
-- New messages cannot be sent.
+- The activity is not joinable after completion.
+- The associated chat remains active for 24 hours after the activity ends.
+- After the 24-hour period, the chat is closed and new messages cannot be sent.
 - Existing data remains persistent.
 
 ### Related Requirements
@@ -631,7 +633,7 @@ Administrator
  └── UC-12 Moderate Reported Activity
 
 System
- └── UC-13 Complete Activity and Close Chat
+ └── UC-13 Complete Activity and Close Chat After 24 Hours After 24 Hours
 ```
 
 ---
@@ -656,4 +658,4 @@ UC-06 Participate in Activity Chat
 UC-13 Complete Activity and Close Chat
 ```
 
-This flow is part of the ActivityMap MVP requirements baseline.
+After the activity ends, the participant chat remains active for 24 hours before it closes automatically. This flow is part of the ActivityMap MVP requirements baseline.
