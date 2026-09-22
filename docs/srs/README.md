@@ -12,7 +12,7 @@ The application centralizes activity discovery, participation, and short-term co
 
 The core user journey is:
 
-> **Open map → discover an activity → view details → join → enter the activity chat → communicate with participants → activity ends → chat closes.**
+> **Open map → discover an activity → view details → join → enter the activity chat → communicate with participants → activity ends → chat remains open for 24 hours → chat closes.**
 
 ---
 
@@ -26,7 +26,7 @@ ActivityMap shall provide:
 - activity participation through Join and Leave actions;
 - one participant group chat per activity;
 - chat access only for users who joined the activity;
-- automatic chat closure when the activity ends;
+- automatic chat closure 24 hours after an activity ends;
 - activity creation and management by organizers;
 - personal tracking of joined and created activities;
 - persistent storage of users, activities, participation, chats, and messages;
@@ -135,7 +135,7 @@ Only actual participants should be able to participate in an activity's chat.
 
 ### UN-07 — Temporary Communication
 
-The activity chat should remain available only during the relevant activity lifecycle and close when the activity ends.
+The activity chat should remain available during the activity and for 24 hours after the activity ends, then close automatically.
 
 ### UN-08 — Track Personal Activities
 
@@ -323,7 +323,7 @@ At minimum, chat states shall include:
 
 ### FR-CHAT-10 — Automatic Chat Closure
 
-When an activity reaches its end time or becomes completed, the system shall automatically close the associated chat.
+When an activity reaches its end time or becomes completed, the associated chat shall remain active for a 24-hour post-activity period. After exactly 24 hours, the system shall automatically change the chat state to `CLOSED` and reject new messages.
 
 ### FR-CHAT-11 — Cancelled Activity Chat
 
@@ -408,13 +408,13 @@ Every activity shall have an end date and time so that the system can determine 
 
 ### FR-LIFE-03 — Automatic Completion
 
-When the configured activity end time is reached, the system shall ensure the activity is no longer treated as joinable and its chat is closed.
+When the configured activity end time is reached, the system shall ensure the activity is no longer treated as joinable. The associated chat shall remain active for 24 hours after the activity ends and shall then close automatically.
 
 ### FR-LIFE-04 — State Synchronization
 
 Activity and chat lifecycle states shall remain consistent.
 
-A completed or cancelled activity shall not have a chat that accepts new messages.
+A completed activity may continue to have an active writable chat only during the defined 24-hour post-activity period. After that period, the chat shall be closed. A cancelled activity shall have its chat closed immediately.
 
 ---
 
@@ -478,7 +478,7 @@ A user cannot join an activity whose maximum participant capacity has already be
 
 ### BR-10
 
-When an activity ends, its chat must close.
+When an activity ends, its chat must remain open for 24 hours and then close automatically.
 
 ### BR-11
 
@@ -767,6 +767,7 @@ Suggested attributes:
 - `activity_id`;
 - `status`;
 - `created_at`;
+- `scheduled_close_at`;
 - `closed_at`.
 
 Required relationship:
@@ -831,9 +832,13 @@ Participation is created
         ↓
 User receives Activity Chat access
         ↓
-Activity ends or is cancelled
+Activity ends
+        ↓
+Chat remains active for 24 hours
         ↓
 Chat closes
+
+If the activity is cancelled, the chat closes immediately.
 ```
 
 ---
@@ -876,9 +881,9 @@ Given a user has not joined an activity, when that user attempts to send a messa
 
 Given a user is currently participating in an activity, when the user leaves it, then the participation state shall be updated and the user shall lose permission to participate in the activity chat.
 
-## AC-10 — Activity End
+## AC-10 — Activity End and 24-Hour Chat Window
 
-Given the activity end time is reached, when the lifecycle transition is processed, then the activity shall no longer be joinable and its chat shall be closed.
+Given the activity end time is reached, when the lifecycle transition is processed, then the activity shall immediately become non-joinable while its participant chat remains active for the next 24 hours. When the 24-hour period expires, the chat shall automatically close.
 
 ## AC-11 — Closed Chat
 
@@ -907,7 +912,7 @@ The first ActivityMap MVP shall include:
 7. Duplicate and capacity checks.
 8. Activity-specific participant group chat.
 9. Automatic chat access after Join.
-10. Automatic chat closure when an activity ends or is cancelled.
+10. Automatic chat closure 24 hours after an activity ends, and immediate closure when an activity is cancelled.
 11. Activity creation and organizer management.
 12. My Activities for joined and created activities.
 13. Persistent relational data storage.
@@ -943,6 +948,6 @@ ActivityMap is fundamentally built around three connected concepts:
 
 The defining product rule is:
 
-> **A user discovers an activity on the map, joins it, gains access to that activity's participant chat, and the chat closes when the activity ends.**
+> **A user discovers an activity on the map, joins it, gains access to that activity's participant chat, and after the activity ends the chat remains open for 24 hours before closing automatically.**
 
 This behavior is part of the core MVP and shall guide subsequent architecture, database, UI, API, security, and testing decisions.
