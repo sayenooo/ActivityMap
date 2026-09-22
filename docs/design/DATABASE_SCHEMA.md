@@ -11,7 +11,7 @@ This document converts the Week 5 ERD into an implementation-ready relational sc
 
 The schema supports the core product rule:
 
-> A user discovers an activity, joins it, gains access to that activity's participant chat, and loses messaging access when they leave or when the activity ends.
+> A user discovers an activity, joins it, gains access to that activity's participant chat, and loses messaging access when they leave or 24 hours after the activity ends.
 
 ## 2. Core Tables
 
@@ -117,6 +117,7 @@ The backend must count only `ACTIVE` participation rows when validating activity
 | activity_id | BIGINT | FK → activities.id, NOT NULL, UNIQUE |
 | status | VARCHAR(20) | NOT NULL, default `ACTIVE` |
 | created_at | TIMESTAMPTZ | NOT NULL |
+| scheduled_close_at | TIMESTAMPTZ | nullable; set to 24 hours after activity completion |
 | closed_at | TIMESTAMPTZ | nullable |
 
 Allowed statuses:
@@ -128,7 +129,7 @@ CLOSED
 
 The UNIQUE constraint on `activity_id` enforces exactly one chat per activity.
 
-When the activity is completed or cancelled, the chat must transition to `CLOSED`.
+When the activity is completed, the chat remains `ACTIVE` for 24 hours and then transitions to `CLOSED`. When the activity is cancelled, the chat transitions to `CLOSED` immediately.
 
 ## 7. `messages`
 
@@ -146,7 +147,8 @@ Before inserting a message, the service layer must verify:
 
 1. chat status is `ACTIVE`;
 2. sender has an `ACTIVE` participation for the chat's activity;
-3. activity is not completed/cancelled/expired.
+3. if the activity is completed, the current time is still before `scheduled_close_at`;
+4. the activity is not cancelled.
 
 ## 8. `reports`
 
@@ -240,6 +242,7 @@ CREATE TABLE chats (
     status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE'
         CHECK (status IN ('ACTIVE', 'CLOSED')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    scheduled_close_at TIMESTAMPTZ,
     closed_at TIMESTAMPTZ
 );
 
@@ -300,7 +303,7 @@ Initial policy:
 
 - normal application flows should change status rather than physically delete activities;
 - cancelling an activity should not delete participation/messages;
-- completing an activity should close its chat, not delete it;
+- completing an activity should schedule its chat to close 24 hours later, not delete it;
 - moderation may disable an activity without erasing related history;
 - hard-deletion rules, if required, must be added explicitly during implementation.
 
@@ -325,11 +328,20 @@ create activity
 → commit both together
 ```
 
-### Complete / Cancel Activity
+### Complete Activity
 
 ```text
-update activity status
-→ close associated chat
+update activity status to COMPLETED
+→ set chat scheduled_close_at = activity end/completion time + 24 hours
+→ keep chat ACTIVE during the 24-hour post-activity window
+→ close chat when scheduled_close_at is reached
+```
+
+### Cancel Activity
+
+```text
+update activity status to CANCELLED
+→ close associated chat immediately
 → commit both together
 ```
 
