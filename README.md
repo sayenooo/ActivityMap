@@ -11,8 +11,11 @@ Open Map
   → Join
   → gain access to the Activity participant Chat
   → communicate with participants
-  → Activity ends or is cancelled
-  → Chat closes
+  → Activity ends
+  → Chat stays open for 24 hours
+  → Chat closes automatically
+
+If an activity is cancelled, its chat closes immediately.
 ```
 
 The activity-specific participant chat is a **core MVP feature**.
@@ -40,7 +43,7 @@ The activity-specific participant chat is a **core MVP feature**.
 - Automatic chat access after successful Join
 - Participant-only chat authorization
 - Persistent chat messages
-- Automatic chat closure when an activity ends or is cancelled
+- Automatic chat closure 24 hours after an activity ends; immediate closure when cancelled
 - Basic reporting and moderation
 - Persistent relational database storage
 - Authentication, authorization, input validation, and error handling
@@ -76,4 +79,4 @@ Completed planning artifacts include:
 - development environment plan;
 - task ownership plan.
 
-The next phase is **Week 7 — Core Implementation**: FastAPI setup, PostgreSQL connectivity, SQLAlchemy repositories/services, initial REST endpoints, and Flutter project structure.
+Week 7 — Core Implementation is now in progress. The FastAPI foundation, PostgreSQL/SQLAlchemy connection layer, initial ORM models, Alembic migration setup, health endpoints, and first backend test are in the repository.
