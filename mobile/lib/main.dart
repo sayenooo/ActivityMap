@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'features/activities/activity_list_screen.dart';
+import 'features/activities/activity_map_screen.dart';
+import 'features/auth/auth_screen.dart';
 
 
 void main() {
@@ -8,8 +9,16 @@ void main() {
 }
 
 
-class ActivityMapApp extends StatelessWidget {
+class ActivityMapApp extends StatefulWidget {
   const ActivityMapApp({super.key});
+
+  @override
+  State<ActivityMapApp> createState() => _ActivityMapAppState();
+}
+
+
+class _ActivityMapAppState extends State<ActivityMapApp> {
+  String? _token;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +29,14 @@ class ActivityMapApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: const ActivityListScreen(),
+      home: _token == null
+          ? AuthScreen(
+              onAuthenticated: (token) => setState(() => _token = token),
+            )
+          : ActivityMapScreen(
+              token: _token!,
+              onLogout: () => setState(() => _token = null),
+            ),
     );
   }
 }

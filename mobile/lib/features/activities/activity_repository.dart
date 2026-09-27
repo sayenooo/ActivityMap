@@ -1,5 +1,6 @@
 import '../../core/api_client.dart';
 import 'activity_model.dart';
+import 'participation_model.dart';
 
 
 class ActivityRepository {
@@ -20,5 +21,21 @@ class ActivityRepository {
     return Activity.fromJson(payload);
   }
 
-  void close() => _apiClient.close();
+  Future<JoinResult> join(int activityId) async {
+    final payload = await _apiClient.postJson(
+      '/activities/$activityId/join',
+    ) as Map<String, dynamic>;
+    return JoinResult.fromJson(payload);
+  }
+
+  Future<void> leave(int activityId) async {
+    await _apiClient.deleteJson('/activities/$activityId/join');
+  }
+
+  Future<ChatAccess> getChatAccess(int activityId) async {
+    final payload = await _apiClient.getJson(
+      '/activities/$activityId/chat-access',
+    ) as Map<String, dynamic>;
+    return ChatAccess.fromJson(payload);
+  }
 }

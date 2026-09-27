@@ -6,7 +6,7 @@ from app.db.session import SessionLocal
 from app.models import Activity, Chat, User
 
 
-DEMO_EMAIL = "demo@activitymap.local"
+DEMO_EMAIL = "demo-organizer@activitymap.local"
 
 
 def seed_demo() -> None:
@@ -16,9 +16,9 @@ def seed_demo() -> None:
         user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
         if user is None:
             user = User(
-                display_name="ActivityMap Demo",
+                display_name="ActivityMap Demo Organizer",
                 email=DEMO_EMAIL,
-                password_hash="DEMO_ACCOUNT_NOT_FOR_LOGIN",
+                password_hash="DEMO_ORGANIZER_NOT_FOR_LOGIN",
                 role="USER",
             )
             db.add(user)
@@ -36,8 +36,8 @@ def seed_demo() -> None:
                 organizer_id=user.id,
                 title="Campus Coding Meetup",
                 description=(
-                    "A small demo activity used to verify the ActivityMap "
-                    "Flutter → FastAPI → PostgreSQL vertical slice."
+                    "A demo activity used to verify the ActivityMap "
+                    "Flutter → FastAPI → PostgreSQL MVP slice."
                 ),
                 category="Study",
                 latitude=37.5503,
@@ -50,7 +50,19 @@ def seed_demo() -> None:
             )
             db.add(activity)
             db.flush()
-            db.add(Chat(activity_id=activity.id, status="ACTIVE"))
+        else:
+            activity.start_at = now - timedelta(minutes=30)
+            activity.end_at = now + timedelta(hours=2)
+            activity.status = "ACTIVE"
+
+        chat = db.scalar(select(Chat).where(Chat.activity_id == activity.id))
+        if chat is None:
+            chat = Chat(activity_id=activity.id, status="ACTIVE")
+            db.add(chat)
+        else:
+            chat.status = "ACTIVE"
+            chat.scheduled_close_at = None
+            chat.closed_at = None
 
         db.commit()
         print("Demo data is ready.")

@@ -4,75 +4,58 @@ FastAPI backend service for ActivityMap.
 
 ## Current status
 
-**Week 7 backend foundation is implementation-ready.**
+**Week 8 MVP API slice is implemented and ready for local verification.**
 
 Implemented:
 
-- FastAPI application entry point;
-- environment-based settings;
-- PostgreSQL + SQLAlchemy engine/session;
-- ORM models: User, Activity, Participation, Chat, Message, Report;
-- Alembic configuration plus an initial schema migration;
-- repository/service layering foundation;
-- `GET /api/v1/activities`;
-- `GET /api/v1/activities/{activity_id}`;
-- root, application health, and database health endpoints;
-- demo seed command for the first Flutter → FastAPI → PostgreSQL vertical slice;
-- pytest health test.
+- FastAPI + PostgreSQL + SQLAlchemy;
+- initial Alembic schema;
+- activity discovery/details API;
+- PBKDF2 password hashing;
+- JWT access tokens;
+- registration/login/me endpoints;
+- authenticated Join and Leave;
+- capacity, duplicate and inactive-activity validation;
+- participant-only chat access boundary;
+- lazy enforcement of scheduled chat closure;
+- demo seed data;
+- health and security unit tests.
 
-## Local setup
+## Setup
 
-From the `backend` directory:
+From `backend/`:
 
 ```bash
 python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Create `.env` from `.env.example` and ensure PostgreSQL is running.
+Copy `.env.example` to `.env` and replace `JWT_SECRET_KEY` with a long
+random value.
 
-Apply the schema:
+Then:
 
 ```bash
 alembic upgrade head
-```
-
-Optional demo data:
-
-```bash
 python -m scripts.seed_demo
-```
-
-Run the API:
-
-```bash
+pytest
 uvicorn app.main:app --reload
 ```
 
 Useful endpoints:
 
-- `http://127.0.0.1:8000/`
-- `http://127.0.0.1:8000/docs`
-- `http://127.0.0.1:8000/health`
-- `http://127.0.0.1:8000/health/db`
-- `http://127.0.0.1:8000/api/v1/activities`
+- `GET /health`
+- `GET /health/db`
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `GET /api/v1/activities`
+- `GET /api/v1/activities/{id}`
+- `POST /api/v1/activities/{id}/join`
+- `DELETE /api/v1/activities/{id}/join`
+- `GET /api/v1/activities/{id}/chat-access`
 
-Run tests:
+## Next increment
 
-```bash
-pytest
-```
-
-## Next implementation target
-
-Week 8:
-
-```text
-Flutter
- → FastAPI activities API
- → PostgreSQL
- → Activity Details
- → Join
- → Participation stored
- → Chat access boundary
-```
+Weeks 9–10: realtime messages, My Activities, organizer flow, lifecycle scheduler,
+and deeper authorization/security tests.

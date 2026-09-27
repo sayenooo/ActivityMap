@@ -23,60 +23,37 @@ The activity-specific participant chat is a **core MVP feature**.
 ## Technology stack
 
 - Mobile client: Flutter + Dart
+- Map: flutter_map + OpenStreetMap tiles for the MVP
 - Backend: Python + FastAPI
 - API: REST over HTTP/HTTPS
+- Authentication: JWT bearer tokens
+- Password storage: PBKDF2-HMAC-SHA256 with random salt
 - Realtime chat: WebSocket or equivalent backend-supported realtime channel
 - Database: PostgreSQL
 - Persistence: SQLAlchemy + Alembic
-- Testing: pytest plus mobile/UI testing as appropriate
+- Testing: pytest plus Flutter/UI testing
 - Version control: Git + GitHub
 
-## MVP
+## Current implementation status
 
-- User registration, login, logout, and basic profile
-- Interactive map-based activity discovery
-- Activity markers, preview, details, search, and filtering
-- Activity creation and organizer management
-- Join / leave flow with duplicate, capacity, and lifecycle validation
-- My Activities (joined and created)
-- One participant group chat per activity
-- Automatic chat access after successful Join
-- Participant-only chat authorization
-- Persistent chat messages
-- Automatic chat closure 24 hours after an activity ends; immediate closure when cancelled
-- Basic reporting and moderation
-- Persistent relational database storage
-- Authentication, authorization, input validation, and error handling
+Weeks 1–6 planning/design are complete.
 
-## Repository structure
+**Week 7 foundation is complete**:
+- FastAPI/PostgreSQL foundation;
+- SQLAlchemy ORM models;
+- initial Alembic schema;
+- repository/service activity slice;
+- Flutter client foundation.
 
-```text
-ActivityMap/
-├── backend/              # FastAPI backend
-├── mobile/               # Flutter mobile client
-├── docs/
-│   ├── design/           # architecture, ERD, DB schema, UI wireframes
-│   ├── project-plan/     # SDLC, COCOMO, WBS, schedule, workflow, ownership
-│   ├── srs/              # SRS, use cases, final validation
-│   └── uml/              # system/UML models
-├── .gitignore
-└── README.md
-```
+**Week 8 MVP slice is implemented and ready for local verification**:
+- registration/login;
+- JWT authentication;
+- activity map and markers;
+- activity details;
+- authenticated Join/Leave;
+- participation persistence;
+- participant-only chat access boundary.
 
-## Current project status
+See `docs/project-plan/WEEK8_MVP_RUNBOOK.md` for the exact demo steps.
 
-Completed planning artifacts include:
-
-- requirements baseline and use cases;
-- SDLC selection and justification;
-- COCOMO estimation;
-- WBS;
-- system architecture and UML models;
-- UI wireframes;
-- ERD and implementation-ready database schema;
-- 15-week project schedule;
-- Git workflow;
-- development environment plan;
-- task ownership plan.
-
-Week 7 — Core Implementation is now in progress. The FastAPI foundation, PostgreSQL/SQLAlchemy connection layer, initial ORM models, Alembic migration setup, health endpoints, and first backend test are in the repository.
+Next: realtime participant chat + message persistence, then organizer/lifecycle and security hardening.
