@@ -171,5 +171,5 @@ A week is considered complete when its required documentation/code deliverable e
 
 - Weeks 1–6: pre-development package complete.
 - Week 7: FastAPI/PostgreSQL/ORM/Alembic foundation plus activities REST slice and Flutter client foundation complete.
-- Week 8 priority: authentication + Activity map/details + Join persistence + chat access boundary.
+- Week 8 MVP slice implemented in code: authentication, Activity map/details, Join persistence, and chat access boundary. Local device/database verification remains the gate before marking the MVP demonstration complete.
 - Lifecycle baseline: after an activity completes, its participant chat remains open for 24 hours; cancellation closes the chat immediately.
