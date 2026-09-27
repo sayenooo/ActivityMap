@@ -146,7 +146,7 @@ sequenceDiagram
 
 ---
 
-## 5. Sequence Diagram - Activity Ends and Chat Closes
+## 5. Sequence Diagram - Activity Ends and Chat Closes After 24 Hours
 
 ```mermaid
 sequenceDiagram
@@ -274,7 +274,7 @@ stateDiagram-v2
     CLOSED --> [*]
 ```
 
-A closed chat never accepts new messages.
+A closed chat never accepts new messages. A completed activity's chat remains writable only for eligible participants during the defined 24-hour post-activity window.
 
 ---
 

@@ -175,7 +175,7 @@ Represents the single participant chat associated with one activity.
 Important constraints:
 - `activity_id` references `ACTIVITY.activity_id`;
 - `activity_id` is unique, enforcing **Activity 1 — 1 Chat**;
-- when the activity is completed or cancelled, chat status becomes `CLOSED`.
+- when the activity is completed, the chat remains `ACTIVE` for 24 hours and then becomes `CLOSED`; cancellation closes the chat immediately.
 
 ---
 
@@ -263,7 +263,7 @@ Design rules:
 
 1. Ending an activity does not delete it.
 2. Closing a chat does not delete previous messages.
-3. Cancelling an activity closes its chat.
+3. Completing an activity schedules its chat to close 24 hours later; cancelling an activity closes its chat immediately.
 4. A reported or moderated activity may be hidden/disabled while preserving referential integrity.
 5. Hard-deletion behavior, if later required, must explicitly define cascading behavior before implementation.
 
@@ -286,10 +286,10 @@ validate activity
 
 ```text
 update activity status
-+ close associated chat
++ set chat scheduled_close_at = completion time + 24 hours\n+ keep chat active until the deadline\n+ close immediately only for cancellation
 ```
 
-These rules prevent partially updated states such as a completed activity with an active chat.
+These rules prevent invalid lifecycle states while allowing the intentional 24-hour post-activity chat window.
 
 ---
 

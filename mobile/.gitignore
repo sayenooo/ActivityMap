@@ -1,0 +1,9 @@
+.dart_tool/
+.packages
+.pub/
+build/
+coverage/
+.idea/
+.vscode/
+*.iml
+flutter_export_environment.sh

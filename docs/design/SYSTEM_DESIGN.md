@@ -12,7 +12,7 @@ This document defines the Week 5 system design for ActivityMap. It translates th
 
 The defining product flow is:
 
-> **Map → Activity → Join → Participant Chat → Activity ends → Chat closes**
+> **Map → Activity → Join → Participant Chat → Activity ends → Chat remains open for 24 hours → Chat closes**
 
 ---
 
@@ -163,7 +163,7 @@ Contains business rules such as:
 - organizer ownership checks;
 - whether a user can access a chat;
 - whether a chat is active;
-- activity completion and chat closure;
+- activity completion and 24-hour post-activity chat closure;
 - moderation permissions.
 
 ### 5.3 Repository Layer
@@ -352,7 +352,7 @@ Activity COMPLETED   => Chat CLOSED
 Activity CANCELLED   => Chat CLOSED
 ```
 
-A completed or cancelled activity shall never accept new chat messages.
+A completed activity may accept participant chat messages only during the defined 24-hour post-activity window. A cancelled activity never accepts new chat messages.
 
 ---
 
@@ -449,7 +449,7 @@ The database and service layers shall enforce:
 5. Repositories do not decide user-facing business policy.
 6. Chat authorization is checked on the backend.
 7. Map-provider details are isolated behind client/integration code and do not enter the core domain model.
-8. Activity lifecycle owns the rule that closing an activity closes its chat.
+8. Activity lifecycle owns the rule that completion schedules chat closure 24 hours later, while cancellation closes the chat immediately.
 
 ---
 
@@ -499,4 +499,4 @@ The central domain relationship is:
 
 The central lifecycle rule is:
 
-> **Joining an activity grants chat access; ending or cancelling the activity closes that chat.**
+> **Joining an activity grants chat access; completion keeps the chat open for 24 hours, while cancellation closes it immediately.**

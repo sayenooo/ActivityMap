@@ -123,7 +123,7 @@ Join / Participation
       ↓
 Participant Chat
       ↓
-Activity lifecycle / Chat closure
+Activity lifecycle / 24h Chat closure
       ↓
 End-to-end integration
       ↓
@@ -166,3 +166,10 @@ The following remain outside the initial MVP unless all core work is complete:
 ## 8. Completion Rule
 
 A week is considered complete when its required documentation/code deliverable exists in the repository, is internally consistent with the SRS/design baseline, and does not leave a blocking unresolved design decision for the following week.
+
+## 9. Current Progress — 2026-09-27
+
+- Weeks 1–6: pre-development package complete.
+- Week 7: FastAPI/PostgreSQL/ORM/Alembic foundation plus activities REST slice and Flutter client foundation complete.
+- Week 8 priority: authentication + Activity map/details + Join persistence + chat access boundary.
+- Lifecycle baseline: after an activity completes, its participant chat remains open for 24 hours; cancellation closes the chat immediately.
