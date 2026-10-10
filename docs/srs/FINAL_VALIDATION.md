@@ -1,7 +1,7 @@
 # ActivityMap — Final SRS Validation Record
 
-**Version:** 1.0  
-**Status:** Final / Approved Requirements Baseline  
+**Version:** 1.1 — lifecycle clarification applied 2026-09-22  
+**Status:** Approved Requirements Baseline (updated lifecycle wording)  
 **Week:** 3 — SDLC Selection and SRS Validation
 
 ---
@@ -12,7 +12,7 @@ The final ActivityMap Software Requirements Specification consists of:
 
 1. `docs/srs/README.md` — principal SRS document;
 2. `docs/srs/USE_CASES.md` — detailed use-case specification;
-3. this validation record — confirmation that the Week 2 draft has been reviewed and accepted as the Week 3 requirements baseline.
+3. this validation record — confirmation that the Week 2 draft was reviewed and accepted as the Week 3 requirements baseline. The activity-chat lifecycle text below incorporates a later clarification (24 hours after completion; immediate closure on cancellation).
 
 The requirements baseline is considered sufficiently stable for Week 4 estimation/WBS and Week 5 system design.
 
@@ -37,7 +37,7 @@ The requirements baseline is considered sufficiently stable for Week 4 estimatio
 | Use cases | PASS | `USE_CASES.md` |
 | Core map-to-chat flow | PASS | Map → Activity → Join → Chat → Activity End → Chat Closure |
 | Authorization rules | PASS | participant-only chat; organizer/admin protection |
-| Lifecycle rules | PASS | activity completion/cancellation closes chat |
+| Lifecycle rules | PASS | completion permits a 24-hour grace period; cancellation closes chat immediately |
 | Persistent storage requirement | PASS | persistence and relational integrity requirements |
 
 ---
@@ -69,8 +69,9 @@ The SRS was reviewed for consistency across the project's core concepts.
 ### Activity and Chat Lifecycle
 
 - each activity has exactly one associated participant chat;
-- activity end/completion closes the chat;
-- cancellation also closes the chat;
+- activity completion schedules chat closure for 24 hours after the activity end/completion time;
+- eligible participants can continue messaging during that 24-hour grace period;
+- activity cancellation closes the chat immediately;
 - stored messages do not need to be deleted merely because the chat closes.
 
 ### Organizer and Administration
@@ -99,7 +100,7 @@ The final baseline follows these rules:
 
 The defining ActivityMap behavior is approved as:
 
-> **A user discovers an activity on the map, views its details, joins the activity, automatically receives access to its participant chat, communicates with other participants, and loses the ability to send new messages when the activity ends and the chat closes.**
+> **A user discovers an activity on the map, views its details, joins the activity, automatically receives access to its participant chat, communicates with other participants, and loses the ability to send new messages 24 hours after the activity ends (or immediately if the activity is cancelled).**
 
 This behavior is part of the MVP and must remain traceable through architecture, database design, APIs, UI design, implementation, security, and testing.
 
@@ -125,6 +126,6 @@ Unplanned optional functionality shall not replace or delay agreed MVP requireme
 
 **Result: PASS**
 
-The ActivityMap requirements package is accepted as the **Final SRS v1.0** for Week 3.
+The ActivityMap requirements package was accepted as the **Final SRS v1.0** for Week 3. **Lifecycle clarification (2026-09-22):** after a completed activity, chat stays open for 24 hours; cancellation closes chat immediately. This record's lifecycle wording was updated accordingly.
 
 The project may proceed to Week 4 estimation and Work Breakdown Structure using this requirements baseline.
