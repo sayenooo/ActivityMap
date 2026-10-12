@@ -46,9 +46,9 @@
 
 ## Unverified implementation — blocking merge as finished MVP
 
-- [ ] Replace legacy Flutter/Dart client with a React Native (Expo)/TypeScript app and build on device/emulator.
-- [ ] Replace direct SQLAlchemy/Alembic data access with a working `supabase-py` adapter and reviewed schema migrations.
-- [ ] Define and test Supabase Auth identity propagation and RLS policies.
+- [ ] Build and verify the React Native (Expo)/TypeScript [starter](../../official-stack/mobile/README.md) on emulator/device; legacy Flutter is still present.
+- [ ] Review and test new [FastAPI + supabase-py prototype](../../official-stack/backend/main.py) and [candidate RLS/SQL schema](../../official-stack/backend/schema.sql); legacy SQLAlchemy code still exists.
+- [ ] Verify Supabase Auth/JWT approach, policy completeness and auth context in a real Supabase test project (candidate prototype code is untested).
 - [ ] Verify map, Join/Leave, My Activities, participant-only chat and 24h lifecycle end-to-end.
 - [ ] Execute tests, prepare release/demo evidence and receive team sign-off.
 
