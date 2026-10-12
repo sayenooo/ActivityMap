@@ -42,9 +42,12 @@ Weeks 1–6: proposal, SRS, SDLC, estimation/WBS, design and project planning. W
 ## Honest implementation status
 - **Official proposal:** React Native / FastAPI / Supabase with a 13-week timeline.
 - **Existing code in `main`:** Flutter / FastAPI / direct PostgreSQL using SQLAlchemy/Alembic, with an early activity/join/chat-access code slice.
-- **This branch:** begins alignment of documentation; **it does not claim that React Native or Supabase migration has been implemented or tested**.
+- **This branch:** aligns proposal documentation and adds an [unverified official-stack source prototype](official-stack/README.md) for React Native (Expo), FastAPI and Supabase. It is **not** a complete migrated or tested MVP.
 - Complete end-to-end mobile/database verification and real-time messaging are not established by this documentation.
 - See [migration and document alignment checklist](docs/project-plan/PROPOSAL_ALIGNMENT.md).
+
+## Migration prototype
+The [official-stack directory](official-stack/README.md) contains starter React Native and Supabase FastAPI code plus a candidate SQL/RLS schema. It is isolated from the original app and requires team review, database setup and end-to-end verification before replacement or release.
 
 ## Source of truth
 The team-provided **ActivityMap_Project_Proposal_Official.pdf** governs the technology, roles, scope and 13-week schedule for this branch. Earlier SRS, design, ERD, WBS, runbooks and implementation may reference the previous Flutter/SQLAlchemy/15-week baseline and require revision. Do not use those older documents as evidence that the new stack is implemented.
