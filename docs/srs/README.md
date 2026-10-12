@@ -1,5 +1,7 @@
 # Software Requirements Specification (SRS)
 
+**Official-proposal alignment:** React Native/Expo + TypeScript, FastAPI, Supabase (PostgreSQL); 13-week schedule. Source: team-provided ActivityMap Project Proposal, pages 1–6. Requirements not explicitly defined by the proposal are retained as existing project details for team validation, not invented as official commitments.
+
 **Project:** ActivityMap mobile application
 
 ---
@@ -32,7 +34,7 @@ ActivityMap shall provide:
 - persistent storage of users, activities, participation, chats, and messages;
 - basic moderation and role-based access control.
 
-The initial product is a mobile application with a Flutter client and a FastAPI backend using persistent relational storage.
+The official project proposal specifies a React Native (Expo) + TypeScript mobile client, Python/FastAPI REST backend, service layer, and Supabase-managed PostgreSQL accessed using the Supabase client. Supabase RLS policies must be designed and tested as part of authorization.
 
 ---
 
@@ -600,7 +602,7 @@ The implementation shall separate:
 
 ### NFR-MAINT-02 — Database Isolation
 
-Flutter UI code shall not contain direct SQL or direct database access logic.
+React Native UI code shall not contain direct SQL or privileged database-access logic; primary application operations go through FastAPI.
 
 ### NFR-MAINT-03 — Business Logic Placement
 
@@ -620,7 +622,7 @@ Important implementation changes shall be traceable through Git history and corr
 
 ### NFR-PLAT-01 — Mobile Client
 
-The client application shall be implemented as a Flutter mobile application.
+The client application shall be implemented as a React Native (Expo) and TypeScript mobile application.
 
 ### NFR-PLAT-02 — Backend
 
@@ -628,7 +630,7 @@ The client shall communicate with a FastAPI backend through defined application 
 
 ### NFR-PLAT-03 — Persistent Database
 
-The backend shall use persistent relational database storage.
+The backend shall use Supabase-managed PostgreSQL persistent relational storage, with controlled Supabase client access and reviewed RLS policies.
 
 ---
 
