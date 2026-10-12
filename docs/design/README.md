@@ -1,8 +1,8 @@
 # System Design
 
-**Status:** Week 5 completed
+**Status:** Week 5 conceptual design; aligned to official proposal, implementation not verified
 
-This directory contains the approved ActivityMap system-design artifacts.
+This directory contains the ActivityMap system-design artifacts describing the official React Native/FastAPI/Supabase target.
 
 ## Documents
 
