@@ -1,5 +1,7 @@
 # ActivityMap - Use Case Specification
 
+**Official-proposal alignment:** These use cases elaborate the proposed React Native → FastAPI → Supabase app. Detailed cancellation, error and lifecycle branches carried forward from previous SRS should be confirmed by the team; the proposal explicitly states a chat remains open for 24 hours after activity end.
+
 **Related document:** `docs/srs/README.md`
 
 ---
@@ -633,7 +635,7 @@ Administrator
  └── UC-12 Moderate Reported Activity
 
 System
- └── UC-13 Complete Activity and Close Chat After 24 Hours After 24 Hours
+ └── UC-13 Complete Activity and Close Chat After 24 Hours
 ```
 
 ---
