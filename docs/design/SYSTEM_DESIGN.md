@@ -1,5 +1,7 @@
 # ActivityMap — System Design Specification
 
+**Official Proposal baseline:** React Native/Expo + TypeScript, FastAPI, Supabase client (supabase-py), Supabase-managed PostgreSQL. This is a **target design**, not a verified migrated implementation. Supabase Auth integration and realtime delivery transport require explicit team decisions. A Supabase service-role key bypasses RLS and must never be embedded in the mobile app.
+
 **Version:** 1.0  
 **Status:** Final — Week 5  
 **Project:** ActivityMap mobile application
@@ -8,7 +10,7 @@
 
 ## 1. Purpose
 
-This document defines the Week 5 system design for ActivityMap. It translates the approved requirements baseline into a concrete architecture that can guide database design, API implementation, Flutter development, security, testing, and integration.
+This revised document describes the official 13-week Project Proposal architecture for ActivityMap. It translates the approved requirements baseline into a concrete architecture that can guide database design, API implementation, React Native development, security, testing, and integration.
 
 The defining product flow is:
 
@@ -22,7 +24,7 @@ ActivityMap uses a layered client-server architecture.
 
 ### Main runtime components
 
-1. **Flutter Mobile Client**
+1. **React Native (Expo / TypeScript) Mobile Client**
    - mobile UI;
    - navigation;
    - client state;
@@ -39,7 +41,7 @@ ActivityMap uses a layered client-server architecture.
    - chat access control;
    - moderation logic.
 
-3. **PostgreSQL Database**
+3. **Supabase (PostgreSQL) Database**
    - users;
    - activities;
    - participation;
@@ -57,7 +59,7 @@ ActivityMap uses a layered client-server architecture.
    - authenticated connection;
    - backend validation before accepting chat operations.
 
-REST remains the primary interface for CRUD and business operations. A realtime channel such as WebSocket may be used for live chat delivery.
+REST remains the primary interface for CRUD and business operations. The mobile application uses React Native (Expo)/TypeScript, and FastAPI uses supabase-py for data access; Supabase RLS policies must be reviewed in user context. A realtime channel such as WebSocket may be used for live chat delivery.
 
 ---
 
@@ -65,15 +67,15 @@ REST remains the primary interface for CRUD and business operations. A realtime 
 
 ```mermaid
 flowchart LR
-    U[User] --> M[Flutter Mobile App]
+    U[User] --> M[React Native Mobile App]
     M -->|HTTPS REST| API[FastAPI Backend]
     M -->|Realtime Chat| RT[Realtime Chat Endpoint]
     M -->|Map SDK| MAP[Map Provider]
 
     API --> S[Service / Domain Layer]
     RT --> S
-    S --> R[Repository Layer]
-    R --> DB[(PostgreSQL)]
+    S --> R[Supabase Client / Data Access]
+    R --> DB[(Supabase PostgreSQL + RLS)]
 
     S --> AUTH[Auth / Authorization]
     S --> LIFE[Activity Lifecycle]
@@ -83,7 +85,7 @@ flowchart LR
 
 ## 4. Mobile Client Design
 
-The Flutter application shall separate presentation, application/state, and data-access responsibilities.
+The React Native application shall separate presentation, application/state, and data-access responsibilities.
 
 ### 4.1 Presentation Layer
 
@@ -183,9 +185,9 @@ The service layer shall depend on repository abstractions rather than direct SQL
 
 Contains:
 
-- PostgreSQL connection/session configuration;
-- ORM models;
-- migrations;
+- Supabase project/client configuration;
+- database schema and mapping models;
+- Supabase SQL migrations and RLS policies;
 - password hashing utilities;
 - authentication token utilities;
 - realtime transport implementation;
@@ -306,6 +308,8 @@ WS /chats/{chat_id}/ws
 
 ## 8. Authentication and Authorization Design
 
+**Proposal security gap:** The PDF lists Supabase access/auth tools, but does not fully define identity propagation, credential scopes, or RLS policy design. These must be specified and tested. Backend business authorization must not rely on client UI checks.
+
 The backend is the authority for security decisions.
 
 ### Authentication
@@ -323,7 +327,7 @@ Backend checks shall enforce:
 - active participation before chat messaging;
 - active chat state before message creation.
 
-The Flutter client may hide unavailable actions for UX purposes, but UI visibility is not security enforcement.
+The React Native client may hide unavailable actions for UX purposes, but UI visibility is not security enforcement.
 
 ---
 
@@ -348,8 +352,8 @@ ACTIVE → CLOSED
 
 ```text
 Activity ACTIVE      => Chat ACTIVE
-Activity COMPLETED   => Chat CLOSED
-Activity CANCELLED   => Chat CLOSED
+Activity COMPLETED   => Chat ACTIVE for up to 24 hours after end (current participants only), then CLOSED
+Activity CANCELLED   => Chat CLOSED immediately
 ```
 
 A completed activity may accept participant chat messages only during the defined 24-hour post-activity window. A cancelled activity never accepts new chat messages.
@@ -360,7 +364,7 @@ A completed activity may accept participant chat messages only during the define
 
 ```text
 1. User opens Activity Details.
-2. Flutter sends Join request.
+2. React Native sends Join request.
 3. Backend authenticates user.
 4. Participation service loads activity.
 5. Service verifies activity is active.
@@ -397,9 +401,9 @@ If participation is missing or the chat is closed, message creation is rejected.
 ```text
 1. Activity end time is reached.
 2. Lifecycle logic marks activity COMPLETED.
-3. Associated chat becomes CLOSED.
+3. Associated chat stays ACTIVE for 24 hours for eligible participants.
 4. Join operations are rejected.
-5. New chat messages are rejected.
+5. At end time + 24 hours, associated chat becomes CLOSED and rejects new messages.
 6. Existing persisted messages remain stored according to retention rules.
 ```
 
@@ -420,7 +424,7 @@ The backend shall return consistent errors for important failure cases, includin
 - closed chat;
 - validation error.
 
-Flutter shall convert these errors into understandable UI feedback rather than exposing raw server exceptions.
+React Native shall convert these errors into understandable UI feedback rather than exposing raw server exceptions.
 
 ---
 
@@ -442,11 +446,11 @@ The database and service layers shall enforce:
 
 ## 15. Dependency Rules
 
-1. Flutter never connects directly to PostgreSQL.
+1. React Native never connects directly to PostgreSQL.
 2. UI widgets never contain SQL/database logic.
 3. FastAPI routes call services instead of directly implementing core rules.
 4. Services use repositories for persistence.
-5. Repositories do not decide user-facing business policy.
+5. Repositories do not decide user-facing business policy. Supabase access is mediated through a reviewed server-side client with least privilege.
 6. Chat authorization is checked on the backend.
 7. Map-provider details are isolated behind client/integration code and do not enter the core domain model.
 8. Activity lifecycle owns the rule that completion schedules chat closure 24 hours later, while cancellation closes the chat immediately.
@@ -465,7 +469,7 @@ The logical deployment is:
 [FastAPI Application]
         |
         v
-[PostgreSQL Database]
+[Supabase (PostgreSQL) Database]
 
 [Mobile App] ---> [External Map Provider]
 ```
@@ -491,7 +495,7 @@ The architecture supports:
 
 The approved architecture is:
 
-**Flutter Mobile Client → FastAPI API / Realtime Layer → Service/Domain Layer → Repository Layer → PostgreSQL**
+**React Native (Expo)/TypeScript → REST/HTTP → FastAPI → Service Layer → Supabase Client (supabase-py) → Supabase PostgreSQL (RLS)**
 
 The central domain relationship is:
 
