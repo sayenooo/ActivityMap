@@ -1,19 +1,30 @@
 # ActivityMap — Database Schema
 
 **Version:** 1.0  
-**Status:** Final — Week 6  
-**Database:** PostgreSQL  
-**Persistence:** SQLAlchemy + Alembic
+**Status:** Historical logical/schema draft under review; Supabase migration and RLS policies pending  
+**Database:** Supabase-managed PostgreSQL  
+**Persistence:** Supabase Client (supabase-py), reviewed RLS policies and team-approved SQL migrations
 
 ## 1. Purpose
 
-This document converts the Week 5 ERD into an implementation-ready relational schema for Week 7.
+This is a **provisional schema outline** adapted from the pre-proposal direct PostgreSQL implementation. The official proposal requires Supabase-managed PostgreSQL and Row Level Security. Data types/identity mapping must be validated against the chosen Supabase Auth strategy before migrations are applied.
 
 The schema supports the core product rule:
 
 > A user discovers an activity, joins it, gains access to that activity's participant chat, and loses messaging access when they leave or 24 hours after the activity ends.
 
 ## 2. Core Tables
+
+**Proposal note:** The official PDF explicitly includes **categories** among stored data. This earlier six-table design models category as an Activity attribute; the team must decide whether a separate `categories` table is needed before approval. A Supabase Auth account may need a linked application profile instead of storing authentication password hashes in `users`. Do not run this historical schema without reviewing that design.
+
+### Required RLS policy design and tests
+- Define publicly discoverable activity reads and restrict create/edit to authorized users/organizers.
+- Restrict participation writes to the authenticated user and enforce unique join/capacity in a trusted backend operation.
+- Restrict chat/messages to current participants and deny writes to closed chats.
+- Restrict profile access and administration according to approved roles.
+- Verify actual JWT context. Supabase service-role access bypasses RLS; keep it server-side with explicit authorization in FastAPI.
+
+
 
 The MVP uses six primary tables:
 
@@ -351,8 +362,8 @@ If one step fails, the transaction should roll back to avoid inconsistent state.
 
 Week 7 shall translate this schema into:
 
-- SQLAlchemy ORM models;
-- Alembic migration(s);
+- Supabase client repository adapters;
+- Supabase SQL migrations and policy tests;
 - PostgreSQL connectivity;
 - repository/data-access classes;
 - basic persistence integration tests.
