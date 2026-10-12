@@ -1,7 +1,7 @@
 # ActivityMap — Final SRS Validation Record
 
 **Version:** 1.1 — lifecycle clarification applied 2026-09-22  
-**Status:** Approved Requirements Baseline (updated lifecycle wording)  
+**Status:** Historical requirements validation, pending reapproval after official proposal technology alignment (updated lifecycle wording)  
 **Week:** 3 — SDLC Selection and SRS Validation
 
 ---
@@ -126,6 +126,6 @@ Unplanned optional functionality shall not replace or delay agreed MVP requireme
 
 **Result: PASS**
 
-The ActivityMap requirements package was accepted as the **Final SRS v1.0** for Week 3. **Lifecycle clarification (2026-09-22):** after a completed activity, chat stays open for 24 hours; cancellation closes chat immediately. This record's lifecycle wording was updated accordingly.
+The previous ActivityMap requirements package was accepted as the **Final SRS v1.0** for Week 3. The subsequently supplied official proposal introduces React Native/Expo, Supabase and a 13-week schedule. This validation record must be reconfirmed by the team before it is treated as approval of that new baseline. **Lifecycle clarification (2026-09-22):** after a completed activity, chat stays open for 24 hours; cancellation closes chat immediately. This record's lifecycle wording was updated accordingly.
 
 The project may proceed to Week 4 estimation and Work Breakdown Structure using this requirements baseline.
