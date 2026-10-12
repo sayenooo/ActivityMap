@@ -1,6 +1,6 @@
 # Official Project Proposal alignment — migration checklist
 
-**Status:** Documentation alignment in progress; technical migration pending.
+**Status (12 Oct 2026):** Official proposal documentation is aligned at the architectural and planning level; original implementation is still legacy Flutter/SQLAlchemy and the React Native/Supabase migration remains pending and unverified.
 **Baseline:** ActivityMap_Project_Proposal_Official.pdf, 6 pages, provided by the project team.
 **Safety:** Preserve `main` and existing working source while the team reviews the migration. Do not delete Flutter code, Alembic migrations or PostgreSQL ORM models until a replacement is built and tested.
 
@@ -18,14 +18,14 @@
 ## Documents that need to be revised (not yet proof of code)
 - [x] Repository landing page (`README.md`) — reflects official proposal and clearly marks current implementation mismatch.
 - [x] Migration checklist (this file).
-- [ ] `docs/srs/README.md` and `docs/srs/USE_CASES.md`: confirm scope/actors/FR/NFR against proposal; reconcile cancellation and post-completion chat timing.
-- [ ] `docs/design/SYSTEM_DESIGN.md`: React Native/Expo, Supabase, RLS security boundaries and API layering.
-- [ ] `docs/design/ERD.md` and physical DB plan: Supabase tables, FKs, policies and schema migrations.
-- [ ] `docs/design/UI_WIREFRAMES.md`: preserve feature flows, update implementation references.
-- [ ] `docs/project-plan/PROJECT_SCHEDULE.md`: 13-week timeline per official proposal.
-- [ ] `docs/project-plan/COCOMO_ESTIMATION.md` and `WBS.md`: review affected effort/task estimates.
-- [ ] `docs/MIDTERM_PREP.md` and Week 8 runbook: distinguish old prototype from proposed architecture.
-- [ ] `docs/uml/` diagrams, environment and ownership documents: align with the official stack.
+- [x] `docs/srs/README.md` and `docs/srs/USE_CASES.md`: technology and terminology aligned, with additional original detailed requirements flagged for team confirmation.
+- [x] `docs/design/SYSTEM_DESIGN.md`: React Native/Expo, Supabase, RLS security boundaries and API layering described (not yet implemented).
+- [x] `docs/design/ERD.md` and `docs/design/DATABASE_SCHEMA.md`: updated as provisional Supabase logical design; actual schema, migrations and RLS policy code remain pending.
+- [x] `docs/design/UI_WIREFRAMES.md`: wireframes labelled React Native target; Figma visual implementation remains pending.
+- [x] `docs/project-plan/PROJECT_SCHEDULE.md`: 13-week timeline per official proposal.
+- [x] `docs/project-plan/COCOMO_ESTIMATION.md` and `WBS.md`: labels and work packages aligned; 5.0 KLOC and effort estimate marked provisional pending new-stack re-estimation.
+- [x] `docs/MIDTERM_PREP.md` and Week 8 runbook: official proposal guide and verification checklist now distinguish earlier code from new design.
+- [x] `docs/uml/` models, environment, ownership and Git workflow: React Native/Expo + FastAPI + Supabase target and official three-person role allocation.
 
 ## Technical work required
 1. Initialize Expo + TypeScript app in a migration branch; establish navigation, auth UI and map integration.
@@ -43,3 +43,13 @@
 - Official PDF says chat closes 24h after activity end in its descriptive section, while page 3's workflow abbreviates closure as occurring when the activity ends; use the explicit 24h statement pending confirmation.
 - Official PDF does not fully specify whether Supabase auth is the sole identity provider or how realtime message transport works.
 - Any extra requirements beyond the official proposal should be team-reviewed instead of silently treated as approved.
+
+## Unverified implementation — blocking merge as finished MVP
+
+- [ ] Replace legacy Flutter/Dart client with a React Native (Expo)/TypeScript app and build on device/emulator.
+- [ ] Replace direct SQLAlchemy/Alembic data access with a working `supabase-py` adapter and reviewed schema migrations.
+- [ ] Define and test Supabase Auth identity propagation and RLS policies.
+- [ ] Verify map, Join/Leave, My Activities, participant-only chat and 24h lifecycle end-to-end.
+- [ ] Execute tests, prepare release/demo evidence and receive team sign-off.
+
+The completed boxes under **Documents** mean text was revised and reviewed for alignment; **they do not certify source implementation or live integration**.
