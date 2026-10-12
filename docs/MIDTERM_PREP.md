@@ -1,150 +1,44 @@
-# ActivityMap — Project Proposal & Midterm Preparation
+# ActivityMap — Official Project Proposal Defense Preparation
 
-**Snapshot date:** 10 October 2026  
-**Course:** Software Engineering  
-**Project type:** Mobile Application  
-**Status:** Week 8 core slice implemented in repository; local end-to-end MVP verification **pending**.
+**Primary source:** Team-provided `ActivityMap_Project_Proposal_Official.pdf` (6 pages).
+**Course:** Software Engineering.
+**Status:** Proposal preparation, not claim of completed React Native/Supabase MVP.
 
-> This is a speaking/study guide grounded in the existing repository. It does **not** claim that incomplete features are working.
+## What to say in one minute
+**Problem:** Information about local activities is fragmented across social networks, university groups, posters and websites, and people struggle to coordinate with participants.
+**Solution:** ActivityMap is a mobile application for discovering activities on a map, viewing details, joining or leaving, tracking joined activities and accessing temporary participant group chats.
+**Value:** Unifies discovery, participation and coordination.
 
-## 1. Project in one minute
+## Page-by-page presentation
+| Official PDF | Explain | Important details |
+|---|---|---|
+| p.1 Team/Architecture | Roles and client-server flow | Zhansaya backend/architecture, Anna database, Paul frontend/security; React Native (Expo)/TypeScript → FastAPI → service → Supabase client → Supabase PostgreSQL |
+| p.2 Tools and description | Technologies and system behavior | Figma, Git/GitHub, pytest; discover/map → details → join → participant chat → closes 24h after end |
+| p.3 Workflow and distribution | Main request sequence and ownership | Backend validates Join, stores participation, grants chat access, My Activities; shared testing/docs |
+| p.5 13-week timeline | Milestones and deliverables | W1–6 planning/design, W7 foundation, W8 MVP target, W9 features, W10 security, W11 full features, W12 integration, W13 final tests |
+| p.6 Problem/scope | Users, functional boundaries, exclusions | Students, young adults, communities, organizers; no payments, advanced AI, calling, ads, marketplace, web client or production-scale deployment |
 
-**Project name:** ActivityMap
+## Architecture explanation (English)
+"Our proposal uses a client-server architecture. The React Native mobile app communicates with the FastAPI backend through REST over HTTP. FastAPI validates requests and applies business rules in the service layer. Data is accessed using the Supabase client and stored in managed PostgreSQL. Supabase policies and backend authorization protect restricted operations."
 
-**Problem:** Finding short-lived local activities can require switching among social media posts, messaging groups, and separate location links. It is also difficult to contact only the people who actually joined a particular activity.
+## Technical questions and safe answers
 
-**Solution:** A Flutter mobile app where users find activities on an interactive map, see their details, join, and gain access to a private group chat shared by that activity's participants.
+**Why React Native?** TypeScript-based cross-platform development with one codebase and an Expo workflow.  
+**Why FastAPI?** REST interface and a separate Python business/service layer.  
+**Why Supabase?** Managed PostgreSQL and an API/client ecosystem. RLS must be explicitly configured and tested; it is not automatic proof of secure access.  
+**Why not direct DB calls from the mobile app for Join?** Join contains business rules (auth, capacity, duplicates, closed events) that require trusted backend validation.  
+**What happens after Join?** The server validates conditions, stores a participation relationship, and permits chat access for the participant.  
+**What if the activity ends?** Per p.2 of the official PDF, participant chat remains available for 24h after activity end, then closes.  
+**What is WBS?** Work Breakdown Structure: decomposition of work into manageable packages.  
+**What is COCOMO?** An estimation model for effort based on assumed software size; original 5 KLOC / 13.01 person-month estimate needs revalidation after stack change.  
+**Why Incremental SDLC?** Validates small integrated sections early and allows staged work under semester deadlines.  
+**What remains outside MVP?** AI recommendations, payment processing, advertising, video/audio calling, marketplace, web client, production-scale deployment.
 
-**Main value:** Activity discovery, participation, and temporary group communication in one place.
+## Critical truthfulness point
+The official proposal uses **React Native + Supabase**. Existing GitHub `main` code was written in **Flutter + SQLAlchemy**. A proposal is a design target; the new app and full official-stack integration are **not yet demonstrated**. Do **not** say the new stack, real-time chat or full security audit are complete.
 
-**Intended users:** guests, registered participants, organizers, and administrators.
+## Source discrepancy for team review
+Page 2 explicitly states chat closes **24 hours after** the activity ends; page 3's abbreviated workflow says it closes when activity ends. Present the explicit 24-hour specification and ask teammates to confirm final wording.
 
-**Core journey:**
-
-```text
-Map → Activity Details → Join → Participant Chat → Messages
-    → Activity ends → 24-hour chat grace period → Chat closes
-```
-
-Leaving an activity removes the user's chat access. Cancellation closes the chat immediately.
-
-**Key distinction for an examiner:** The *full journey* is the agreed product requirement. The **Week 8 code currently reaches chat authorization**, not real-time chat messaging.
-
-## 2. What belongs to Project Proposal vs Midterm
-
-### Project Proposal / initial concept
-
-Emphasize **why this project should exist**, not unverified implementation claims:
-
-1. Problem and motivation.
-2. Proposed map-based activity + participant-chat solution.
-3. Stakeholders and user roles.
-4. Core functional and non-functional requirements.
-5. Proposed technology, scope and feasibility.
-6. Planned development milestones and expected deliverables.
-
-### Week 8 MVP / Midterm implementation review
-
-Show **what was actually built**:
-
-1. Approved scope and Incremental SDLC rationale.
-2. Flutter ↔ FastAPI ↔ PostgreSQL architecture.
-3. Data model: users, activities, participations, chats, messages, reports.
-4. Week 7 foundation and Week 8 code: authentication, map/details, Join/Leave, chat-access gate.
-5. Demonstrate or clearly state the status of local integrated verification.
-6. Remaining work, known limitations and next increments.
-
-Follow the instructor's rubric if the assessment only asks for one of these presentation types.
-
-## 3. A suggested 5-minute slide sequence
-
-| Slide | Time | Talking points | Repository evidence |
-|---|---|---|---|
-| 1. Title + vision | 20s | ActivityMap, Software Engineering, one-sentence idea | [README](../README.md) |
-| 2. Problem + target users | 45s | Activity discovery is scattered; participants need a dedicated chat | [SRS](srs/README.md) |
-| 3. Core experience / requirements | 55s | Map → details → Join → chat; roles and constraints | [Use Cases](srs/USE_CASES.md) |
-| 4. Proposed solution / system design | 55s | Flutter, FastAPI, PostgreSQL; API, models and map | [System Design](design/SYSTEM_DESIGN.md), [ERD](design/ERD.md) |
-| 5. SDLC + schedule | 45s | Why Incremental Model; 15-week milestones | [SDLC](project-plan/SDLC_JUSTIFICATION.md), [Schedule](project-plan/PROJECT_SCHEDULE.md) |
-| 6. Progress, risks + next steps | 60s | Implemented Week 8 slice, pending demo and real chat, next tasks | [Runbook](project-plan/WEEK8_MVP_RUNBOOK.md) |
-| 7. Conclusion | 20s | Expected benefit and clear next milestone | [WBS](project-plan/WBS.md) |
-
-*If your actual assignment is strictly a **Project Proposal**, replace the progress/demo slide with expected outcomes, feasibility and project risks; do not present the implemented slice as a requirement of a proposal-only presentation.*
-
-## 4. Engineering decisions to explain
-
-**Why a mobile app?** Activities are inherently location-dependent; map-first discovery is more natural on a phone.
-
-**Why Flutter?** One mobile client stack, Dart UI, and available map packages.
-
-**Why FastAPI?** Python-based, well-structured REST endpoints with service/repository layers.
-
-**Why PostgreSQL?** Relational consistency between users, activities, participations, chats and messages.
-
-**Why Incremental SDLC?** Integrate high-risk components early (mobile ↔ API ↔ database), verify a vertical slice, then add messaging, organizer functions and hardening. The course has fixed milestones and requires documentation.
-
-**Why one group chat per activity?** Ensures communication is scoped to actual participants and supports automatic lifecycle rules.
-
-**Why does chat end?** To avoid permanent, irrelevant activity conversations. It stays open for 24 hours after activity completion; cancellation closes it immediately.
-
-## 5. Requirements you should know
-
-**Functional:** register/login; map and markers; activity details; Join/Leave; prevent duplicates and over-capacity joins; participant-only messaging; organizer create/edit/cancel; My Activities; moderation; close chats at the correct time.
-
-**Non-functional:** security, usability, data integrity, maintainability, reliability, validation and safe persistence.
-
-**Not in initial MVP:** payment systems, ML recommendations, advanced social network, voice/video chat.
-
-Read exact FR/NFR identifiers, acceptance tests and exclusions in [SRS](srs/README.md).
-
-## 6. What GitHub actually proves today
-
-**Present in code:**
-
-- FastAPI service, PostgreSQL/SQLAlchemy models, Alembic migration and seed data.
-- JWT registration/login, password hashing.
-- Flutter authentication UI, OpenStreetMap activity map, markers and details.
-- Protected Join/Leave with participation stored by the backend.
-- Authorization boundary for participant-only chat access.
-- Backend tests and a passing GitHub Actions CI run dated 27 September 2026.
-
-**Not yet demonstrated/implemented as a complete feature:**
-
-- Successful full Week 8 run on the developer's machine/emulator, with database and Flutter working together.
-- Live WebSocket messaging and message history.
-- My Activities, organizer full CRUD/cancellation UI, scheduled background lifecycle processing, moderation UI.
-- Final end-to-end/integration/security tests, installation package and deployment.
-
-**Do not say:** “Our realtime group chat works” or “MVP is fully tested.”  
-**Do say:** “The Week 8 vertical slice has been implemented and is awaiting local end-to-end verification. The complete chat feature is scheduled for a subsequent increment.”
-
-## 7. Questions the instructor might ask
-
-**What exactly is new?** Joining an activity directly gates access to its temporary participant group chat, integrated with map discovery.
-
-**How do you prevent unauthorized chat access?** The backend checks authentication, active participation and chat state. Simply knowing the chat ID must not grant access.
-
-**What happens if someone leaves?** Their chat participation permission is revoked.
-
-**What if an event ends?** Its chat stays open for the 24-hour grace period, then must close. Cancelled activities close their chats immediately.
-
-**What is the hardest integration?** Ensuring map discovery, authentication, participation, storage and chat authorization work consistently together.
-
-**What did you complete by Midterm?** The Week 8 source implementation of Flutter-to-API-to-database join flow and its access boundary; integrated verification remains the next concrete gate.
-
-**What are your main risks?** Device/network configuration, realtime delivery, scheduled lifecycle jobs, consistent authorization and course deadline.
-
-**How was effort estimated?** Basic COCOMO Organic-mode estimate plus a WBS; the academic 15-week plan controls the practical MVP scope. See [COCOMO](project-plan/COCOMO_ESTIMATION.md).
-
-## 8. Before you present
-
-- [ ] Confirm whether the instructor wants **Proposal**, **Midterm**, or both.
-- [ ] Read SRS, SDLC and system design from the links above.
-- [ ] Know the key database relationships and chat-access rule.
-- [ ] If a live demo is expected, follow the [Week 8 Runbook](project-plan/WEEK8_MVP_RUNBOOK.md) and record the actual results.
-- [ ] Separate **implemented**, **locally verified**, and **planned** features on every slide.
-- [ ] Prepare the team member / responsibility slide using verified names; [role plan](project-plan/TASK_OWNERSHIP.md) intentionally lists roles, not personal names.
-- [ ] Practice a 5-minute version; keep diagrams and screen demo as visual proof where available.
-
-## 9. One-line project summary (English)
-
-**“ActivityMap is a map-based mobile platform where users discover nearby activities, join them, and communicate in temporary participant-only group chats.”**
+## Practice prompt
+"Can you explain how a Join Activity request travels from the React Native UI to the Supabase database, and which checks happen on the backend?"
