@@ -1,5 +1,7 @@
 # ActivityMap — COCOMO Estimation
 
+**Status:** Provisional calculation from original course planning; adapted to the official 13-week proposal and React Native/Supabase stack. **Do not interpret the 13.01 person-month result as a validated estimate or as a 13-week delivery promise.**
+
 **Version:** 1.0  
 **Status:** Final — Week 4  
 **Project:** ActivityMap mobile application
@@ -16,7 +18,7 @@ The estimate is intended for academic project planning. It is not treated as an 
 
 ## 2. Selected COCOMO Mode
 
-ActivityMap is classified as an **Organic** project because:
+ActivityMap is tentatively classified as an **Organic** project because:
 
 - the project is relatively small;
 - the development team is small;
@@ -53,17 +55,17 @@ The estimate counts custom application source code only. It excludes generated f
 
 | Area | Estimated KLOC |
 |---|---:|
-| Flutter application shell, navigation, authentication/profile UI | 0.7 |
+| React Native application shell, navigation, authentication/profile UI | 0.7 |
 | Map discovery, markers, search/filter UI | 0.7 |
 | Activity details, create/edit, participation, My Activities UI | 0.7 |
 | Activity chat UI and client-side state | 0.6 |
 | FastAPI authentication and user services/API | 0.5 |
 | Activity, participation and lifecycle services/API | 0.8 |
 | Chat, messages and chat-access backend | 0.6 |
-| Persistence, moderation and integration support | 0.4 |
+| Supabase access, RLS, moderation and integration support | 0.4 |
 | **Estimated total** | **5.0 KLOC** |
 
-The 5.0 KLOC figure is a planning baseline and shall be revised if system design or implementation shows a materially different scope.
+The 5.0 KLOC figure was estimated before the official React Native/Supabase alignment. It is retained as a **provisional historical size assumption**, not a verified size estimate for the migrated technology stack. Re-estimate after the React Native and Supabase implementation is scoped.
 
 ---
 
@@ -113,7 +115,7 @@ The raw COCOMO schedule is longer than the academic semester implementation wind
 
 The difference is expected because Basic COCOMO was designed for conventional software projects and does not directly account for the productivity gained from:
 
-- Flutter widgets and packages;
+- React Native widgets and packages;
 - FastAPI framework functionality;
 - ORM/database libraries;
 - third-party map SDKs;
@@ -125,7 +127,7 @@ The difference is expected because Basic COCOMO was designed for conventional so
 
 For ActivityMap, COCOMO is therefore used primarily as a **relative effort baseline** rather than as the semester calendar itself.
 
-The practical project schedule remains the approved 15-week course roadmap. Scope shall be controlled so that the team implements the core MVP rather than attempting to match an unrestricted commercial product.
+The practical project schedule remains the approved 13-week course roadmap. Scope shall be controlled so that the team implements the core MVP rather than attempting to match an unrestricted commercial product.
 
 ---
 
@@ -151,7 +153,7 @@ Values are rounded for planning.
 
 ## 7. Estimation Assumptions
 
-The estimate assumes:
+The original numerical estimate assumes (to be revalidated for React Native/Supabase):
 
 1. MVP scope remains frozen after the requirements baseline.
 2. Machine-learning recommendations are not part of the initial MVP.
@@ -159,9 +161,9 @@ The estimate assumes:
 4. One activity has one participant group chat.
 5. Chat supports core text messaging rather than a full commercial messaging platform.
 6. The map uses an existing map provider/library rather than a custom map engine.
-7. Flutter is used for the mobile client.
+7. React Native is used for the mobile client.
 8. FastAPI is used for the backend.
-9. A relational database is used for persistent storage.
+9. Supabase-managed PostgreSQL is used for persistent storage, including access-policy work.
 10. The team reuses suitable libraries instead of reimplementing standard infrastructure.
 
 ---
@@ -192,4 +194,4 @@ Under Basic COCOMO Organic mode, this corresponds to approximately:
 - **6.63 months of nominal development time**;
 - **1.96 average developers** under the original COCOMO schedule assumptions.
 
-For the academic project, the team will use the 15-week course roadmap, framework reuse, parallel development, and strict MVP scope control to deliver the system within the semester.
+For the academic project, the team will use the 13-week course roadmap, framework reuse, parallel development, and strict MVP scope control to deliver the system within the semester.

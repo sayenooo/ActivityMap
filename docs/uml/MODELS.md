@@ -2,6 +2,8 @@
 
 ---
 
+**Official proposal:** React Native (Expo)/TypeScript, FastAPI, Supabase client, Supabase PostgreSQL. Diagrams are conceptual until implementation is verified.
+
 ## 1. Context Model
 
 ```mermaid
@@ -81,7 +83,7 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     actor User
-    participant App as Flutter App
+    participant App as React Native App
     participant API as FastAPI
     participant PS as ParticipationService
     participant AR as ActivityRepository
@@ -116,7 +118,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     actor User
-    participant App as Flutter App
+    participant App as React Native App
     participant ChatAPI as Chat Endpoint
     participant CS as ChatService
     participant PR as ParticipationRepository
@@ -282,7 +284,7 @@ A closed chat never accepts new messages. A completed activity's chat remains wr
 
 ```mermaid
 flowchart TB
-    UI[Flutter Screens / Widgets]
+    UI[React Native Screens / Components]
     State[Client State / Controllers]
     Client[API + Realtime Clients]
     Routes[FastAPI Routes]
@@ -300,7 +302,7 @@ flowchart TB
     ORM --> DB
 ```
 
-Dependency direction is one-way. Core business rules do not belong in Flutter widgets or repository code.
+Dependency direction is one-way. Core business rules do not belong in React Native components or repository code.
 
 ---
 

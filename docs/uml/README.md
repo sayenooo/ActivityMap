@@ -15,4 +15,4 @@ Included models:
 - component responsibility model;
 - model-to-requirement traceability.
 
-These models are consistent with the final SRS and the Week 5 System Design Specification.
+Models are conceptual and subject to validation against the official 13-week React Native / FastAPI / Supabase proposal; they are not evidence of a migrated implementation.

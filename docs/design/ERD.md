@@ -1,5 +1,7 @@
 # ActivityMap — Entity Relationship Design
 
+**Official-proposal alignment:** This logical data model is intended for Supabase-managed PostgreSQL. Table naming/IDs, Supabase Auth mapping, and RLS policies need team approval and implementation; the existing ERD alone does not establish a deployed Supabase schema.
+
 **Version:** 1.0  
 **Status:** Final — Week 5
 
@@ -238,6 +240,8 @@ Important constraints:
 
 ## 5. Recommended Indexes
 
+In Supabase, enforce database foreign keys/unique constraints and add appropriate Row Level Security (RLS) policies for users, activities, participation, messages and reports. Authorization for participant chat still requires backend checks; do not assume an unrestricted service-role client is protected by RLS.
+
 Indexes should support the principal query patterns.
 
 Recommended indexes include:
@@ -286,7 +290,9 @@ validate activity
 
 ```text
 update activity status
-+ set chat scheduled_close_at = completion time + 24 hours\n+ keep chat active until the deadline\n+ close immediately only for cancellation
++ set chat scheduled_close_at = completion time + 24 hours
++ keep chat active until the deadline
++ close immediately only for cancellation
 ```
 
 These rules prevent invalid lifecycle states while allowing the intentional 24-hour post-activity chat window.
@@ -298,9 +304,11 @@ These rules prevent invalid lifecycle states while allowing the intentional 24-h
 Required invariant:
 
 ```text
-ACTIVITY.status = COMPLETED or CANCELLED
-        =>
-CHAT.status = CLOSED
+ACTIVITY.status = CANCELLED => CHAT.status = CLOSED
+ACTIVITY.status = COMPLETED AND now < activity completion + 24h
+        => CHAT.status MAY be ACTIVE for existing participants
+ACTIVITY.status = COMPLETED AND now >= completion + 24h
+        => CHAT.status = CLOSED
 ```
 
 Required authorization invariant:
@@ -326,4 +334,4 @@ USER
  └──< REPORT >── ACTIVITY
 ```
 
-This ERD is the baseline for the Week 6 physical PostgreSQL schema and migration plan.
+This ERD is the baseline for the Supabase PostgreSQL schema, approved SQL migrations, and RLS policy plan.

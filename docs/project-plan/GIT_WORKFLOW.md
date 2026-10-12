@@ -1,5 +1,7 @@
 # ActivityMap — Git Workflow
 
+**Proposal migration rule:** Develop the official React Native/Supabase stack on a review branch. Preserve the legacy Flutter/SQLAlchemy `main` until the team reviews tests; do not merge unverified replacements.
+
 **Version:** 1.0  
 **Status:** Final — Week 6
 

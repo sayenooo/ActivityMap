@@ -51,7 +51,7 @@ The WBS is aligned with the approved SRS and the Incremental SDLC selected in We
 
 ### 1.3 Environment Setup
 - define local development setup;
-- define Flutter environment;
+- define React Native (Expo/TypeScript) environment;
 - define Python/FastAPI environment;
 - define database environment;
 - document required configuration variables.
@@ -103,8 +103,8 @@ The WBS is aligned with the approved SRS and the Incremental SDLC selected in We
 - dependency setup.
 
 ### 3.2 Database Connectivity
-- configure relational database connection;
-- ORM/session setup;
+- configure Supabase project access, database connectivity, and environment-safe keys;
+- Supabase client/repository adapter;
 - repository/data-access foundation;
 - migration strategy.
 
@@ -117,7 +117,7 @@ The WBS is aligned with the approved SRS and the Incremental SDLC selected in We
 
 **Dependencies:** 2.0 System Design.
 
-**Deliverables:** running FastAPI backend with persistent DB connectivity.
+**Deliverables:** running FastAPI backend with Supabase DB connectivity.
 
 ---
 
@@ -306,7 +306,7 @@ The WBS is aligned with the approved SRS and the Incremental SDLC selected in We
 
 ### 8.7 Chat Lifecycle Integration
 - activate/associate chat with activity;
-- close on activity completion;
+- schedule closure 24 hours after activity completion;
 - close on cancellation;
 - preserve stored history.
 
@@ -342,10 +342,10 @@ The WBS is aligned with the approved SRS and the Incremental SDLC selected in We
 
 ## 10.0 Integration
 
-### 10.1 Flutter ↔ FastAPI Integration
+### 10.1 React Native ↔ FastAPI Integration
 - define API contracts;
 - connect mobile service layer;
-- authentication token handling;
+- authentication token handling and approved Supabase identity flow;
 - error mapping.
 
 ### 10.2 Vertical Slice Integration
@@ -368,8 +368,8 @@ Verify:
 ```text
 Activity reaches end time
 → Activity is no longer joinable
-→ Chat becomes CLOSED
-→ New messages are rejected
+→ Chat remains ACTIVE for 24 hours, then becomes CLOSED
+→ New messages are rejected after closure
 ```
 
 ### 10.4 Negative-Path Integration
@@ -509,7 +509,7 @@ Security + Testing
 Deployment + Final Delivery
 ```
 
-Some work can proceed in parallel after interfaces and data contracts are stable. For example, Flutter UI implementation can proceed alongside backend service implementation once the relevant API contract has been agreed.
+Some work can proceed in parallel after interfaces and data contracts are stable. For example, React Native UI implementation can proceed alongside backend service implementation once the relevant API contract has been agreed.
 
 ---
 

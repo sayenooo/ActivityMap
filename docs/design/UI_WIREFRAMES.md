@@ -1,5 +1,7 @@
 # ActivityMap — UI Wireframes
 
+**Target:** React Native (Expo)/TypeScript with Figma mockups. These diagrams describe proposed UI screens, not completed mobile implementation.
+
 **Version:** 1.0  
 **Status:** Final — Week 5
 

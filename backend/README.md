@@ -1,3 +1,7 @@
+# Legacy Backend (Flutter/SQLAlchemy version)
+
+**Important:** Existing code in this directory is the earlier FastAPI/SQLAlchemy/Alembic backend, **not** the official proposal's Supabase client implementation. Preserved for migration and regression reference. Follow [official proposal alignment](../docs/project-plan/PROPOSAL_ALIGNMENT.md); do not represent this as the completed React Native/Supabase MVP.
+
 # ActivityMap Backend
 
 FastAPI backend service for ActivityMap.

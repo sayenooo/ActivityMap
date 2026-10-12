@@ -1,5 +1,7 @@
 # ActivityMap — SDLC Selection and Justification
 
+**Alignment note:** The official proposal selects React Native/Expo + FastAPI + Supabase with a 13-week schedule. The original Incremental SDLC choice is retained as an existing project decision; this document is revised to fit the official proposal.
+
 **Version:** 1.0  
 **Status:** Final — Week 3  
 **Project:** ActivityMap mobile application  
@@ -26,7 +28,7 @@ The selected model for ActivityMap is the **Incremental Model**. Agile practices
 
 ActivityMap is a semester-scale mobile software project with several connected subsystems:
 
-- Flutter mobile UI;
+- React Native mobile UI;
 - map-based activity discovery;
 - FastAPI backend;
 - persistent relational database;
@@ -43,7 +45,7 @@ The core product flow crosses several layers:
 
 Because this flow depends on mobile UI, backend services, database state, permissions, and lifecycle rules working together, integration risk is significant. The project therefore benefits from building and validating working end-to-end pieces before the entire feature set is complete.
 
-The course also has staged deliverables across a fixed 15-week schedule, making it useful to produce measurable working increments rather than postponing integration until the end.
+The course also has staged deliverables across a fixed 13-week schedule, making it useful to produce measurable working increments rather than postponing integration until the end.
 
 ---
 
@@ -52,9 +54,9 @@ The course also has staged deliverables across a fixed 15-week schedule, making 
 The SDLC alternatives are compared using the following criteria:
 
 1. **Requirements fit** — suitability when requirements are mostly known but may still be refined.
-2. **Early integration** — ability to test Flutter, FastAPI, database, map, and chat together before final delivery.
+2. **Early integration** — ability to test React Native, FastAPI, database, map, and chat together before final delivery.
 3. **Risk control** — ability to discover technical and architectural problems early.
-4. **Course fit** — compatibility with the 15-week staged roadmap.
+4. **Course fit** — compatibility with the 13-week staged roadmap.
 5. **Testing support** — ability to test each completed part continuously.
 6. **Team coordination** — suitability for a small student development team.
 7. **Change handling** — ability to incorporate justified requirement or design changes without restarting the entire project.
@@ -155,7 +157,7 @@ The Incremental Model divides the complete system into a sequence of functional 
 
 This matches ActivityMap well because features can be grouped around end-to-end user capabilities rather than implemented as isolated technical layers.
 
-For example, instead of implementing the entire database first, then the entire backend, and finally the entire mobile app, the team can build a thin vertical slice where a Flutter screen calls FastAPI, which reads/writes PostgreSQL and returns data to the UI.
+For example, instead of implementing the entire database first, then the entire backend, and finally the entire mobile app, the team can build a thin vertical slice where a React Native screen calls FastAPI, which accesses Supabase-managed PostgreSQL via the Supabase client and returns data to the UI.
 
 ### Main Advantages for ActivityMap
 
@@ -217,9 +219,9 @@ Primary goal: demonstrate the first complete mobile-to-backend-to-database journ
 
 Expected capabilities include a subset of:
 
-- Flutter application structure;
+- React Native application structure;
 - FastAPI connectivity;
-- PostgreSQL persistence;
+- Supabase-managed PostgreSQL persistence and policy review;
 - authentication foundation;
 - activity retrieval;
 - basic map/activity display;
@@ -229,7 +231,7 @@ The result should prove that the main technology stack works end to end.
 
 ### Increment 2 — Participation and Activity Chat
 
-**Target:** Weeks 8–10
+**Target:** Weeks 9–10
 
 Expected capabilities include:
 
@@ -247,7 +249,7 @@ This increment delivers ActivityMap's defining interaction:
 
 ### Increment 3 — Organizer, Moderation, and Feature Completion
 
-**Target:** Weeks 10–12
+**Target:** Weeks 10–11
 
 Expected capabilities include:
 
@@ -260,7 +262,7 @@ Expected capabilities include:
 
 ### Increment 4 — Stabilization and Delivery
 
-**Target:** Weeks 13–15
+**Target:** Weeks 12–13
 
 Expected work includes:
 

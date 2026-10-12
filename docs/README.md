@@ -1,5 +1,7 @@
 # ActivityMap — Documentation Index
 
+**Official Proposal baseline:** React Native (Expo)/TypeScript → FastAPI → Supabase and 13 weeks. Legacy Flutter/SQLAlchemy documentation is being migrated in [the alignment checklist](project-plan/PROPOSAL_ALIGNMENT.md).
+
 This directory contains the Software Engineering course deliverables and the implementation support documents. The SRS and design describe the **intended full MVP**; consult the status column below to distinguish that scope from the Week 8 implementation.
 
 ## Preparation / presentation
@@ -31,6 +33,6 @@ This directory contains the Software Engineering course deliverables and the imp
 ## Implementation (Weeks 7–8)
 
 - [Backend guide](../backend/README.md).
-- [Flutter client guide](../mobile/README.md).
+- [Legacy Flutter client guide](../mobile/README.md).
 
 **Current checkpoint (10 October 2026):** planning/design foundation completed; Week 8 source implemented; local integrated demo not yet verified; realtime messaging and later-sprint functionality remain outstanding.

@@ -1,82 +1,37 @@
-# ActivityMap — Week 8 MVP Runbook
+# ActivityMap — Verification Plan for the Official Proposal Stack
 
-**Status:** Implementation ready for local verification  
-**Date:** 2026-09-27
+**Status:** Not yet executed. This is a migration verification plan, **not** proof of a working MVP.
 
-## Goal
-
+## Official required path
 ```text
-Flutter
- → Register/Login
- → Activity Map
- → FastAPI
- → PostgreSQL activity data
- → Activity Details
- → Join
- → Participation row stored
- → Participant Chat access boundary
+React Native (Expo) / TypeScript
+→ REST/HTTP
+→ FastAPI API + service/business rules
+→ Supabase client (supabase-py)
+→ Supabase-managed PostgreSQL
 ```
 
-## Backend
+## Prerequisites
+- Working Expo/React Native app in the reviewed migration branch.
+- FastAPI services with Supabase client data adapter.
+- Supabase project with tested schema, constraints and RLS policies.
+- Agreed authentication model and test identities; no client-side service-role credentials.
+- Isolated test data and Android emulator/device.
 
-From `backend/`:
+## Acceptance checklist
+- [ ] Register/log in using approved identity flow and observe authenticated API session.
+- [ ] Query activities in Supabase through FastAPI, display accurate map markers.
+- [ ] Load activity details and show dates, category, location, organizer and capacity.
+- [ ] Join a valid activity; confirm persistent participation in Supabase.
+- [ ] Reject duplicate, full, expired and unauthorized joins.
+- [ ] Open participant-only chat; reject nonparticipants on the server.
+- [ ] Leave activity; revoke participant chat permission.
+- [ ] Check completed activity cannot accept new joins, and chat remains writable for authorized participants for 24 hours after completion.
+- [ ] Check chat closes at 24h deadline and sends are rejected; cancellation closes immediately if confirmed by team.
+- [ ] Verify My Activities, organizer management, report/moderation and error cases when implemented.
+- [ ] Run pytest, API and device-based end-to-end tests, recording evidence.
 
-```bash
-python -m venv .venv
-pip install -r requirements.txt
-alembic upgrade head
-python -m scripts.seed_demo
-pytest
-uvicorn app.main:app --reload
-```
+## Historical implementation
+The older `main` branch contains Flutter + SQLAlchemy/Alembic code and an unverified Week 8 local runbook. Its prior steps (`flutter run`, `alembic upgrade head`) are **not** an official-stack validation procedure. Preserve them only for comparing/protecting legacy work.
 
-Set a strong local `JWT_SECRET_KEY` in `.env`.
-
-## Flutter
-
-If Android platform files do not exist yet:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
-```
-
-Then:
-
-```bash
-flutter pub get
-flutter run --dart-define=ACTIVITYMAP_API_BASE_URL=http://10.0.2.2:8000/api/v1
-```
-
-## Demo
-
-1. Create a new account.
-2. Confirm the OpenStreetMap map loads.
-3. Tap the Campus Coding Meetup marker.
-4. Tap **Join Activity**.
-5. Tap **Open Participant Chat**.
-6. Confirm a chat ID and ACTIVE status are shown.
-7. Verify an ACTIVE participation row exists in PostgreSQL.
-
-## Pass Criteria
-
-- Flutter receives activities from FastAPI.
-- FastAPI reads them from PostgreSQL.
-- registration/login produces a bearer token.
-- Join requires authentication.
-- Join persists participation.
-- duplicate and capacity validation are enforced.
-- a non-participant cannot access chat.
-- a participant can access an ACTIVE chat.
-- activity coordinates appear as map markers.
-
-## Next Increment
-
-Not required for this Week 8 gate:
-
-- realtime WebSocket messages;
-- message history;
-- My Activities;
-- organizer create/edit/cancel UI;
-- background +24h chat-close scheduler;
-- moderation UI;
-- final security audit.
+The official timeline is 13 weeks. The Week 8 working MVP in the proposal is a planned deliverable; do not mark complete until the above evidence exists.

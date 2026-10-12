@@ -1,77 +1,53 @@
 # ActivityMap
 
-**ActivityMap** is a mobile application for discovering location-based activities on a map, joining them, and communicating in an activity-specific participant chat. Built for a **Software Engineering** course project.
+**Location-Based Activity Discovery and Management System**
 
-> **Status — 10 October 2026:** Weeks 1–6 documentation/design and Week 7 technical foundation are complete. The Week 8 Flutter ↔ FastAPI ↔ PostgreSQL MVP slice is implemented in source code, but its full local end-to-end demonstration **has not yet been verified**. This is a work-in-progress course project, not a released application.
+Software Engineering team project. **The official Project Proposal is the requirements and technology baseline for this alignment branch.** The previously developed Flutter/SQLAlchemy proof of concept remains in `main` until the agreed migration is implemented and tested.
 
-## Start here — Project Proposal / Midterm
+## Problem and proposed solution
+Information about local activities is scattered across social media, messaging groups, university communities, posters and websites. ActivityMap proposes one mobile application to discover activities by location/category, inspect details, join or leave, and communicate with participants through an activity-specific temporary chat.
 
-| What to study | Repository document |
+## Official proposed technology
+| Layer | Technology | Responsibility |
+|---|---|---|
+| Mobile UI | React Native (Expo), TypeScript | Map, authentication, details, participation, organizer screens and chat UI |
+| Backend API | Python, FastAPI | REST/HTTP requests, validation, authorization and application operations |
+| Business logic | FastAPI service layer | Users, activities, participation, chat, moderation |
+| Data access | Supabase Python client (`supabase-py`) | Controlled backend persistence access |
+| Database | Supabase (managed PostgreSQL) | Persistent relational records and Row Level Security |
+| Design | Figma | UI wireframes |
+| Tests | pytest | Backend unit/integration tests |
+| Collaboration | Git, GitHub | Version control |
+
+**Intended flow:** React Native mobile UI → REST/HTTP → FastAPI → Service layer → Supabase client → Supabase (PostgreSQL).
+
+The official proposal also mentions `supabase-js` for applicable client-side Supabase services. Client credentials and RLS must be designed carefully; no service-role secret belongs in mobile code. Actual implementation decisions must be reviewed with the team.
+
+## Core user journey (proposed)
+Open app → discover activities on map → view details → join → participation saved → participant chat access → activity ends → chat stays available for 24 hours → chat closes.
+
+Registered users can discover, join/leave, and see joined activities; organizers can create/edit/complete their own activities; basic moderation is planned. Advanced AI, payments, advertising, audio/video calling, marketplace, web client and production-scale deployment are outside the initial proposal scope.
+
+## Team responsibilities
+| Area | Responsible member |
 |---|---|
-| One-page preparation guide, slide outline, speaking points, Q&A | [Midterm preparation](docs/MIDTERM_PREP.md) |
-| Project purpose, functional and non-functional requirements | [SRS](docs/srs/README.md) and [Use Cases](docs/srs/USE_CASES.md) |
-| Why Incremental SDLC was selected | [SDLC Justification](docs/project-plan/SDLC_JUSTIFICATION.md) |
-| COCOMO effort estimate and work packages | [COCOMO](docs/project-plan/COCOMO_ESTIMATION.md) and [WBS](docs/project-plan/WBS.md) |
-| Architecture, ERD and user interface design | [System Design](docs/design/SYSTEM_DESIGN.md), [ERD](docs/design/ERD.md), [Wireframes](docs/design/UI_WIREFRAMES.md) |
-| Roadmap and milestones | [15-week project schedule](docs/project-plan/PROJECT_SCHEDULE.md) |
-| How to launch/check the Week 8 MVP | [Week 8 MVP Runbook](docs/project-plan/WEEK8_MVP_RUNBOOK.md) |
+| Backend and system architecture | Zhansaya |
+| Database engineering | Anna |
+| Frontend and security | Paul |
+| Testing, integration, documentation and presentation | Shared |
 
-Full documentation index: [docs/README.md](docs/README.md).
+## 13-week course plan
+Weeks 1–6: proposal, SRS, SDLC, estimation/WBS, design and project planning. Week 7: core foundations. Week 8: targeted working MVP integration. Week 9: discovery, participation and My Activities. Week 10: security. Week 11: organizer functions, chat, moderation and UI. Week 12: integration and review. Week 13: final testing.
 
-## Product flow
+## Honest implementation status
+- **Official proposal:** React Native / FastAPI / Supabase with a 13-week timeline.
+- **Existing code in `main`:** Flutter / FastAPI / direct PostgreSQL using SQLAlchemy/Alembic, with an early activity/join/chat-access code slice.
+- **This branch:** aligns proposal documentation and adds an [unverified official-stack source prototype](official-stack/README.md) for React Native (Expo), FastAPI and Supabase. It is **not** a complete migrated or tested MVP.
+- Complete end-to-end mobile/database verification and real-time messaging are not established by this documentation.
+- See [migration and document alignment checklist](docs/project-plan/PROPOSAL_ALIGNMENT.md).
 
-```text
-Open Map → Discover Activity → Activity Details → Join
- → Participant-only Activity Chat → Communicate
- → Activity completes → Chat stays open for 24 hours → Chat closes
-```
+## Migration prototype
+The [official-stack directory](official-stack/README.md) contains starter React Native and Supabase FastAPI code plus a candidate SQL/RLS schema. It is isolated from the original app and requires team review, database setup and end-to-end verification before replacement or release.
 
-- Only current activity participants have chat access.
-- Leaving an activity revokes participant chat access.
-- Cancelling an activity closes its chat immediately.
-- **Real-time messaging and message persistence are planned core MVP work**, not completed Week 8 functionality.
-
-## Technology
-
-- **Mobile:** Flutter / Dart; `flutter_map` and OpenStreetMap tiles.
-- **Backend:** Python / FastAPI; REST API and JWT bearer authentication.
-- **Database:** PostgreSQL with SQLAlchemy and Alembic migrations.
-- **Planned real-time communication:** WebSocket or equivalent authenticated channel.
-- **Testing:** pytest; backend GitHub Actions CI.
-
-## What is implemented vs. pending
-
-| Implemented in source (Weeks 7–8) | Still to implement / verify |
-|---|---|
-| Backend project, ORM models, migrations, demo seed | Local device + database end-to-end MVP verification |
-| Register/login, JWT, password hashing | Real-time chat, history and message storage |
-| Activity retrieval, OpenStreetMap markers and details | My Activities and organizer create/edit/cancel flow |
-| Authenticated Join/Leave, persistent participation | Scheduled chat closure job, moderation and full security audit |
-| Chat access restrictions; preliminary tests + CI | Integration/UI testing, packaging and deployment |
-
-**Important:** Having source code does not establish that the whole app has been successfully run end to end.
-
-## Repository structure
-
-```text
-.github/workflows/  Backend CI
-backend/            FastAPI, SQLAlchemy, migrations, tests
-mobile/             Flutter mobile client
-docs/srs/           Requirements and use cases
-docs/design/        Architecture, wireframes, ERD, database schema
-docs/uml/           System/UML models
-docs/project-plan/  SDLC, estimation, WBS, schedule, workflow, Week 8 runbook
-docs/MIDTERM_PREP.md Presentation preparation
-```
-
-## Development / verification
-
-Follow the commands and pass criteria in [Week 8 MVP Runbook](docs/project-plan/WEEK8_MVP_RUNBOOK.md). Do not commit real `.env` files, passwords, API tokens, local build output or generated Flutter/Android files to the repository.
-
-For a clean **local copy of the published GitHub state**, clone the repository into a new directory:
-
-```bash
-git clone https://github.com/sayenooo/ActivityMap.git
-```
-
-This only copies the version on GitHub; it does not run the app automatically.
+## Source of truth
+The team-provided **ActivityMap_Project_Proposal_Official.pdf** governs the technology, roles, scope and 13-week schedule for this branch. Earlier SRS, design, ERD, WBS, runbooks and implementation may reference the previous Flutter/SQLAlchemy/15-week baseline and require revision. Do not use those older documents as evidence that the new stack is implemented.

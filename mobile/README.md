@@ -1,3 +1,7 @@
+# Legacy Mobile Client (Flutter)
+
+**Important:** This directory contains Flutter/Dart code from the earlier version. The team-approved official proposal specifies **React Native (Expo) / TypeScript**. This code is preserved for reference until a replacement is built and tested. See [alignment plan](../docs/project-plan/PROPOSAL_ALIGNMENT.md).
+
 # ActivityMap Mobile Client
 
 Flutter/Dart client for ActivityMap.
