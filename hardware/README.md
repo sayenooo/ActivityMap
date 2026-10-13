@@ -28,3 +28,8 @@ participations.attendance_status = CHECKED_IN
 Do not assume the university's real student cards are compatible with MFRC522, and do not collect real student-card identifiers without approval. Use demo tags or generated QR credentials first.
 
 The firmware folder contains a source-level prototype and must be tested on the actual board before claiming hardware completion.
+
+
+## Transport note
+
+The included Arduino sketch is a **source-level bench prototype**. A local classroom bench may use plain HTTP on a trusted LAN while wiring is being verified, but any deployed/campus-network demo should use HTTPS with certificate validation configured on the ESP32.

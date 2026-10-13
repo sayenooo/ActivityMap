@@ -1,7 +1,8 @@
 -- PROPOSAL PROTOTYPE, NOT YET APPLIED TO A SUPABASE PROJECT.
 -- Review with database/security owners; test RLS and race conditions before use.
 -- Authentication identities are provided by auth.users (Supabase Auth).
-create extension if not exists pgcrypto;
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 create table if not exists public.activities (
   id uuid primary key default gen_random_uuid(),
@@ -218,7 +219,7 @@ begin
   from public.check_in_devices
   where activity_id = p_activity_id
     and enabled = true
-    and device_secret_hash = encode(digest(p_device_key, 'sha256'), 'hex')
+    and device_secret_hash = encode(extensions.digest(p_device_key, 'sha256'), 'hex')
   limit 1;
 
   if not found then
@@ -239,7 +240,7 @@ begin
   select c.user_id into v_user_id
   from public.check_in_credentials c
   where c.credential_type = v_method
-    and c.credential_hash = encode(digest(p_credential_value, 'sha256'), 'hex')
+    and c.credential_hash = encode(extensions.digest(p_credential_value, 'sha256'), 'hex')
   limit 1;
 
   if v_user_id is null then

@@ -1,0 +1,36 @@
+name: Official Stack Backend CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "official-stack/backend/**"
+      - ".github/workflows/official-stack-ci.yml"
+  pull_request:
+    paths:
+      - "official-stack/backend/**"
+      - ".github/workflows/official-stack-ci.yml"
+
+jobs:
+  contract-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: official-stack/backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: official-stack/backend/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run FastAPI contract tests
+        run: pytest -q
