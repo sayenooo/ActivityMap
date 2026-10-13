@@ -4,6 +4,7 @@ Uses the PUBLIC/ANON key and forwards the authenticated user's JWT to PostgREST
 so RLS can enforce user-level access. Never use a service-role key in the app.
 """
 import os
+from typing import Literal
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -38,6 +39,12 @@ class Login(BaseModel):
 class Identity(BaseModel):
     id: str
     token: str
+
+
+class HardwareCheckIn(BaseModel):
+    activity_id: UUID
+    credential_value: str = Field(min_length=4, max_length=256)
+    method: Literal["NFC", "QR"] = "NFC"
 
 
 def authenticated_user(authorization: str | None = Header(default=None)) -> Identity:
@@ -154,3 +161,40 @@ def chat_access(activity_id: UUID, user: Identity = Depends(authenticated_user))
         raise
     except Exception:
         raise HTTPException(status_code=503, detail="Chat unavailable")
+
+
+
+@app.post("/api/v1/hardware/check-in")
+def hardware_check_in(
+    payload: HardwareCheckIn,
+    x_device_key: str | None = Header(default=None, alias="X-Device-Key"),
+):
+    """Instructor-requested ESP32 check-in boundary.
+
+    The ESP32 owns only its revocable device secret. Supabase validates the
+    device, activity, credential and existing participation atomically.
+    """
+    if not x_device_key:
+        raise HTTPException(status_code=401, detail="Device key required")
+
+    try:
+        result = new_client().rpc(
+            "hardware_check_in",
+            {
+                "p_activity_id": str(payload.activity_id),
+                "p_device_key": x_device_key,
+                "p_credential_value": payload.credential_value,
+                "p_method": payload.method,
+            },
+        ).execute()
+
+        if result.data is None:
+            raise ValueError("No check-in result")
+        return result.data
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=409,
+            detail="Check-in rejected; verify device, credential, activity and membership",
+        )

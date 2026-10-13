@@ -32,6 +32,12 @@ uvicorn main:app --reload
 
 No secrets are committed. The backend intentionally uses only Supabase's anon/public key and propagates the authenticated user JWT for RLS. The database function implements atomic capacity checks. The team must review permissions, identity flow and migration idempotency; applying this untested SQL to a production Supabase project is unsafe.
 
+## Instructor-requested hardware extension
+
+The official-stack prototype also contains a candidate ESP32 venue check-in contract. The station calls FastAPI; FastAPI calls an atomic Supabase RPC. The device never receives a service-role key. The prototype uses approved test NFC tags/generated QR credentials unless university student-ID compatibility and privacy are explicitly approved.
+
+See `../docs/design/HARDWARE_INTEGRATION.md`.
+
 ## Outstanding for official MVP
 - Confirm Supabase Auth approach and database/RLS schema with Anna and Paul.
 - Test with actual Supabase project and Android/Expo client.

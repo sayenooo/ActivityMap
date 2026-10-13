@@ -49,7 +49,14 @@ ActivityMap uses a layered client-server architecture.
    - messages;
    - reports.
 
-4. **Map Provider / SDK**
+4. **Optional ESP32 Check-In Station**
+   - instructor-requested hardware extension;
+   - scans an approved NFC/test credential or QR credential;
+   - sends HTTPS check-in requests to FastAPI;
+   - receives success/failure status for OLED/LED/buzzer feedback;
+   - never receives direct database credentials.
+
+5. **Map Provider / SDK**
    - map tiles/rendering;
    - map interaction;
    - optional geocoding/location services.
@@ -504,3 +511,26 @@ The central domain relationship is:
 The central lifecycle rule is:
 
 > **Joining an activity grants chat access; completion keeps the chat open for 24 hours, while cancellation closes it immediately.**
+
+
+---
+
+## Hardware Check-In Boundary
+
+The instructor-requested hardware extension follows the same server-authoritative architecture:
+
+```text
+ESP32 + NFC/QR
+    ↓ HTTPS / device secret
+FastAPI hardware endpoint
+    ↓
+Supabase RPC + PostgreSQL
+    ↓
+Participation attendance status
+```
+
+A hardware scan never creates a new participation. It may only change an existing joined participant's attendance state to `CHECKED_IN`.
+
+The station is treated as an external device actor, not a trusted database client. Device authentication, credential privacy, idempotency and activity-device binding are mandatory design rules.
+
+See [HARDWARE_INTEGRATION.md](HARDWARE_INTEGRATION.md).

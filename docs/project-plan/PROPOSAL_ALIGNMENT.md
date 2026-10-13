@@ -14,6 +14,7 @@
 - Schedule: 13 weeks instead of 15.
 - Team: Zhansaya — backend/system architecture; Anna — database; Paul — frontend/security. Shared documentation, integration and presentation.
 - Core activity chat remains available for 24h after completion.
+- Instructor-requested extension (13 Oct 2026): optional ESP32 venue check-in may update an existing participation from `JOINED` to `CHECKED_IN`. This is an added course requirement/idea, not claimed to be present in the original proposal PDF.
 
 ## Documents that need to be revised (not yet proof of code)
 - [x] Repository landing page (`README.md`) — reflects official proposal and clearly marks current implementation mismatch.
@@ -36,6 +37,7 @@
 6. Implement message persistence, participant-only chat and 24-hour post-activity closure; test cancellation behaviour and authorization.
 7. Execute integration, negative-path and security tests; update CI and deployment docs.
 8. Merge only after team review and successful verification.
+9. Add the instructor-requested hardware check-in extension without blocking the core MVP: FastAPI device endpoint, Supabase attendance fields/RPC, device authentication, and ESP32 integration after the primary mobile flow is stable.
 
 ## Discrepancies and unresolved decisions
 - Official PDF has a **13-week** detailed timeline; repository plan currently says **15 weeks**.

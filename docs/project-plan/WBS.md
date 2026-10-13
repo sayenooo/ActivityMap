@@ -540,3 +540,49 @@ Week 4 is complete when:
 - the team has enough decomposition to proceed to detailed system design and later scheduling.
 
 This document, together with `COCOMO_ESTIMATION.md`, constitutes the Week 4 primary deliverable.
+
+---
+
+## 13.0 Hardware Check-In Extension — Instructor Requested
+
+This enhancement must not block the core mobile MVP.
+
+### 13.1 Requirements and Security Contract
+- define `JOINED → CHECKED_IN` attendance semantics;
+- define station authentication;
+- define privacy rules for NFC/QR credentials;
+- define negative paths.
+
+### 13.2 Supabase Data Model
+- attendance fields on participation;
+- check-in devices;
+- credential mapping;
+- check-in audit events;
+- RLS/RPC review.
+
+### 13.3 FastAPI Hardware Endpoint
+- `POST /api/v1/hardware/check-in`;
+- validate device key;
+- call atomic Supabase RPC;
+- normalize success/error response.
+
+### 13.4 ESP32 Prototype
+- Wi-Fi connection;
+- RC522 or PN532 reader;
+- HTTP(S) request;
+- OLED/LED/buzzer feedback.
+
+### 13.5 Optional QR Prototype
+- ESP32-CAM or external QR scanner;
+- generated QR credential;
+- same backend endpoint.
+
+### 13.6 Testing
+- invalid device;
+- wrong activity;
+- user not joined;
+- duplicate scan;
+- successful check-in;
+- offline/network failure.
+
+**Target:** Weeks 9–11 after the Week 8 core MVP path is stable.

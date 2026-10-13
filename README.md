@@ -28,6 +28,9 @@ Open app → discover activities on map → view details → join → participat
 
 Registered users can discover, join/leave, and see joined activities; organizers can create/edit/complete their own activities; basic moderation is planned. Advanced AI, payments, advertising, audio/video calling, marketplace, web client and production-scale deployment are outside the initial proposal scope.
 
+## Instructor-requested hardware extension
+For physical meetups, ActivityMap now includes a planned ESP32 check-in integration: a joined attendee can scan an approved NFC/test credential (or QR on a camera-capable station), FastAPI validates the station and Supabase updates the participation to `CHECKED_IN`. The extension is deliberately scheduled after the core MVP so hardware availability cannot block the mobile application. See `docs/design/HARDWARE_INTEGRATION.md`.
+
 ## Team responsibilities
 | Area | Responsible member |
 |---|---|

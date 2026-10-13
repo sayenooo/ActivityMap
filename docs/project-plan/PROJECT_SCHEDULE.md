@@ -16,9 +16,9 @@
 | 6 | Project schedule, Git workflow, repository organization, development environment | Project Schedule and Git Repository |
 | 7 | FastAPI foundation, database connectivity, core modules, React Native foundation | Working Database Connectivity and Core Modules |
 | 8 | Integrate React Native, FastAPI and Supabase; implement core user journey | Working MVP |
-| 9 | Implement/refine activity discovery, participation and My Activities | Integrated Functional Build |
-| 10 | Authentication and authorization review, input validation, security testing | Security Review and Security Tests |
-| 11 | Organizer functions, participant chat, moderation and UI completion | Feature-Complete Version |
+| 9 | Implement/refine activity discovery, participation and My Activities; add attendance/check-in backend extension | Integrated Functional Build + Check-In API |
+| 10 | Authentication and authorization review, input validation, security testing; test device authentication/check-in abuse cases | Security Review and Security Tests |
+| 11 | Organizer functions, participant chat, moderation and UI completion; integrate ESP32 check-in demo if hardware is available | Feature-Complete Version |
 | 12 | Full system integration, code review, bug fixing and functional review | Release Candidate |
 | 13 | Unit, integration, API, UI, negative-path and regression testing | Final Tested Release |
 
@@ -45,3 +45,8 @@ The 13-week table describes the team's **expected deliverables**, not verified s
 ## Scope control and verification
 
 The team should confirm any requirement affecting schema, auth, security, chat lifecycle or planned effort against the official proposal before implementation. A milestone is only verifiably complete after its code and required tests have been demonstrated and recorded.
+
+
+## Hardware check-in scheduling note
+
+The ESP32 check-in station is an instructor-requested enhancement outside the original proposal baseline. Its API/schema/security design is frozen in Week 7, but physical hardware work is intentionally scheduled after the core Week 8 MVP integration so it cannot delay the primary mobile application.

@@ -32,7 +32,8 @@ ActivityMap shall provide:
 - activity creation and management by organizers;
 - personal tracking of joined and created activities;
 - persistent storage of users, activities, participation, chats, and messages;
-- basic moderation and role-based access control.
+- basic moderation and role-based access control;
+- optional hardware-assisted venue check-in for physical activities, as an instructor-requested extension.
 
 The official project proposal specifies a React Native (Expo) + TypeScript mobile client, Python/FastAPI REST backend, service layer, and Supabase-managed PostgreSQL accessed using the Supabase client. Supabase RLS policies must be designed and tested as part of authorization.
 
@@ -154,6 +155,10 @@ Users expect accounts, activities, participation, and messages to remain stored 
 ### UN-11 — Safety and Moderation
 
 Users need inappropriate or misleading activities to be reportable and manageable by administrators.
+
+### UN-12 — Confirm Physical Attendance
+
+For physical meetups or campus activities, organizers may need a lightweight way to distinguish users who only joined in the app from users who actually arrived at the venue.
 
 ---
 
@@ -440,6 +445,48 @@ Administrative functionality shall only be available to authorized administrator
 
 ---
 
+## 6.8 Hardware-Assisted Venue Check-In — Instructor-Requested Extension
+
+This section is an instructor-requested extension and is not claimed to be part of the original Project Proposal baseline.
+
+### FR-HW-01 — Activity Check-In Station
+
+The system should allow an organizer to associate a portable check-in station with a physical activity.
+
+### FR-HW-02 — Credential Scan
+
+A supported station may read a test NFC/RFID credential or a QR credential presented by an attendee.
+
+### FR-HW-03 — Backend-Mediated Check-In
+
+The station shall send check-in requests to FastAPI over HTTP(S). The station shall not receive Supabase service-role credentials and shall not write directly to database tables.
+
+### FR-HW-04 — Joined Participant Requirement
+
+Only a user who already has a participation record for the activity may be marked as checked in.
+
+### FR-HW-05 — Attendance Status
+
+A successful check-in shall update the participation attendance state from `JOINED` to `CHECKED_IN` and record the check-in time, method and station where available.
+
+### FR-HW-06 — Idempotent Duplicate Scan
+
+Scanning the same valid credential again for the same activity shall not create duplicate participation or duplicate attendance state.
+
+### FR-HW-07 — Station Feedback
+
+The hardware station should provide immediate success/failure feedback. An OLED display, LED and/or buzzer may be used.
+
+### FR-HW-08 — App Visibility
+
+The mobile application should be able to display the attendee's checked-in state after the backend update.
+
+### FR-HW-09 — Alternative Hardware
+
+For the prototype, an ESP32 + MFRC522 can be used with compatible test tags. A PN532 reader may be substituted for broader NFC protocol support. QR-based check-in requires a camera-capable station such as ESP32-CAM or another scanner; an MFRC522 cannot scan QR codes.
+
+---
+
 # 7. Business Rules
 
 ### BR-01
@@ -498,6 +545,30 @@ Only the organizer of an activity or an authorized administrator may perform pro
 
 Activity location must be represented by valid geographic information sufficient for map display.
 
+### BR-15
+
+Hardware check-in does not replace Join. A user must join the activity before being eligible for venue check-in.
+
+### BR-16
+
+A check-in station must be associated with the activity it is checking attendees into.
+
+### BR-17
+
+A valid station credential must be verified by FastAPI/Supabase logic before attendance is updated.
+
+### BR-18
+
+Hardware check-in is idempotent: a second scan of an already checked-in participant must not create a second participation record.
+
+### BR-19
+
+No Supabase service-role key or other privileged database secret may be stored on the ESP32, mobile client or committed to Git.
+
+### BR-20
+
+The prototype shall use approved test NFC tags or generated QR credentials unless the university explicitly authorizes integration with real student ID credentials.
+
 ---
 
 # 8. Non-Functional Requirements
@@ -529,6 +600,18 @@ Database operations shall use safe parameterized ORM or query mechanisms rather 
 The backend shall validate chat membership before accepting protected chat operations.
 
 Client-side hiding of a chat screen alone shall not be considered sufficient authorization.
+
+### NFR-SEC-07 — Check-In Device Authentication
+
+Hardware check-in requests shall require a per-device secret or equivalent device credential. The stored server-side representation should not expose the plaintext secret.
+
+### NFR-SEC-08 — Hardware Transport Security
+
+A deployed check-in station shall use HTTPS when sending attendance credentials over an untrusted network.
+
+### NFR-SEC-09 — Credential Privacy
+
+The system should avoid storing raw physical-card identifiers when a hashed or random application credential can be used. Real university student ID integration requires explicit compatibility, privacy and authorization review.
 
 ---
 
