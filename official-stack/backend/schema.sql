@@ -198,7 +198,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_activity public.activities%rowtype;
   v_device public.check_in_devices%rowtype;
@@ -287,7 +287,7 @@ begin
     'attendance_status', 'CHECKED_IN',
     'checked_in_at', v_checked_at
   );
-end $;
+end $$;
 
 revoke all on function public.hardware_check_in(uuid,text,text,text) from public;
 grant execute on function public.hardware_check_in(uuid,text,text,text) to anon, authenticated;
