@@ -1,0 +1,36 @@
+# Implementation status
+
+Repository alignment date: **15 October 2026**. This file separates source changes from live verification.
+
+## Available source
+
+- Canonical FastAPI/Supabase backend and React Native/Expo Android project.
+- Database rules for 14-day publication, in-progress Join, capacity, soft Leave, private attendance, cancellation/expiry and moderation.
+- Participant text messaging, My Activities and own arrival display in the mobile source.
+- Organizer APIs for publication/edit/state, manual arrival and station assignment.
+- Admin card-enrollment API; device assignment retrieval and RFID-only check-in.
+- ESP32 sketch with TLS CA validation, bounded Wi-Fi connection attempts, event confirmation and success only after server confirmation.
+
+## Verification completed locally
+
+- FastAPI: **26 tests passed**.
+- PostgreSQL/PGlite: **11 rule/access scenarios passed** (12 tests including their parent suite).
+- Mobile: TypeScript check passed; Expo dependency check passed; Android JavaScript/Hermes bundle exported successfully (613 modules).
+- Fresh database schema applied successfully in the local PostgreSQL-compatible test engine.
+
+These results do not claim live Supabase integration, Android emulator execution or physical hardware completion. The five-second target is unmeasured.
+
+## Remaining delivery work
+
+| Priority | Task | Proposed lead |
+|---|---|---|
+| First integration | Confirm kit/loan, wiring and compatibility of three test cards | Anna |
+| First integration | Fresh Supabase setup, RLS/PostgREST/Auth validation and reachable HTTPS backend | Anna + Zhansaya |
+| First integration | Run Android map, Join and chat against that backend | Paul |
+| Hardware | Compile on selected ESP32 toolchain, provision secret/CA, verify assignment and tap-to-app | Anna + Zhansaya |
+| UI | Organizer forms, station picker, attendance list and manual confirmation screen | Paul |
+| UI | Profile editing, display names and session refresh | Paul + Zhansaya |
+| Validation | Concurrent join/reassignment checks against live PostgreSQL; ten timed trials; two events/three accounts/three cards | Shared |
+| Delivery | Confirm remaining dates/effort and record actual demonstration results | Shared |
+
+An existing Supabase installation needs a separately reviewed data migration. The fresh schema must not be used as a reset script. No live database, device or deployment was modified during the repository cleanup.

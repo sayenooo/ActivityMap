@@ -1,0 +1,187 @@
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
+
+type Activity = {
+  id: string; title: string; description: string; category: string; latitude: number; longitude: number;
+  location_name: string; start_at: string; end_at: string; capacity: number | null;
+  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'; attendance_enabled: boolean; registration_open: boolean;
+};
+type Participation = {
+  activity_id: string; left_at: string | null; attendance_status: 'JOINED' | 'CHECKED_IN';
+  checked_in_at: string | null; check_in_method: 'RFID' | 'MANUAL' | null; activity?: Activity | null;
+};
+type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
+type Message = { id: string; sender_id: string; content: string; sent_at: string };
+const BASE_URL = process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL ?? 'http://10.0.2.2:8000';
+
+async function api<T>(path: string, token?: string, method = 'GET', body?: unknown): Promise<T> {
+  const response = await fetch(BASE_URL + '/api/v1' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(response.status === 401 ? 'Please sign in again.' :
+    typeof result.detail === 'string' ? result.detail : 'Please check the entered values.');
+  return result as T;
+}
+
+export default function App() {
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [token, setToken] = useState<string>();
+  const [items, setItems] = useState<Activity[]>([]);
+  const [mine, setMine] = useState<Participation[]>([]);
+  const [category, setCategory] = useState('');
+  const [selected, setSelected] = useState<Activity | null>(null);
+  const [membership, setMembership] = useState<Participation | null>(null);
+  const [chat, setChat] = useState<Chat | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [connection, setConnection] = useState('');
+
+  async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
+  async function loadMine() { if (token) setMine(await api<Participation[]>('/me/activities', token)); }
+  async function action(work: () => Promise<void>) {
+    setBusy(true);
+    try { await work(); } catch (err) { Alert.alert('ActivityMap', err instanceof Error ? err.message : 'Request failed'); }
+    finally { setBusy(false); }
+  }
+  useEffect(() => { void loadActivities().catch(() => setConnection('Unable to load activities. Tap Refresh.')); }, []);
+  useEffect(() => {
+    let active = true;
+    if (!token) { setMine([]); return; }
+    void api<Participation[]>('/me/activities', token).then(rows => { if (active) setMine(rows); }).catch(() => {});
+    return () => { active = false; };
+  }, [token]);
+
+  // Poll the displayed activity so hardware confirmation becomes visible in the app.
+  // Cleanup prevents responses for the previous account/event from overwriting the current view.
+  useEffect(() => {
+    setMembership(null); setChat(null); setMessages([]); setDraft(''); setConnection('');
+    if (!token || !selected) return;
+    let active = true;
+    let inFlight = false;
+    const id = selected.id;
+    async function refresh() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const [p, details] = await Promise.all([
+          api<Participation | null>(`/activities/${id}/participation`, token),
+          api<Activity>(`/activities/${id}`, token),
+        ]);
+        if (!active) return;
+        setMembership(p); setSelected(details); setConnection('');
+        try {
+          const access = await api<Chat>(`/activities/${id}/chat-access`, token);
+          const rows = await api<Message[]>(`/activities/${id}/messages`, token);
+          if (active) { setChat(access); setMessages(rows); }
+        } catch { if (active) { setChat(null); setMessages([]); } }
+      } catch { if (active) { setConnection('Connection unavailable. Status may be out of date.'); setChat(null); setMessages([]); } }
+      finally { inFlight = false; }
+    }
+    void refresh();
+    const timer = setInterval(() => { void refresh(); }, 2000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, selected?.id]);
+
+  function logout() {
+    setToken(undefined); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
+  }
+  const visible = items.filter(a => a.category.toLowerCase().includes(category.toLowerCase()));
+  const joined = membership !== null && membership.left_at === null;
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.heading}>ActivityMap</Text>
+        <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
+        {!token ? <View style={styles.section}>
+          <Text style={styles.subtitle}>Sign in</Text>
+          <TextInput style={styles.input} placeholder="Display name for registration" value={name} onChangeText={setName} />
+          <TextInput style={styles.input} placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
+          <TextInput style={styles.input} placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
+          <View style={styles.buttons}>
+            <Button title="Register" disabled={busy} onPress={() => void action(async () => {
+              await api('/auth/register', undefined, 'POST', { display_name: name, email, password });
+              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
+            })} />
+            <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
+              const result = await api<{ access_token: string }>('/auth/login', undefined, 'POST', { email, password });
+              setToken(result.access_token); setPassword('');
+            })} />
+          </View>
+        </View> : <Button title="Sign out" onPress={logout} />}
+        {busy && <ActivityIndicator />}
+        <View style={styles.section}>
+          <View style={styles.buttons}>
+            <Text style={styles.subtitle}>Explore</Text>
+            <Button title="Refresh" disabled={busy} onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })} />
+          </View>
+          <TextInput style={styles.input} placeholder="Filter by category" value={category} onChangeText={setCategory} />
+          <MapView style={styles.map} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
+            {visible.map(a => <Marker key={a.id} coordinate={{ latitude: a.latitude, longitude: a.longitude }}
+              title={a.title} description={a.location_name} onPress={() => setSelected(a)} />)}
+          </MapView>
+          {!visible.length && <Text>No matching activities.</Text>}
+        </View>
+        {token && <View style={styles.section}>
+          <Text style={styles.subtitle}>My Activities</Text>
+          {!mine.length && <Text>Activities you join appear here.</Text>}
+          {mine.map(p => p.activity && <Button key={p.activity_id} title={p.activity.title} onPress={() => setSelected(p.activity!)} />)}
+        </View>}
+        {!!connection && <Text style={styles.error}>{connection}</Text>}
+        {selected && <View style={styles.section}>
+          <Text style={styles.subtitle}>{selected.title}</Text>
+          <Text>{selected.description}</Text>
+          <Text>{selected.category} · {selected.location_name}</Text>
+          <Text>{new Date(selected.start_at).toLocaleString()} – {new Date(selected.end_at).toLocaleString()}</Text>
+          <Text>Capacity: {selected.capacity ?? 'No limit'} · {selected.status}</Text>
+          <Text>{selected.attendance_enabled ? 'Arrival confirmation available at this event.' : 'No arrival check-in required.'}</Text>
+          {membership?.attendance_status === 'CHECKED_IN' && <Text style={styles.confirmed}>
+            Checked-In · {membership.check_in_method} · {new Date(membership.checked_in_at!).toLocaleString()}
+          </Text>}
+          {joined && membership.attendance_status === 'JOINED' && <Text>Joined{selected.attendance_enabled ? ' · arrival unconfirmed' : ''}</Text>}
+          {!token ? <Text>Sign in to join and access participant chat.</Text> : <View style={styles.buttons}>
+            <Button title={joined ? 'Leave activity' : 'Join activity'} disabled={busy || (!joined && (!selected.registration_open || selected.status !== 'ACTIVE' || Date.parse(selected.end_at) <= Date.now()))}
+              onPress={() => void action(async () => {
+                await api(`/activities/${selected.id}/join`, token, joined ? 'DELETE' : 'POST');
+                if (joined) { setChat(null); setMessages([]); }
+                setMembership(await api<Participation | null>(`/activities/${selected.id}/participation`, token));
+                await loadMine();
+              })} />
+          </View>}
+          {chat && <View style={styles.section}>
+            <Text style={styles.subtitle}>Participant chat</Text>
+            {!!chat.notice && <Text>{chat.notice}</Text>}
+            <Text style={styles.muted}>Available until {new Date(chat.closes_at).toLocaleString()}</Text>
+            {messages.map(message => <View key={message.id} style={styles.message}>
+              <Text>{message.content}</Text><Text style={styles.muted}>{new Date(message.sent_at).toLocaleTimeString()}</Text>
+            </View>)}
+            {chat.status === 'ACTIVE' && <>
+              <TextInput style={styles.input} placeholder="Message participants" value={draft} onChangeText={setDraft} maxLength={3000} multiline />
+              <Button title="Send" disabled={busy || !draft.trim()} onPress={() => void action(async () => {
+                await api(`/activities/${selected.id}/messages`, token, 'POST', { content: draft.trim() });
+                setDraft(''); setMessages(await api<Message[]>(`/activities/${selected.id}/messages`, token));
+              })} />
+            </>}
+          </View>}
+        </View>}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#fff' }, content: { padding: 16, gap: 16 },
+  heading: { fontWeight: '700', fontSize: 28 }, subtitle: { fontWeight: '600', fontSize: 18 },
+  section: { gap: 10, padding: 12, borderWidth: 1, borderColor: '#dce4ed', borderRadius: 12 },
+  input: { padding: 10, borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8 },
+  buttons: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
+  muted: { color: '#586574', fontSize: 12 }, error: { color: '#9f2d2d' }, confirmed: { color: '#17653d', fontWeight: '600' },
+  map: { height: 300, width: '100%' }, message: { padding: 10, backgroundColor: '#f1f5f9', borderRadius: 8 },
+});

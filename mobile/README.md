@@ -1,55 +1,32 @@
-# Legacy Mobile Client (Flutter)
+# Android application
 
-**Important:** This directory contains Flutter/Dart code from the earlier version. The team-approved official proposal specifies **React Native (Expo) / TypeScript**. This code is preserved for reference until a replacement is built and tested. See [alignment plan](../docs/project-plan/PROPOSAL_ALIGNMENT.md).
+React Native / Expo / TypeScript. This is the sole active mobile project; the old Flutter starter remains in Git history.
 
-# ActivityMap Mobile Client
+## Run
 
-Flutter/Dart client for ActivityMap.
+Use a current Node.js 22 release. From `mobile/`:
 
-## Week 8 MVP slice
-
-Implemented in the repository:
-
-- registration and login UI;
-- bearer-token API client;
-- OpenStreetMap-backed activity map;
-- activity markers and details;
-- authenticated Join action;
-- persistent participation through FastAPI/PostgreSQL;
-- participant-only chat access boundary;
-- logout and error/loading states.
-
-Realtime chat messages are the next increment.
-
-## One-time Android platform bootstrap on Windows
-
-From `mobile/`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\bootstrap.ps1
+```sh
+npm ci
+npm run typecheck
+npx expo install --check
+npm start
 ```
 
-## Run the backend first
+The checked-in package and lockfile use the Expo 57 blank TypeScript template's compatible versions plus `react-native-maps`. Do not create a second Expo project and copy files into it.
 
-From `backend/`:
+Copy `.env.example` to `.env`. `http://10.0.2.2:8000` is for an Android emulator. A physical phone needs a backend address it can reach; use the same HTTPS backend as the station for the integrated demonstration. Restart Expo after changing the environment variable.
 
-```bash
-pip install -r requirements.txt
-alembic upgrade head
-python -m scripts.seed_demo
-uvicorn app.main:app --reload
-```
+Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](../database/README.md), then open the app in a compatible Expo Go or Android development build. Native builds using Google Maps require the corresponding Maps SDK/API-key configuration; follow the [official Expo map instructions](https://docs.expo.dev/versions/latest/sdk/map-view/).
 
-## Run Android emulator
+## Implemented source
 
-From `mobile/`:
+- Registration/sign-in, category-filtered map and details.
+- Join/Leave, My Activities and own arrival status.
+- Participant text messages with read-only cancellation notice.
+- Two-second polling of the selected activity for attendance/chat updates.
+- Light interface and explicit network-error feedback.
 
-```bash
-flutter pub get
-flutter run --dart-define=ACTIVITYMAP_API_BASE_URL=http://10.0.2.2:8000/api/v1
-```
+The session is held in memory and users sign in again after expiry/restart. Organizer/admin APIs currently use FastAPI `/docs`; mobile management forms, profile editing, session refresh and sender names are remaining UI work. See [UI scope](../docs/UI.md).
 
-For a physical Android phone, use the development computer's LAN IP instead of
-`10.0.2.2`.
-
-The MVP map uses `flutter_map` with OpenStreetMap tiles and visible attribution.
+A typecheck or bundle export does not establish map rendering, Supabase integration, physical check-in or the five-second target. Run the [live demonstration protocol](../docs/VERIFICATION.md).

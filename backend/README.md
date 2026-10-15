@@ -1,65 +1,44 @@
-# Legacy Backend (Flutter/SQLAlchemy version)
+# FastAPI backend
 
-**Important:** Existing code in this directory is the earlier FastAPI/SQLAlchemy/Alembic backend, **not** the official proposal's Supabase client implementation. Preserved for migration and regression reference. Follow [official proposal alignment](../docs/project-plan/PROPOSAL_ALIGNMENT.md); do not represent this as the completed React Native/Supabase MVP.
+The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/schemas.py`, database/session helpers in `app/db.py`, and routes in `app/main.py`. Transactional rules are maintained once in [database/schema.sql](../database/schema.sql).
 
-# ActivityMap Backend
+## Run locally
 
-FastAPI backend service for ActivityMap.
+Use Python 3.12. From `backend/`:
 
-## Current status
-
-**Week 8 MVP API slice is implemented and ready for local verification.**
-
-Implemented:
-
-- FastAPI + PostgreSQL + SQLAlchemy;
-- initial Alembic schema;
-- activity discovery/details API;
-- PBKDF2 password hashing;
-- JWT access tokens;
-- registration/login/me endpoints;
-- authenticated Join and Leave;
-- capacity, duplicate and inactive-activity validation;
-- participant-only chat access boundary;
-- lazy enforcement of scheduled chat closure;
-- demo seed data;
-- health and security unit tests.
-
-## Setup
-
-From `backend/`:
-
-```bash
+```sh
 python -m venv .venv
-pip install -r requirements.txt
+# Activate .venv for your shell.
+python -m pip install -r requirements-dev.txt
 ```
 
-Copy `.env.example` to `.env` and replace `JWT_SECRET_KEY` with a long
-random value.
+Copy `.env.example` to `.env`, then enter the test project's `SUPABASE_URL` and public/anon key. The application never needs a service-role key. Follow [database setup](../database/README.md) before expecting data-backed routes to work.
 
-Then:
-
-```bash
-alembic upgrade head
-python -m scripts.seed_demo
-pytest
-uvicorn app.main:app --reload
+```sh
+python -m uvicorn app.main:app --env-file .env --reload --host 0.0.0.0
+python -m pytest -q
 ```
 
-Useful endpoints:
+Open `http://localhost:8000/docs` for the generated API forms, or `/openapi.json` for the contract. `/health` is liveness only. A real station demonstration needs reachable HTTPS; localhost/emulator addresses are not suitable for the ESP32.
 
-- `GET /health`
-- `GET /health/db`
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/login`
-- `GET /api/v1/auth/me`
-- `GET /api/v1/activities`
-- `GET /api/v1/activities/{id}`
-- `POST /api/v1/activities/{id}/join`
-- `DELETE /api/v1/activities/{id}/join`
-- `GET /api/v1/activities/{id}/chat-access`
+## API groups
 
-## Next increment
+| Path under `/api/v1` | Purpose |
+|---|---|
+| `/auth/register`, `/auth/login` | Supabase Auth; login returns a bearer token |
+| `/activities` | Discovery and publication |
+| `/activities/{id}` | Read details / PUT full editable event fields |
+| `/activities/{id}/state` | Organizer completes or cancels |
+| `/activities/{id}/join` | POST Join / DELETE soft Leave |
+| `/me/activities`, `/me/organized` | Joined / created event lists |
+| `/activities/{id}/participation` | Current user's membership/arrival |
+| `/activities/{id}/chat-access`, `/messages` | Participant chat status and messages |
+| `/activities/{id}/attendance` | Organizer's full list |
+| `/activities/{id}/attendance/{user_id}` | Organizer manual confirmation |
+| `/stations`, `/stations/{id}/assignment` | Available station metadata / assignment |
+| `/admin/cards`, `/admin/activities/{id}` | Supervised enrollment / hide inappropriate activity |
+| `/hardware/assignment`, `/hardware/check-in` | Device assignment and RFID scan |
 
-Weeks 9–10: realtime messages, My Activities, organizer flow, lifecycle scheduler,
-and deeper authorization/security tests.
+User operations require `Authorization: Bearer <access_token>`. Device operations require `X-Device-Key`; they do not use user sessions. In `/docs`, enter these headers on the operation you test. Use the Auth dashboard to identify the pilot account UUID for supervised pairing.
+
+Errors reject unauthorized/stale/invalid requests without exposing SQL or secrets. Database/network failures return an error, never a fabricated attendance success. Session refresh, rate limiting and live Supabase end-to-end tests remain follow-up work; see [status](../docs/STATUS.md).

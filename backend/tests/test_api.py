@@ -1,0 +1,111 @@
+"""API authorization, validation and database failure contracts.
+Database rule/RLS behavior is exercised separately in database/tests.
+"""
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
+
+from app import db
+from app.main import app
+from app.schemas import ActivityInput, Identity
+
+client = TestClient(app)
+EVENT = '00000000-0000-0000-0000-000000000001'
+USER = '00000000-0000-0000-0000-000000000002'
+KEY = 'a-test-device-key-of-at-least-32-characters'
+
+
+@pytest.fixture(autouse=True)
+def clean_overrides():
+    app.dependency_overrides.clear()
+    yield
+    app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize('method,path', [
+    ('post', f'/activities/{EVENT}/join'), ('delete', f'/activities/{EVENT}/join'),
+    ('get', '/me/activities'), ('get', f'/activities/{EVENT}/chat-access'),
+    ('get', f'/activities/{EVENT}/messages'), ('get', f'/activities/{EVENT}/attendance'),
+    ('post', f'/activities/{EVENT}/attendance/{USER}'), ('get', '/stations'),
+    ('delete', f'/admin/activities/{EVENT}'),
+])
+def test_user_routes_require_session(method, path):
+    assert getattr(client, method)('/api/v1' + path).status_code == 401
+
+
+def test_health_is_only_liveness():
+    assert client.get('/health').json() == {'status': 'ok'}
+
+
+@pytest.mark.parametrize('headers', [{}, {'X-Device-Key': 'short'}])
+def test_station_requires_device_key(headers):
+    assert client.post('/api/v1/hardware/check-in', headers=headers,
+                       json={'activity_id': EVENT, 'card_uid': 'AB12CD34'}).status_code == 401
+
+
+@pytest.mark.parametrize('uid', ['QR-DEMO', '123', 'GG12CD34', 'AB:12:CD:34'])
+def test_station_only_accepts_card_uids(uid):
+    assert client.post('/api/v1/hardware/check-in', headers={'X-Device-Key': KEY},
+                       json={'activity_id': EVENT, 'card_uid': uid}).status_code == 422
+
+
+def test_deferred_qr_method_is_not_accepted():
+    assert client.post('/api/v1/hardware/check-in', headers={'X-Device-Key': KEY},
+                       json={'activity_id': EVENT, 'card_uid': 'AB12CD34', 'method': 'QR'}).status_code == 422
+
+
+def fake_rpc(monkeypatch, *, data=None, error=None):
+    calls = []
+    class Fake:
+        def rpc(self, name, params):
+            calls.append((name, params))
+            return self
+        def execute(self):
+            if error:
+                raise error
+            return SimpleNamespace(data=data)
+    monkeypatch.setattr(db, 'new_client', lambda token=None: Fake())
+    return calls
+
+
+def test_normalized_uid_and_assignment_are_forwarded(monkeypatch):
+    calls = fake_rpc(monkeypatch, data={'checked_in': True, 'duplicate': False})
+    response = client.post('/api/v1/hardware/check-in', headers={'X-Device-Key': KEY},
+                           json={'activity_id': EVENT, 'card_uid': 'ab12cd34'})
+    assert response.status_code == 200
+    assert calls == [('hardware_check_in', {'p_activity_id': EVENT, 'p_device_key': KEY, 'p_card_uid': 'AB12CD34'})]
+
+
+@pytest.mark.parametrize('error,status', [
+    (OSError('network failed with private details'), 503),
+    (APIError({'code': '42501', 'message': 'private details', 'details': None, 'hint': None}), 403),
+    (APIError({'code': 'P0001', 'message': 'private details', 'details': None, 'hint': None}), 409),
+])
+def test_backend_failure_never_reports_success_or_private_details(monkeypatch, error, status):
+    fake_rpc(monkeypatch, error=error)
+    response = client.post('/api/v1/hardware/check-in', headers={'X-Device-Key': KEY},
+                           json={'activity_id': EVENT, 'card_uid': 'AB12CD34'})
+    assert response.status_code == status
+    assert 'checked_in' not in response.json()
+    assert 'private details' not in response.text
+
+
+def test_leave_uses_history_preserving_rpc(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
+    calls = fake_rpc(monkeypatch, data={'left': True})
+    assert client.delete(f'/api/v1/activities/{EVENT}/join').json() == {'left': True}
+    assert calls == [('leave_activity', {'p_activity_id': EVENT})]
+
+
+@pytest.mark.parametrize('fields', [
+    {'start_at':'2026-10-15T10:00:00'},
+    {'end_at':'2026-10-15T08:00:00Z'},
+    {'attendance_enabled':True},
+    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T09:00:00Z', 'check_in_closes_at':'2026-10-16T10:00:00Z'},
+])
+def test_invalid_event_times_are_rejected(fields):
+    with pytest.raises(ValueError):
+        ActivityInput.model_validate(dict(title='Workshop',category='Campus',latitude=37,longitude=127,
+            location_name='Campus',start_at='2026-10-15T09:00:00Z',end_at='2026-10-15T11:00:00Z') | fields)

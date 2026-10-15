@@ -1,45 +1,33 @@
-# Environment / secrets
+# Local credentials
 .env
 .env.*
 !.env.example
+hardware/**/config.h
+*.pem
+*.key
 
 # Python
 __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-.mypy_cache/
-.ruff_cache/
 .venv/
 venv/
-env/
-coverage.xml
 .coverage
 htmlcov/
 
-# Flutter / Dart
-.dart_tool/
-.packages
-.pub-cache/
-.pub/
+# Expo / Node / build outputs
+node_modules/
+.expo/
+dist/
 build/
-.flutter-plugins
-.flutter-plugins-dependencies
+android/
+ios/
 
-# IDE / editors
+# Editors and operating systems
 .idea/
 .vscode/
-*.iml
-
-# OS
 .DS_Store
 Thumbs.db
-
-# Logs / temporary files
 *.log
 *.tmp
-*.swp
-
-# Local database / development artifacts
-*.sqlite
-*.sqlite3

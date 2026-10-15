@@ -1,34 +1,166 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+"""ActivityMap campus-pilot API. Live Supabase and device validation remain required."""
+from datetime import datetime, timezone
+from uuid import UUID
 
-from app.api.router import api_router
-from app.api.routes.health import router as health_router
-from app.core.config import settings
+from fastapi import Depends, FastAPI, HTTPException
 
+from .db import authenticated_user, device_key, new_client, rpc
+from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+                      Identity, Login, MessageInput, Register, StationAssignment)
 
-app = FastAPI(
-    title=settings.app_name,
-    version="0.2.0",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+app = FastAPI(title='ActivityMap', version='0.2.0')
 
 
-@app.get("/")
-def root() -> dict[str, str]:
-    return {
-        "message": "ActivityMap API is running",
-        "docs": "/docs",
-        "health": "/health",
-        "activities": "/api/v1/activities",
-    }
+def query_data(query):
+    try:
+        return query.execute().data
+    except Exception:
+        raise HTTPException(503, 'Data unavailable') from None
 
 
-app.include_router(health_router)
-app.include_router(api_router, prefix="/api/v1")
+@app.get('/health')
+def health():
+    # Liveness only, not a database/device readiness claim.
+    return {'status': 'ok'}
+
+
+@app.post('/api/v1/auth/register')
+def register(payload: Register):
+    try:
+        new_client().auth.sign_up({'email': payload.email, 'password': payload.password,
+                                  'options': {'data': {'display_name': payload.display_name}}})
+        return {'message': 'Registration requested. Verify your email if prompted.'}
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, 'Unable to register') from None
+
+
+@app.post('/api/v1/auth/login')
+def login(payload: Login):
+    try:
+        result = new_client().auth.sign_in_with_password({'email': payload.email, 'password': payload.password})
+        if not result.session:
+            raise ValueError('Missing session')
+        return {'access_token': result.session.access_token, 'token_type': 'bearer'}
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(401, 'Invalid credentials') from None
+
+
+@app.get('/api/v1/activities')
+def activities():
+    return query_data(new_client().table('activities').select('*').eq('status', 'ACTIVE')
+                      .is_('hidden_at', 'null').gt('end_at', datetime.now(timezone.utc).isoformat()).order('start_at'))
+
+
+@app.post('/api/v1/activities', status_code=201)
+def publish(payload: ActivityInput, user: Identity = Depends(authenticated_user)):
+    return rpc('save_activity', {'p_activity_id': None, 'p_details': payload.model_dump(mode='json')}, user.token)
+
+
+@app.put('/api/v1/activities/{activity_id}')
+def edit(activity_id: UUID, payload: ActivityInput, user: Identity = Depends(authenticated_user)):
+    return rpc('save_activity', {'p_activity_id': str(activity_id), 'p_details': payload.model_dump(mode='json')}, user.token)
+
+
+@app.patch('/api/v1/activities/{activity_id}/state')
+def set_state(activity_id: UUID, payload: ActivityState, user: Identity = Depends(authenticated_user)):
+    return rpc('set_activity_state', {'p_activity_id': str(activity_id), 'p_status': payload.status}, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}')
+def details(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    result = query_data(new_client(user.token).table('activities').select('*').eq('id', str(activity_id)).limit(1))
+    if not result:
+        raise HTTPException(404, 'Activity not found')
+    return result[0]
+
+
+@app.get('/api/v1/me/activities')
+def my_activities(user: Identity = Depends(authenticated_user)):
+    return query_data(new_client(user.token).table('participations').select('*,activity:activities(*)')
+                      .eq('user_id', user.id).is_('left_at', 'null').order('joined_at', desc=True))
+
+
+@app.get('/api/v1/me/organized')
+def organized(user: Identity = Depends(authenticated_user)):
+    return query_data(new_client(user.token).table('activities').select('*').eq('organizer_id', user.id).order('start_at'))
+
+
+@app.post('/api/v1/activities/{activity_id}/join')
+def join(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    return rpc('join_activity', {'p_activity_id': str(activity_id)}, user.token)
+
+
+@app.delete('/api/v1/activities/{activity_id}/join')
+def leave(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    # Soft leave: membership is disabled, recorded arrival is retained.
+    return rpc('leave_activity', {'p_activity_id': str(activity_id)}, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/participation')
+def participation(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    rows = query_data(new_client(user.token).table('participations').select('*')
+                      .eq('activity_id', str(activity_id)).eq('user_id', user.id).limit(1))
+    return rows[0] if rows else None
+
+
+@app.get('/api/v1/activities/{activity_id}/attendance')
+def attendance(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    return rpc('activity_attendance', {'p_activity_id': str(activity_id)}, user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/attendance/{user_id}')
+def manual_check_in(activity_id: UUID, user_id: UUID, user: Identity = Depends(authenticated_user)):
+    return rpc('manual_check_in', {'p_activity_id': str(activity_id), 'p_user_id': str(user_id)}, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/chat-access')
+def chat_access(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    return rpc('chat_access', {'p_activity_id': str(activity_id)}, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/messages')
+def messages(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    chat = rpc('chat_access', {'p_activity_id': str(activity_id)}, user.token)
+    rows = query_data(new_client(user.token).table('messages').select('*').eq('chat_id', chat['chat_id'])
+                      .order('sent_at', desc=True).limit(100))
+    return list(reversed(rows))
+
+
+@app.post('/api/v1/activities/{activity_id}/messages', status_code=201)
+def send_message(activity_id: UUID, payload: MessageInput, user: Identity = Depends(authenticated_user)):
+    return rpc('send_message', {'p_activity_id': str(activity_id), 'p_content': payload.content}, user.token)
+
+
+@app.get('/api/v1/stations')
+def stations(user: Identity = Depends(authenticated_user)):
+    return rpc('available_stations', {}, user.token)
+
+
+@app.put('/api/v1/stations/{station_id}/assignment')
+def assign_station(station_id: UUID, payload: StationAssignment, user: Identity = Depends(authenticated_user)):
+    return rpc('assign_station', {'p_station_id': str(station_id), 'p_activity_id': str(payload.activity_id)}, user.token)
+
+
+@app.post('/api/v1/admin/cards', status_code=201)
+def enroll_card(payload: CardEnrollment, user: Identity = Depends(authenticated_user)):
+    return rpc('enroll_card', {'p_user_id': str(payload.user_id), 'p_card_uid': payload.card_uid}, user.token)
+
+
+@app.delete('/api/v1/admin/activities/{activity_id}')
+def hide_activity(activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    return rpc('hide_activity', {'p_activity_id': str(activity_id)}, user.token)
+
+
+@app.get('/api/v1/hardware/assignment')
+def hardware_assignment(key: str = Depends(device_key)):
+    return rpc('hardware_assignment', {'p_device_key': key})
+
+
+@app.post('/api/v1/hardware/check-in')
+def hardware_check_in(payload: HardwareCheckIn, key: str = Depends(device_key)):
+    return rpc('hardware_check_in', {'p_activity_id': str(payload.activity_id),
+                                   'p_device_key': key, 'p_card_uid': payload.card_uid})

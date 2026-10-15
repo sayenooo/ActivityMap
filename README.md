@@ -1,56 +1,71 @@
 # ActivityMap
 
-**Location-Based Activity Discovery and Management System**
+Campus activities on a map, participant chat, and optional RFID arrival confirmation.
 
-Software Engineering team project. **The official Project Proposal is the requirements and technology baseline for this alignment branch.** The previously developed Flutter/SQLAlchemy proof of concept remains in `main` until the agreed migration is implemented and tested.
+**Baseline:** [revised project proposal, 15 October 2026](docs/proposal/ActivityMap_Project_Proposal.pdf). The first pilot serves university students and organizers of campus clubs, workshops and sports activities.
 
-## Problem and proposed solution
-Information about local activities is scattered across social media, messaging groups, university communities, posters and websites. ActivityMap proposes one mobile application to discover activities by location/category, inspect details, join or leave, and communicate with participants through an activity-specific temporary chat.
+## Product
 
-## Official proposed technology
-| Layer | Technology | Responsibility |
-|---|---|---|
-| Mobile UI | React Native (Expo), TypeScript | Map, authentication, details, participation, organizer screens and chat UI |
-| Backend API | Python, FastAPI | REST/HTTP requests, validation, authorization and application operations |
-| Business logic | FastAPI service layer | Users, activities, participation, chat, moderation |
-| Data access | Supabase Python client (`supabase-py`) | Controlled backend persistence access |
-| Database | Supabase (managed PostgreSQL) | Persistent relational records and Row Level Security |
-| Design | Figma | UI wireframes |
-| Tests | pytest | Backend unit/integration tests |
-| Collaboration | Git, GitHub | Version control |
+Students discover an activity, view its details, join and enter its participant chat. For events that enable attendance, a linked test card can be tapped at a shared **ESP32 + RC522** station. The same station can serve the next event after its current assignment ends. An authorized organizer can also confirm arrival manually while connected to the backend.
 
-**Intended flow:** React Native mobile UI → REST/HTTP → FastAPI → Service layer → Supabase client → Supabase (PostgreSQL).
+Hardware attendance is optional for an individual event. **One working station and a card-to-app demonstration are required project deliverables.** A tap records arrival; it does not prove identity or continuous attendance. Missing check-in never creates a no-show penalty.
 
-The official proposal also mentions `supabase-js` for applicable client-side Supabase services. Client credentials and RLS must be designed carefully; no service-role secret belongs in mobile code. Actual implementation decisions must be reviewed with the team.
+## One project structure
 
-## Core user journey (proposed)
-Open app → discover activities on map → view details → join → participation saved → participant chat access → activity ends → chat stays available for 24 hours → chat closes.
-
-Registered users can discover, join/leave, and see joined activities; organizers can create/edit/complete their own activities; basic moderation is planned. Advanced AI, payments, advertising, audio/video calling, marketplace, web client and production-scale deployment are outside the initial proposal scope.
-
-## Instructor-requested hardware extension
-For physical meetups, ActivityMap now includes a planned ESP32 check-in integration: a joined attendee can scan an approved NFC/test credential (or QR on a camera-capable station), FastAPI validates the station and Supabase updates the participation to `CHECKED_IN`. The extension is deliberately scheduled after the core MVP so hardware availability cannot block the mobile application. See `docs/design/HARDWARE_INTEGRATION.md`.
-
-## Team responsibilities
-| Area | Responsible member |
+| Directory | Purpose |
 |---|---|
-| Backend and system architecture | Zhansaya |
-| Database engineering | Anna |
-| Frontend and security | Paul |
-| Testing, integration, documentation and presentation | Shared |
+| [mobile](mobile/README.md) | React Native / Expo / TypeScript Android client |
+| [backend](backend/README.md) | FastAPI, request validation and Supabase integration |
+| [database](database/README.md) | PostgreSQL schema, transactional rules, RLS and database tests |
+| [hardware](hardware/README.md) | ESP32 / RC522 firmware and station setup |
+| [docs](docs/README.md) | Requirements, architecture, course plan, verification and proposal |
 
-## 13-week course plan
-Weeks 1–6: proposal, SRS, SDLC, estimation/WBS, design and project planning. Week 7: core foundations. Week 8: targeted working MVP integration. Week 9: discovery, participation and My Activities. Week 10: security. Week 11: organizer functions, chat, moderation and UI. Week 12: integration and review. Week 13: final testing.
+The former Flutter/SQLAlchemy stack and separate migration prototype have been consolidated. Earlier versions remain in Git history; see [cleanup notes](docs/CHANGELOG.md).
 
-## Honest implementation status
-- **Official proposal:** React Native / FastAPI / Supabase with a 13-week timeline.
-- **Existing code in `main`:** Flutter / FastAPI / direct PostgreSQL using SQLAlchemy/Alembic, with an early activity/join/chat-access code slice.
-- **This branch:** aligns proposal documentation and adds an [unverified official-stack source prototype](official-stack/README.md) for React Native (Expo), FastAPI and Supabase. It is **not** a complete migrated or tested MVP.
-- Complete end-to-end mobile/database verification and real-time messaging are not established by this documentation.
-- See [migration and document alignment checklist](docs/project-plan/PROPOSAL_ALIGNMENT.md).
+## Current implementation
 
-## Migration prototype
-The [official-stack directory](official-stack/README.md) contains starter React Native and Supabase FastAPI code plus a candidate SQL/RLS schema. It is isolated from the original app and requires team review, database setup and end-to-end verification before replacement or release.
+Source covers authentication, discovery, Join/Leave, My Activities, participant text chat, attendance status, organizer APIs, card enrollment APIs and station assignment/check-in. The mobile client polls the selected activity every two seconds for updated attendance.
 
-## Source of truth
-The team-provided **ActivityMap_Project_Proposal_Official.pdf** governs the technology, roles, scope and 13-week schedule for this branch. Earlier SRS, design, ERD, WBS, runbooks and implementation may reference the previous Flutter/SQLAlchemy/15-week baseline and require revision. Do not use those older documents as evidence that the new stack is implemented.
+**This is a prototype, not a completed campus deployment.** Mobile organizer/admin screens, profile editing, live Supabase validation and physical board testing remain open. Local checks do not establish the five-second hardware target. See the [status and remaining work](docs/STATUS.md) before reporting progress.
+
+## Start and verify
+
+Follow [backend setup](backend/README.md), [database setup](database/README.md) and [mobile setup](mobile/README.md). Use an isolated test Supabase project and the same reachable HTTPS API for the app and station.
+
+```sh
+cd backend
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+```sh
+cd database
+npm ci
+npm test
+```
+
+```sh
+cd mobile
+npm ci
+npm run typecheck
+npm start
+```
+
+## Key rules
+
+- Publish or reschedule only to a future start within 14 days.
+- Join before or during an event while registration is open and capacity remains.
+- Leave removes active membership and chat access; recorded arrival remains in history.
+- Normal chat closes 24 hours after the scheduled end. Cancellation immediately makes it read-only for 24 hours after cancellation.
+- Check-in requires active membership, an enabled event and its check-in window; repeated taps are idempotent.
+- One station serves one active event at a time. QR, public reliability scores, automatic penalties and offline sync are deferred.
+
+## Team
+
+| Member | Proposed ownership |
+|---|---|
+| Zhansaya | Backend, architecture, participation rules and API tests |
+| Anna | Database, card enrollment data, station firmware and assembly; pair with Zhansaya for first integration |
+| Paul | Mobile map, activities, chat and attendance views; mobile acceptance and shared security review |
+
+This revised division is a proposal for the team's next working session. Testing, integration, documentation and the demonstration are shared. The [13-week plan](docs/PLAN.md) records planned work, not completed work.
