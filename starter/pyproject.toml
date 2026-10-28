@@ -1,0 +1,19 @@
+[project]
+name = "activitymap-backend"
+version = "0.1.0"
+description = "ActivityMap: event discovery, participation and manual attendance API"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"activitymap/main.py" = ["B008"]
