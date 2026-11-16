@@ -10,6 +10,36 @@ The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/
 
 Login returns short-lived access and rotating refresh tokens with `Cache-Control: no-store`; `POST /api/v1/auth/refresh` accepts `{\"refresh_token\":\"...\"}` and returns the next pair. Never log, store in source, or commit refresh tokens. Client sessions are currently memory-only. `GET /api/v1/me` returns only the authenticated caller's UUID for client-side 'You' and organizer display; it does not expose other profiles.
 
+## Password recovery on iPhone (Expo Go compatible)
+
+An unauthenticated user can call `POST /api/v1/auth/forgot-password` with an
+email address to request a Supabase Auth recovery link. Its response is always
+generic and uses HTTP 202 to prevent email enumeration. The fixed redirect
+origin is `https://activitymap-api-staging.onrender.com/auth/reset`; configure
+that exact HTTPS URL in **Supabase → Authentication → URL Configuration →
+Redirect URLs** before device testing.
+
+The recovery email redirects to `GET /auth/reset`, a same-origin browser
+form. The short-lived bearer token from Supabase's URL fragment is removed
+immediately from the address bar and is not persisted. The browser submits
+`POST /api/v1/auth/reset/complete` over HTTPS with the token and newly
+chosen password; FastAPI forwards the *caller's* token only to
+`/auth/v1/user` using the publishable key, and does not log or echo it.
+The response disables caching and never returns credentials.
+`GET /auth/password-reset.js` contains only static browser logic.
+
+This first version implements Supabase's **implicit recovery flow** (a
+`#type=recovery&access_token=...` fragment). It is not a PKCE code-exchange
+handler; if the project's configured template uses a `?code=...` flow,
+adapt the endpoint and tests accordingly. The backend Docker test stage
+covers server contracts, not real email delivery. For complete acceptance,
+test recovery with a dedicated throwaway account and ensure the old
+password stops working.
+
+**Remote push notifications are not enabled:** iPhone Expo Go cannot
+receive remote push; standalone iOS development build and Apple APNs
+credentials are prerequisites.
+
 ## Run locally
 
 Use Python 3.12. From `backend/`:
