@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const organize = readFileSync(new URL('../OrganizerPanel.tsx', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
+
+test('create and edit use the same three-step wizard with accessible progress and navigation', () => {
+  assert.ok(organize.includes('const [wizardStep, setWizardStep] = useState<OrganizerStep>(0)'));
+  assert.ok(organize.includes('Step {wizardStep + 1} of 3'));
+  assert.ok(organize.includes('ORGANIZER_STEPS.map('));
+  assert.ok(organize.includes('wizardStep === 0 && <View'));
+  assert.ok(organize.includes('wizardStep === 1 && <View'));
+  assert.ok(organize.includes('wizardStep === 2 && <View'));
+  assert.ok(organize.includes('accessibilityLabel="Previous step"'));
+  assert.ok(organize.includes('accessibilityLabel="Next step"'));
+  assert.ok(organize.includes('onPress={nextWizardStep}'));
+  assert.ok(organize.includes('onPress={previousWizardStep}'));
+  assert.ok(organize.includes('onPress={() => startEditingActivity(activity)}'));
+});
+
+test('wizard cannot advance with invalid required fields and never circumvents final publication validation', () => {
+  assert.ok(organize.includes('organizerStepError(0, draft)'));
+  assert.ok(organize.includes('organizerStepError(1, draft, start, end, editing)'));
+  assert.ok(organize.includes('if (problem) { setWizardError(problem); return; }'));
+  assert.ok(organize.includes('const payload = validateActivityDraft(normalized, editing)'));
+  assert.ok(organize.includes("const path = editing ? '/activities/' + editing.id : '/activities'"));
+  assert.ok(organize.includes("editing ? 'PUT' : 'POST'"));
+  assert.ok(organize.includes('actionInFlight.current'));
+});
+
+test('map picker, local date/time, and optional attendance settings remain wired', () => {
+  assert.ok(organize.includes('onPress={event => {'));
+  assert.ok(organize.includes("change('latitude', String(latitude))"));
+  assert.ok(organize.includes("change('longitude', String(longitude))"));
+  assert.ok(organize.includes("renderTimeInput('startAt', 'Starts')"));
+  assert.ok(organize.includes("renderTimeInput('endAt', 'Ends')"));
+  assert.ok(organize.includes("renderTimeInput('checkInOpensAt', 'Check-in opens')"));
+  assert.ok(organize.includes("renderTimeInput('checkInClosesAt', 'Check-in closes')"));
+  assert.ok(organize.includes('onValueChange={toggleAttendance}'));
+  assert.ok(organize.includes('Quick test: event starts in 10 min'));
+});
+
+test('draft cannot be discarded by an accidental tap, and preview is before publish', () => {
+  assert.ok(organize.includes("Alert.alert('Discard unsaved changes?'"));
+  assert.ok(organize.includes("text: 'Keep editing', style: 'cancel'"));
+  assert.ok(organize.includes("text: 'Discard', style: 'destructive'"));
+  assert.ok(organize.includes('Preview before publishing'));
+  assert.ok(organize.includes("wizardStep === 2 && <View"));
+  assert.ok(organize.includes("onPress={() => void save()}"));
+  assert.ok(organize.includes('onPress={() => openEditor(withDemoSchedule(draft), false)}'));
+});
+
+test('wizard transitions scroll to top of Organize and preserve event management controls', () => {
+  assert.ok(app.includes('const mainScrollRef = useRef<ScrollView>(null)'));
+  assert.ok(app.includes('ref={mainScrollRef} style={styles.scroll}'));
+  assert.ok(app.includes('onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}'));
+  assert.ok(organize.includes('onEditorStepChange?.()'));
+  assert.ok(organize.includes('My organized events'));
+  assert.ok(organize.includes('Manually confirm arrival'));
+  assert.ok(organize.includes("changeState('CANCELLED')"));
+  assert.ok(organize.includes('Assign station'));
+});
