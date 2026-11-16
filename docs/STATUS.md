@@ -2,6 +2,33 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Password recovery for Expo Go — 16 November 2026
+
+- The user confirmed iPhone unread message badges work.
+- Previous known-good working iPhone source preserved at
+  `backup/iphone-working-20261116-unread-badges`
+  (commit `5cf5f8802d7580ce361343e7b5bcd6c76e546323`).
+- Added `Forgot password?` on the mobile sign-in screen; email-based
+  request uses `POST /api/v1/auth/forgot-password`, always gives a
+  generic 202 response, and never reveals registered email identities.
+- Added a browser-only `/auth/reset` recovery page for Supabase's
+  implicit token-in-fragment flow, with strict CSP, no-store and no-referrer
+  headers, immediate fragment removal, and POST password update via the
+  account-scoped GoTrue endpoint (no service-role credentials).
+- New backend pytest contracts cover validation, identity privacy,
+  token leakage, expired links and error responses. Docker build returned
+  **71 passed, 1 warning** on staging deployment
+  `dep-dbtghcnf3r2c73b7frgg`.
+- Real delivery, link validity, and mobile device acceptance are **not yet
+  verified**. The staging reset redirect needs to be allowlisted once in
+  Supabase Auth URL Configuration:
+  `https://activitymap-api-staging.onrender.com/auth/reset`.
+- Expo Go cannot receive remote push notifications. Native iOS push
+  requires a signed development build and Apple Developer credentials;
+  no push permissions requested or promises of background delivery yet.
+- Keep this code on the feature branch until user tests the complete
+  reset flow using a controlled test account.
+
 ## Foreground unread messages — 16 November 2026
 
 - The user confirmed the previous editable-profile update on iPhone.
