@@ -2,6 +2,25 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Mobile usability iteration — 16 November 2026
+
+- User confirmed ActivityMap registration/launch and reported friction in chat and
+  event time editing on a real iPhone.
+- Added a dedicated group chat screen with bubble alignment, day separators,
+  local HH:mm timestamps, keyboard-aware composer, and read-only notice.
+  Existing two-second polling and session protections remain in the app.
+- Replaced raw ISO-8601 date/time entry with local DD.MM.YYYY and HH:mm fields
+  for starts, ends and optional check-in. Conversion happens only when saving;
+  backend validation still enforces the 14-day window and check-in rules.
+  An unchanged edit preserves PostgreSQL microsecond timestamps.
+- Added five tests for timestamp conversion (passed under local Node.js 22) and
+  contract checks for the chat/date UI source. The full Expo 58 typecheck,
+  tests and physical iPhone interface **have not yet been independently run
+  after this change**. Only the mobile feature branch was modified.
+- Next verification: pull the branch on Windows, rerun TypeScript and mobile
+  tests through the Expo launcher, check real message layout and date editing
+  on iPhone, then revise based on hands-on feedback.
+
 ## Available source
 
 - Canonical FastAPI/Supabase backend and React Native/Expo Android project.
