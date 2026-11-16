@@ -1,10 +1,43 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+const checker = new URL('../../scripts/check_mobile_sdk.cjs', import.meta.url);
 
-test('mobile preview tracks iPhone Expo Go SDK 58 and its compatible native stack', () => {
+function temporaryProject(action) {
+  const root = mkdtempSync(join(tmpdir(), 'activitymap-sdk-'));
+  try {
+    mkdirSync(join(root, 'node_modules', 'expo'), { recursive: true });
+    const pkg = structuredClone(manifest);
+    const lock = {
+      packages: {
+        '': { dependencies: {...pkg.dependencies}, devDependencies: {...pkg.devDependencies} }
+      }
+    };
+    const installed = { version: '58.0.17' };
+    const write = () => {
+      writeFileSync(join(root, 'package.json'), JSON.stringify(pkg));
+      writeFileSync(join(root, 'package-lock.json'), JSON.stringify(lock));
+      writeFileSync(join(root, 'node_modules', 'expo', 'package.json'), JSON.stringify(installed));
+    };
+    write();
+    action({ root, pkg, lock, installed, write });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function result(root) {
+  return spawnSync(process.execPath, [checker.pathname.replace(/^\/(?:[A-Za-z]:)/, v=>v.slice(1)), root], {
+    encoding:'utf8'
+  });
+}
+
+test('mobile dependency target matches Expo Go SDK 58', () => {
   const deps = manifest.dependencies;
   assert.match(deps.expo, /^~58\.0\./);
   assert.equal(deps.react, '19.3.0');
@@ -13,12 +46,51 @@ test('mobile preview tracks iPhone Expo Go SDK 58 and its compatible native stac
   assert.match(manifest.devDependencies['@types/react'], /^~19\.3\./);
 });
 
-test('Expo Go launch invokes tests before showing a QR code', () => {
+test('Windows SDK checker reports READY with synchronized lock and installed Expo', () => {
+  temporaryProject(({root}) => {
+    const r = result(root);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'READY');
+  });
+});
+
+test('Windows SDK checker requires migration for old SDK 57 lockfile', () => {
+  temporaryProject(({root,lock,write}) => {
+    lock.packages[''].dependencies.expo = '~57.0.29';
+    write();
+    const r = result(root);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'UPGRADE');
+  });
+});
+
+test('Windows SDK checker requires migration for installed Expo Go SDK 57', () => {
+  temporaryProject(({root,installed,write}) => {
+    installed.version = '57.0.29';
+    write();
+    const r = result(root);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'UPGRADE');
+  });
+});
+
+test('Windows SDK checker rejects unsupported old manifest', () => {
+  temporaryProject(({root,pkg,write}) => {
+    pkg.dependencies.expo = '~57.0.29';
+    write();
+    const r = result(root);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /must target Expo SDK 58/);
+  });
+});
+
+test('Expo Go launcher automatically repairs lockfile and clears old Metro cache', () => {
   const script = readFileSync(new URL('../../scripts/start_mobile_demo_windows.ps1', import.meta.url), 'utf8');
   assert.ok(script.indexOf('npm run typecheck') < script.indexOf('npx expo start'), 'typecheck before Metro');
   assert.ok(script.indexOf('npm test') < script.indexOf('npx expo start'), 'tests before Metro');
   assert.ok(script.includes('npx expo install --fix --npm'), 'SDK migration aligns native dependencies');
-  assert.ok(script.includes("node -e 'const m=require("), 'lockfile is inspected with Node, not Windows PowerShell 5.1');
+  assert.ok(script.includes('check_mobile_sdk.cjs'), 'Windows invokes standalone safe Node checker');
+  assert.ok(script.includes('npx expo start --clear'), 'stale Metro cache is cleared');
   assert.ok(!script.includes("Get-Content 'package-lock.json' -Raw | ConvertFrom-Json"),
     'Windows PowerShell 5.1 cannot parse empty npm lockfile package key');
 });
