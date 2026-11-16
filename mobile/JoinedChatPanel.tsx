@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
-import type { ChatAccess, ChatMessage } from './ChatScreen';
+import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
 
 type ActivitySummary = { id: string; title: string };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -110,7 +110,8 @@ export default function JoinedChatPanel({
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
         onDraftChange={setDraft} onSend={() => void send()} onBack={onBack}
-        backAccessibilityLabel={backAccessibilityLabel} />
+        backAccessibilityLabel={backAccessibilityLabel}
+        onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)} />
     </View>;
   }
   return <View style={styles.fallback}>
