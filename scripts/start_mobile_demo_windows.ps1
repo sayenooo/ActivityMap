@@ -59,6 +59,18 @@ try {
         Write-Host 'Expo SDK 58 is already installed with a synchronized lockfile.'
     }
 
+    # Refuse to show an incompatible iPhone QR code even if npm install
+    # appears to finish successfully. Never silently run SDK 57 again.
+    $verifiedSdk = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') $mobile
+    if ($LASTEXITCODE -ne 0 -or $verifiedSdk -ne 'READY') {
+        throw 'Expo SDK 58 is not fully installed (or lockfile is stale). Do NOT scan the QR code. Check npm install errors and node_modules/expo/package.json.'
+    }
+    $actualSdk = & node -p "require('./node_modules/expo/package.json').version"
+    if ($LASTEXITCODE -ne 0 -or $actualSdk -notmatch '^58\.') {
+        throw "Expected Expo Go SDK 58. Found installed Expo $actualSdk. Installation did not finish correctly."
+    }
+    Write-Host "Verified local Expo SDK $actualSdk; compatible with Expo Go SDK 58." -ForegroundColor Green
+
     & npm run typecheck
     if ($LASTEXITCODE -ne 0) { throw 'Mobile TypeScript check failed' }
     & npm test
