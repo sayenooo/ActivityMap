@@ -189,3 +189,27 @@ def test_valid_checkin_boundary_accepts_exact_fifteen_before_and_thirty_after():
         'check_in_closes_at': '2026-10-15T09:30:00Z',
     })
     assert event.attendance_enabled is True
+
+
+def test_openapi_scopes_public_user_and_station_auth():
+    """Swagger Auth controls must reflect actual route permissions."""
+    response = client.get('/openapi.json')
+    assert response.status_code == 200
+    schema = response.json()
+    schemes = schema['components']['securitySchemes']
+    assert schemes['BearerAuth'] == {'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT'}
+    assert schemes['DeviceKey'] == {'type': 'apiKey', 'in': 'header', 'name': 'X-Device-Key'}
+    routes = schema['paths']
+    for path, method in (
+        ('/health', 'get'),
+        ('/ready', 'get'),
+        ('/api/v1/activities', 'get'),
+        ('/api/v1/auth/register', 'post'),
+        ('/api/v1/auth/login', 'post'),
+        ('/api/v1/auth/refresh', 'post'),
+    ):
+        assert routes[path][method]['security'] == []
+    assert routes['/api/v1/activities']['post']['security'] == [{'BearerAuth': []}]
+    assert routes['/api/v1/activities/{activity_id}/join']['post']['security'] == [{'BearerAuth': []}]
+    assert routes['/api/v1/hardware/assignment']['get']['security'] == [{'DeviceKey': []}]
+    assert routes['/api/v1/hardware/check-in']['post']['security'] == [{'DeviceKey': []}]
