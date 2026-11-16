@@ -29,6 +29,7 @@ export default function App() {
   const [items, setItems] = useState<Activity[]>([]);
   const [mine, setMine] = useState<Participation[]>([]);
   const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Activity | null>(null);
   const [membership, setMembership] = useState<Participation | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
@@ -119,7 +120,11 @@ export default function App() {
     setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
     setScreen('explore');
   }
-  const visible = items.filter(a => a.category.toLowerCase().includes(category.toLowerCase()));
+  const visible = items.filter(a =>
+    a.category.toLowerCase().includes(category.trim().toLowerCase()) &&
+    [a.title, a.description, a.category, a.location_name]
+      .join(' ').toLowerCase().includes(search.trim().toLowerCase())
+  );
   const joined = membership !== null && membership.left_at === null;
 
   return (
@@ -154,6 +159,8 @@ export default function App() {
             <Text style={styles.subtitle}>Explore</Text>
             <Button title="Refresh" disabled={busy} onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })} />
           </View>
+          <TextInput style={styles.input} placeholder="Search activities or places" value={search}
+            onChangeText={setSearch} autoCapitalize="none" />
           <TextInput style={styles.input} placeholder="Filter by category" value={category} onChangeText={setCategory} />
           <MapView style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
             {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
@@ -162,11 +169,22 @@ export default function App() {
           </MapView>
           {TILE_URL && <Text style={styles.muted}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
           {!visible.length && <Text>No matching activities.</Text>}
+          {visible.slice(0, 20).map(activity => <View key={activity.id} style={styles.message}>
+            <Text style={styles.subtitle}>{activity.title}</Text>
+            <Text style={styles.muted}>{activity.category} · {activity.location_name}</Text>
+            <Text style={styles.muted}>{new Date(activity.start_at).toLocaleString()}</Text>
+            <Button title="View activity" onPress={() => setSelected(activity)} />
+          </View>)}
+          {visible.length > 20 && <Text style={styles.muted}>Showing 20 of {visible.length} events. Narrow your search to find more.</Text>}
         </View>
         {token && screen === 'joined' && <View style={styles.section}>
           <Text style={styles.subtitle}>My Activities</Text>
           {!mine.length && <Text>Activities you join appear here.</Text>}
-          {mine.map(p => p.activity && <Button key={p.activity_id} title={p.activity.title} onPress={() => setSelected(p.activity!)} />)}
+          {mine.map(p => p.activity && <View key={p.activity_id} style={styles.message}>
+            <Text style={styles.subtitle}>{p.activity.title}</Text>
+            <Text style={styles.muted}>{new Date(p.activity.start_at).toLocaleString()} · {p.attendance_status}</Text>
+            <Button title="Open activity" onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
+          </View>)}
         </View>}
         {token && screen === 'organize' && <OrganizerPanel token={token} request={api}
           onSaved={async (activity, openAfterSave = true) => {
@@ -179,7 +197,10 @@ export default function App() {
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
         {selected && (!token || screen !== 'organize') && <View style={styles.section}>
-          <Text style={styles.subtitle}>{selected.title}</Text>
+          <View style={styles.buttons}>
+            <Text style={styles.subtitle}>{selected.title}</Text>
+            <Button title="Close" onPress={() => setSelected(null)} />
+          </View>
           <Text>{selected.description}</Text>
           <Text>{selected.category} · {selected.location_name}</Text>
           <Text>{new Date(selected.start_at).toLocaleString()} – {new Date(selected.end_at).toLocaleString()}</Text>
