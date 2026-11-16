@@ -2,7 +2,7 @@
 # From the repository root:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1
 # Requires Node.js 22, npm, Python 3.12 or 3.13, and network access for first install.
-param([switch]$SkipInstall)
+param([switch]$SkipInstall, [switch]$CheckSupabase)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -61,6 +61,12 @@ try {
         & $python -m unittest discover -s scripts/tests -v
     }
 
+    if ($CheckSupabase) {
+        Invoke-Checked 'Live Supabase staging Data API (read only)' {
+            & $python (Join-Path $root 'scripts\check_supabase_connection.py')
+        }
+    }
+
     Push-Location (Join-Path $root 'database')
     try {
         if (-not $SkipInstall) { Invoke-Checked 'Install database test dependencies' { & npm ci } }
@@ -76,7 +82,7 @@ try {
     } finally { Pop-Location }
 
     Write-Host ""
-    Write-Host 'All local checks passed. Android, Supabase staging, and real RFID still require separate tests.' -ForegroundColor Green
+    Write-Host 'Checks passed. Live Supabase was probed only with -CheckSupabase; Android and RFID need separate tests.' -ForegroundColor Green
 } finally {
     Pop-Location
 }
