@@ -1,5 +1,17 @@
 # FastAPI API for ActivityMap. Supabase is managed separately.
 # Build with: docker build -t activitymap-api ./backend
+# Fail the deployment build if FastAPI contract/security tests fail.
+# BuildKit would skip an unreferenced stage: the final COPY of the marker
+# deliberately makes the test stage a required dependency.
+FROM python:3.12-slim AS test
+ENV PYTHONDONTWRITEBYTECODE=1
+WORKDIR /app
+COPY requirements.txt requirements-dev.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-dev.txt
+COPY app/ ./app/
+COPY tests/ ./tests/
+RUN python -m pytest -q tests && touch /tmp/activitymap-tests-passed
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,6 +24,7 @@ RUN python -m pip install --no-cache-dir -r requirements.txt \
     && useradd --create-home --uid 10001 activitymap
 
 COPY app/ ./app/
+COPY --from=test /tmp/activitymap-tests-passed /tmp/activitymap-tests-passed
 USER activitymap
 EXPOSE 8000
 
