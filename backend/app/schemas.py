@@ -1,6 +1,7 @@
 """Validated request models for the campus pilot."""
 from datetime import datetime, timedelta
 import unicodedata
+import re
 from typing import Literal
 from uuid import UUID
 
@@ -15,11 +16,48 @@ class Register(Request):
     display_name: str = Field(min_length=1, max_length=80)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    # Optional for old API callers; the new mobile registration requires it.
+    username: str | None = None
+
+    @field_validator('username')
+    @classmethod
+    def valid_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        name = value.strip().lower().removeprefix('@')
+        if not re.fullmatch(r'[a-z][a-z0-9_]{2,29}', name):
+            raise ValueError('Username must start with a letter and contain 3–30 letters, numbers or underscores')
+        return name
 
 
 class Login(Request):
-    email: EmailStr
+    # Legacy email payloads still work. New clients use identifier, which can
+    # be an email, a username or @username.
+    email: EmailStr | None = None
+    identifier: str | None = Field(default=None, min_length=3, max_length=254)
     password: str
+
+    @model_validator(mode='after')
+    def exactly_one_identifier(self):
+        if (self.email is None) == (self.identifier is None):
+            raise ValueError('Provide email or username')
+        if self.identifier is not None:
+            self.identifier = self.identifier.strip()
+            if not self.identifier:
+                raise ValueError('Email or username is required')
+        return self
+
+
+class UsernameUpdate(Request):
+    username: str = Field(min_length=3, max_length=31)
+
+    @field_validator('username')
+    @classmethod
+    def valid_username(cls, value: str) -> str:
+        name = value.strip().lower().removeprefix('@')
+        if not re.fullmatch(r'[a-z][a-z0-9_]{2,29}', name):
+            raise ValueError('Username must start with a letter and contain 3–30 letters, numbers or underscores')
+        return name
 
 
 class Refresh(Request):
