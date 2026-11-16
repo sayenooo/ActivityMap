@@ -2,19 +2,24 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { memberAvatarInitial } from './memberProfile';
 import type { AuthorizedMember } from './memberProfile';
+import { visibleMemberBio } from './socialProfile';
+import type { SharedSocialProfile } from './socialProfile';
 
 type Props = {
   member: AuthorizedMember;
   isSelf: boolean;
   activityTitle: string;
+  socialProfile?: SharedSocialProfile | null;
+  loadingBio?: boolean;
   backLabel: string;
   onBack: () => void;
 };
 
 /** Same-group member preview: no cross-event discovery or personal contacts. */
 export default function MemberProfileCard({
-  member, isSelf, activityTitle, backLabel, onBack,
+  member, isSelf, activityTitle, socialProfile, loadingBio, backLabel, onBack,
 }: Props) {
+  const bio = visibleMemberBio(socialProfile);
   return <View style={styles.profile}>
     <Pressable accessibilityRole="button" accessibilityLabel={backLabel}
       onPress={onBack} style={styles.backButton}>
@@ -36,6 +41,13 @@ export default function MemberProfileCard({
       <Text style={styles.explanation}>
         This is a group member preview. Only the name and role shared
         with people in this activity are visible.
+      </Text>
+    </View>
+    <View style={styles.bioBox}>
+      <Text style={styles.informationTitle}>About me</Text>
+      <Text style={styles.explanation}>
+        {loadingBio ? 'Checking what this member chose to share…' :
+          bio || 'No shared introduction yet.'}
       </Text>
     </View>
     <View style={styles.privacy}>
@@ -64,6 +76,7 @@ const styles = StyleSheet.create({
   informationTitle: { color: '#60748a', fontSize: 12, fontWeight: '700' },
   activityName: { color: '#203754', fontSize: 17, fontWeight: '800' },
   explanation: { color: '#61758c', fontSize: 12, lineHeight: 19 },
+  bioBox: { backgroundColor: '#f6f9fd', padding: 15, borderRadius: 13, gap: 7 },
   privacy: { backgroundColor: '#f2f6fb', borderRadius: 13, padding: 14, gap: 6 },
   privacyTitle: { color: '#314f6e', fontSize: 13, fontWeight: '800' },
   privacyBody: { color: '#61758c', fontSize: 12, lineHeight: 18 },
