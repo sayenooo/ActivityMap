@@ -57,13 +57,15 @@ def test_only_own_profile_can_be_upserted_and_never_accept_user_uuid(monkeypatch
     calls=[]
     def request_client(jwt):
         assert jwt=='my-jwt'
-        return fake_client(calls,[{'bio':'Love hiking','is_shared':True}])
+        return fake_client(calls,[{'bio':'Love hiking','is_shared':True,
+            'avatar_version':0,'avatar_is_shared':False}])
     monkeypatch.setattr(main,'new_client',request_client)
     response=client.put('/api/v1/me/social-profile',json={
         'bio':'Love hiking','is_shared':True
     })
     assert response.status_code==200
-    assert response.json()=={'bio':'Love hiking','is_shared':True}
+    assert response.json()=={'bio':'Love hiking','is_shared':True,
+                              'avatar_version':0,'avatar_is_shared':False}
     assert response.headers['cache-control']=='no-store'
     inserts=[call[1] for call in calls if call[0]=='upsert']
     assert len(inserts)==1
@@ -79,7 +81,8 @@ def test_new_profile_has_private_defaults(monkeypatch):
     monkeypatch.setattr(main,'new_client',lambda jwt: fake_client([],[]))
     response=client.get('/api/v1/me/social-profile')
     assert response.status_code==200
-    assert response.json()=={'bio':'','is_shared':False}
+    assert response.json()=={'bio':'','is_shared':False,
+                             'avatar_version':0,'avatar_is_shared':False}
 
 
 def test_member_social_card_uses_caller_jwt_and_never_leaks_private_fields(monkeypatch):
@@ -92,7 +95,7 @@ def test_member_social_card_uses_caller_jwt_and_never_leaks_private_fields(monke
     response=client.get(f'/api/v1/activities/{EVENT}/members/{OTHER}/social-profile')
     assert response.status_code==200
     assert response.headers['cache-control']=='no-store'
-    assert response.json()=={'bio':'Public bio'}
+    assert response.json()=={'bio':'Public bio','avatar_version':None}
     assert calls==[('activity_member_social_profile',{
         'p_activity_id':EVENT,'p_member_id':OTHER
     },'my-jwt')]
@@ -103,7 +106,7 @@ def test_private_member_bio_fails_closed(monkeypatch):
     app.dependency_overrides[db.authenticated_user]=lambda: Identity(id=USER,token='my-jwt')
     monkeypatch.setattr(main,'rpc',lambda *args: None)
     response=client.get(f'/api/v1/activities/{EVENT}/members/{OTHER}/social-profile')
-    assert response.json()=={'bio':None}
+    assert response.json()=={'bio':None,'avatar_version':None}
 
 
 def test_bio_rejects_control_characters_and_overlong_text():
