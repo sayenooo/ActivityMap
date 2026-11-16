@@ -2,6 +2,42 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Secure chat member directory — 16 November 2026
+
+- User confirmed the prior in-chat search and jump-to-latest work on iPhone
+  and requested the next feature autonomously.
+- Preserved the known-good previous commit
+  `8e6d5c7499905e0447ad92014b612ce644c3a150` on
+  `backup/iphone-working-20261116-message-search`.
+- Added a **Members** control to the shared group chat, visible from
+  Chats, My Events, Organize and Explore. Users can see current
+  member nicknames and roles, tap for a minimal in-chat member profile,
+  identify **(You)**, and return to existing messages and draft.
+- New `public.activity_members(uuid)` SQL RPC applies a strict
+  `private.chat_readable(activity_id)` authorization check and
+  returns at most 100 active members + organizer, without email,
+  phone, arbitrary auth metadata or attendance details. It uses
+  user-editable display name only for UI, never for authorization.
+  SQL tracked as `database/updates/activity_members_rpc.sql`
+  and added to the canonical fresh schema.
+- The additive migration `activitymap_chat_members_20261116` was
+  applied to the live pilot Supabase project. Read-only DB audit
+  confirmed: anonymous execution **false**, signed-in execution
+  **true**, fixed empty search_path and explicit chat readability check.
+  Existing Supabase Advisor flags checked security-definer RPCs,
+  including this function, for manual review.
+- Added authenticated `GET /api/v1/activities/{id}/members` endpoint
+  with minimal output fields, no-store cache headers and tests for
+  unauthenticated caller, scope, no service key, inaccessible chat
+  and malformed upstream responses.
+- Staging Render deploy `dep-dbth2nrbc2fs73f6cngg` is **LIVE**;
+  its Docker build finished with **76 passed, 1 warning**.
+- New `mobile/tests/chatMembersUI.test.mjs` covers mobile
+  member visibility, privacy and source wiring. **Full mobile
+  TypeScript/tests and actual two-account iPhone member-directory
+  acceptance still require the user's Windows launcher**. Do not
+  merge the draft feature PR into main until the device run succeeds.
+
 ## In-chat search and jump-to-latest — 16 November 2026
 
 - User confirmed the five-tab Chats inbox works on iPhone.
