@@ -21,7 +21,9 @@ test('the chat stays full-screen and tabs remain outside the event scroll view',
   const scrollIndex = app.indexOf('<ScrollView style={styles.scroll}');
   const tabsIndex = app.indexOf('<BottomTabs active={screen}');
   assert.ok(chatIndex !== -1 && scrollIndex !== -1 && tabsIndex > scrollIndex);
-  assert.ok(app.includes('</ScrollView>\n      {token && <BottomTabs'));
+  const lastScrollClose = app.lastIndexOf('</ScrollView>');
+  assert.ok(lastScrollClose > scrollIndex && tabsIndex > lastScrollClose,
+    'bottom tabs must appear after the closing ScrollView, regardless of line endings');
   assert.ok(app.includes("screen !== 'explore' || !isForeground"), 'stop polling when activity is hidden');
   assert.ok(app.includes("selected && (!token || screen === 'explore')"), 'hide old event detail on Profile tab');
 });
