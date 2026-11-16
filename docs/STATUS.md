@@ -2,6 +2,37 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Secure quick sign-in for testing — 16 November 2026
+
+- User reported the member directory works on iPhone but repeated testing
+  required retyping email/password on each account change.
+- Preserved current known-good source on
+  `backup/iphone-working-20261116-chat-members`
+  at commit `376c51836157ca170aac985d49c8ee1ad56978ce`.
+- Existing `SessionVault` already auto-restored a single account via
+  refresh token, but full Sign out removed the only locally saved credential.
+  Added `QuickAccountVault` using iOS Expo SecureStore to keep up to three
+  deliberately saved test account email/rotating-refresh-token pairs
+  (no passwords, access tokens, or plaintext AsyncStorage).
+- Profile now offers **Switch account** to clear active authorization
+  and account-specific UI while retaining device-secure slots. Sign-in
+  screen shows **Saved test accounts** buttons; selected account
+  refreshes against backend before any private data is displayed.
+  Full **Sign out · Forget saved accounts** wipes the slots and current
+  session. A failed/expired saved token removes only that account.
+- Improved iOS email/password AutoFill and split registration display-name
+  entry from the normal sign-in form. Logout, token rotation,
+  cross-account invalidation and existing auth API remain in place.
+- Added `mobile/tests/quickAccountVault.test.mjs` for vault behavior,
+  concurrent clearing, max-3 slots and token replacement, plus
+  `mobile/tests/quickSignInUI.test.mjs` for integration and UI checks.
+- **Pending:** full Windows `tsc --noEmit` + mobile test suite, actual
+  two-account switch test on iPhone, force-close/reopen restoration test,
+  and full logout/forget verification. No backend or database deployment.
+  Keep the PR draft and do not merge main until on-device acceptance.
+- These multiple stored refresh tokens improve pilot testing only;
+  explicitly clear them on shared or untrusted devices.
+
 ## Secure chat member directory — 16 November 2026
 
 - User confirmed the prior in-chat search and jump-to-latest work on iPhone
