@@ -13,6 +13,7 @@ function temporaryProject(action) {
   const root = mkdtempSync(join(tmpdir(), 'activitymap-sdk-'));
   try {
     mkdirSync(join(root, 'node_modules', 'expo'), { recursive: true });
+    mkdirSync(join(root, 'node_modules', 'expo-secure-store'), { recursive: true });
     const pkg = structuredClone(manifest);
     const lock = {
       packages: {
@@ -20,13 +21,15 @@ function temporaryProject(action) {
       }
     };
     const installed = { version: '58.0.17' };
+    const installedSecure = { version: '58.0.3' };
     const write = () => {
       writeFileSync(join(root, 'package.json'), JSON.stringify(pkg));
       writeFileSync(join(root, 'package-lock.json'), JSON.stringify(lock));
       writeFileSync(join(root, 'node_modules', 'expo', 'package.json'), JSON.stringify(installed));
+      writeFileSync(join(root, 'node_modules', 'expo-secure-store', 'package.json'), JSON.stringify(installedSecure));
     };
     write();
-    action({ root, pkg, lock, installed, write });
+    action({ root, pkg, lock, installed, installedSecure, write });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -44,6 +47,7 @@ test('mobile dependency target matches Expo Go SDK 58', () => {
   assert.equal(deps.react, '19.3.0');
   assert.match(deps['react-native'], /^0\.88\./);
   assert.equal(deps['react-native-maps'], '1.29.11');
+  assert.equal(deps['expo-secure-store'], '~58.0.3');
   assert.match(manifest.devDependencies['@types/react'], /^~19\.3\./);
 });
 
@@ -68,6 +72,26 @@ test('Windows SDK checker requires migration for old SDK 57 lockfile', () => {
 test('Windows SDK checker requires migration for installed Expo Go SDK 57', () => {
   temporaryProject(({root,installed,write}) => {
     installed.version = '57.0.29';
+    write();
+    const r = result(root);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'UPGRADE');
+  });
+});
+
+test('Windows SDK checker requires migration when secure native storage is absent', () => {
+  temporaryProject(({root,installedSecure,write}) => {
+    installedSecure.version = '57.0.4';
+    write();
+    const r = result(root);
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, 'UPGRADE');
+  });
+});
+
+test('Windows SDK checker requires lockfile update for a new direct dependency', () => {
+  temporaryProject(({root,lock,write}) => {
+    delete lock.packages[''].dependencies['expo-secure-store'];
     write();
     const r = result(root);
     assert.equal(r.status, 0, r.stderr);
