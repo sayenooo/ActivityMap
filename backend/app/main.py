@@ -351,6 +351,30 @@ def chat_access(activity_id: UUID, user: Identity = Depends(authenticated_user))
     return rpc('chat_access', {'p_activity_id': str(activity_id)}, user.token)
 
 
+@app.get('/api/v1/activities/{activity_id}/members')
+def activity_members(activity_id: UUID, response: Response,
+                     user: Identity = Depends(authenticated_user)):
+    """Minimal participant display names, only while the caller has chat access.
+
+    The SECURITY DEFINER database RPC checks private.chat_readable using
+    the verified caller's JWT. Never return emails, entire auth metadata,
+    attendance records or private contact information.
+    """
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Pragma'] = 'no-cache'
+    members = rpc('activity_members', {'p_activity_id': str(activity_id)}, user.token)
+    if not isinstance(members, list):
+        raise HTTPException(503, 'Members unavailable')
+    return [
+        {'user_id': str(row['user_id']),
+         'display_name': str(row['display_name'])[:80],
+         'role': row['role']}
+        for row in members if isinstance(row, dict)
+        and row.get('user_id') and row.get('display_name')
+        and row.get('role') in ('Organizer', 'Participant')
+    ]
+
+
 @app.get('/api/v1/activities/{activity_id}/messages')
 def messages(activity_id: UUID, user: Identity = Depends(authenticated_user)):
     chat = rpc('chat_access', {'p_activity_id': str(activity_id)}, user.token)
