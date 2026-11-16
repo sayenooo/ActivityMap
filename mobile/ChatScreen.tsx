@@ -254,7 +254,7 @@ export default function ChatScreen({
     void Promise.resolve().then(() => onSend(content, replyToId)).then(saved => {
       if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
       setOutbox(previous => previous.map(message => message.id === localId
-        ? { ...message, delivery: 'sent', savedId: saved.id } : message));
+        ? { ...message, delivery: 'sent' as const, savedId: saved.id } : message));
     }).catch(reason => {
       const unsupportedReply = !!replyToId && reason instanceof ApiHttpError && reason.status === 422;
       const explanation = unsupportedReply
@@ -263,7 +263,7 @@ export default function ChatScreen({
       // Do not automatically retry an ambiguous network error: the server
       // might have committed the message before the connection failed.
       setOutbox(previous => previous.map(message => message.id === localId
-        ? { ...message, delivery: 'failed', deliveryError: explanation } : message));
+        ? { ...message, delivery: 'failed' as const, deliveryError: explanation } : message));
     });
   }
   async function reactToMessage(messageId: string, emoji: string) {
