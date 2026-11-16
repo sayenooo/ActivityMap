@@ -6,6 +6,7 @@ import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
 import { ApiHttpError } from './api';
 import { chatKeyboardOverlap } from './chatKeyboardLayout';
+import { visibleChatMessages, pruneConfirmedOutbox } from './chatOutbox';
 import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
@@ -119,16 +120,10 @@ export default function ChatScreen({
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const pendingSequence = useRef(0);
   const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
-  const visibleMessages = useMemo(() => {
-    const confirmedIds = new Set(messages.map(message => message.id));
-    return [...messages, ...outbox.filter(message =>
-      !message.savedId || !confirmedIds.has(message.savedId))];
-  }, [messages, outbox]);
+  const visibleMessages = useMemo<ChatViewMessage[]>(() =>
+    visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
   useEffect(() => {
-    const confirmedIds = new Set(messages.map(message => message.id));
-    setOutbox(previous => previous.some(message => message.savedId && confirmedIds.has(message.savedId))
-      ? previous.filter(message => !message.savedId || !confirmedIds.has(message.savedId))
-      : previous);
+    setOutbox(previous => pruneConfirmedOutbox(previous, messages));
   }, [messages]);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
   const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
