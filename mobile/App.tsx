@@ -24,6 +24,9 @@ import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
+import { filterExploreTime, sortExploreActivities } from './exploreFilters';
+import type { ExploreTimeFilter } from './exploreFilters';
+import ExploreActivityCard from './ExploreActivityCard';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -60,6 +63,9 @@ export default function App() {
   const [inboxRefreshTick, setInboxRefreshTick] = useState(0);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
+  const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
+  const [timeFilter, setTimeFilter] = useState<ExploreTimeFilter>('all');
+  const [visibleLimit, setVisibleLimit] = useState(20);
   const [selected, setSelected] = useState<Activity | null>(null);
   const [detailsOrigin, setDetailsOrigin] = useState<MainTab>('explore');
   const [membershipReady, setMembershipReady] = useState(false);
@@ -513,6 +519,7 @@ export default function App() {
     });
   }
   const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
+  const exploreResults = sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow));
   const availableCategories = Array.from(new Map(
     filterDiscoverableActivities(items, '', '', discoveryNow)
       .map(activity => activity.category.trim())
@@ -796,14 +803,31 @@ export default function App() {
         </View> : null}
         {busy && <ActivityIndicator />}
 
-        {(!token || screen === 'explore') && <View style={styles.section}>
-          <View style={styles.buttons}>
-            <Text style={styles.subtitle}>Explore</Text>
-            <Button title="Refresh" disabled={busy} onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })} />
+        {(!token || screen === 'explore') && <View style={styles.exploreSection}>
+          <View style={styles.exploreHeader}>
+            <View style={styles.exploreIntro}>
+              <Text style={styles.exploreHeading}>Explore activities</Text>
+              <Text style={styles.exploreSubheading}>Find something worth showing up for.</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
+              onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
+              style={[styles.refreshButton, busy && styles.refreshDisabled]}>
+              <Text style={styles.refreshText}>↻</Text>
+            </Pressable>
           </View>
-          <TextInput style={styles.input} placeholder="Search activities or places" value={search}
-            onChangeText={setSearch} autoCapitalize="none" />
-          <TextInput style={styles.input} placeholder="Filter by category" value={category} onChangeText={setCategory} />
+
+          <View style={styles.exploreSearchRow}>
+            <Text style={styles.searchGlyph}>⌕</Text>
+            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places"
+              accessibilityLabel="Search activities or places" value={search}
+              onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
+              autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
+            {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
+              onPress={() => { setSearch(''); setVisibleLimit(20); }} style={styles.clearSearch}>
+              <Text style={styles.clearSearchText}>✕</Text>
+            </Pressable>}
+          </View>
+
           {availableCategories.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false}
             style={styles.chips} contentContainerStyle={styles.chipContent}>
             <Pressable accessibilityRole="button" accessibilityLabel="All categories"
@@ -819,20 +843,80 @@ export default function App() {
               </Pressable>;
             })}
           </ScrollView>}
-          <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
-            {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
-            {visible.map(a => <Marker key={a.id} coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-              title={a.title} description={a.location_name} onPress={() => openActivityDetails(a, 'explore')} />)}
-          </MapView>
-          {TILE_URL && <Text style={styles.muted}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
-          {!visible.length && <Text>No matching activities.</Text>}
-          {visible.slice(0, 20).map(activity => <View key={activity.id} style={styles.message}>
-            <Text style={styles.subtitle}>{activity.title}</Text>
-            <Text style={styles.muted}>{activity.category} · {activity.location_name}</Text>
-            <Text style={styles.muted}>{displayEventTime(activity.start_at)}</Text>
-            <Button title="View activity" onPress={() => openActivityDetails(activity, 'explore')} />
-          </View>)}
-          {visible.length > 20 && <Text style={styles.muted}>Showing 20 of {visible.length} events. Narrow your search to find more.</Text>}
+
+          <View style={styles.timeFilterRow}>
+            {([
+              ['all', 'Any time'], ['today', 'Today'], ['week', 'Next 7 days'],
+            ] as const).map(([value, label]) => (
+              <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Show ${label.toLowerCase()} activities`}
+                accessibilityState={{ selected: timeFilter === value }}
+                onPress={() => { setTimeFilter(value); setVisibleLimit(20); }}
+                style={[styles.timeFilter, timeFilter === value && styles.timeFilterActive]}>
+                <Text style={[styles.timeFilterText, timeFilter === value && styles.timeFilterTextActive]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={styles.resultsHeader}>
+            <Text style={styles.resultsLabel}>{exploreResults.length} {exploreResults.length === 1 ? 'activity' : 'activities'} found</Text>
+            <View style={styles.modeToggle} accessibilityRole="tablist">
+              <Pressable accessibilityRole="tab" accessibilityLabel="Map view"
+                accessibilityState={{ selected: exploreMode === 'map' }}
+                onPress={() => setExploreMode('map')}
+                style={[styles.modeButton, exploreMode === 'map' && styles.modeButtonActive]}>
+                <Text style={[styles.modeText, exploreMode === 'map' && styles.modeTextActive]}>⌖ Map</Text>
+              </Pressable>
+              <Pressable accessibilityRole="tab" accessibilityLabel="List view"
+                accessibilityState={{ selected: exploreMode === 'list' }}
+                onPress={() => setExploreMode('list')}
+                style={[styles.modeButton, exploreMode === 'list' && styles.modeButtonActive]}>
+                <Text style={[styles.modeText, exploreMode === 'list' && styles.modeTextActive]}>☷ List</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {exploreMode === 'map' && <View style={styles.mapContainer}>
+            <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+              style={styles.exploreMap}
+              mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
+              initialRegion={{ latitude: 37.5503, longitude: 127.0731,
+                latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
+              {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
+              {exploreResults.map(a => <Marker key={a.id}
+                coordinate={{ latitude: a.latitude, longitude: a.longitude }}
+                title={a.title} description={a.location_name}
+                onPress={() => openActivityDetails(a, 'explore')} />)}
+            </MapView>
+            {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+          </View>}
+
+          {!exploreResults.length ? <View style={styles.exploreEmpty}>
+            <Text style={styles.emptyEmoji}>🧭</Text>
+            <Text style={styles.emptyTitle}>No activities match these filters</Text>
+            <Text style={styles.emptyDescription}>Try a different category, date or search phrase.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
+              onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setVisibleLimit(20); }}
+              style={styles.resetFilters}>
+              <Text style={styles.resetFiltersText}>Clear filters</Text>
+            </Pressable>
+          </View> : <>
+            {exploreMode === 'map' && <Text style={styles.previewLabel}>Coming up soon</Text>}
+            {(exploreMode === 'map' ? exploreResults.slice(0, 3) : exploreResults.slice(0, visibleLimit))
+              .map(activity => <ExploreActivityCard key={activity.id}
+                activity={activity} compact={exploreMode === 'map'}
+                onOpen={() => openActivityDetails(activity, 'explore')} />)}
+            {exploreMode === 'map' && exploreResults.length > 3 &&
+              <Pressable accessibilityRole="button" accessibilityLabel="See all activities in list view"
+                onPress={() => { setExploreMode('list'); setVisibleLimit(20); }}
+                style={styles.moreButton}>
+                <Text style={styles.moreButtonText}>See all {exploreResults.length} activities in List →</Text>
+              </Pressable>}
+            {exploreMode === 'list' && exploreResults.length > visibleLimit &&
+              <Pressable accessibilityRole="button" accessibilityLabel="Load more activities"
+                onPress={() => setVisibleLimit(count => count + 20)} style={styles.moreButton}>
+                <Text style={styles.moreButtonText}>Show more ({exploreResults.length - visibleLimit} remaining)</Text>
+              </Pressable>}
+          </>}
         </View>}
         {token && screen === 'joined' && <View style={styles.section}>
           <Text style={styles.subtitle}>My Activities</Text>
@@ -891,6 +975,51 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' }, scroll: { flex: 1 },
+  exploreSection: { gap: 13, paddingHorizontal: 2, paddingVertical: 8 },
+  exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  exploreIntro: { flex: 1, gap: 3 },
+  exploreHeading: { fontSize: 25, fontWeight: '800', color: '#1a2c45' },
+  exploreSubheading: { fontSize: 12, color: '#667b94' },
+  refreshButton: { width: 39, height: 39, backgroundColor: '#edf5ff',
+    alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  refreshDisabled: { opacity: 0.45 },
+  refreshText: { fontSize: 27, color: '#1769c2', lineHeight: 30 },
+  exploreSearchRow: { flexDirection: 'row', alignItems: 'center',
+    backgroundColor: '#f2f6fc', borderRadius: 14, borderWidth: 1,
+    borderColor: '#e2eaf5', minHeight: 48, paddingHorizontal: 11, gap: 8 },
+  searchGlyph: { fontSize: 25, color: '#6d84a0' },
+  exploreSearchInput: { flex: 1, fontSize: 14, color: '#1a2c45', paddingVertical: 10 },
+  clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
+  timeFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  timeFilter: { paddingHorizontal: 12, paddingVertical: 8,
+    backgroundColor: '#f3f6fb', borderRadius: 11, borderWidth: 1, borderColor: '#e7edf5' },
+  timeFilterActive: { backgroundColor: '#e9f2ff', borderColor: '#c0d8fa' },
+  timeFilterText: { color: '#637890', fontWeight: '600', fontSize: 12 },
+  timeFilterTextActive: { color: '#1769c2', fontWeight: '800' },
+  resultsHeader: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', gap: 10 },
+  resultsLabel: { color: '#233950', fontSize: 13, fontWeight: '700', flex: 1 },
+  modeToggle: { flexDirection: 'row', padding: 3, gap: 3,
+    backgroundColor: '#ecf2f9', borderRadius: 13 },
+  modeButton: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 10 },
+  modeButtonActive: { backgroundColor: '#fff' },
+  modeText: { color: '#677e99', fontSize: 12, fontWeight: '700' },
+  modeTextActive: { color: '#1769c2' },
+  mapContainer: { backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden',
+    borderWidth: 1, borderColor: '#e0e8f2' },
+  exploreMap: { height: 315, width: '100%' },
+  mapAttribution: { fontSize: 10, padding: 6, color: '#6a7c90' },
+  previewLabel: { fontSize: 16, fontWeight: '800', color: '#1a2c45', marginTop: 2 },
+  exploreEmpty: { backgroundColor: '#fff', alignItems: 'center', gap: 9,
+    padding: 25, borderRadius: 16 },
+  emptyEmoji: { fontSize: 34 },
+  emptyTitle: { color: '#253a54', fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  emptyDescription: { color: '#637890', textAlign: 'center', fontSize: 13 },
+  resetFilters: { marginTop: 7, backgroundColor: '#eaf3ff', borderRadius: 12,
+    paddingVertical: 11, paddingHorizontal: 17 },
+  resetFiltersText: { color: '#1769c2', fontWeight: '700' },
+  moreButton: { backgroundColor: '#edf5ff', padding: 14, borderRadius: 13, alignItems: 'center' },
+  moreButtonText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
   content: { padding: 16, gap: 16, paddingBottom: 28 },
   quickAccounts: { gap: 9, backgroundColor: '#eef5ff', padding: 13,
     borderRadius: 12, borderWidth: 1, borderColor: '#d0e1f5' },
