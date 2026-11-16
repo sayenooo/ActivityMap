@@ -39,6 +39,19 @@ def test_health_is_only_liveness():
     assert client.get('/health').json() == {'status': 'ok'}
 
 
+def test_email_confirmation_landing_is_public_and_never_claims_verified():
+    response = client.get('/auth/confirmed')
+    assert response.status_code == 200
+    assert response.headers['content-type'].startswith('text/html')
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.headers['referrer-policy'] == 'no-referrer'
+    assert "default-src 'none'" in response.headers['content-security-policy']
+    assert 'Return to ActivityMap' in response.text
+    assert 'Sign in' in response.text
+    assert 'confirmed successfully' not in response.text.lower()
+    assert '/auth/confirmed' not in app.openapi()['paths']
+
+
 def test_readiness_requires_database_not_just_running_process(monkeypatch):
     class FakeQuery:
         def select(self, _):
