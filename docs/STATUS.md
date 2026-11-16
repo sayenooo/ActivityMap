@@ -51,6 +51,13 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
 - No Auth test users, HTTPS-hosted FastAPI instance, deployed Expo Android app, or physical RFID station has been validated against this project. The `backend/.env.example` staging template now contains the real project URL and **publishable-only** API key; copy it to untracked `backend/.env`. Never use service-role/secret keys. `scripts/check_supabase_connection.py` performs a read-only HTTPS Data API preflight; **six offline unit tests passed** in an isolated Python 3.13 environment. The preflight has **not** been executed against the live URL from a network-enabled client, so FastAPI end-to-end connectivity is not yet proven.
 - GitHub Actions still does not allocate runners; a successful database schema migration is not equivalent to passing the app/integration test suite.
 
+## Android API and hosted backend preparation — 16 November 2026
+
+- The mobile API origin is now required to be a **bare** HTTPS/loopback origin; passing `/api/v1` is rejected rather than silently producing a duplicated `/api/v1/api/v1` path. Six API-origin Node 22 tests passed locally.
+- Mobile credential-bearing fetch requests now specify `redirect: 'error'` as a **best-effort** defense against forwarding tokens on redirects. Two additional local Node 22 adapter tests passed; React Native's native redirect behavior must still be checked on Android, and this is not an audited guarantee.
+- `backend/Dockerfile` and `backend/.dockerignore` were added for non-root, deployable Python 3.12 hosting with a process health check and `PORT` support; five static checks passed. No Docker image has been built and no cloud host has been deployed.
+- A connected deployment provider is still needed for a public HTTPS FastAPI URL, then Expo on a physical device must be configured to use the origin. No live end-to-end Android/ESP32 integration claim is made.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
