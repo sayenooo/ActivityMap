@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 import { ActivityIndicator, Alert, AppState, Button, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -11,6 +12,7 @@ import ProfilePanel from './ProfilePanel';
 import { displayEventTime } from './timeUI';
 import { api } from './api';
 import { SessionEpoch } from './sessionEpoch';
+import { SessionVault } from './sessionVault';
 import { filterDiscoverableActivities } from './discovery';
 
 type Activity = {
@@ -45,6 +47,8 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true);
+  const sessionVault = useRef(new SessionVault(SecureStore));
   const actionInFlight = useRef(false);
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
@@ -70,8 +74,44 @@ export default function App() {
     return () => clearInterval(interval);
   }, [isForeground]);
 
+  // Rehydrate through the server: a saved refresh token is not by itself
+  // an authenticated account. Never restore a cached access token.
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    void (async () => {
+      try {
+        const saved = await sessionVault.current.load();
+        if (!active || !sessionEpoch.current.isCurrent(generation) || !saved) return;
+        try {
+          const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
+            { refresh_token: saved.refreshToken });
+          if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+          setEmail(saved.email);
+          acceptSession(renewed, true, saved.email);
+          setConnection('');
+        } catch (reason) {
+          if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+          if (reason instanceof Error && reason.message === 'Please sign in again.') {
+            await sessionVault.current.clear();
+          } else {
+            // Network errors must not erase a valid saved session.
+            setConnection('Saved sign-in could not be restored. Connect and sign in normally.');
+          }
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Secure session storage is unavailable. Sign in normally.');
+        }
+      } finally {
+        if (active) setRestoringSession(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
   // A fresh login changes the account generation; routine token rotation does not.
-  function acceptSession(session: AuthSession, freshLogin = false) {
+  function acceptSession(session: AuthSession, freshLogin = false, sessionEmail = email) {
     if (freshLogin) {
       sessionEpoch.current.invalidate();
       // Login intentionally advances the generation while inside action().
@@ -84,6 +124,13 @@ export default function App() {
     setRefreshToken(session.refresh_token);
     setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
     setToken(session.access_token);
+    if (sessionEmail.trim()) {
+      // Serialize writes with sign-out so a delayed token rotation cannot
+      // bring back the credentials of an account that already logged out.
+      void sessionVault.current.remember({
+        email: sessionEmail.trim(), refreshToken: session.refresh_token,
+      }).catch(() => setConnection('Unable to save sign-in securely. You may need to sign in again after restarting.'));
+    }
   }
   async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
   async function loadMine() {
@@ -146,8 +193,9 @@ export default function App() {
     return () => { active = false; };
   }, [token]);
 
-  // Rotate the short-lived JWT before expiry. Refresh tokens are kept in memory
-  // only; signing out clears both values, and a failed offline refresh is retried.
+  // Rotate the short-lived JWT before expiry. Access tokens remain in memory;
+  // each new refresh token replaces the previous one in native secure storage.
+  // Offline refresh failures are retried without deleting saved credentials.
   useEffect(() => {
     if (!token || !refreshToken || !sessionExpiresAt) return;
     let cancelled = false;
@@ -225,11 +273,15 @@ export default function App() {
 
   function logout() {
     sessionEpoch.current.invalidate();
+    void sessionVault.current.clear().catch(() => {
+      Alert.alert('Sign-out storage warning',
+        'Your session was cleared in this app, but secure storage could not be erased. Retry signing out after reopening the app.');
+    });
     actionInFlight.current = false;
     setBusy(false);
     setConnection('');
     setToken(undefined); setUserId(undefined); setRefreshToken(undefined); setSessionExpiresAt(undefined);
-    setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
+    setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setScreen('explore');
   }
   const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
@@ -270,7 +322,10 @@ export default function App() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
         <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
-        {!token ? <View style={styles.section}>
+        {restoringSession ? <View style={styles.section}>
+          <ActivityIndicator />
+          <Text style={styles.muted}>Restoring your secure sign-in…</Text>
+        </View> : !token ? <View style={styles.section}>
           <Text style={styles.subtitle}>Sign in</Text>
           <TextInput style={styles.input} placeholder="Display name for registration" value={name} onChangeText={setName} />
           <TextInput style={styles.input} placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
