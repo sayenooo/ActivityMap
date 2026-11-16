@@ -26,13 +26,53 @@ def clean_overrides():
 
 @pytest.mark.parametrize('method,path', [
     ('post', f'/activities/{EVENT}/join'), ('delete', f'/activities/{EVENT}/join'),
-    ('get', '/me'), ('get', '/me/activities'), ('get', f'/activities/{EVENT}/chat-access'),
+    ('get', '/me'), ('get', '/me/activities'), ('get', '/me/chat-notifications'),
+    ('get', f'/activities/{EVENT}/chat-access'),
     ('get', f'/activities/{EVENT}/messages'), ('get', f'/activities/{EVENT}/attendance'),
     ('post', f'/activities/{EVENT}/attendance/{USER}'), ('get', '/stations'),
     ('delete', f'/admin/activities/{EVENT}'),
 ])
 def test_user_routes_require_session(method, path):
     assert getattr(client, method)('/api/v1' + path).status_code == 401
+
+
+def test_chat_notifications_are_metadata_only_and_scoped_by_rls(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test-jwt')
+    calls = []
+    class FakeQuery:
+        def select(self, value):
+            calls.append(('select', value)); return self
+        def neq(self, field, value):
+            calls.append(('neq', field, value)); return self
+        def order(self, field, desc=False):
+            calls.append(('order', field, desc)); return self
+        def limit(self, value):
+            calls.append(('limit', value)); return self
+        def execute(self):
+            return SimpleNamespace(data=[
+                {'id': '00000000-0000-0000-0000-000000000009',
+                 'chat': {'activity_id': EVENT}, 'sent_at': '2026-11-16T12:00:00Z',
+                 'content': 'secret should not leak'},
+                {'id': '00000000-0000-0000-0000-000000000010',
+                 'chat': None, 'sent_at': '2026-11-16T12:00:00Z'},
+            ])
+    def fake_client(token):
+        assert token == 'test-jwt'  # Use the caller's JWT, never elevated access.
+        return SimpleNamespace(table=lambda table: FakeQuery() if table == 'messages' else None)
+    monkeypatch.setattr(db, 'new_client', fake_client)
+    response = client.get('/api/v1/me/chat-notifications')
+    assert response.status_code == 200
+    assert response.json() == [{
+        'id': '00000000-0000-0000-0000-000000000009',
+        'activity_id': EVENT, 'sent_at': '2026-11-16T12:00:00Z',
+    }]
+    assert 'secret' not in response.text
+    assert calls == [
+        ('select', 'id,sent_at,chat:chats!inner(activity_id)'),
+        ('neq', 'sender_id', USER),
+        ('order', 'sent_at', True),
+        ('limit', 500),
+    ]
 
 
 def test_health_is_only_liveness():
