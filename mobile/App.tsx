@@ -14,6 +14,7 @@ type Participation = {
 };
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 type Message = { id: string; sender_id: string; content: string; sent_at: string };
+type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string };
 const BASE_URL = process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL ?? 'http://10.0.2.2:8000';
 
 async function api<T>(path: string, token?: string, method = 'GET', body?: unknown): Promise<T> {
@@ -33,6 +34,8 @@ export default function App() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [token, setToken] = useState<string>();
+  const [refreshToken, setRefreshToken] = useState<string>();
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
   const [items, setItems] = useState<Activity[]>([]);
   const [mine, setMine] = useState<Participation[]>([]);
   const [category, setCategory] = useState('');
@@ -45,6 +48,11 @@ export default function App() {
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<'explore' | 'joined' | 'organize'>('explore');
 
+  function acceptSession(session: AuthSession) {
+    setRefreshToken(session.refresh_token);
+    setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
+    setToken(session.access_token);
+  }
   async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
   async function loadMine() { if (token) setMine(await api<Participation[]>('/me/activities', token)); }
   async function action(work: () => Promise<void>) {
@@ -59,6 +67,29 @@ export default function App() {
     void api<Participation[]>('/me/activities', token).then(rows => { if (active) setMine(rows); }).catch(() => {});
     return () => { active = false; };
   }, [token]);
+
+  // Rotate the short-lived JWT before expiry. Refresh tokens are kept in memory
+  // only; signing out clears both values, and a failed offline refresh is retried.
+  useEffect(() => {
+    if (!token || !refreshToken || !sessionExpiresAt) return;
+    let cancelled = false;
+    const delay = Math.max(10_000, sessionExpiresAt - Date.now() - 90_000);
+    const timeout = setTimeout(() => {
+      void api<AuthSession>('/auth/refresh', undefined, 'POST', { refresh_token: refreshToken })
+        .then(session => { if (!cancelled) { acceptSession(session); setConnection(''); } })
+        .catch(reason => {
+          if (cancelled) return;
+          if (reason instanceof Error && reason.message === 'Please sign in again.') {
+            logout();
+            Alert.alert('Session ended', 'Your sign-in has expired. Please sign in again.');
+          } else {
+            setConnection('Connection unavailable; retrying session refresh shortly.');
+            setSessionExpiresAt(Date.now() + 25_000);
+          }
+        });
+    }, delay);
+    return () => { cancelled = true; clearTimeout(timeout); };
+  }, [token, refreshToken, sessionExpiresAt]);
 
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
@@ -92,7 +123,8 @@ export default function App() {
   }, [token, selected?.id]);
 
   function logout() {
-    setToken(undefined); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
+    setToken(undefined); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
     setScreen('explore');
   }
   const visible = items.filter(a => a.category.toLowerCase().includes(category.toLowerCase()));
@@ -114,8 +146,8 @@ export default function App() {
               Alert.alert('Registration requested', 'Check your email if verification is enabled.');
             })} />
             <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
-              const result = await api<{ access_token: string }>('/auth/login', undefined, 'POST', { email, password });
-              setToken(result.access_token); setPassword('');
+              const result = await api<AuthSession>('/auth/login', undefined, 'POST', { email, password });
+              acceptSession(result); setPassword('');
             })} />
           </View>
         </View> : <Button title="Sign out" onPress={logout} />}
