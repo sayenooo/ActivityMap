@@ -129,6 +129,42 @@ credentials and Apple Developer Program membership. Do not register push
 tokens in Expo Go or imply that push delivery is currently active.
 Documentation: https://docs.expo.dev/push-notifications/push-notifications-setup/
 
+## Chats inbox — five-tab mobile navigation
+
+A dedicated **Chats** bottom tab now combines group conversations from
+activities the user has joined (`GET /me/activities`) and organized
+(`GET /me/organized`) under their verified Supabase bearer token.
+The list deduplicates event IDs, puts unread conversations first, displays
+the last *incoming* message time when available in the existing metadata
+feed, offers search by activity name and **Unread** filtering, and excludes
+conversations past the scheduled 20-hour chat-closing window.
+No private message contents or service credentials are downloaded for
+the inbox; messages are fetched only on opening an authorized chat.
+The latest incoming timestamp is not presented as the last message time
+because outgoing messages are omitted from the lightweight notification feed.
+
+Every chat card opens directly into the existing group messenger screen.
+Back returns to the source tab (**Chats**, **My Events**, or **Organize**).
+The same API still enforces membership and read-only/closed chat status.
+The inbox refreshes at entry and every 30 seconds in the foreground;
+badges continue using the existing 15-second metadata refresh.
+Only the previous 500 incoming message records contribute to recent
+timestamps/unread counts in this campus pilot.
+
+**iPhone acceptance:** open Chats; confirm joined + organized events appear
+only once, search for a title, select Unread, open a group conversation,
+send a message, and press Back (should return to Chats). Repeat Open chat
+from My Events and View messages from Organize to confirm their own
+Back destinations. Ensure inaccessible, cancelled and expired chats never
+bypass server access rules. The five-tab layout must fit the iPhone 12 mini.
+
+**CI:** `.github/workflows/mobile-checks.yml` runs TypeScript and mobile
+tests for pull requests. It temporarily uses `npm install` rather than
+`npm ci` because the tracked `mobile/package-lock.json` still reflects
+SDK 57. Commit the regenerated SDK 58 lockfile in a later pass once its
+dependency tree has been verified. Windows Expo startup independently
+runs typecheck and tests.
+
 ## Direct My Events chat navigation test
 
 1. Sign in and tap **My Events**. For each joined event, verify **Open chat**
