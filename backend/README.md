@@ -10,6 +10,47 @@ The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/
 
 Login returns short-lived access and rotating refresh tokens with `Cache-Control: no-store`; `POST /api/v1/auth/refresh` accepts `{\"refresh_token\":\"...\"}` and returns the next pair. Never log, store in source, or commit refresh tokens. Client sessions are currently memory-only. `GET /api/v1/me` returns only the authenticated caller's UUID for client-side 'You' and organizer display; it does not expose other profiles.
 
+## Email or @username authentication
+
+Registration accepts `display_name` (visible nickname), `username` (unique lowercase
+3–30 characters, letters/digits/underscores, first character a letter), a real
+email address and password. The sign-up trigger reserves the username atomically.
+For existing accounts, `PUT /api/v1/me/username` assigns/changes a handle without
+a new account. `GET /api/v1/me` returns the owner's `username` alongside the
+existing ID and display name.
+
+`POST /api/v1/auth/login` accepts `{"identifier":"sayenooo","password":"..."}`,
+`{"identifier":"@sayenooo","password":"..."}` or a normal email address.
+Legacy clients can still submit `{"email":"user@example.org","password":"..."}`.
+After successful password verification the API returns the canonical email
+alongside tokens, so encrypted quick-account switching remains keyed by the
+actual email instead of an arbitrary username. A Gmail address is an ordinary
+email login, NOT Google OAuth.
+
+Username login uses `public.login_email_for_username`, which can resolve a
+username only with a separate high-entropy backend secret. Provision it as follows
+**only in a protected SQL editor**, not in GitHub or Expo:
+
+1. Generate a unique 64-character random value using
+   `python -c "import secrets; print(secrets.token_hex(32))"`.
+2. Set that exact string as `USERNAME_LOOKUP_SECRET` in the **backend's**
+   secret environment variables (local `.env` or hosting provider).
+3. In the same Supabase project, store only its SHA-256 using parameterized SQL
+   or a private SQL-editor session:
+
+```sql
+insert into private.username_lookup_keys (id, sha256_hex)
+values (true, encode(extensions.digest('REPLACE_WITH_NEW_64_CHAR_SECRET', 'sha256'), 'hex'))
+on conflict (id) do update set sha256_hex = excluded.sha256_hex;
+```
+
+Delete any temporary copy of the secret after provisioning. Never place it in
+mobile config, logs, source, issue comments or chat. The current pilot already
+has the username database objects; do not rerun the
+[additive username migration](../database/migrations/20261116_username_login.sql)
+against it. Deployments without the matching backend secret can still sign in
+by email, but username sign-in returns HTTP 503.
+
 ## Minimal group member directory
 
 `GET /api/v1/activities/{activity_id}/members` requires a verified
