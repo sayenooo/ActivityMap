@@ -5,21 +5,24 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const joined = readFileSync(new URL('../JoinedChatPanel.tsx', import.meta.url), 'utf8');
 const mainChat = readFileSync(new URL('../ChatScreen.tsx', import.meta.url), 'utf8');
+const myEventsPanel = readFileSync(new URL('../MyEventsPanel.tsx', import.meta.url), 'utf8');
 
-test('My Events has a direct chat button and a separate event-details option', () => {
-  const listStart = app.indexOf("{token && screen === 'joined' &&");
+test('My Events has a direct chat button and separate event-details action', () => {
+  const listStart = app.indexOf("{token && screen === 'joined' && <MyEventsPanel");
   const listEnd = app.indexOf("{token && screen === 'profile' &&");
   assert.ok(listStart >= 0 && listEnd > listStart);
   const list = app.slice(listStart, listEnd);
-  assert.ok(list.includes('title="Open chat"'));
-  assert.ok(list.includes('setJoinedChatActivity(p.activity!)'));
-  assert.ok(list.includes('title="Event details"'));
+  assert.ok(list.includes("setJoinedChatActivity(p.activity)"));
+  assert.ok(list.includes("setJoinedChatOrigin('joined')"));
+  assert.ok(list.includes("openActivityDetails(p.activity, 'joined')"));
   assert.ok(list.includes("setScreen('explore')"), 'event details still available');
-  const directButton = list.slice(list.indexOf('title="Open chat"'), list.indexOf('title="Event details"'));
-  assert.ok(!directButton.includes("setScreen('explore')"),
-    'opening chat must never navigate to Explore');
-  assert.ok(list.includes('p.left_at === null'), 'do not offer chat for a left event');
-  assert.ok(list.includes('disabled={!userId || busy}'), 'wait for the authenticated user');
+  const directAction = list.slice(list.indexOf('onOpenChat={p =>'), list.indexOf('onOpenDetails={p =>'));
+  assert.ok(!directAction.includes("setScreen('explore')"), 'opening chat must never navigate to Explore');
+  assert.ok(directAction.includes('p.left_at !== null'), 'do not offer chat for a left event');
+  assert.ok(list.includes('chatEnabled={!!userId}'), 'wait for verified identity');
+  assert.ok(myEventsPanel.includes('canOpenMyEventChat(p, now)'), 'respect the chat closure window');
+  assert.ok(myEventsPanel.includes('Open chat'));
+  assert.ok(myEventsPanel.includes('Event details'));
 });
 
 test('joined chat owns its screen and Back returns to My Events, not Explore', () => {
