@@ -6,6 +6,7 @@ const app=readFileSync(new URL('../App.tsx',import.meta.url),'utf8');
 const tabs=readFileSync(new URL('../BottomTabs.tsx',import.meta.url),'utf8');
 const inbox=readFileSync(new URL('../ChatInboxPanel.tsx',import.meta.url),'utf8');
 const joined=readFileSync(new URL('../JoinedChatPanel.tsx',import.meta.url),'utf8');
+const myEvents=readFileSync(new URL('../MyEventsPanel.tsx',import.meta.url),'utf8');
 
 test('five tabs expose a proper Chats inbox with total unread',()=>{
   assert.ok(tabs.includes("key: 'chats', title: 'Chats'"));
@@ -39,8 +40,10 @@ test('every chat Back returns to its originating tab, not Explore',()=>{
   assert.ok(joined.includes('backAccessibilityLabel={backAccessibilityLabel}'));
 });
 test('organizer and My Events retain existing distinct routes',()=>{
-  assert.ok(app.includes('title="Event details"'));
-  assert.ok(app.includes('title="Open chat"'));
+  assert.ok(myEvents.includes('Open chat'));
+  assert.ok(myEvents.includes('Event details'));
+  assert.ok(app.includes("screen === 'joined' && <MyEventsPanel"));
+  assert.ok(app.includes("setJoinedChatOrigin('joined')"));
   assert.ok(app.includes('onOpenMessages={activity =>'));
   assert.ok(app.includes('setJoinedChatActivity(activity)'));
 });
