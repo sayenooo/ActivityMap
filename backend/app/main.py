@@ -218,13 +218,14 @@ def my_activities(user: Identity = Depends(authenticated_user)):
 
 
 @app.get('/api/v1/me/chat-notifications')
-def chat_notifications(user: Identity = Depends(authenticated_user)):
+def chat_notifications(response: Response, user: Identity = Depends(authenticated_user)):
     """Small, content-free chat activity feed for foreground unread badges.
 
     PostgREST applies the existing messages/chats RLS for this user's JWT.
     It never reveals content, other users' emails, private chats or device keys.
     The 500 newest incoming rows cap is intentional for the campus pilot.
     """
+    response.headers['Cache-Control'] = 'no-store'
     rows = query_data(new_client(user.token).table('messages')
                       .select('id,sent_at,chat:chats!inner(activity_id)')
                       .neq('sender_id', user.id)
