@@ -7,7 +7,7 @@
 | `python -m pytest -q` in `backend` | API authorization, validation, RFID-only contract, failure handling and soft-leave RPC | Supabase responses are mocked |
 | `npm test` in `database` | Real PostgreSQL/PGlite transactions, rule checks and RLS with minimal Auth fixtures | Does not emulate Supabase Auth HTTP/PostgREST or concurrent network requests |
 | `npm run typecheck` in `mobile` | TypeScript source consistency | Does not run the Android UI |
-| `npm test` in `mobile` | Organizer validation and shared API error contracts | Pure Node unit tests; does not render native screens |
+| `npm test` in `mobile` | Organizer validation, shared API error contracts and response-body timeouts | Pure Node unit tests; does not render native screens |
 | `npx expo install --check` in `mobile` | Expo dependency compatibility | Does not verify a device map |
 | `npx expo export --platform android` in `mobile` | Metro/Hermes bundle generation | Does not install or run an Android app |
 
