@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
+import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
 import { chatKeyboardOverlap } from './chatKeyboardLayout';
 import MemberProfileCard from './MemberProfileCard';
@@ -50,9 +51,8 @@ export default function ChatScreen({
   backAccessibilityLabel = 'Back to activity', onLoadMembers,
 }: Props) {
   const list = useRef<FlatList<ChatMessage>>(null);
-  // React Native 0.88's View is a function component, not an instance type.
-  // ComponentRef derives the native ref with measureInWindow() from View itself.
-  const chatRootRef = useRef<React.ComponentRef<typeof View>>(null);
+  // React Native 0.88 uses native *Instance types for function-component refs.
+  const chatRootRef = useRef<ViewInstance>(null);
   const keyboardTopRef = useRef<number | null>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
   // iPhone/Expo Go may leave the KAV composer behind the software keyboard.
