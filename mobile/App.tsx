@@ -18,7 +18,7 @@ import BottomTabs from './BottomTabs';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
-import type { SocialProfile, SharedSocialProfile } from './socialProfile';
+import type { SocialProfile, SocialProfileUpdate, SharedSocialProfile } from './socialProfile';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
@@ -604,7 +604,7 @@ export default function App() {
     setUsername(result.username);
   }
 
-  async function saveSocialProfile(value: SocialProfile): Promise<void> {
+  async function saveSocialProfile(value: SocialProfileUpdate): Promise<void> {
     if (!token || !userId) throw new Error('Sign in before changing About me.');
     const generation = sessionEpoch.current.snapshot();
     const saved = await api<SocialProfile>('/me/social-profile', token, 'PUT', value);
@@ -612,6 +612,32 @@ export default function App() {
       throw new Error('Account changed. Reopen your profile.');
     }
     setSocialProfile(saved);
+  }
+
+  async function uploadProfilePhoto(base64: string): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in before uploading a photo.');
+    const generation = sessionEpoch.current.snapshot();
+    const saved = await api<{ avatar_version: number; avatar_is_shared: boolean }>(
+      '/me/avatar', token, 'POST', { base64 });
+    if (!sessionEpoch.current.isCurrent(generation)) {
+      throw new Error('Account changed. Reopen your profile.');
+    }
+    setSocialProfile(previous => previous ? {
+      ...previous, avatar_version: saved.avatar_version,
+      avatar_is_shared: saved.avatar_is_shared,
+    } : null);
+  }
+
+  async function deleteProfilePhoto(): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in before removing a photo.');
+    const generation = sessionEpoch.current.snapshot();
+    await api('/me/avatar', token, 'DELETE');
+    if (!sessionEpoch.current.isCurrent(generation)) {
+      throw new Error('Account changed. Reopen your profile.');
+    }
+    setSocialProfile(previous => previous ? {
+      ...previous, avatar_version: 0, avatar_is_shared: false,
+    } : null);
   }
 
   function openChatFromInbox(row: InboxRow) {
@@ -981,7 +1007,8 @@ export default function App() {
             setScreen('explore');
           }}
           onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username}
-          socialProfile={socialProfile} onSaveSocial={saveSocialProfile} onSignOut={logout}
+          socialProfile={socialProfile} onSaveSocial={saveSocialProfile} authToken={token}
+          onUploadAvatar={uploadProfilePhoto} onDeleteAvatar={deleteProfilePhoto} onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
           onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
