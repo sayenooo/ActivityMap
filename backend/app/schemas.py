@@ -1,5 +1,6 @@
 """Validated request models for the campus pilot."""
 from datetime import datetime, timedelta
+import unicodedata
 from typing import Literal
 from uuid import UUID
 
@@ -29,6 +30,20 @@ class Identity(BaseModel):
     id: str
     token: str
     display_name: str | None = None
+
+
+class ProfileUpdate(Request):
+    display_name: str = Field(min_length=1, max_length=80)
+
+    @field_validator('display_name')
+    @classmethod
+    def validate_display_name(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed or len(trimmed) > 80:
+            raise ValueError('Enter a display name between 1 and 80 characters')
+        if any(unicodedata.category(char).startswith('C') for char in trimmed):
+            raise ValueError('Display name cannot include control characters')
+        return trimmed
 
 
 class ActivityInput(Request):
