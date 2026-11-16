@@ -198,3 +198,49 @@ def hardware_assignment(key: str = Depends(device_key)):
 def hardware_check_in(payload: HardwareCheckIn, key: str = Depends(device_key)):
     return rpc('hardware_check_in', {'p_activity_id': str(payload.activity_id),
                                    'p_device_key': key, 'p_card_uid': payload.card_uid})
+
+# Keep the teammate's Swagger Bearer authorization support, but annotate the
+# actual operation security instead of locking public discovery/registration.
+# OpenAPI describes auth; FastAPI dependencies and database RLS enforce it.
+from fastapi.openapi.utils import get_openapi
+
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+    )
+    schemes = schema.setdefault('components', {}).setdefault('securitySchemes', {})
+    schemes['BearerAuth'] = {
+        'type': 'http', 'scheme': 'bearer', 'bearerFormat': 'JWT',
+    }
+    schemes['DeviceKey'] = {
+        'type': 'apiKey', 'in': 'header', 'name': 'X-Device-Key',
+    }
+    public = {
+        ('get', '/health'),
+        ('get', '/ready'),
+        ('get', '/api/v1/activities'),
+        ('post', '/api/v1/auth/register'),
+        ('post', '/api/v1/auth/login'),
+        ('post', '/api/v1/auth/refresh'),
+    }
+    for path, methods in schema.get('paths', {}).items():
+        for method, operation in methods.items():
+            if not isinstance(operation, dict):
+                continue
+            if (method, path) in public:
+                operation['security'] = []
+            elif path.startswith('/api/v1/hardware/'):
+                operation['security'] = [{'DeviceKey': []}]
+            elif path.startswith('/api/v1/'):
+                operation['security'] = [{'BearerAuth': []}]
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = custom_openapi
