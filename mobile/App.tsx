@@ -34,11 +34,12 @@ type Participation = {
 };
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 type Message = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null };
-type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string };
+type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string; email?: string };
 
 export default function App() {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [registrationUsername, setRegistrationUsername] = useState('');
   const [password, setPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
   const [quickEmails, setQuickEmails] = useState<string[]>([]);
@@ -46,6 +47,7 @@ export default function App() {
   const [token, setToken] = useState<string>();
   const [userId, setUserId] = useState<string>();
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [username, setUsername] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string>();
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
   const [items, setItems] = useState<Activity[]>([]);
@@ -226,11 +228,12 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const generation = sessionEpoch.current.snapshot();
-    if (!token) { setUserId(undefined); setDisplayName(null); return; }
-    void api<{ id: string; display_name?: string | null }>('/me', token)
+    if (!token) { setUserId(undefined); setDisplayName(null); setUsername(null); return; }
+    void api<{ id: string; display_name?: string | null; username?: string | null }>('/me', token)
       .then(profile => {
         if (active && sessionEpoch.current.isCurrent(generation)) {
           setUserId(profile.id); setDisplayName(profile.display_name?.trim() || null);
+          setUsername(profile.username || null);
         }
       })
       .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to verify account profile.'); });
@@ -431,9 +434,9 @@ export default function App() {
     actionInFlight.current = false;
     setBusy(false);
     setConnection('');
-    setToken(undefined); setUserId(undefined); setDisplayName(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setToken(undefined); setUserId(undefined); setDisplayName(null); setUsername(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
     setReadMarkers(null); setIncomingEvents([]);
-    setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
+    setEmail(''); setName(''); setRegistrationUsername(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setJoinedChatActivity(null);
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
     setAuthMode('signin');
@@ -559,6 +562,23 @@ export default function App() {
     }
   }
 
+  async function saveUsername(value: string): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in before choosing a username.');
+    if (actionInFlight.current) throw new Error('Finish the current action and retry.');
+    const generation = sessionEpoch.current.snapshot();
+    actionInFlight.current = true; setBusy(true);
+    try {
+      const result = await api<{ username: string }>('/me/username', token, 'PUT',
+        { username: value });
+      if (!sessionEpoch.current.isCurrent(generation)) throw new Error('Account changed.');
+      setUsername(result.username);
+    } finally {
+      if (sessionEpoch.current.isCurrent(generation)) {
+        actionInFlight.current = false; setBusy(false);
+      }
+    }
+  }
+
   function openChatFromInbox(row: InboxRow) {
     const activity = organizedChats.find(item => item.id === row.activity.id) ??
       mine.find(item => item.activity_id === row.activity.id)?.activity;
@@ -648,26 +668,35 @@ export default function App() {
               <Text style={styles.quickAccountArrow}>›</Text>
             </Pressable>)}
           </View>}
-          {authMode === 'register' && <TextInput style={styles.input}
-            placeholder="Display name for registration" value={name} onChangeText={setName}
-            autoCapitalize="words" autoComplete="name" />}
-          <TextInput style={styles.input} placeholder="Email" autoCapitalize="none"
-            keyboardType="email-address" autoCorrect={false}
-            autoComplete="email" textContentType="username"
-            value={email} onChangeText={setEmail} />
+          {authMode === 'register' && <>
+            <TextInput style={styles.input} placeholder="Display name (shown to others)"
+              value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" />
+            <TextInput style={styles.input} placeholder="Username (e.g. sayenooo)"
+              value={registrationUsername} onChangeText={setRegistrationUsername}
+              autoCapitalize="none" autoCorrect={false} maxLength={31} />
+            <Text style={styles.muted}>Your unique @username is different from your display name.</Text>
+          </>}
+          <TextInput style={styles.input}
+            placeholder={authMode === 'signin' ? 'Email or username' : 'Email address'}
+            autoCapitalize="none" keyboardType={authMode === 'signin' ? 'default' : 'email-address'}
+            autoCorrect={false} autoComplete={authMode === 'signin' ? 'username' : 'email'}
+            textContentType="username" value={email} onChangeText={setEmail} />
           <TextInput style={styles.input} placeholder="Password" secureTextEntry
             autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
             textContentType={authMode === 'register' ? 'newPassword' : 'password'}
             value={password} onChangeText={setPassword} />
           {authMode === 'signin' ? <View style={styles.buttons}>
             <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
-              const normalizedEmail = email.trim();
+              const identifier = email.trim();
               const result = await api<AuthSession>('/auth/login', undefined, 'POST',
-                { email: normalizedEmail, password });
-              acceptSession(result, true, normalizedEmail); setPassword('');
+                { identifier, password });
+              if (!result.email) throw new Error('Server did not return your verified email.');
+              setEmail(result.email);
+              acceptSession(result, true, result.email); setPassword('');
             })} />
             <Button title="Forgot password?" disabled={busy} onPress={() => void action(async () => {
-              if (!email.trim()) throw new Error('Enter your account email above first.');
+              if (!email.includes('@') || email.trim().startsWith('@'))
+                throw new Error('Enter your email address (not username) to reset your password.');
               await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
               Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
             })} />
@@ -676,7 +705,9 @@ export default function App() {
             }} />
           </View> : <View style={styles.buttons}>
             <Button title="Register" disabled={busy} onPress={() => void action(async () => {
-              await api('/auth/register', undefined, 'POST', { display_name: name, email: email.trim(), password });
+              await api('/auth/register', undefined, 'POST', {
+                display_name: name, username: registrationUsername, email: email.trim(), password
+              });
               Alert.alert('Registration requested', 'Check your email if verification is enabled.');
               setAuthMode('signin'); setPassword('');
             })} />
@@ -748,10 +779,10 @@ export default function App() {
           loading={inboxLoading} error={inboxError}
           onRefresh={() => setInboxRefreshTick(value => value + 1)}
           onOpen={openChatFromInbox} />}
-        {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
+        {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} username={username} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
-          onSaveName={saveProfileName} onSignOut={logout}
+          onSaveName={saveProfileName} onSaveUsername={saveUsername} onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
