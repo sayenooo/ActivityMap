@@ -84,6 +84,7 @@ export default function App() {
   const [readMarkers, setReadMarkers] = useState<ReadMarkers | null>(null);
   const [incomingEvents, setIncomingEvents] = useState<IncomingChatEvent[]>([]);
   const actionInFlight = useRef(false);
+  const mainScrollRef = useRef<ScrollView>(null);
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
@@ -713,7 +714,7 @@ export default function App() {
             onJoinLeave={joinLeaveSelectedActivity}
             onOpenChat={() => setChatOpen(true)} />
         : <>
-        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
         <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
         {token && newMessageActivity && <Pressable accessibilityRole="button"
@@ -946,6 +947,7 @@ export default function App() {
           onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username} onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
+          onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
           onOpenMessages={activity => {
             setJoinedChatOrigin('organize'); setJoinedChatActivity(activity);
