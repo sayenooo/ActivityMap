@@ -33,3 +33,12 @@ test('search states it only covers the loaded recent history and never sends que
   assert.ok(chat.includes('const [searchQuery, setSearchQuery] = useState'));
   assert.ok(chat.includes('function closeSearch()'));
 });
+
+test('scrolling away from latest messages offers an accessible jump action', () => {
+  assert.ok(chat.includes('accessibilityLabel="Jump to latest message"'));
+  assert.ok(chat.includes('setShowJumpToLatest(messages.length > 5 && !atBottom)'));
+  assert.ok(chat.includes('function jumpToLatest()'));
+  assert.ok(chat.includes('nearBottom.current = true'));
+  assert.ok(chat.includes('list.current?.scrollToEnd({ animated: true })'));
+  assert.ok(chat.includes('Latest messages ↓'));
+});
