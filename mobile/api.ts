@@ -10,9 +10,12 @@ export const BASE_URL = resolveApiBaseUrl(
 
 /** An HTTP validation status, without exposing server internals. */
 export class ApiHttpError extends Error {
-  constructor(message: string, readonly status: number) {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
     super(message);
     this.name = 'ApiHttpError';
+    this.status = status;
   }
 }
 
