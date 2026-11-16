@@ -7,7 +7,7 @@
 | `python -m pytest -q` in `backend` | API authorization, validation, RFID-only contract, failure handling and soft-leave RPC | Supabase responses are mocked |
 | `npm test` in `database` | Real PostgreSQL/PGlite transactions, rule checks and RLS with minimal Auth fixtures | Does not emulate Supabase Auth HTTP/PostgREST or concurrent network requests |
 | `npm run typecheck` in `mobile` | TypeScript source consistency | Does not run the Android UI |
-| `npm test` in `mobile` | Organizer validation, shared API error contracts and response-body timeouts | Pure Node unit tests; does not render native screens |
+| `npm test` in `mobile` | Organizer validation, shared API errors, transport security and session-epoch isolation | Pure Node unit tests; does not render native screens |
 | `npx expo install --check` in `mobile` | Expo dependency compatibility | Does not verify a device map |
 | `npx expo export --platform android` in `mobile` | Metro/Hermes bundle generation | Does not install or run an Android app |
 
@@ -25,6 +25,8 @@ Use **three test accounts, three linked compatible cards, one station and two ac
 |---|---|
 | Discover and join | User finds a marker, views details, joins once, sees My Activities and participant messages |
 | Session renewal | Authenticate, renew token via refresh endpoint, verify the old refresh token is not reused and logout clears local in-memory values |
+| Cross-account isolation | Open activity/chat as account A, start a slow network call, sign out and sign in as account B, then confirm A's messages, membership, organizer data and pending responses never appear under B |
+| Background polling | Select an event, background the app and verify attendance/chat polling ceases; reopen and verify the selected event refreshes automatically |
 | Publish/reschedule | Past starts and starts beyond 14 days are rejected; exactly 14 days is allowed |
 | Participation | Duplicate join/capacity rejection; joining during an open event works; leaving removes chat access and retains arrival history |
 | Enrollment | Authorized admin pairs each test card with the correct account, with participant present |
