@@ -43,6 +43,7 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [connection, setConnection] = useState('');
+  const [screen, setScreen] = useState<'explore' | 'joined' | 'organize'>('explore');
 
   async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
   async function loadMine() { if (token) setMine(await api<Participation[]>('/me/activities', token)); }
@@ -92,6 +93,7 @@ export default function App() {
 
   function logout() {
     setToken(undefined); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
+    setScreen('explore');
   }
   const visible = items.filter(a => a.category.toLowerCase().includes(category.toLowerCase()));
   const joined = membership !== null && membership.left_at === null;
@@ -118,7 +120,12 @@ export default function App() {
           </View>
         </View> : <Button title="Sign out" onPress={logout} />}
         {busy && <ActivityIndicator />}
-        <View style={styles.section}>
+        {token && <View style={styles.buttons}>
+          <Button title={screen === 'explore' ? '● Explore' : 'Explore'} onPress={() => setScreen('explore')} />
+          <Button title={screen === 'joined' ? '● My Activities' : 'My Activities'} onPress={() => setScreen('joined')} />
+          <Button title={screen === 'organize' ? '● Organize' : 'Organize'} onPress={() => setScreen('organize')} />
+        </View>}
+        {(!token || screen === 'explore') && <View style={styles.section}>
           <View style={styles.buttons}>
             <Text style={styles.subtitle}>Explore</Text>
             <Button title="Refresh" disabled={busy} onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })} />
@@ -130,18 +137,19 @@ export default function App() {
           </MapView>
           {!visible.length && <Text>No matching activities.</Text>}
         </View>
-        {token && <View style={styles.section}>
+        {token && screen === 'joined' && <View style={styles.section}>
           <Text style={styles.subtitle}>My Activities</Text>
           {!mine.length && <Text>Activities you join appear here.</Text>}
           {mine.map(p => p.activity && <Button key={p.activity_id} title={p.activity.title} onPress={() => setSelected(p.activity!)} />)}
         </View>}
-        {token && <OrganizerPanel token={token} request={api}
+        {token && screen === 'organize' && <OrganizerPanel token={token} request={api}
           onSaved={async activity => {
             await Promise.all([loadActivities(), loadMine()]);
             setSelected(activity);
+            setScreen('explore');
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
-        {selected && <View style={styles.section}>
+        {selected && (!token || screen !== 'organize') && <View style={styles.section}>
           <Text style={styles.subtitle}>{selected.title}</Text>
           <Text>{selected.description}</Text>
           <Text>{selected.category} · {selected.location_name}</Text>
