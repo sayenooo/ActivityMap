@@ -1,6 +1,6 @@
-# Android application
+# Mobile application (Android MVP; iPhone Expo Go preview)
 
-**To run on an Android phone now, follow the [Expo Go and APK guide](../docs/ANDROID_RELEASE.md).** Expo Go is the quickest staging test; an installable EAS APK also requires an Expo account/project and an Android-restricted Google Maps API key.
+**For Android or iPhone previews, follow the [Expo Go and APK guide](../docs/ANDROID_RELEASE.md).** A one-command Windows launcher is available at `scripts/start_mobile_demo_windows.ps1`. Android remains the MVP release target; a standalone APK requires an Expo account/project and an Android-restricted Google Maps API key.
 
 React Native / Expo / TypeScript. This is the sole active mobile project; the old Flutter starter remains in Git history.
 
