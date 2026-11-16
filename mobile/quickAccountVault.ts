@@ -43,7 +43,8 @@ function parse(raw: string | null): QuickAccount[] {
 }
 export class QuickAccountVault {
   private pending: Promise<unknown> = Promise.resolve();
-  constructor(private readonly storage: Storage) {}
+  private readonly storage: Storage;
+  constructor(storage: Storage) { this.storage = storage; }
 
   private enqueue<T>(job: () => Promise<T>): Promise<T> {
     const result = this.pending.then(job, job);
