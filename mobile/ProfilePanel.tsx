@@ -3,20 +3,23 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 type Props = {
   email: string;
+  displayName?: string | null;
   userId?: string;
   activeEvents: number;
   checkedInEvents: number;
   onSignOut: () => void;
 };
 
-export default function ProfilePanel({ email, userId, activeEvents, checkedInEvents, onSignOut }: Props) {
-  const initial = email.trim().charAt(0).toUpperCase() || '?';
+export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut }: Props) {
+  const preferredName = displayName?.trim() || '';
+  const initial = (preferredName || email).trim().charAt(0).toUpperCase() || '?';
   return <View style={styles.panel}>
     <Text style={styles.heading}>Your profile</Text>
     <View style={styles.identity}>
       <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
       <View style={styles.details}>
         <Text style={styles.identityLabel}>Signed in</Text>
+        {!!preferredName && <Text style={styles.displayName} numberOfLines={2}>{preferredName}</Text>}
         <Text style={styles.email} numberOfLines={2}>{email.trim() || 'Your ActivityMap account'}</Text>
         <Text style={styles.hint}>{userId ? 'Account connected' : 'Checking your account…'}</Text>
       </View>
@@ -49,7 +52,8 @@ const styles = StyleSheet.create({
   avatarText: { color: '#1769c2', fontSize: 24, fontWeight: '700' },
   details: { flex: 1, gap: 3 },
   identityLabel: { fontSize: 12, color: '#56718c' },
-  email: { fontSize: 16, fontWeight: '600', color: '#162b46' },
+  displayName: { fontSize: 18, fontWeight: '700', color: '#162b46' },
+  email: { fontSize: 14, fontWeight: '500', color: '#536b86' },
   hint: { color: '#6b7c8f', fontSize: 12, lineHeight: 17 },
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, backgroundColor: '#f4f8fd', padding: 14, borderRadius: 12, gap: 6 },
