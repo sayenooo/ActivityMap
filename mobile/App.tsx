@@ -281,7 +281,7 @@ export default function App() {
             <Button title="View activity" onPress={() => setSelected(activity)} />
           </View>)}
           {visible.length > 20 && <Text style={styles.muted}>Showing 20 of {visible.length} events. Narrow your search to find more.</Text>}
-        </View>
+        </View>}
         {token && screen === 'joined' && <View style={styles.section}>
           <Text style={styles.subtitle}>My Activities</Text>
           {!mine.length && <Text>Activities you join appear here.</Text>}
