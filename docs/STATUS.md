@@ -1,5 +1,41 @@
 # Implementation status
 
+## Chat composer 2.0 — continuous typing and keyboard visibility (17 November 2026)
+
+- User tested the existing mobile group chat on iPhone and supplied side-by-side
+  screenshots showing the typed-message composer covered by the Russian
+  software keyboard. The previous implementation also closed the keyboard
+  after each successful Send, interrupting rapid conversations.
+- Saved the user-tested pre-fix source as
+  `backup/iphone-working-20261117-chat-ux-before-keyboard-fix`
+  at `647a999a1e5180d3f485031bb97cdfaf2b421363`.
+- The shared `ChatScreen` uses a measured native keyboard overlap on iOS:
+  `Keyboard` show/frame/hide events plus `measureInWindow` compute the
+  inset against the actual root frame. This avoids hiding the composer in
+  Expo Go and avoids a double height offset if the OS has already resized
+  the root. Android retains OS resize behavior without an extra overlay.
+- Multiline message input uses `submitBehavior="submit"` with the Send
+  return key. The normal composer Send button and the keyboard Send action
+  call the same reply-aware server-validated send function. **Neither blurs
+  the text field on success**, so multiple messages can be typed without
+  repeatedly reopening the keyboard. Blank, busy or read-only states remain
+  guarded and failed sends preserve drafts.
+- When keyboard changes the available chat height, FlatList keeps the latest
+  messages visible if the user was already near the bottom; deliberate
+  scrolling upward is not overridden.
+- Applies to both joined chat (My Events, Chats and Organizer) and
+  Activity Details chat because each renders the same `ChatScreen`.
+- Added `mobile/chatKeyboardLayout.ts` and
+  `mobile/tests/chatComposerUX.test.mjs` (7 tests); updated
+  `chatKeyboard.test.mjs` and `uxSurface.test.mjs` to assert the new
+  no-dismiss behavior. Existing in-chat member profiles, reactions,
+  search, replies, secure API and 20-hour closure remain unchanged.
+- No backend changes, permissions, migrations or dependencies.
+  **Pending** user Windows TypeScript/unit run and physical iPhone checks
+  for visible draft while typing, Send from keyboard and screen, 3 rapid
+  consecutive messages, reply, Russian keyboard height, and manual hide.
+
+
 ## In-chat member previews — 17 November 2026
 
 - User confirmed Profile 2.0 works on iPhone and authorized continued feature development.
