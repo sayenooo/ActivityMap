@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isSafeGifUrl, REACTION_EMOJIS, STICKER_PACK } from '../chatMedia.ts';
+import { isSafeGifUrl, legacyQuotedReplyContent, REACTION_EMOJIS, STICKER_PACK } from '../chatMedia.ts';
 
 const chat = readFileSync(new URL('../ChatScreen.tsx', import.meta.url), 'utf8');
 const joined = readFileSync(new URL('../JoinedChatPanel.tsx', import.meta.url), 'utf8');
@@ -49,4 +49,14 @@ test('sticker and GIF actions send through the same authenticated chat endpoint'
   assert.ok(chat.includes('accessibilityLabel="Share GIF"'));
   assert.ok(joined.includes('onSendMedia={content => send(undefined, content)}'));
   assert.ok(app.includes('onSendMedia={content => sendChatMessage(undefined, content)}'));
+});
+
+test('legacy reply fallback quotes only a confirmed 422 and never truncates draft', () => {
+  assert.equal(legacyQuotedReplyContent('okay', { content: 'Hello', sender_name: 'Mia' }),
+    '↪ Mia: Hello\\n\\nokay');
+  assert.equal(legacyQuotedReplyContent('x'.repeat(3000), { content: 'Hi' }), null);
+  assert.equal(legacyQuotedReplyContent('Hi'), null);
+  assert.ok(joined.includes('reason instanceof ApiHttpError && reason.status === 422'));
+  assert.ok(app.includes('reason instanceof ApiHttpError && reason.status === 422'));
+  assert.ok(joined.includes('usedLegacyQuote = true'));
 });
