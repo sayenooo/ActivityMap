@@ -75,6 +75,16 @@ function timestamp(value: string, field: string): number {
   return parsed;
 }
 
+/**
+ * Supabase returns PostgreSQL timestamps with up to six fractional digits.
+ * Date.parse() only retains milliseconds. When editing an unrelated field,
+ * preserve an unchanged timestamp exactly so PostgreSQL does not mistake it
+ * for a rescheduled activity and incorrectly reject an in-progress edit.
+ */
+function serializedTimestamp(input: string, original: string | null | undefined, parsed: number): string {
+  return original && input.trim() === original ? original : new Date(parsed).toISOString();
+}
+
 export function validateActivityDraft(draft: Draft, editing: ManagedActivity | null, now = Date.now()) {
   const title = draft.title.trim();
   const category = draft.category.trim();
@@ -116,13 +126,13 @@ export function validateActivityDraft(draft: Draft, editing: ManagedActivity | n
     if (openTime < start - 15 * 60 * 1000 || closeTime > start + 30 * 60 * 1000) {
       throw new Error('Check-in must stay within 15 minutes before to 30 minutes after the event starts.');
     }
-    opens = new Date(openTime).toISOString();
-    closes = new Date(closeTime).toISOString();
+    opens = serializedTimestamp(draft.checkInOpensAt, editing?.check_in_opens_at, openTime);
+    closes = serializedTimestamp(draft.checkInClosesAt, editing?.check_in_closes_at, closeTime);
   }
   return {
     title, description: draft.description.trim(), category, latitude, longitude,
-    location_name: locationName, start_at: new Date(start).toISOString(),
-    end_at: new Date(end).toISOString(), capacity,
+    location_name: locationName, start_at: serializedTimestamp(draft.startAt, editing?.start_at, start),
+    end_at: serializedTimestamp(draft.endAt, editing?.end_at, end), capacity,
     registration_open: draft.registrationOpen, attendance_enabled: draft.attendanceEnabled,
     check_in_opens_at: opens, check_in_closes_at: closes,
   };
