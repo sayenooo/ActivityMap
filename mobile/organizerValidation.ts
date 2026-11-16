@@ -50,7 +50,7 @@ export function blankDraft(): Draft {
     startAt: localTimestamp(start), endAt: localTimestamp(end), capacity: '',
     registrationOpen: true, attendanceEnabled: false,
     checkInOpensAt: localTimestamp(new Date(start.getTime() - 15 * 60 * 1000)),
-    checkInClosesAt: localTimestamp(end),
+    checkInClosesAt: localTimestamp(new Date(start.getTime() + 30 * 60 * 1000)),
   };
 }
 
@@ -112,6 +112,9 @@ export function validateActivityDraft(draft: Draft, editing: ManagedActivity | n
     const closeTime = timestamp(draft.checkInClosesAt, 'Check-in closes');
     if (openTime >= closeTime || closeTime > end) {
       throw new Error('Check-in must open before it closes and end no later than the activity.');
+    }
+    if (openTime < start - 15 * 60 * 1000 || closeTime > start + 30 * 60 * 1000) {
+      throw new Error('Check-in must stay within 15 minutes before to 30 minutes after the event starts.');
     }
     opens = new Date(openTime).toISOString();
     closes = new Date(closeTime).toISOString();
