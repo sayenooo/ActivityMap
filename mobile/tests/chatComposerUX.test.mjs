@@ -39,16 +39,17 @@ test('iOS listens to keyboard frame changes and measures root in screen coordina
 });
 
 test('Send key keeps focus and visible Send button uses the same action',()=>{
-  assert.ok(chat.includes('returnKeyType="send"'));
-  assert.ok(chat.includes('submitBehavior="submit"'));
-  assert.ok(chat.includes('onSubmitEditing={() => { void sendSelectedReply(); }}'));
-  assert.ok(chat.includes('onPress={() => void sendSelectedReply()}'));
-  const send=chat.slice(chat.indexOf('async function sendSelectedReply()'),
+  assert.ok(chat.includes('returnKeyType="default"'));
+  assert.ok(chat.includes('submitBehavior="newline"'));
+  assert.ok(!chat.includes('onSubmitEditing={() => { void sendSelectedReply(); }}'));
+  assert.ok(chat.includes('onPress={sendSelectedReply}'));
+  const send=chat.slice(chat.indexOf('function sendSelectedReply()'),
     chat.indexOf('async function reactToMessage('));
-  assert.ok(send.includes('const sent = await onSend(replyTo?.id)'));
+  assert.ok(send.includes('onSend(content, replyToId)'));
+  assert.ok(send.includes("onDraftChange('')"));
   assert.ok(!send.includes('Keyboard.dismiss('), 'sending must not close the keyboard');
   assert.ok(!send.includes('.blur('), 'sending must not blur the text field');
-  assert.ok(send.includes('if (busy || !writable || !draft.trim()) return;'));
+  assert.ok(send.includes('if (busy || !writable || !userId || !content) return;'));
 });
 
 test('single chat implementation covers activity details, My Events and Chats inbox',()=>{
