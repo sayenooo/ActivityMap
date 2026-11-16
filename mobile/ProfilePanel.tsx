@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { displayEventTime } from './timeUI';
+import { profileInitial } from './profileSummary';
+import type { ProfileActivity } from './profileSummary';
 
 type Props = {
   email: string;
@@ -8,14 +11,21 @@ type Props = {
   userId?: string;
   activeEvents: number;
   checkedInEvents: number;
+  upcomingEvents: number;
+  nextEvent?: ProfileActivity | null;
+  onOpenMyEvents: () => void;
+  onExplore: () => void;
   onSignOut: () => void;
   onSwitchAccount: () => void;
   onSaveName: (displayName: string) => Promise<void>;
   onSaveUsername: (username: string) => Promise<void>;
 };
 
-export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername }: Props) {
+export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents,
+  upcomingEvents, nextEvent, onOpenMyEvents, onExplore,
+  onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername }: Props) {
   const [editing, setEditing] = useState(false);
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [editingHandle, setEditingHandle] = useState(false);
   const [handleDraft, setHandleDraft] = useState('');
   const [handleError, setHandleError] = useState('');
@@ -56,19 +66,78 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     catch (reason) { setHandleError(reason instanceof Error ? reason.message : 'Username unavailable.'); }
     finally { setSavingHandle(false); }
   }
-  const initial = (preferredName || email).trim().charAt(0).toUpperCase() || '?';
+  const initial = profileInitial(preferredName, email);
+  const headline = preferredName || (username ? '@' + username : 'ActivityMap member');
   return <View style={styles.panel}>
-    <Text style={styles.heading}>Your profile</Text>
-    <View style={styles.identity}>
-      <View style={styles.avatar}><Text style={styles.avatarText}>{initial}</Text></View>
-      <View style={styles.details}>
-        <Text style={styles.identityLabel}>Signed in</Text>
-        {!!preferredName && <Text style={styles.displayName} numberOfLines={2}>{preferredName}</Text>}
-        {!!username && <Text style={styles.handle}>@{username}</Text>}
-        <Text style={styles.email} numberOfLines={2}>{email.trim() || 'Your ActivityMap account'}</Text>
-        <Text style={styles.hint}>{userId ? 'Account connected' : 'Checking your account…'}</Text>
+    <View style={styles.profileHero}>
+      <Text style={styles.heroEyebrow}>MY ACTIVITYMAP</Text>
+      <Text accessibilityRole="header" style={styles.heading}>Your profile</Text>
+      <View style={styles.identity}>
+        <View style={styles.avatar} accessibilityLabel={`Avatar initials: ${initial}`}>
+          <Text style={styles.avatarText}>{initial}</Text>
+        </View>
+        <View style={styles.details}>
+          <Text style={styles.displayName} numberOfLines={2}>{headline}</Text>
+          {!!username && !!preferredName && <Text style={styles.handle}>@{username}</Text>}
+          <Text style={styles.email} numberOfLines={2}>{email.trim() || 'Your ActivityMap account'}</Text>
+          <Text style={styles.hint}>{userId ? 'Account connected' : 'Checking your account…'}</Text>
+        </View>
+      </View>
+      <View style={styles.stats}>
+        <View style={styles.stat}>
+          <Text style={styles.count}>{activeEvents}</Text>
+          <Text style={styles.statLabel}>Joined now</Text>
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.count}>{checkedInEvents}</Text>
+          <Text style={styles.statLabel}>Check-ins</Text>
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.count}>{upcomingEvents}</Text>
+          <Text style={styles.statLabel}>Upcoming</Text>
+        </View>
+      </View>
+      <Text style={styles.heroFootnote}>Counts reflect your current memberships, not lifetime achievements.</Text>
+    </View>
+
+    <View style={styles.actionsSection}>
+      <Text style={styles.sectionTitle}>Your activities</Text>
+      {nextEvent ? <Pressable accessibilityRole="button"
+        accessibilityLabel={`View my next activity: ${nextEvent.title}`}
+        onPress={onOpenMyEvents} style={styles.nextCard}>
+        <Text style={styles.nextLabel}>NEXT ACTIVITY</Text>
+        <Text style={styles.nextTitle} numberOfLines={2}>{nextEvent.title}</Text>
+        <Text style={styles.nextMeta}>📅 {displayEventTime(nextEvent.start_at)}</Text>
+        <Text style={styles.nextMeta} numberOfLines={2}>📍 {nextEvent.location_name}</Text>
+        <Text style={styles.nextLink}>View in My Events ›</Text>
+      </Pressable> :
+        <View style={styles.emptyNext}>
+          <Text style={styles.emptyNextTitle}>Your next adventure starts here</Text>
+          <Text style={styles.hint}>Join an upcoming activity to see it in your profile.</Text>
+        </View>}
+      <View style={styles.quickActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Open My Events"
+          onPress={onOpenMyEvents} style={styles.primaryQuickAction}>
+          <Text style={styles.primaryQuickText}>▣ My Events</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Explore activities"
+          onPress={onExplore} style={styles.secondaryQuickAction}>
+          <Text style={styles.secondaryQuickText}>⌖ Explore</Text>
+        </Pressable>
       </View>
     </View>
+
+    <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
+      accessibilityState={{ expanded: accountSettingsOpen }}
+      onPress={() => {
+        setAccountSettingsOpen(value => !value);
+        setEditing(false); setEditingHandle(false); setError(''); setHandleError('');
+      }} style={styles.settingsToggle}>
+      <Text style={styles.settingsToggleText}>Edit profile & account</Text>
+      <Text style={styles.settingsToggleArrow}>{accountSettingsOpen ? '⌃' : '⌄'}</Text>
+    </Pressable>
+    {accountSettingsOpen && <View style={styles.accountSettings}>
+      <Text style={styles.sectionTitle}>Account settings</Text>
     {editing ? <View style={styles.editor}>
       <Text style={styles.inputLabel}>Display name</Text>
       <TextInput style={styles.nameInput} autoCorrect={false} autoCapitalize="words"
@@ -117,18 +186,11 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         <Text style={styles.editButtonText}>{username ? 'Change username' : 'Set username'}</Text>
       </Pressable>}
     </View>
-    <View style={styles.stats}>
-      <View style={styles.stat}>
-        <Text style={styles.count}>{activeEvents}</Text>
-        <Text style={styles.statLabel}>Joined events</Text>
-      </View>
-      <View style={styles.stat}>
-        <Text style={styles.count}>{checkedInEvents}</Text>
-        <Text style={styles.statLabel}>Check-ins</Text>
-      </View>
-    </View>
     <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
     <Text style={styles.hint}>Profile photos are planned for a later version.</Text>
+    </View>}
+    <View style={styles.sessionSection}>
+      <Text style={styles.sectionTitle}>Account & security</Text>
     <Pressable style={styles.switchAccount} accessibilityRole="button"
       accessibilityLabel="Switch account" onPress={onSwitchAccount}>
       <Text style={styles.switchText}>Switch account</Text>
@@ -138,20 +200,48 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       onPress={onSignOut}>
       <Text style={styles.signOutText}>Sign out · Forget saved accounts</Text>
     </Pressable>
+    </View>
   </View>;
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 18, backgroundColor: '#fff', padding: 14, borderColor: '#dce4ef', borderWidth: 1,
-    borderRadius: 16 },
-  heading: { fontSize: 20, fontWeight: '700', color: '#162b46' },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 58, height: 58, backgroundColor: '#dcecff', borderRadius: 29,
+  panel: { gap: 15, backgroundColor: '#fff' },
+  profileHero: { gap: 14, borderRadius: 18, backgroundColor: '#eaf3ff', padding: 18 },
+  heroEyebrow: { color: '#1769c2', fontWeight: '800', fontSize: 10, letterSpacing: 1.8 },
+  heroFootnote: { color: '#657b94', fontSize: 11, lineHeight: 15 },
+  heading: { fontSize: 25, fontWeight: '800', color: '#162b46' },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  avatar: { width: 75, height: 75, backgroundColor: '#1769c2', borderRadius: 38,
     alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#1769c2', fontSize: 24, fontWeight: '700' },
+  avatarText: { color: '#fff', fontSize: 30, fontWeight: '800' },
+  actionsSection: { gap: 11 },
+  sectionTitle: { fontWeight: '800', color: '#223b58', fontSize: 16 },
+  nextCard: { backgroundColor: '#f4f8fd', borderWidth: 1, borderColor: '#dce9f7',
+    borderRadius: 15, padding: 15, gap: 7 },
+  nextLabel: { color: '#1769c2', fontSize: 10, fontWeight: '800', letterSpacing: 1.5 },
+  nextTitle: { color: '#182f4d', fontSize: 18, fontWeight: '800' },
+  nextMeta: { color: '#5c718a', fontSize: 12 },
+  nextLink: { color: '#1769c2', fontWeight: '800', fontSize: 13, marginTop: 4 },
+  emptyNext: { padding: 16, borderRadius: 14, backgroundColor: '#f6f9fd', gap: 5 },
+  emptyNextTitle: { color: '#253d58', fontSize: 15, fontWeight: '800' },
+  quickActions: { flexDirection: 'row', gap: 10 },
+  primaryQuickAction: { flex: 1, backgroundColor: '#1769c2', borderRadius: 13,
+    minHeight: 45, alignItems: 'center', justifyContent: 'center' },
+  primaryQuickText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  secondaryQuickAction: { flex: 1, backgroundColor: '#e9f2fc', borderRadius: 13,
+    minHeight: 45, alignItems: 'center', justifyContent: 'center' },
+  secondaryQuickText: { color: '#1769c2', fontWeight: '800', fontSize: 13 },
+  settingsToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    padding: 15, borderWidth: 1, borderColor: '#dce8f4', borderRadius: 13 },
+  settingsToggleText: { color: '#253e5b', fontSize: 15, fontWeight: '800' },
+  settingsToggleArrow: { color: '#1769c2', fontSize: 20 },
+  accountSettings: { gap: 13, borderWidth: 1, borderColor: '#dae6f2', padding: 14,
+    borderRadius: 14 },
+  sessionSection: { gap: 12, padding: 12 },
+
   details: { flex: 1, gap: 3 },
   identityLabel: { fontSize: 12, color: '#56718c' },
-  displayName: { fontSize: 18, fontWeight: '700', color: '#162b46' },
+  displayName: { fontSize: 20, fontWeight: '800', color: '#162b46' },
   handle: { fontSize: 14, color: '#1769c2', fontWeight: '700' },
   handleSection: { gap: 9, padding: 12, backgroundColor: '#f6f9fd', borderRadius: 12 },
   email: { fontSize: 14, fontWeight: '500', color: '#536b86' },
@@ -170,10 +260,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
   editButtonText: { color: '#1769c2', fontWeight: '700' },
   error: { color: '#a23838', fontSize: 12 },
-  stats: { flexDirection: 'row', gap: 10 },
-  stat: { flex: 1, backgroundColor: '#f4f8fd', padding: 14, borderRadius: 12, gap: 6 },
-  count: { color: '#1769c2', fontWeight: '700', fontSize: 24 },
-  statLabel: { color: '#5a6f85', fontSize: 12 },
+  stats: { flexDirection: 'row', gap: 7 },
+  stat: { flex: 1, alignItems: 'center', backgroundColor: '#fff', paddingVertical: 12,
+    borderRadius: 12, gap: 4 },
+  count: { color: '#1769c2', fontWeight: '800', fontSize: 25 },
+  statLabel: { color: '#5a6f85', fontSize: 11 },
   switchAccount: { borderColor: '#bcd3ed', borderWidth: 1, borderRadius: 11,
     backgroundColor: '#edf5ff', padding: 13, alignItems: 'center' },
   switchText: { color: '#1769c2', fontWeight: '700', fontSize: 14 },
