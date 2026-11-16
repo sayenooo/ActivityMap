@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Button, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, UrlTile } from 'react-native-maps';
+import { Platform } from 'react-native';
+import { TILE_URL } from './mapTiles';
 import { blankDraft, draftFromActivity, validateActivityDraft } from './organizerValidation';
 import type { Draft, ManagedActivity } from './organizerValidation';
 
@@ -164,7 +166,7 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
       <TextInput style={styles.input} placeholder="Location name" value={draft.locationName}
         onChangeText={value => change('locationName', value)} maxLength={200} />
       <Text style={styles.hint}>Tap the map to place your event pin.</Text>
-      <MapView style={styles.map} key={editing?.id ?? 'new'}
+      <MapView style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} key={editing?.id ?? 'new'}
         initialRegion={{
           latitude: editing?.latitude ?? 37.5503, longitude: editing?.longitude ?? 127.0731,
           latitudeDelta: 0.02, longitudeDelta: 0.02,
@@ -174,8 +176,10 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
           change('latitude', String(latitude));
           change('longitude', String(longitude));
         }}>
+        {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
         {validCoordinate && coordinate && <Marker coordinate={coordinate} />}
       </MapView>
+      {TILE_URL && <Text style={styles.hint}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
       <View style={styles.row}>
         <TextInput style={[styles.input, styles.half]} placeholder="Latitude" keyboardType="numbers-and-punctuation"
           value={draft.latitude} onChangeText={value => change('latitude', value)} />
