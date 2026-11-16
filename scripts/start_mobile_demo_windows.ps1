@@ -42,7 +42,7 @@ try {
     # would fail (stale lock) and -SkipInstall would retain SDK 57 in
     # node_modules. Detect both cases and migrate with npm install.
     $manifest = Get-Content 'package.json' -Raw | ConvertFrom-Json
-    if ($manifest.dependencies.expo -notmatch '^~58\\.') {
+    if ($manifest.dependencies.expo -notmatch '^~58\.') {
         throw "Expected Expo SDK 58 in mobile/package.json; update the feature branch with git pull."
     }
     $lockMatches = $false
@@ -63,7 +63,7 @@ try {
     if (Test-Path 'node_modules/expo/package.json') {
         $installedExpo = (Get-Content 'node_modules/expo/package.json' -Raw | ConvertFrom-Json).version
     }
-    $migrationNeeded = -not $lockMatches -or $installedExpo -notmatch '^58\\.'
+    $migrationNeeded = -not $lockMatches -or $installedExpo -notmatch '^58\.'
     if ($migrationNeeded) {
         Write-Host 'Expo SDK 58 upgrade: synchronizing stale lockfile and dependencies...' -ForegroundColor Yellow
         Write-Host 'Even with -SkipInstall, this one-time migration is required to open the app in iPhone Expo Go.'
