@@ -64,7 +64,9 @@ export default function App() {
   useEffect(() => {
     let active = true;
     if (!token) { setMine([]); return; }
-    void api<Participation[]>('/me/activities', token).then(rows => { if (active) setMine(rows); }).catch(() => {});
+    void api<Participation[]>('/me/activities', token)
+      .then(rows => { if (active) setMine(rows); })
+      .catch(() => { if (active) setConnection('Unable to load joined activities. Tap Refresh.'); });
     return () => { active = false; };
   }, [token]);
 
@@ -95,7 +97,7 @@ export default function App() {
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
     setMembership(null); setChat(null); setMessages([]); setDraft(''); setConnection('');
-    if (!token || !selected) return;
+    if (!token || !selected || screen === 'organize') return;
     let active = true;
     let inFlight = false;
     const id = selected.id;
@@ -120,7 +122,7 @@ export default function App() {
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 2000);
     return () => { active = false; clearInterval(timer); };
-  }, [token, selected?.id]);
+  }, [token, selected?.id, screen]);
 
   function logout() {
     setToken(undefined); setRefreshToken(undefined); setSessionExpiresAt(undefined);
