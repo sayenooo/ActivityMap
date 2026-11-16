@@ -221,7 +221,7 @@ def login(payload: Login, response: Response):
         })
         if not result.session:
             raise ValueError('Missing session')
-        verified_email = getattr(result.user, 'email', None) or account_email
+        verified_email = getattr(getattr(result, 'user', None), 'email', None) or account_email
         return {'access_token': result.session.access_token, 'refresh_token': result.session.refresh_token,
                 'expires_in': result.session.expires_in, 'token_type': 'bearer',
                 'email': verified_email}
