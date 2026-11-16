@@ -52,7 +52,10 @@ test('cards use real API category/location/schedule/capacity and open existing d
   assert.ok(card.includes('accessibilityLabel={`View activity: ${activity.title}`}'));
   assert.ok(app.includes("onOpen={() => openActivityDetails(activity, 'explore')}"));
   assert.ok(app.includes("onPress={() => openActivityDetails(a, 'explore')}"));
-  assert.ok(!card.includes('rating'));
+  // Comments may legitimately explain that we do NOT show fake ratings.
+  // Test the rendered source instead of matching words in documentation.
+  const cardCode = card.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/\brating\b/i.test(cardCode), 'activity cards must not invent ratings');
   assert.ok(!card.includes('fetch('));
 });
 
