@@ -2,6 +2,33 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## In-chat search and jump-to-latest — 16 November 2026
+
+- User confirmed the five-tab Chats inbox works on iPhone.
+- Backed up that verified source at
+  `backup/iphone-working-20261116-chats-inbox`,
+  commit `5514aa7812830e667bb60b199d3a74b3930562f5`.
+- Shared `ChatScreen.tsx` now provides private, in-memory **Search** for
+  only the 100 messages currently returned by the existing API.
+  Highlights matching substrings; up/down buttons navigate hits,
+  wrap around, and display N-of-M counts. Search state resets on close,
+  and terms are never sent to backend or persisted to storage.
+- Added an accessible **Latest messages ↓** button when the user
+  scrolls away from the bottom of a conversation. The original
+  full-screen composer, 2-second chat polling and read-only/20-hour
+  closure rules remain unchanged.
+- Pure utility `mobile/messageSearch.ts` and behavior tests
+  `mobile/tests/messageSearch.test.mjs` added; the same helper was
+  mirrored locally into a Node 22 test sandbox and **4/4 behavior
+  tests passed**. `mobile/tests/chatSearchUI.test.mjs` adds source
+  checks for highlight controls, scroll fallback and jump button.
+- **Remaining acceptance:** full TypeScript check + all mobile tests
+  in the user's Windows launcher and physical iPhone search behavior
+  in Chats/My Events, including hit scrolling and no-match state.
+  No server deployment, credentials or database migration required.
+- This is intentionally not full-history search. Secure pagination
+  could be added later when requested.
+
 ## Dedicated Chats tab — 16 November 2026
 
 - User confirmed the one-tap **My Events → Open chat** update works on
