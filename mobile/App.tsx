@@ -124,12 +124,18 @@ export default function App() {
     setRefreshToken(session.refresh_token);
     setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
     setToken(session.access_token);
+    setConnection('');
     if (sessionEmail.trim()) {
       // Serialize writes with sign-out so a delayed token rotation cannot
       // bring back the credentials of an account that already logged out.
+      const generation = sessionEpoch.current.snapshot();
       void sessionVault.current.remember({
         email: sessionEmail.trim(), refreshToken: session.refresh_token,
-      }).catch(() => setConnection('Unable to save sign-in securely. You may need to sign in again after restarting.'));
+      }).catch(() => {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Unable to save sign-in securely. You may need to sign in again after restarting.');
+        }
+      });
     }
   }
   async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
