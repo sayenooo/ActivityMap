@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Response
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
@@ -44,7 +44,9 @@ def register(payload: Register):
 
 
 @app.post('/api/v1/auth/login')
-def login(payload: Login):
+def login(payload: Login, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Pragma'] = 'no-cache'
     try:
         result = new_client().auth.sign_in_with_password({'email': payload.email, 'password': payload.password})
         if not result.session:
@@ -58,7 +60,9 @@ def login(payload: Login):
 
 
 @app.post('/api/v1/auth/refresh')
-def refresh_session(payload: Refresh):
+def refresh_session(payload: Refresh, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Pragma'] = 'no-cache'
     # Rotate the single-use refresh token. Never return it in an error message or server log.
     try:
         result = new_client().auth.refresh_session(payload.refresh_token)
