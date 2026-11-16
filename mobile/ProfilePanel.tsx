@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 type Props = {
   email: string;
@@ -8,10 +8,36 @@ type Props = {
   activeEvents: number;
   checkedInEvents: number;
   onSignOut: () => void;
+  onSaveName: (displayName: string) => Promise<void>;
 };
 
-export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut }: Props) {
+export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut, onSaveName }: Props) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const preferredName = displayName?.trim() || '';
+
+  function startEditing() {
+    setDraft(preferredName);
+    setError('');
+    setEditing(true);
+  }
+
+  async function save() {
+    const value = draft.trim();
+    if (!value || value.length > 80 || Array.from(value).some(c => /[\\p{C}]/u.test(c))) {
+      setError('Enter a name of 1–80 characters without control characters.');
+      return;
+    }
+    setSaving(true); setError('');
+    try {
+      await onSaveName(value);
+      setEditing(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Unable to save display name.');
+    } finally { setSaving(false); }
+  }
   const initial = (preferredName || email).trim().charAt(0).toUpperCase() || '?';
   return <View style={styles.panel}>
     <Text style={styles.heading}>Your profile</Text>
@@ -24,6 +50,27 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         <Text style={styles.hint}>{userId ? 'Account connected' : 'Checking your account…'}</Text>
       </View>
     </View>
+    {editing ? <View style={styles.editor}>
+      <Text style={styles.inputLabel}>Display name</Text>
+      <TextInput style={styles.nameInput} autoCorrect={false} autoCapitalize="words"
+        maxLength={80} value={draft} onChangeText={setDraft}
+        placeholder="Your name" accessibilityLabel="Display name" />
+      {!!error && <Text style={styles.error}>{error}</Text>}
+      {saving && <ActivityIndicator />}
+      <View style={styles.row}>
+        <Pressable accessibilityRole="button" disabled={saving}
+          onPress={() => { setEditing(false); setError(''); }}
+          style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Save display name"
+          disabled={saving || !draft.trim()} onPress={() => void save()}
+          style={[styles.save, (saving || !draft.trim()) && styles.disabled]}>
+          <Text style={styles.saveText}>Save name</Text>
+        </Pressable>
+      </View>
+    </View> : <Pressable accessibilityRole="button" accessibilityLabel="Edit display name"
+      disabled={!userId} onPress={startEditing} style={styles.editButton}>
+      <Text style={styles.editButtonText}>Edit display name</Text>
+    </Pressable>}
     <View style={styles.stats}>
       <View style={styles.stat}>
         <Text style={styles.count}>{activeEvents}</Text>
@@ -34,7 +81,8 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         <Text style={styles.statLabel}>Check-ins</Text>
       </View>
     </View>
-    <Text style={styles.hint}>Profile photos and editing will be available in a later version.</Text>
+    <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
+    <Text style={styles.hint}>Profile photos are planned for a later version.</Text>
     <Pressable style={styles.signOut} accessibilityRole="button" accessibilityLabel="Sign out"
       onPress={onSignOut}>
       <Text style={styles.signOutText}>Sign out</Text>
@@ -55,6 +103,20 @@ const styles = StyleSheet.create({
   displayName: { fontSize: 18, fontWeight: '700', color: '#162b46' },
   email: { fontSize: 14, fontWeight: '500', color: '#536b86' },
   hint: { color: '#6b7c8f', fontSize: 12, lineHeight: 17 },
+  editor: { backgroundColor: '#f4f8fd', padding: 12, borderRadius: 12, gap: 9 },
+  inputLabel: { fontSize: 13, fontWeight: '600', color: '#243953' },
+  nameInput: { backgroundColor: '#fff', borderColor: '#c6d6e8', borderWidth: 1,
+    borderRadius: 9, fontSize: 15, padding: 12, color: '#182d49' },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },
+  cancel: { padding: 11 },
+  cancelText: { color: '#516886', fontWeight: '600' },
+  save: { backgroundColor: '#1769c2', padding: 12, borderRadius: 10 },
+  disabled: { opacity: 0.5 },
+  saveText: { color: '#fff', fontWeight: '700' },
+  editButton: { alignSelf: 'flex-start', backgroundColor: '#eef4fb',
+    paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10 },
+  editButtonText: { color: '#1769c2', fontWeight: '700' },
+  error: { color: '#a23838', fontSize: 12 },
   stats: { flexDirection: 'row', gap: 10 },
   stat: { flex: 1, backgroundColor: '#f4f8fd', padding: 14, borderRadius: 12, gap: 6 },
   count: { color: '#1769c2', fontWeight: '700', fontSize: 24 },
