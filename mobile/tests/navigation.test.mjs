@@ -6,8 +6,8 @@ const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const tabs = readFileSync(new URL('../BottomTabs.tsx', import.meta.url), 'utf8');
 const profile = readFileSync(new URL('../ProfilePanel.tsx', import.meta.url), 'utf8');
 
-test('four accessible bottom tabs replace the former header navigation', () => {
-  for (const tab of ['explore', 'joined', 'organize', 'profile']) {
+test('five accessible bottom tabs include a dedicated Chats inbox', () => {
+  for (const tab of ['explore', 'joined', 'chats', 'organize', 'profile']) {
     assert.match(tabs, new RegExp(`key: '${tab}'`));
   }
   assert.ok(tabs.includes('accessibilityRole="tab"'));
@@ -15,6 +15,9 @@ test('four accessible bottom tabs replace the former header navigation', () => {
   assert.ok(app.includes('<BottomTabs active={screen} onSelect={setScreen}'));
   assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
   assert.ok(tabs.includes('unreadBadge'));
+  assert.ok(tabs.includes("key: 'chats', title: 'Chats'"));
+  assert.ok(app.includes('totalUnread={allUnread}'));
+  assert.ok(app.includes("screen === 'chats' && <ChatInboxPanel"));
   assert.ok(tabs.includes('99+'));
   assert.ok(!app.includes("screen === 'explore' ? '● Explore'"));
 });
