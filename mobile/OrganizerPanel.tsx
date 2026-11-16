@@ -5,6 +5,19 @@ import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import { blankDraft, draftFromActivity, validateActivityDraft, withDemoSchedule } from './organizerValidation';
 import type { Draft, ManagedActivity } from './organizerValidation';
+import { dateTimeParts, displayEventTime, resolveLocalTime } from './timeUI';
+import type { LocalTimeParts } from './timeUI';
+
+type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
+type TimeInputs = Record<TimeKey, LocalTimeParts>;
+function toTimeInputs(draft: Draft): TimeInputs {
+  return {
+    startAt: dateTimeParts(draft.startAt),
+    endAt: dateTimeParts(draft.endAt),
+    checkInOpensAt: dateTimeParts(draft.checkInOpensAt),
+    checkInClosesAt: dateTimeParts(draft.checkInClosesAt),
+  };
+}
 
 type Attendee = {
   user_id: string;
@@ -37,6 +50,7 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
   const [stations, setStations] = useState<Station[]>([]);
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [timeInputs, setTimeInputs] = useState<TimeInputs | null>(null);
   const [busy, setBusy] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
@@ -65,6 +79,54 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
     return () => { active = false; };
   }, [token, request]);
   useEffect(() => () => { detailsRequestId.current += 1; }, []);
+
+  function openEditor(next: Draft | null) {
+    setDraft(next);
+    setTimeInputs(next ? toTimeInputs(next) : null);
+  }
+
+  function changeTime(key: TimeKey, part: keyof LocalTimeParts, value: string) {
+    setTimeInputs(previous => {
+      if (!previous) return previous;
+      const next = { ...previous, [key]: { ...previous[key], [part]: value } };
+      // Check-in defaults follow a changed start, respecting the existing
+      // -15/+30 minute backend policy. User may still adjust them afterward.
+      if (key === 'startAt' && draft?.attendanceEnabled) {
+        try {
+          const iso = resolveLocalTime(next.startAt, draft.startAt, 'Start');
+          const start = Date.parse(iso);
+          if (Number.isFinite(start)) {
+            next.checkInOpensAt = dateTimeParts(new Date(start - 15 * 60000).toISOString());
+            next.checkInClosesAt = dateTimeParts(new Date(start + 30 * 60000).toISOString());
+          }
+        } catch { /* allow partially typed date/time until Save validates */ }
+      }
+      return next;
+    });
+  }
+
+  function renderTimeInput(key: TimeKey, label: string) {
+    if (!timeInputs) return null;
+    return <View style={styles.timeGroup}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={styles.row}>
+        <View style={styles.half}>
+          <Text style={styles.hint}>Date · DD.MM.YYYY</Text>
+          <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
+            autoCorrect={false} maxLength={10} placeholder="20.11.2026"
+            value={timeInputs[key].date}
+            onChangeText={value => changeTime(key, 'date', value)} />
+        </View>
+        <View style={styles.half}>
+          <Text style={styles.hint}>Time · 24-hour</Text>
+          <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
+            autoCorrect={false} maxLength={5} placeholder="15:00"
+            value={timeInputs[key].time}
+            onChangeText={value => changeTime(key, 'time', value)} />
+        </View>
+      </View>
+    </View>;
+  }
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft(previous => previous ? { ...previous, [key]: value } : previous);
@@ -106,14 +168,26 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
   async function save() {
     if (!draft) return;
     await run(async () => {
-      const payload = validateActivityDraft(draft, editing);
+      if (!timeInputs) throw new Error('Date/time fields are unavailable. Reopen the editor.');
+      // Only transform at submission: incomplete typing never corrupts the
+      // stored event timestamp or its PostgreSQL microsecond precision.
+      const normalized: Draft = {
+        ...draft,
+        startAt: resolveLocalTime(timeInputs.startAt, draft.startAt, 'Start'),
+        endAt: resolveLocalTime(timeInputs.endAt, draft.endAt, 'End'),
+        ...(draft.attendanceEnabled ? {
+          checkInOpensAt: resolveLocalTime(timeInputs.checkInOpensAt, draft.checkInOpensAt, 'Check-in opens'),
+          checkInClosesAt: resolveLocalTime(timeInputs.checkInClosesAt, draft.checkInClosesAt, 'Check-in closes'),
+        } : {}),
+      };
+      const payload = validateActivityDraft(normalized, editing);
       const path = editing ? '/activities/' + editing.id : '/activities';
       const saved = await request<ManagedActivity>(path, token, editing ? 'PUT' : 'POST', payload);
       // Persist server-confirmed changes locally before any follow-up fetch.
       // A temporary discovery-network error must not invite a duplicate publish.
       setOrganized(previous => [saved, ...previous.filter(item => item.id !== saved.id)]
         .sort((left, right) => left.start_at.localeCompare(right.start_at)));
-      setDraft(null); setEditing(null);
+      openEditor(null); setEditing(null);
       Alert.alert('Saved', editing ? 'Activity updated.' : 'Your activity is published.');
       await onSaved(saved, true);
     });
@@ -169,7 +243,7 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
     <Text style={styles.heading}>Organize activities</Text>
     <Text style={styles.hint}>Create campus events and manage attendance from your phone.</Text>
     <Button title={draft ? 'Close editor' : 'Create activity'} disabled={busy}
-      onPress={() => { setEditing(null); setDraft(draft ? null : blankDraft()); setError(''); }} />
+      onPress={() => { setEditing(null); openEditor(draft ? null : blankDraft()); setError(''); }} />
     <Button title="Refresh my events" disabled={busy}
       onPress={() => void run(refreshOrganized)} />
     {!!error && <Text style={styles.error}>{error}</Text>}
@@ -206,14 +280,10 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
           value={draft.longitude} onChangeText={value => change('longitude', value)} />
       </View>
       {!editing && <Button title="Quick test: event starts in 10 min" disabled={busy}
-        onPress={() => setDraft(previous => previous ? withDemoSchedule(previous) : previous)} />}
-      <Text style={styles.hint}>Date/time must include an offset such as +09:00 or Z. Check-in is allowed from 15 minutes before until 30 minutes after the event starts. Quick test enables check-in automatically.</Text>
-      <Text style={styles.label}>Starts (ISO 8601)</Text>
-      <TextInput style={styles.input} value={draft.startAt} autoCapitalize="none"
-        onChangeText={value => change('startAt', value)} />
-      <Text style={styles.label}>Ends (ISO 8601)</Text>
-      <TextInput style={styles.input} value={draft.endAt} autoCapitalize="none"
-        onChangeText={value => change('endAt', value)} />
+        onPress={() => openEditor(withDemoSchedule(draft))} />}
+      <Text style={styles.hint}>Enter your local date and time (as shown on your phone). No UTC offset needed. Events can start within the next 14 days.</Text>
+      {renderTimeInput('startAt', 'Starts')}
+      {renderTimeInput('endAt', 'Ends')}
       <TextInput style={styles.input} placeholder="Capacity (blank means unlimited)" value={draft.capacity}
         keyboardType="number-pad" onChangeText={value => change('capacity', value)} />
       <View style={styles.row}>
@@ -225,12 +295,9 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
         <Switch value={draft.attendanceEnabled} onValueChange={value => change('attendanceEnabled', value)} />
       </View>
       {draft.attendanceEnabled && <>
-        <Text style={styles.label}>Check-in opens (ISO 8601)</Text>
-        <TextInput style={styles.input} value={draft.checkInOpensAt}
-          onChangeText={value => change('checkInOpensAt', value)} />
-        <Text style={styles.label}>Check-in closes (ISO 8601)</Text>
-        <TextInput style={styles.input} value={draft.checkInClosesAt}
-          onChangeText={value => change('checkInClosesAt', value)} />
+        <Text style={styles.hint}>Check-in defaults to 15 minutes before through 30 minutes after the start. You can adjust these times within that allowed window.</Text>
+        {renderTimeInput('checkInOpensAt', 'Check-in opens')}
+        {renderTimeInput('checkInClosesAt', 'Check-in closes')}
       </>}
       <Button title={editing ? 'Save changes' : 'Publish activity'} disabled={busy}
         onPress={() => void save()} />
@@ -239,11 +306,11 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
     {organized.length === 0 && <Text style={styles.hint}>No events yet. Create one above.</Text>}
     {organized.map(activity => <View key={activity.id} style={styles.item}>
       <Text style={styles.label}>{activity.title}</Text>
-      <Text style={styles.hint}>{activity.status} · {new Date(activity.start_at).toLocaleString()}</Text>
+      <Text style={styles.hint}>{activity.status} · {displayEventTime(activity.start_at)}</Text>
       <View style={styles.row}>
         <Button title="Manage" disabled={busy} onPress={() => { void showDetails(activity); }} />
         {activity.status === 'ACTIVE' && <Button title="Edit" disabled={busy}
-          onPress={() => { setEditing(activity); setDraft(draftFromActivity(activity)); setError(''); }} />}
+          onPress={() => { setEditing(activity); openEditor(draftFromActivity(activity)); setError(''); }} />}
       </View>
     </View>)}
     {selected && <View style={styles.editor}>
@@ -260,7 +327,7 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
         <Text>Participant: {person.user_id.slice(0, 8)}…</Text>
         <Text style={styles.hint}>{person.left_at ? 'Left activity' :
           person.attendance_status === 'CHECKED_IN' ? 'Checked in via ' + person.check_in_method : 'Joined · not confirmed'}</Text>
-        {person.checked_in_at && <Text style={styles.hint}>Arrival: {new Date(person.checked_in_at).toLocaleString()}</Text>}
+        {person.checked_in_at && <Text style={styles.hint}>Arrival: {displayEventTime(person.checked_in_at)}</Text>}
         {person.left_at === null && person.attendance_status === 'JOINED' && canCheckIn &&
           <Button title="Manually confirm arrival" disabled={busy}
             onPress={() => confirmArrival(person)} />}
@@ -297,6 +364,7 @@ const styles = StyleSheet.create({
   error: { color: '#9f2d2d' },
   input: { borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8, padding: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  half: { flexGrow: 1, flexBasis: '45%' },
+  half: { flexGrow: 1, flexBasis: '45%', minWidth: 110, gap: 4 },
+  timeGroup: { gap: 6, padding: 10, backgroundColor: '#f6f9fd', borderRadius: 10 },
   map: { height: 220, width: '100%' },
 });
