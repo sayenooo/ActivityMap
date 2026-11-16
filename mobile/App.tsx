@@ -705,6 +705,7 @@ export default function App() {
             }} />
           </View> : <View style={styles.buttons}>
             <Button title="Register" disabled={busy} onPress={() => void action(async () => {
+              if (!registrationUsername.trim()) throw new Error('Choose a unique username first.');
               await api('/auth/register', undefined, 'POST', {
                 display_name: name, username: registrationUsername, email: email.trim(), password
               });
