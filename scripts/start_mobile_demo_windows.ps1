@@ -61,6 +61,15 @@ try {
         Write-Host 'Expo SDK 58 is already installed with a synchronized lockfile.'
     }
 
+    # Social 2.0 introduces the official Expo image picker. The package
+    # is only installed once, even when the developer normally uses -SkipInstall.
+    # npm synchronizes package-lock.json locally to preserve repeatable installs.
+    if (-not (Test-Path 'node_modules/expo-image-picker/package.json')) {
+        Write-Host 'Installing Expo SDK 58 photo picker (one-time npm install)...' -ForegroundColor Yellow
+        & npm install --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { throw 'Expo image picker installation failed' }
+    }
+
     # Refuse to show an incompatible iPhone QR code even if npm install
     # appears to finish successfully. Never silently run SDK 57 again.
     $verifiedSdk = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') $mobile
