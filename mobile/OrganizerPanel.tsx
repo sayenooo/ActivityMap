@@ -26,7 +26,7 @@ type Request = <T>(path: string, token?: string, method?: string, body?: unknown
 type Props = {
   token: string;
   request: Request;
-  onSaved: (activity: ManagedActivity) => Promise<void> | void;
+  onSaved: (activity: ManagedActivity, openAfterSave?: boolean) => Promise<void> | void;
 };
 
 export default function OrganizerPanel({ token, request, onSaved }: Props) {
@@ -46,15 +46,16 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
   const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
     Number.isFinite(coordinate.longitude) && Math.abs(coordinate.latitude) <= 90 && Math.abs(coordinate.longitude) <= 180;
 
+  // A rotated access token represents the SAME account. Reload the organizer
+  // list without destroying an open form or a selected activity.
   useEffect(() => {
     let active = true;
-    detailsRequestId.current += 1;
-    setOrganized([]); setSelectedId(null); setDraft(null); setError('');
     void request<ManagedActivity[]>('/me/organized', token)
       .then(rows => { if (active) setOrganized(rows); })
-      .catch(() => { if (active) setError('Could not load organized activities.'); });
-    return () => { active = false; detailsRequestId.current += 1; };
+      .catch(() => { if (active) setError('Could not refresh organized activities.'); });
+    return () => { active = false; };
   }, [token, request]);
+  useEffect(() => () => { detailsRequestId.current += 1; }, []);
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft(previous => previous ? { ...previous, [key]: value } : previous);
@@ -96,10 +97,13 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
       const payload = validateActivityDraft(draft, editing);
       const path = editing ? '/activities/' + editing.id : '/activities';
       const saved = await request<ManagedActivity>(path, token, editing ? 'PUT' : 'POST', payload);
+      // Persist server-confirmed changes locally before any follow-up fetch.
+      // A temporary discovery-network error must not invite a duplicate publish.
+      setOrganized(previous => [saved, ...previous.filter(item => item.id !== saved.id)]
+        .sort((left, right) => left.start_at.localeCompare(right.start_at)));
       setDraft(null); setEditing(null);
-      await refreshOrganized();
-      await onSaved(saved);
       Alert.alert('Saved', editing ? 'Activity updated.' : 'Your activity is published.');
+      await onSaved(saved, true);
     });
   }
 
@@ -113,8 +117,8 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
           await request('/activities/' + selected.id + '/state', token, 'PATCH', { status });
           // State RPC returns only { status }; fetch the full row for the UI.
           const changed = await request<ManagedActivity>('/activities/' + selected.id, token);
-          await refreshOrganized();
-          await onSaved(changed);
+          setOrganized(previous => previous.map(item => item.id === changed.id ? changed : item));
+          await onSaved(changed, false);
           await showDetails(changed);
         });
       } }]);
