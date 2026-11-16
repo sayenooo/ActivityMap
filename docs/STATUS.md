@@ -2,6 +2,47 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Instagram-style username or email sign-in — 16 November 2026
+
+- User confirmed secure quick switching works but requested login by Gmail
+  address **or** a real username, not by email only. Display name remains
+  separate from unique @username.
+- Preserved the current known-good source in
+  `backup/iphone-working-20261116-quick-signin` at commit
+  `789a5fc229f69039d0130ba5fa4946b1214260ca`.
+- Added `public.account_usernames` with a unique, case-insensitive
+  3–30-character handle, protected by RLS and zero anonymous/
+  authenticated direct table SELECT grants. Migration
+  `activitymap_username_login_20261116` applied on Supabase.
+  New registration claims usernames via a trigger; old accounts can set
+  theirs using a caller-authorized `claim_username` RPC.
+- Server-only handle→email resolver is gated by a 256-bit random
+  secret stored only in Render (environment
+  `USERNAME_LOOKUP_SECRET`) and as SHA-256 digest in
+  `private.username_lookup_keys`; no service-role key or raw
+  email lookup exposed to mobile. Configured and verified private
+  SQL permissions. Never log/commit the lookup secret.
+- `/auth/login` accepts either legacy `email` or new
+  `identifier` with email/username/@username and validates the
+  password using the existing Supabase GoTrue flow.
+  Only successful authentication returns the account's own email,
+  so SecureStore quick switching still works.
+- `GET /me` now includes verified `username` (or null);
+  `PUT /me/username` updates the caller's unique handle.
+  Mobile sign in uses **Email or username**, registration has a
+  username field, and Profile can set/change username separately
+  from public display name. Forgot password continues to require email.
+- New backend cases in `backend/tests/test_api.py` cover
+  username login, unknown users, secret configuration and
+  compatibility; `mobile/tests/usernameLogin.test.mjs`
+  validates end-to-end code contracts.
+- The backend staging Docker test run for this batch reported
+  **86/86 passed** before the final 409 conflict wording change.
+  Full mobile TypeScript/tests and a real two-account iPhone acceptance
+  remain to be verified. The repository feature PR is not merged.
+- This is email-address/password or username/password login, **not**
+  Google OAuth / Continue with Google.
+
 ## Secure quick sign-in for testing — 16 November 2026
 
 - User reported the member directory works on iPhone but repeated testing
