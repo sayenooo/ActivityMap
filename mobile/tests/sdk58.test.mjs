@@ -95,7 +95,11 @@ test('Expo Go launcher automatically repairs lockfile and clears old Metro cache
     'never show QR before installed Expo 58 is verified');
   assert.ok(script.includes('Verified local Expo SDK $actualSdk'),
     'print the installed SDK version before starting Metro');
-  assert.ok(script.includes('npx expo start --clear'), 'stale Metro cache is cleared');
+  assert.ok(script.includes('[int]$Port = 8093'), 'use a separate default port from stale SDK 57 Metro on 8081');
+  assert.ok(script.includes('npx expo start --clear --port $Port'),
+    'new Metro must use the dedicated port and reset cache');
+  assert.ok(script.includes('npx expo start --clear --port $Port --tunnel'),
+    'tunnel mode must also avoid the stale default Metro port');
   assert.ok(!script.includes("Get-Content 'package-lock.json' -Raw | ConvertFrom-Json"),
     'Windows PowerShell 5.1 cannot parse empty npm lockfile package key');
 });
