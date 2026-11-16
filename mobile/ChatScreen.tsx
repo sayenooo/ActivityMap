@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
+import MemberProfileCard from './MemberProfileCard';
+import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 
@@ -55,6 +57,7 @@ export default function ChatScreen({
   const [membersError, setMembersError] = useState('');
   const [members, setMembers] = useState<ChatMember[]>([]);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [profileFromMessage, setProfileFromMessage] = useState(false);
   const membersRequest = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
@@ -122,14 +125,19 @@ export default function ChatScreen({
     setShowJumpToLatest(false);
     list.current?.scrollToEnd({ animated: true });
   }
-  async function openMembers() {
+  async function openMembers(memberId: string | null = null, fromMessage = false) {
     if (!onLoadMembers) return;
     const generation = ++membersRequest.current;
+    Keyboard.dismiss();
     setMembersOpen(true);
     setMembersLoading(true);
     setMembersError('');
-    setSelectedMemberId(null);
+    setMembers([]);
+    setSelectedMemberId(memberId);
+    setProfileFromMessage(fromMessage);
     try {
+      // A tapped sender is NOT proof of current membership. Revalidate with
+      // the caller's authorized directory before rendering a profile.
       const result = await onLoadMembers();
       if (membersRequest.current === generation) setMembers(result);
     } catch {
@@ -146,10 +154,15 @@ export default function ChatScreen({
     setMembersOpen(false);
     setMembers([]);
     setSelectedMemberId(null);
+    setProfileFromMessage(false);
     setMembersLoading(false);
     setMembersError('');
   }
-  const selectedMember = members.find(member => member.user_id === selectedMemberId);
+  function backFromMemberProfile() {
+    if (profileFromMessage) closeMembers();
+    else setSelectedMemberId(null);
+  }
+  const selectedMember = verifiedMemberFromDirectory(members, selectedMemberId);
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
@@ -227,6 +240,28 @@ export default function ChatScreen({
     </View>}
     {membersOpen ? <ScrollView style={styles.memberScroll}
       contentContainerStyle={styles.memberContent} keyboardShouldPersistTaps="handled">
+      {selectedMemberId ? <>
+        {membersLoading && <ActivityIndicator size="small" />}
+        {!!membersError && <Text style={styles.memberError}>{membersError}</Text>}
+        {!membersLoading && !membersError && selectedMember ?
+          <MemberProfileCard member={selectedMember}
+            isSelf={selectedMember.user_id === userId}
+            activityTitle={title}
+            backLabel={profileFromMessage ? 'Back to chat' : 'Back to members'}
+            onBack={backFromMemberProfile} /> : null}
+        {!membersLoading && !membersError && !selectedMember &&
+          <Text style={styles.memberSubtitle}>
+            This member profile is unavailable in the current activity directory.
+          </Text>}
+        {!!membersError && <Pressable accessibilityRole="button"
+          accessibilityLabel="Retry member profile" onPress={() => void openMembers(selectedMemberId, profileFromMessage)}
+          style={styles.memberRetry}><Text style={styles.memberRetryText}>Retry</Text></Pressable>}
+        {!selectedMember && <Pressable accessibilityRole="button"
+          accessibilityLabel={profileFromMessage ? 'Back to chat' : 'Back to members'}
+          onPress={backFromMemberProfile} style={styles.memberRetry}>
+          <Text style={styles.memberRetryText}>{profileFromMessage ? 'Back to chat' : 'Back to members'}</Text>
+        </Pressable>}
+      </> : <>
       <Text style={styles.memberHeading}>People in this activity</Text>
       <Text style={styles.memberSubtitle}>
         {membersLoading ? 'Loading people…' :
@@ -238,10 +273,10 @@ export default function ChatScreen({
         style={styles.memberRetry}><Text style={styles.memberRetryText}>Retry</Text></Pressable>}
       {members.map(member => <Pressable key={member.user_id} accessibilityRole="button"
         accessibilityLabel={`View member: ${member.display_name}`}
-        onPress={() => setSelectedMemberId(member.user_id === selectedMemberId ? null : member.user_id)}
+        onPress={() => { setSelectedMemberId(member.user_id); setProfileFromMessage(false); }}
         style={styles.memberRow}>
         <View style={styles.memberAvatar}>
-          <Text style={styles.memberInitial}>{member.display_name.trim().slice(0, 1).toUpperCase() || '?'}</Text>
+          <Text style={styles.memberInitial}>{memberAvatarInitial(member.display_name)}</Text>
         </View>
         <View style={styles.memberDetails}>
           <Text style={styles.memberName} numberOfLines={1}>
@@ -251,15 +286,9 @@ export default function ChatScreen({
         </View>
         <Text style={styles.memberArrow}>›</Text>
       </Pressable>)}
-      {!!selectedMember && <View style={styles.memberProfile}>
-        <Text style={styles.memberProfileTitle}>Member profile</Text>
-        <Text style={styles.memberProfileName}>{selectedMember.display_name}
-          {selectedMember.user_id === userId ? ' (You)' : ''}</Text>
-        <Text style={styles.memberRole}>{selectedMember.role} · Activity group member</Text>
-        <Text style={styles.memberNote}>Contact details are private.</Text>
-      </View>}
       {!membersLoading && members.length === 0 && !membersError &&
         <Text style={styles.memberSubtitle}>No active members to display.</Text>}
+      </>}
     </ScrollView> : <FlatList
       ref={list}
       style={styles.list}
