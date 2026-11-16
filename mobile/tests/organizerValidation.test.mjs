@@ -55,7 +55,10 @@ test('PostgreSQL microsecond timestamps remain editable', () => {
     check_in_opens_at: null, check_in_closes_at: null,
   };
   const draft = draftFromActivity(activity);
-  assert.equal(validateActivityDraft(draft, activity, now).capacity, null);
+  const result = validateActivityDraft(draft, activity, now);
+  assert.equal(result.capacity, null);
+  assert.equal(result.start_at, activity.start_at);
+  assert.equal(result.end_at, activity.end_at);
 });
 
 test('capacity must be a positive integer if supplied', () => {
@@ -94,4 +97,39 @@ test('attendance never stays open past start plus 30 minutes', () => {
     checkInOpensAt: '2026-11-20T14:45:00+09:00',
     checkInClosesAt: '2026-11-20T15:30:01+09:00',
   }), /30 minutes/);
+});
+
+test('editing attendance does not truncate PostgreSQL microseconds', () => {
+  const activity = {
+    id: 'microseconds', title: 'Workshop', description: '', category: 'Campus',
+    latitude: 37.55, longitude: 127.07, location_name: 'Sejong',
+    start_at: '2026-11-20T15:00:00.123456+09:00',
+    end_at: '2026-11-20T17:00:00.654321+09:00',
+    capacity: 12, status: 'ACTIVE', attendance_enabled: true, registration_open: true,
+    check_in_opens_at: '2026-11-20T14:45:00.123456+09:00',
+    check_in_closes_at: '2026-11-20T15:30:00.123456+09:00',
+  };
+  const draft = draftFromActivity(activity);
+  draft.description = 'Updated note, no schedule changes';
+  const result = validateActivityDraft(draft, activity, now);
+  assert.equal(result.start_at, activity.start_at);
+  assert.equal(result.end_at, activity.end_at);
+  assert.equal(result.check_in_opens_at, activity.check_in_opens_at);
+  assert.equal(result.check_in_closes_at, activity.check_in_closes_at);
+});
+
+test('an intentional schedule edit still serializes the new instant', () => {
+  const existing = {
+    id: 'microseconds', title: 'Workshop', description: '', category: 'Campus',
+    latitude: 37.55, longitude: 127.07, location_name: 'Sejong',
+    start_at: '2026-11-20T15:00:00.123456+09:00',
+    end_at: '2026-11-20T17:00:00.654321+09:00',
+    capacity: null, status: 'ACTIVE', attendance_enabled: false, registration_open: true,
+    check_in_opens_at: null, check_in_closes_at: null,
+  };
+  const draft = draftFromActivity(existing);
+  draft.startAt = '2026-11-20T16:00:00+09:00';
+  const result = validateActivityDraft(draft, existing, now);
+  assert.equal(result.start_at, '2026-11-20T07:00:00.000Z');
+  assert.equal(result.end_at, existing.end_at);
 });
