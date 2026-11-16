@@ -24,3 +24,11 @@ export function resolveApiBaseUrl(value: string): string {
   }
   return parsed.origin;
 }
+
+/**
+ * A sleeping free-tier API may take longer to start on the first public
+ * discovery request. Do not silently retry writes or hold chat sends this long.
+ */
+export function apiTimeoutMs(path: string, method: string): number {
+  return method === 'GET' && path === '/activities' ? 75_000 : 20_000;
+}
