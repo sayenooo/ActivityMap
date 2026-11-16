@@ -138,7 +138,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           {authToken && hasAvatar(socialProfile?.avatar_version)
             ? <Image key={String(socialProfile?.avatar_version)}
                 source={{
-                  uri: `${BASE_URL}/api/v1/me/avatar?v=${socialProfile?.avatar_version}`,
+                  uri: `${BASE_URL}/api/v1/me/avatar?uid=${encodeURIComponent(userId ?? '')}&v=${socialProfile?.avatar_version}`,
                   headers: { Authorization: `Bearer ${authToken}` },
                 }}
                 style={styles.avatarPhoto} resizeMode="cover" />
