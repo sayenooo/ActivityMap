@@ -20,7 +20,6 @@ import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
-import { legacyQuotedReplyContent } from './chatMedia';
 import { SessionEpoch } from './sessionEpoch';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
@@ -609,36 +608,34 @@ export default function App() {
       });
   }
 
-  async function sendChatMessage(replyToId?: string, media?: string): Promise<boolean> {
-    if (!token || !selected || chat?.status !== 'ACTIVE' || !(media ?? draft).trim() || actionInFlight.current) return false;
-    const text = (media ?? draft).trim();
-    let sent = false;
-    await action(async () => {
-      const eventId = selected.id;
-      const generation = sessionEpoch.current.snapshot();
-      let usedLegacyQuote = false;
-      try {
-        await api(`/activities/${eventId}/messages`, token, 'POST',
-          replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
-      } catch (reason) {
-        if (!(replyToId && reason instanceof ApiHttpError && reason.status === 422)) throw reason;
-        const original = messages.find(message => message.id === replyToId);
-        const quoted = legacyQuotedReplyContent(text, original);
-        if (!quoted) throw reason;
-        await api(`/activities/${eventId}/messages`, token, 'POST', { content: quoted });
-        usedLegacyQuote = true;
-      }
-      if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
-      if (usedLegacyQuote) Alert.alert('Reply sent as quote',
-        'The backend still needs the reply update. Your reply was sent as quoted text.');
-      sent = true;
-      if (media === undefined) setDraft(current => current.trim() === text ? '' : current);
-      const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
-      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
-        setMessages(updated);
-      }
-    });
-    return sent;
+  async function sendChatMessage(content: string, replyToId?: string): Promise<Message> {
+    const text = content.trim();
+    if (!token || !selected || chat?.status !== 'ACTIVE' || !userId || !text) {
+      throw new Error('Chat is not currently writable.');
+    }
+    const eventId = selected.id;
+    const generation = sessionEpoch.current.snapshot();
+    // Each request freezes its own content and reply target. No global
+    // actionInFlight lock: typing a second message must never wait for GET.
+    // A 422 reply error is reported as failed, never silently sent as a quote.
+    const saved = await api<Message>(`/activities/${eventId}/messages`, token, 'POST',
+      replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+    if (!saved?.id) throw new Error('Server did not confirm your message.');
+    if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+      setMessages(previous => previous.some(message => message.id === saved.id)
+        ? previous : [...previous, saved]);
+    }
+    return saved;
+  }
+
+  async function sendChatMedia(content: string): Promise<boolean> {
+    try {
+      await sendChatMessage(content);
+      return true;
+    } catch (reason) {
+      Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
+      return false;
+    }
   }
 
   async function reactChatMessage(messageId: string, emoji: string): Promise<boolean> {
@@ -704,7 +701,7 @@ export default function App() {
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onReact={reactChatMessage}
-            onSendMedia={content => sendChatMessage(undefined, content)}
+            onSendMedia={sendChatMedia}
             onBack={() => setChatOpen(false)}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)} />
         : selected && (!token || screen === 'explore')
