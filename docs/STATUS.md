@@ -1,5 +1,28 @@
 # Implementation status
 
+## Chat iPhone keyboard Send fix — 17 November 2026
+
+- Following successful My Events 2.0 iPhone testing, user reported having
+  to dismiss the software keyboard manually before tapping Send.
+- Changed the shared `mobile/ChatScreen.tsx` multiline composer to use
+  `returnKeyType="send"`, `submitBehavior="blurAndSubmit"` and
+  `onSubmitEditing` routed through the existing reply-aware send action.
+  This gives the iPhone keyboard its own Send key and dismisses it on submit.
+- The visible composer Send button uses that same action and calls
+  `Keyboard.dismiss()` after a successful send. Blank drafts, read-only
+  chats and ongoing sends are rejected before attempting the request;
+  failures do not clear a typed draft.
+- Both chat entry routes (My Events/Chats tab and Activity Details) reuse
+  ChatScreen. No changes to backend, Supabase, secure storage or packages.
+- Saved the previous user-tested UI at
+  `backup/iphone-working-20261117-my-events-2` (commit
+  `162112f82c0c0d14b60fcf4cf64c7cd465e3019f`).
+- Added `mobile/tests/chatKeyboard.test.mjs` (four regression tests).
+  **Pending:** full Windows TypeScript/unit suite and a real iPhone test
+  of Send on keyboard, tap Send with keyboard up, success/failure states,
+  and Reply from both chat entry routes.
+
+
 ## My Events 2.0 — participant dashboard (17 November 2026)
 
 - The user verified Organize 2.0 on iPhone and asked to continue.
