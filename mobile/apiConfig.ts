@@ -1,6 +1,7 @@
 /**
- * Remote ActivityMap backends must use TLS because login and refresh requests
- * include credentials. Plain HTTP is allowed only for local development.
+ * Accept only the API origin. The shared client appends /api/v1 itself;
+ * accepting /api/v1 here silently produces /api/v1/api/v1 and breaks login.
+ * Credential-bearing requests must use TLS outside local emulator/loopback.
  */
 export function resolveApiBaseUrl(value: string): string {
   const input = value.trim();
@@ -18,5 +19,8 @@ export function resolveApiBaseUrl(value: string): string {
   if (parsed.protocol !== 'https:' && !isLocalHttp) {
     throw new Error('ActivityMap API must use HTTPS except for local emulator/loopback development.');
   }
-  return input.replace(/\/+$/, '');
+  if (parsed.pathname !== '/') {
+    throw new Error('ActivityMap API URL must be a bare origin (no /api/v1 or other path).');
+  }
+  return parsed.origin;
 }
