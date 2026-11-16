@@ -1,5 +1,19 @@
 # ActivityMap: Android demo and preview APK
 
+## One-command Windows launcher
+
+After pulling the feature branch, from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_mobile_demo_windows.ps1
+```
+
+This copies the public staging API config only if `mobile/.env` does not exist,
+installs dependencies, runs TypeScript and unit checks, verifies Expo dependency
+versions and launches the QR code. Use `-Tunnel` if necessary for a phone on
+another network. The terminal running Expo must remain open. This still
+does not build an APK or verify authenticated end-to-end flows.
+
 ## Fastest device check: Expo Go (no APK required)
 
 The mobile project uses Expo SDK 57, React Native and `react-native-maps`.
