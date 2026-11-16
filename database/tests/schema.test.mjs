@@ -129,11 +129,11 @@ test('proposal rules and database access', async t => {
       await as(alice); assert.equal((await call('chat_access',[second.id])).status,'ACTIVE');
       await call('send_message',[second.id,'Thanks!']);
       await sudo(`update public.activities set end_at=now()-interval '19 hours',start_at=now()-interval '20 hours',
-        check_in_opens_at=now()-interval '21 hours',check_in_closes_at=now()-interval '19 hours 30 minutes' where id='${second.id}'`);
+        check_in_opens_at=now()-interval '20 hours 10 minutes',check_in_closes_at=now()-interval '19 hours 30 minutes' where id='${second.id}'`);
       await as(alice);
       assert.equal((await call('chat_access',[second.id])).status,'ACTIVE');
       await sudo(`update public.activities set end_at=now()-interval '21 hours',start_at=now()-interval '22 hours',
-        check_in_opens_at=now()-interval '23 hours',check_in_closes_at=now()-interval '21 hours 30 minutes' where id='${second.id}'`);
+        check_in_opens_at=now()-interval '22 hours 10 minutes',check_in_closes_at=now()-interval '21 hours 30 minutes' where id='${second.id}'`);
       await as(alice); await assert.rejects(call('chat_access',[second.id]));
     });
     await t.test('moderation requires admin and hides discovery', async () => {
