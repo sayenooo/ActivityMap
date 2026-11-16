@@ -2,6 +2,32 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Foreground unread messages — 16 November 2026
+
+- The user confirmed the previous editable-profile update on iPhone.
+- Recovery branch `backup/iphone-working-20261116-editable-profile`
+  preserves commit `acba751ccd554ad431a97faf963647e6046fb1c2`
+  before this feature.
+- Added `GET /api/v1/me/chat-notifications`: uses the caller's JWT and
+  existing Supabase RLS on messages and chats; returns at most 500 incoming
+  message IDs, activity IDs and timestamps, never message content.
+- Render staging deployment `dep-dbtgbu6tlv9c73fa4kvg` is **LIVE**;
+  Docker backend tests passed **56/56**.
+- Added device-local, per-account secure read watermarks, foreground-only
+  15-second polling, in-app new-message banner, My Events and Organize tab
+  badges, per-event counts, and clear-on-opening-chat behavior.
+- First run baselines existing history as read; later incoming messages
+  count as unread. This is a **device-local preview** with a recent-500
+  server feed, not cross-device synchronized receipts, APNs or FCM push.
+- Added `mobile/tests/unreadTracker.test.mjs` (six behavior tests) and
+  `mobile/tests/unreadUI.test.mjs` (source contract checks). Fixed a
+  navigation test assertion for the changed BottomTabs props.
+  **Full Windows TypeScript + mobile test run and live iPhone two-account
+  verification are still pending.** Do not merge `main` yet.
+- Next: test with two separate signed-in pilot accounts and events with
+  read-only/expired chats. Only then design server-synced receipts and
+  opt-in push notifications for standalone signed builds.
+
 ## Editable profile nickname — 16 November 2026
 
 - User confirmed the prior sender-name integration works on iPhone.
