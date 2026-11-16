@@ -9,6 +9,7 @@ import { chatKeyboardOverlap } from './chatKeyboardLayout';
 import { visibleChatMessages, pruneConfirmedOutbox } from './chatOutbox';
 import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
+import type { SharedSocialProfile } from './socialProfile';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 
@@ -43,6 +44,7 @@ type Props = {
   onBack: () => void;
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
+  onLoadSocialProfile?: (memberId: string) => Promise<SharedSocialProfile>;
 };
 
 function dayHeader(value: string) {
@@ -55,7 +57,7 @@ function dayHeader(value: string) {
 
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onBack,
-  backAccessibilityLabel = 'Back to activity', onLoadMembers,
+  backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
 }: Props) {
   const list = useRef<FlatList<ChatViewMessage>>(null);
   // React Native 0.88 uses native *Instance types for function-component refs.
@@ -231,6 +233,25 @@ export default function ChatScreen({
     else setSelectedMemberId(null);
   }
   const selectedMember = verifiedMemberFromDirectory(members, selectedMemberId);
+  const [sharedSocial, setSharedSocial] = useState<SharedSocialProfile | null>(null);
+  const [sharedBioLoading, setSharedBioLoading] = useState(false);
+  const socialLoader = useRef(onLoadSocialProfile);
+  socialLoader.current = onLoadSocialProfile;
+  useEffect(() => {
+    let active = true;
+    // Fetch only for a VERIFIED member from the authorized group directory.
+    const verifiedId = membersOpen ? selectedMember?.user_id : null;
+    setSharedSocial(null);
+    setSharedBioLoading(false);
+    if (verifiedId && socialLoader.current) {
+      setSharedBioLoading(true);
+      void socialLoader.current(verifiedId)
+        .then(profile => { if (active) setSharedSocial(profile); })
+        .catch(() => { if (active) setSharedSocial(null); })
+        .finally(() => { if (active) setSharedBioLoading(false); });
+    }
+    return () => { active = false; };
+  }, [membersOpen, selectedMember?.user_id]);
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
@@ -336,7 +357,7 @@ export default function ChatScreen({
         {!membersLoading && !membersError && selectedMember ?
           <MemberProfileCard member={selectedMember}
             isSelf={selectedMember.user_id === userId}
-            activityTitle={title}
+            activityTitle={title} socialProfile={sharedSocial} loadingBio={sharedBioLoading}
             backLabel={profileFromMessage ? 'Back to chat' : 'Back to members'}
             onBack={backFromMemberProfile} /> : null}
         {!membersLoading && !membersError && !selectedMember &&
