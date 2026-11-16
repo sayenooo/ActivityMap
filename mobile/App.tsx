@@ -33,7 +33,7 @@ type Participation = {
   checked_in_at: string | null; check_in_method: 'RFID' | 'MANUAL' | null; activity?: Activity | null;
 };
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
-type Message = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null };
+type Message = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null; reply_to_id?: string | null; reactions?: { emoji: string; count: number; mine: boolean }[] };
 type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string; email?: string };
 
 export default function App() {
@@ -594,9 +594,9 @@ export default function App() {
       });
   }
 
-  async function sendChatMessage(replyToId?: string): Promise<boolean> {
-    if (!token || !selected || chat?.status !== 'ACTIVE' || !draft.trim() || actionInFlight.current) return false;
-    const text = draft.trim();
+  async function sendChatMessage(replyToId?: string, media?: string): Promise<boolean> {
+    if (!token || !selected || chat?.status !== 'ACTIVE' || !(media ?? draft).trim() || actionInFlight.current) return false;
+    const text = (media ?? draft).trim();
     let sent = false;
     await action(async () => {
       const eventId = selected.id;
@@ -605,13 +605,31 @@ export default function App() {
         replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
       if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
       sent = true;
-      setDraft(current => current.trim() === text ? '' : current);
+      if (media === undefined) setDraft(current => current.trim() === text ? '' : current);
       const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
       if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
         setMessages(updated);
       }
     });
     return sent;
+  }
+
+  async function reactChatMessage(messageId: string, emoji: string): Promise<boolean> {
+    if (!token || !selected || actionInFlight.current) return false;
+    let saved = false;
+    await action(async () => {
+      const eventId = selected.id;
+      const generation = sessionEpoch.current.snapshot();
+      await api(`/activities/${eventId}/messages/reactions`, token, 'POST',
+        { message_id: messageId, emoji });
+      if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
+      saved = true;
+      const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
+      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+        setMessages(updated);
+      }
+    });
+    return saved;
   }
 
   return (
@@ -627,7 +645,9 @@ export default function App() {
         : chatOpen && selected && chat && token
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
-            onSend={sendChatMessage} onBack={() => setChatOpen(false)}
+            onSend={sendChatMessage} onReact={reactChatMessage}
+            onSendMedia={content => sendChatMessage(undefined, content)}
+            onBack={() => setChatOpen(false)}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)} />
         : <>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
