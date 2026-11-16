@@ -186,11 +186,29 @@ def test_refresh_rejects_invalid_tokens_without_leaking_secret(monkeypatch):
     assert 'private-sensitive-value' not in response.text
 
 
-def test_me_returns_only_authenticated_own_id():
-    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
+def test_me_returns_only_verified_callers_identity_and_public_nickname():
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(
+        id=USER, token='test', display_name='Alice')
     response = client.get('/api/v1/me')
     assert response.status_code == 200
-    assert response.json() == {'id': USER}
+    assert response.json() == {'id': USER, 'display_name': 'Alice'}
+    assert 'token' not in response.json()
+
+def test_me_without_nickname_still_works_for_existing_users():
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
+    response = client.get('/api/v1/me')
+    assert response.json() == {'id': USER, 'display_name': None}
+
+
+def test_verified_user_metadata_is_cosmetic_not_authorization(monkeypatch):
+    user = SimpleNamespace(id=USER, user_metadata={'display_name': '  Example Name  ',
+        'role': 'admin'})
+    monkeypatch.setattr(db, 'new_client', lambda: SimpleNamespace(
+        auth=SimpleNamespace(get_user=lambda token: SimpleNamespace(user=user))))
+    identity = db.authenticated_user('Bearer sample-token')
+    assert identity.id == USER
+    assert identity.display_name == 'Example Name'
+    assert not hasattr(identity, 'role')
 
 
 def test_valid_checkin_boundary_accepts_exact_fifteen_before_and_thirty_after():
