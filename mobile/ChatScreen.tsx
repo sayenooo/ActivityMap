@@ -64,10 +64,11 @@ export default function ChatScreen({
     let active = true;
     let loading = false;
     async function refreshNames() {
-      if (!memberLoader.current || loading) return;
+      const loadMembers = memberLoader.current;
+      if (!loadMembers || loading) return;
       loading = true;
       try {
-        const rows = await memberLoader.current();
+        const rows = await loadMembers();
         if (!active) return;
         const names: Record<string, string> = {};
         rows.forEach(row => { if (row.user_id && row.display_name) names[row.user_id] = row.display_name; });
