@@ -8,6 +8,14 @@ export const BASE_URL = resolveApiBaseUrl(
   process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL ?? 'http://10.0.2.2:8000',
 );
 
+/** An HTTP validation status, without exposing server internals. */
+export class ApiHttpError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiHttpError';
+  }
+}
+
 export async function api<T>(
   path: string,
   token?: string,
@@ -59,7 +67,7 @@ export async function api<T>(
     if (response.status >= 500) throw new Error('ActivityMap server is temporarily unavailable.');
     const detail = result && typeof result === 'object' && 'detail' in result
       ? (result as { detail: unknown }).detail : null;
-    throw new Error(typeof detail === 'string' ? detail : 'Request rejected. Check the entered values.');
+    throw new ApiHttpError(typeof detail === 'string' ? detail : 'Request rejected. Check the entered values.', response.status);
   }
   return result as T;
 }
