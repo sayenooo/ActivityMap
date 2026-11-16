@@ -1,5 +1,5 @@
 """Validated request models for the campus pilot."""
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -61,6 +61,9 @@ class ActivityInput(Request):
                 raise ValueError('Set a check-in window for attendance-enabled events')
             if not self.check_in_opens_at < self.check_in_closes_at <= self.end_at:
                 raise ValueError('Check-in window must close no later than the event end')
+            if (self.check_in_opens_at < self.start_at - timedelta(minutes=15) or
+                    self.check_in_closes_at > self.start_at + timedelta(minutes=30)):
+                raise ValueError('Check-in must be within 15 minutes before to 30 minutes after the event starts')
         elif self.check_in_opens_at or self.check_in_closes_at:
             raise ValueError('Enable attendance before setting a check-in window')
         return self
