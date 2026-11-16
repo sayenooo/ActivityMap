@@ -1,5 +1,42 @@
 # Implementation status
 
+## In-chat member previews — 17 November 2026
+
+- User confirmed Profile 2.0 works on iPhone and authorized continued feature development.
+- Backed up latest working branch as
+  `backup/iphone-working-20261117-profile-2` at
+  `556301cc196a4a9c255fad5b88c2b492f3d0c38b`.
+- Added **tap sender name** in the chat message list to open the sender's
+  activity-member preview. The sender link is outside the bubble so existing
+  long-press reaction and swipe-to-reply gestures remain usable.
+- The existing **Members** directory opens the same preview when a
+  member row is tapped; Back returns to its origin (chat or member list).
+- Preview shows only `display_name`, authorized role
+  (Organizer/Participant), and the current activity name, plus an initials
+  avatar. The backend's existing authenticated `GET
+  /activities/{activity_id}/members` continues to enforce
+  `private.chat_readable`, active membership and a 100-person cap.
+  No email/phone/JWT metadata or contact information reaches the preview.
+- A historic sender-name snapshot is **not** accepted as evidence of
+  current membership. After a tap, re-fetch the authorized directory;
+  if the person is no longer available there, show a neutral unavailable
+  state. Closing the view invalidates in-flight directory responses.
+- New files: `mobile/memberProfile.ts`,
+  `mobile/MemberProfileCard.tsx`,
+  `mobile/tests/memberProfile.test.mjs`,
+  `mobile/tests/memberProfileUI.test.mjs`.
+  Existing `chatMembersUI.test.mjs` was updated to cover the extracted card.
+- This is **not yet a globally public user profile** and does not add
+  following, DMs, public biographies, arbitrary people search, profile
+  images or a new backend endpoint. These require separate authenticated,
+  consent-oriented server work.
+- No new native dependencies, SQL migrations, backend modifications
+  or authentication changes. Static source contract checks passed.
+  **Pending** Windows TS and estimated 202 unit tests, plus iPhone check of
+  sender tap, members row, both Back paths, iOS keyboard/send, swipe,
+  reactions, and unavailable member behavior.
+
+
 ## Profile 2.0 — personal activity dashboard (17 November 2026)
 
 - The user confirmed the chat keyboard Send fix works on iPhone and asked
