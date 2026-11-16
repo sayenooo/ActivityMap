@@ -83,3 +83,17 @@ test('an unreadable response body cannot reveal network internals', async () => 
     error => error.message === 'Cannot connect to ActivityMap. Check your network and backend address.',
   );
 });
+
+test('login and bearer requests opt out of HTTP redirects', async () => {
+  const options = [];
+  const fetcher = async (_url, opts) => {
+    options.push(opts);
+    return fakeResponse(200, '{}');
+  };
+  await api('/auth/login', undefined, 'POST', { email: 'test@example.com', password: 'test-password' }, fetcher);
+  await api('/activities', 'test-jwt', 'GET', undefined, fetcher);
+  assert.equal(options.length, 2);
+  assert.equal(options[0].redirect, 'error');
+  assert.equal(options[1].redirect, 'error');
+  assert.equal(options[1].headers.Authorization, 'Bearer test-jwt');
+});
