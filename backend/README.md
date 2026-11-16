@@ -168,7 +168,8 @@ or RFID as integrated until their separate acceptance tests pass.
 
 | Path under `/api/v1` | Purpose |
 |---|---|
-| `/auth/register`, `/auth/login` | Supabase Auth; login returns a bearer token |
+| `/auth/register`, `/auth/login` | Supabase Auth via email or @username; login returns verified account email and tokens |
+| `/me`, `/me/username` | Own profile and unique username claim/edit |
 | `/activities` | Discovery and publication |
 | `/activities/{id}` | Read details / PUT full editable event fields |
 | `/activities/{id}/state` | Organizer completes or cancels |
