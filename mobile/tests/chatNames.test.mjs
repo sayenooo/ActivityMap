@@ -15,7 +15,10 @@ test('chat shows real sender nickname and safe fallback for historic messages', 
 });
 
 test('the profile uses account nickname from verified /me response', () => {
-  assert.ok(app.includes("api<{ id: string; display_name?: string | null }>('/me', token)"));
+  // The verified /me profile may gain extra public fields (such as username).
+  // Check the authenticated endpoint and nickname contract, not the exact DTO text.
+  assert.match(app, /api<\\{[^}]*\\bdisplay_name\\?: string \\| null;?[^}]*\\}>\\('\\/me', token\\)/);
+  assert.ok(app.includes('setUsername(profile.username || null)'), 'username must come from the same verified profile');
   assert.ok(app.includes("setDisplayName(profile.display_name?.trim() || null)"));
   assert.ok(app.includes('displayName={displayName}'));
   assert.ok(profile.includes('!!preferredName'));
