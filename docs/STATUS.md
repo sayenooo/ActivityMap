@@ -7,7 +7,8 @@ Repository alignment date: **15 October 2026**. This file separates source chang
 - Canonical FastAPI/Supabase backend and React Native/Expo Android project.
 - Database rules for 14-day publication, in-progress Join, capacity, soft Leave, private attendance, cancellation/expiry and moderation.
 - Participant text messaging, My Activities and own arrival display in the mobile source.
-- Organizer mobile source now includes create/edit, map pin placement, lifecycle actions, attendance and station assignment (pending independent typecheck/live test).
+- Organizer mobile source now includes three-screen navigation, create/edit, map pin placement, lifecycle actions, attendance and station assignment (pending independent typecheck/live test).
+- Chat read access and metadata now use a 20-hour window in the fresh schema; a reviewed migration script is provided for an existing canonical installation (not applied live).
 - Organizer APIs for publication/edit/state, manual arrival and station assignment.
 - Admin card-enrollment API; device assignment retrieval and RFID-only check-in.
 - ESP32 sketch with TLS CA validation, bounded Wi-Fi connection attempts, event confirmation and success only after server confirmation.
