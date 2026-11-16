@@ -2,6 +2,32 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Direct My Events chat navigation — 16 November 2026
+
+- User reported current iPhone build working and requested one-tap chat
+  directly from My Events. Before changes, saved working source in
+  `backup/iphone-working-20261116-password-recovery` at commit
+  `624f4f915611a44f70950a5cbe777b9f3cba842c`.
+- Added `mobile/JoinedChatPanel.tsx` as an isolated, full-screen
+  authenticated messenger for joined activities. My Events cards now offer
+  **Open chat** alongside **Event details**; tapping Open chat does not
+  switch to Explore or force the user to scroll to the event details panel.
+- Back returns to My Events and the same event list. Direct chat uses
+  existing chat-access and messages APIs, honors read-only/20-hour closure,
+  polls every two seconds only while the app is foregrounded, and advances
+  per-account secure read watermarks when incoming messages are shown.
+- Old Explore chat and event details remain unchanged. New direct-chat
+  state is cleared on logout and fresh login; a key tied to user/event
+  remounts the chat for a new account or event.
+- Added `mobile/tests/joinedChatNavigation.test.mjs` for one-tap
+  navigation, auth-gated fetching, read receipts, read-only sends and
+  Back behavior. **Full Windows TypeScript check/mobile test suite
+  and iPhone two-account QA are pending.** No backend deployment or DB
+  migration needed; this is a mobile-only UX change.
+- Next on-device acceptance: My Events → Open chat → send/receive →
+  unread badge clears → Back returns My Events; repeat for a second
+  activity and verify event-details navigation still works.
+
 ## Password recovery for Expo Go — 16 November 2026
 
 - The user confirmed iPhone unread message badges work.
