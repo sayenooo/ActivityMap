@@ -8,9 +8,9 @@ const raw = JSON.parse(readFileSync(new URL('../app.json', import.meta.url), 'ut
 const eas = JSON.parse(readFileSync(new URL('../eas.json', import.meta.url), 'utf8'));
 const configure = require('../app.config.js');
 
-test('dedicated Android application ID and Android-only demo platform', () => {
+test('dedicated Android application ID and cross-platform Expo Go preview', () => {
   assert.equal(raw.expo.android.package, 'com.sayenooo.activitymap');
-  assert.deepEqual(raw.expo.platforms, ['android']);
+  assert.deepEqual(raw.expo.platforms, ['android', 'ios']);
 });
 
 test('EAS preview produces an installable APK using the staged HTTPS API', () => {
