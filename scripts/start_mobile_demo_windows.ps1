@@ -45,19 +45,15 @@ try {
     if ($manifest.dependencies.expo -notmatch '^~58\.') {
         throw "Expected Expo SDK 58 in mobile/package.json; update the feature branch with git pull."
     }
+    # Windows PowerShell 5.1 cannot ConvertFrom-Json package-lock.json:
+    # npm uses an empty-string key in "packages". Let Node.js read it.
     $lockMatches = $false
     if (Test-Path 'package-lock.json') {
-        $lockData = Get-Content 'package-lock.json' -Raw | ConvertFrom-Json
-        $lockRootProperty = $lockData.packages.PSObject.Properties['']
-        if ($null -ne $lockRootProperty) {
-            $locked = $lockRootProperty.Value.dependencies
-            $lockMatches = (
-                $locked.expo -eq $manifest.dependencies.expo -and
-                $locked.react -eq $manifest.dependencies.react -and
-                $locked.'react-native' -eq $manifest.dependencies.'react-native' -and
-                $locked.'react-native-maps' -eq $manifest.dependencies.'react-native-maps'
-            )
+        $comparison = & node -e 'const m=require("./package.json");const l=require("./package-lock.json");const r=l.packages[""];const names=["expo","react","react-native","react-native-maps"];process.stdout.write(String(!!r && names.every(n=>m.dependencies[n]===r.dependencies[n])));'
+        if ($LASTEXITCODE -ne 0) {
+            throw 'Unable to read package-lock.json; check that it is valid JSON.'
         }
+        $lockMatches = $comparison -eq 'true'
     }
     $installedExpo = ''
     if (Test-Path 'node_modules/expo/package.json') {
