@@ -22,6 +22,7 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 ## Implemented source
 
 - Registration/sign-in, category-filtered map and details.
+- Three top-level screens: Explore, My Activities and Organize.
 - Join/Leave, My Activities and own arrival status.
 - Participant text messages with read-only cancellation notice.
 - Two-second polling of the selected activity for attendance/chat updates.
