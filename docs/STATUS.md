@@ -121,9 +121,11 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
 - This is **real Python 3.12 execution inside the Render Docker build**,
   independent of the GitHub Actions runner outage. The mobile and SQL suites
   still require their separate verification.
-- The test-gated deployment was initially in `update_in_progress` when the
-  39/39 result was observed; check Render's final deploy state before claiming
-  the new container is live.
+- Render deploy `dep-dbtem3u1egvs73aduqqg` subsequently reached
+  **live** at 2026-11-16 11:38:42 UTC; startup logs once again reported
+  `Supabase startup readiness: passed`, and the Render request log shows
+  `GET /` → HTTP 200. The running image is commit `3a6cd18`;
+  later documentation-only commits are not automatically deployed.
 
 ## Remaining delivery work
 
