@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
+                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -334,6 +334,33 @@ def update_own_profile(payload: ProfileUpdate, response: Response,
         raise HTTPException(503, 'Profile update unavailable. Please retry.') from None
 
 
+@app.get('/api/v1/me/social-profile')
+def my_social_profile(response: Response, user: Identity = Depends(authenticated_user)):
+    """Only the signed-in owner can read their private bio/visibility settings."""
+    response.headers['Cache-Control'] = 'no-store'
+    rows = query_data(new_client(user.token).table('social_profiles')
+                      .select('bio,is_shared').eq('user_id', user.id).limit(1))
+    return {'bio': str(rows[0]['bio']), 'is_shared': bool(rows[0]['is_shared'])} if rows else {
+        'bio': '', 'is_shared': False
+    }
+
+
+@app.put('/api/v1/me/social-profile')
+def save_my_social_profile(payload: SocialProfileUpdate, response: Response,
+                           user: Identity = Depends(authenticated_user)):
+    """Upsert only caller's row; user UUID comes from verified JWT, not the request."""
+    response.headers['Cache-Control'] = 'no-store'
+    rows = query_data(new_client(user.token).table('social_profiles').upsert({
+        'user_id': user.id,
+        'bio': payload.bio,
+        'is_shared': payload.is_shared,
+        'updated_at': datetime.now(timezone.utc).isoformat(),
+    }, on_conflict='user_id'))
+    if not rows:
+        raise HTTPException(503, 'Social profile could not be saved')
+    return {'bio': str(rows[0]['bio']), 'is_shared': bool(rows[0]['is_shared'])}
+
+
 @app.get('/api/v1/me/activities')
 def my_activities(user: Identity = Depends(authenticated_user)):
     return query_data(new_client(user.token).table('participations').select('*,activity:activities(*)')
@@ -420,6 +447,18 @@ def activity_members(activity_id: UUID, response: Response,
         and row.get('user_id') and row.get('display_name')
         and row.get('role') in ('Organizer', 'Participant')
     ]
+
+
+@app.get('/api/v1/activities/{activity_id}/members/{member_id}/social-profile')
+def member_social_profile(activity_id: UUID, member_id: UUID, response: Response,
+                          user: Identity = Depends(authenticated_user)):
+    """Only a chat-authorized member may see a same-group member's opted-in bio."""
+    response.headers['Cache-Control'] = 'no-store'
+    public_bio = rpc('activity_member_social_profile', {
+        'p_activity_id': str(activity_id), 'p_member_id': str(member_id)
+    }, user.token)
+    bio = public_bio.get('bio') if isinstance(public_bio, dict) else None
+    return {'bio': bio if isinstance(bio, str) else None}
 
 
 @app.get('/api/v1/activities/{activity_id}/messages')
