@@ -23,7 +23,9 @@ test('wizard cannot advance with invalid required fields and never circumvents f
   assert.ok(organize.includes('organizerStepError(0, draft)'));
   assert.ok(organize.includes('organizerStepError(1, draft, start, end, editing)'));
   assert.ok(organize.includes('if (problem) { setWizardError(problem); return; }'));
-  assert.ok(organize.includes('const payload = validateActivityDraft(normalized, editing)'));
+  assert.ok(organize.includes('payload = validateActivityDraft(normalized, editing)'));
+  assert.ok(organize.includes('setWizardError(reason instanceof Error ? reason.message'));
+
   assert.ok(organize.includes("const path = editing ? '/activities/' + editing.id : '/activities'"));
   assert.ok(organize.includes("editing ? 'PUT' : 'POST'"));
   assert.ok(organize.includes('actionInFlight.current'));
