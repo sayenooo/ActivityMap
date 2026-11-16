@@ -7,10 +7,15 @@
 | `python -m pytest -q` in `backend` | API authorization, validation, RFID-only contract, failure handling and soft-leave RPC | Supabase responses are mocked |
 | `npm test` in `database` | Real PostgreSQL/PGlite transactions, rule checks and RLS with minimal Auth fixtures | Does not emulate Supabase Auth HTTP/PostgREST or concurrent network requests |
 | `npm run typecheck` in `mobile` | TypeScript source consistency | Does not run the Android UI |
+| `npm test` in `mobile` | Organizer validation and shared API error contracts | Pure Node unit tests; does not render native screens |
 | `npx expo install --check` in `mobile` | Expo dependency compatibility | Does not verify a device map |
 | `npx expo export --platform android` in `mobile` | Metro/Hermes bundle generation | Does not install or run an Android app |
 
-GitHub Actions runs API, database and mobile type checks on pushes and pull requests.
+GitHub Actions is configured for API, database and mobile checks on pushes and pull requests, including mobile unit tests. As of 16 Nov 2026 jobs failed before runner allocation and no steps executed; see [CI blocker](https://github.com/sayenooo/ActivityMap/issues/3). This is not a passing test result.
+
+## Deployment readiness
+
+`GET /health` checks only that the FastAPI process is running. `GET /ready` performs a read-only Supabase activities query. A `200 {\"status\":\"ready\"}` response confirms API-to-database access, **not** Auth, RLS security, chats or the RFID station. It returns a generic 503 without database details when unavailable.
 
 ## Required live demonstration
 
