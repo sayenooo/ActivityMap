@@ -5,10 +5,14 @@ import { readFileSync } from 'node:fs';
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const organizer = readFileSync(new URL('../OrganizerPanel.tsx', import.meta.url), 'utf8');
 const chat = readFileSync(new URL('../ChatScreen.tsx', import.meta.url), 'utf8');
+const myEvents = readFileSync(new URL('../MyEventsPanel.tsx', import.meta.url), 'utf8');
 
 test('group chat has its own phone-first screen instead of a nested event scroll view', () => {
   assert.ok(app.includes('<ChatScreen'), 'open the separate messenger screen');
-  assert.ok(app.includes('Open chat'), 'provide a direct chat entry button');
+  assert.ok(myEvents.includes('accessibilityLabel={`Open chat: ${activity.title}`}'),
+    'My Events keeps a direct chat entry button');
+  assert.ok(myEvents.includes('onPress={() => onOpenChat(p)} disabled={busy}'),
+    'direct chat entry calls the parent, not Explore');
   assert.ok(app.includes('setChatOpen(false)'), 'support returning to activity');
   assert.ok(chat.includes('<FlatList'), 'use an efficient scrolling message list');
   assert.ok(chat.includes('<KeyboardAvoidingView'), 'avoid obscuring the composer with the keyboard');
