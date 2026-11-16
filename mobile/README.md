@@ -1,3 +1,25 @@
+## Chat composer 2.0 — fast Telegram-like typing
+
+Group chat keeps the composer visible **above the iPhone keyboard**. The
+shared chat screen measures its actual frame against native keyboard
+show/change/hide events so it doesn't blindly shift the whole screen by
+keyboard height when Expo Go has already resized it. Android keeps its
+platform's normal resize handling.
+
+Pressing **Send** on the software keyboard or the blue **Send** button
+submits through the same authorized reply-aware action. `submitBehavior`
+is `submit` (not `blurAndSubmit`); successful sends **do not dismiss
+the keyboard or blur the text field**. You can type another message
+immediately; failed sends leave the draft for retry. The latest messages
+remain scrolled into view if the user was already at the bottom.
+
+This works in chat opened from My Events, Chats, Organizer and Activity
+Details. No backend or package changes. Tests:
+`chatComposerUX.test.mjs`, updated `chatKeyboard.test.mjs` and
+`uxSurface.test.mjs`. On iPhone verify visible text while typing,
+three consecutive sends without refocusing, and chat behavior when
+keyboard changes language/height.
+
 ## Group member previews (chat)
 
 In both chat entry routes (My Events/Chats and Activity Details),
