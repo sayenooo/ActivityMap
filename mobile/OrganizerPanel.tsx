@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Button, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import { blankDraft, draftFromActivity, validateActivityDraft, withDemoSchedule } from './organizerValidation';
 import type { Draft, ManagedActivity } from './organizerValidation';
 import { dateTimeParts, displayEventTime, resolveLocalTime } from './timeUI';
+import { ORGANIZER_STEPS, organizerStepError, remainingCharacters } from './organizerWizard';
+import type { OrganizerStep } from './organizerWizard';
 import type { LocalTimeParts } from './timeUI';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
@@ -43,10 +45,11 @@ type Props = {
   onSaved: (activity: ManagedActivity, openAfterSave?: boolean) => Promise<void> | void;
   unreadByActivity?: Record<string, number>;
   onOpenMessages?: (activity: ManagedActivity) => void;
+  onEditorStepChange?: () => void;
 };
 
 export default function OrganizerPanel({
-  token, isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages,
+  token, isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages, onEditorStepChange,
 }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -55,6 +58,9 @@ export default function OrganizerPanel({
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [timeInputs, setTimeInputs] = useState<TimeInputs | null>(null);
+  const [wizardStep, setWizardStep] = useState<OrganizerStep>(0);
+  const [wizardError, setWizardError] = useState('');
+  const [showCoordinates, setShowCoordinates] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
@@ -84,9 +90,61 @@ export default function OrganizerPanel({
   }, [token, request]);
   useEffect(() => () => { detailsRequestId.current += 1; }, []);
 
-  function openEditor(next: Draft | null) {
+  function openEditor(next: Draft | null, resetStep = true) {
     setDraft(next);
     setTimeInputs(next ? toTimeInputs(next) : null);
+    setWizardError('');
+    if (resetStep) { setWizardStep(0); setShowCoordinates(false); }
+  }
+
+  function startNewActivity() {
+    if (draft) {
+      Alert.alert('Discard unsaved changes?', 'The draft has not been published.',
+        [{ text: 'Keep editing', style: 'cancel' },
+          { text: 'Discard', style: 'destructive', onPress: () => { setEditing(null); openEditor(null); } }]);
+      return;
+    }
+    setEditing(null); openEditor(blankDraft()); setError('');
+    onEditorStepChange?.();
+  }
+
+  function startEditingActivity(activity: ManagedActivity) {
+    const open = () => {
+      setEditing(activity); openEditor(draftFromActivity(activity)); setError('');
+      onEditorStepChange?.();
+    };
+    if (draft) {
+      Alert.alert('Discard unsaved changes?', 'Switching events replaces the current draft.',
+        [{ text: 'Keep editing', style: 'cancel' },
+          { text: 'Switch event', style: 'destructive', onPress: open }]);
+    } else open();
+  }
+
+  function nextWizardStep() {
+    if (!draft || wizardStep === 2) return;
+    let problem: string | null = null;
+    if (wizardStep === 0) {
+      problem = organizerStepError(0, draft);
+    } else {
+      try {
+        if (!timeInputs) throw new Error('Date/time fields are unavailable.');
+        const start = resolveLocalTime(timeInputs.startAt, draft.startAt, 'Start');
+        const end = resolveLocalTime(timeInputs.endAt, draft.endAt, 'End');
+        problem = organizerStepError(1, draft, start, end, editing);
+      } catch (reason) {
+        problem = reason instanceof Error ? reason.message : 'Check the date and time.';
+      }
+    }
+    if (problem) { setWizardError(problem); return; }
+    setWizardError('');
+    setWizardStep(current => (current + 1) as OrganizerStep);
+    onEditorStepChange?.();
+  }
+
+  function previousWizardStep() {
+    setWizardError('');
+    setWizardStep(current => Math.max(0, current - 1) as OrganizerStep);
+    onEditorStepChange?.();
   }
 
   function changeTime(key: TimeKey, part: keyof LocalTimeParts, value: string) {
@@ -150,6 +208,7 @@ export default function OrganizerPanel({
   }
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
+    setWizardError('');
     setDraft(previous => previous ? { ...previous, [key]: value } : previous);
   }
 
@@ -263,65 +322,172 @@ export default function OrganizerPanel({
   return <View style={styles.section}>
     <Text style={styles.heading}>Organize activities</Text>
     <Text style={styles.hint}>Create campus events and manage attendance from your phone.</Text>
-    <Button title={draft ? 'Close editor' : 'Create activity'} disabled={busy}
-      onPress={() => { setEditing(null); openEditor(draft ? null : blankDraft()); setError(''); }} />
-    <Button title="Refresh my events" disabled={busy}
-      onPress={() => void run(refreshOrganized)} />
+    <View style={styles.organizerActions}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={draft ? 'Close activity editor' : 'Create activity'}
+        disabled={busy} style={styles.createButton} onPress={startNewActivity}>
+        <Text style={styles.createButtonText}>{draft ? '✕ Close editor' : '+ Create activity'}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh my events"
+        disabled={busy} style={styles.refreshButton} onPress={() => void run(refreshOrganized)}>
+        <Text style={styles.refreshButtonText}>↻ Refresh</Text>
+      </Pressable>
+    </View>
     {!!error && <Text style={styles.error}>{error}</Text>}
     {busy && <ActivityIndicator />}
     {draft && <View style={styles.editor}>
-      <Text style={styles.heading}>{editing ? 'Edit activity' : 'New activity'}</Text>
-      <TextInput style={styles.input} placeholder="Title" value={draft.title} maxLength={120}
-        onChangeText={value => change('title', value)} />
-      <TextInput style={styles.input} placeholder="Description" value={draft.description} multiline
-        maxLength={3000} onChangeText={value => change('description', value)} />
-      <TextInput style={styles.input} placeholder="Category (e.g. Sports)" value={draft.category}
-        onChangeText={value => change('category', value)} maxLength={60} />
-      <TextInput style={styles.input} placeholder="Location name" value={draft.locationName}
-        onChangeText={value => change('locationName', value)} maxLength={200} />
-      <Text style={styles.hint}>Tap the map to place your event pin.</Text>
-      <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} key={editing?.id ?? 'new'}
-        initialRegion={{
-          latitude: editing?.latitude ?? 37.5503, longitude: editing?.longitude ?? 127.0731,
-          latitudeDelta: 0.02, longitudeDelta: 0.02,
-        }}
-        onPress={event => {
-          const { latitude, longitude } = event.nativeEvent.coordinate;
-          change('latitude', String(latitude));
-          change('longitude', String(longitude));
-        }}>
-        {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
-        {validCoordinate && coordinate && <Marker coordinate={coordinate} />}
-      </MapView>
-      {TILE_URL && <Text style={styles.hint}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
-      <View style={styles.row}>
-        <TextInput style={[styles.input, styles.half]} placeholder="Latitude" keyboardType="numbers-and-punctuation"
-          value={draft.latitude} onChangeText={value => change('latitude', value)} />
-        <TextInput style={[styles.input, styles.half]} placeholder="Longitude" keyboardType="numbers-and-punctuation"
-          value={draft.longitude} onChangeText={value => change('longitude', value)} />
+      <View style={styles.editorTop}>
+        <Text style={styles.heading}>{editing ? 'Edit activity' : 'Create new activity'}</Text>
+        <Text style={styles.hint}>Step {wizardStep + 1} of 3 · {ORGANIZER_STEPS[wizardStep]}</Text>
       </View>
-      {!editing && <Button title="Quick test: event starts in 10 min" disabled={busy}
-        onPress={() => openEditor(withDemoSchedule(draft))} />}
-      <Text style={styles.hint}>Enter your local date and time (as shown on your phone). No UTC offset needed. Events can start within the next 14 days.</Text>
-      {renderTimeInput('startAt', 'Starts')}
-      {renderTimeInput('endAt', 'Ends')}
-      <TextInput style={styles.input} placeholder="Capacity (blank means unlimited)" value={draft.capacity}
-        keyboardType="number-pad" onChangeText={value => change('capacity', value)} />
-      <View style={styles.row}>
-        <Text>Registration open</Text>
-        <Switch value={draft.registrationOpen} onValueChange={value => change('registrationOpen', value)} />
+      <View style={styles.stepTrack}>
+        {ORGANIZER_STEPS.map((name, index) => <View key={name}
+          style={[styles.stepItem, index <= wizardStep && styles.stepItemActive]}>
+          <Text style={[styles.stepText, index <= wizardStep && styles.stepTextActive]}>
+            {index + 1}. {name}
+          </Text>
+        </View>)}
       </View>
-      <View style={styles.row}>
-        <Text>Enable RFID/manual attendance</Text>
-        <Switch value={draft.attendanceEnabled} onValueChange={toggleAttendance} />
+
+      {wizardStep === 0 && <View style={styles.editorSection}>
+        <Text style={styles.formSectionTitle}>Tell people what you are planning</Text>
+        <Text style={styles.hint}>Make the title clear, so students know what they are joining.</Text>
+        <Text style={styles.label}>Activity title *</Text>
+        <TextInput accessibilityLabel="Activity title" style={styles.input}
+          placeholder="e.g. Weekend lacrosse practice" value={draft.title} maxLength={120}
+          onChangeText={value => change('title', value)} />
+        <Text style={styles.counter}>{remainingCharacters(draft.title, 120)} characters left</Text>
+
+        <Text style={styles.label}>Category *</Text>
+        <View style={styles.categoryOptions}>
+          {['Sports', 'Study', 'Social', 'Arts', 'Outdoors'].map(option =>
+            <Pressable key={option} accessibilityRole="button"
+              accessibilityLabel={`Choose ${option} category`}
+              accessibilityState={{ selected: draft.category === option }}
+              style={[styles.categoryOption, draft.category === option && styles.categoryOptionSelected]}
+              onPress={() => change('category', option)}>
+              <Text style={[styles.categoryText, draft.category === option && styles.categoryTextSelected]}>
+                {option}
+              </Text>
+            </Pressable>)}
+        </View>
+        <TextInput accessibilityLabel="Activity category" style={styles.input}
+          placeholder="Or type a category" value={draft.category} maxLength={60}
+          onChangeText={value => change('category', value)} />
+
+        <Text style={styles.label}>Description</Text>
+        <TextInput accessibilityLabel="Activity description" style={[styles.input, styles.descriptionInput]}
+          placeholder="What will happen? What should participants bring?"
+          value={draft.description} multiline textAlignVertical="top"
+          maxLength={3000} onChangeText={value => change('description', value)} />
+        <Text style={styles.counter}>{remainingCharacters(draft.description, 3000)} characters left</Text>
+      </View>}
+
+      {wizardStep === 1 && <View style={styles.editorSection}>
+        <Text style={styles.formSectionTitle}>When and where?</Text>
+        <Text style={styles.label}>Location name *</Text>
+        <TextInput accessibilityLabel="Activity location name" style={styles.input}
+          placeholder="e.g. Sejong University sports field" value={draft.locationName}
+          onChangeText={value => change('locationName', value)} maxLength={200} />
+        <Text style={styles.hint}>Tap the map to place your event pin. The initial marker is at Sejong University; move it to your actual venue.</Text>
+        <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
+          key={editing?.id ?? 'new'}
+          initialRegion={{
+            latitude: editing?.latitude ?? 37.5503, longitude: editing?.longitude ?? 127.0731,
+            latitudeDelta: 0.02, longitudeDelta: 0.02,
+          }}
+          onPress={event => {
+            const { latitude, longitude } = event.nativeEvent.coordinate;
+            change('latitude', String(latitude));
+            change('longitude', String(longitude));
+          }}>
+          {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
+          {validCoordinate && coordinate && <Marker coordinate={coordinate} />}
+        </MapView>
+        {TILE_URL && <Text style={styles.hint}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Show coordinate fields"
+          onPress={() => setShowCoordinates(value => !value)} style={styles.linkButton}>
+          <Text style={styles.linkText}>{showCoordinates ? 'Hide coordinates' : 'Enter coordinates manually'}</Text>
+        </Pressable>
+        {showCoordinates && <View style={styles.row}>
+          <TextInput style={[styles.input, styles.half]} placeholder="Latitude"
+            accessibilityLabel="Latitude" keyboardType="numbers-and-punctuation"
+            value={draft.latitude} onChangeText={value => change('latitude', value)} />
+          <TextInput style={[styles.input, styles.half]} placeholder="Longitude"
+            accessibilityLabel="Longitude" keyboardType="numbers-and-punctuation"
+            value={draft.longitude} onChangeText={value => change('longitude', value)} />
+        </View>}
+
+        {!editing && <Pressable accessibilityRole="button"
+          accessibilityLabel="Quick test: event starts in 10 min"
+          disabled={busy} style={styles.demoButton}
+          onPress={() => openEditor(withDemoSchedule(draft), false)}>
+          <Text style={styles.demoButtonText}>⚡ Quick test: event starts in 10 min</Text>
+        </Pressable>}
+        <Text style={styles.hint}>Use your local time (DD.MM.YYYY and HH:mm). Events must start within the next 14 days.</Text>
+        {renderTimeInput('startAt', 'Starts')}
+        {renderTimeInput('endAt', 'Ends')}
+      </View>}
+
+      {wizardStep === 2 && <View style={styles.editorSection}>
+        <Text style={styles.formSectionTitle}>Final settings and review</Text>
+        <Text style={styles.label}>Capacity</Text>
+        <TextInput accessibilityLabel="Event capacity" style={styles.input}
+          placeholder="Leave blank for unlimited" value={draft.capacity}
+          keyboardType="number-pad" onChangeText={value => change('capacity', value)} />
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={styles.label}>Registration open</Text>
+            <Text style={styles.hint}>People can join until registration closes or the event ends.</Text>
+          </View>
+          <Switch accessibilityLabel="Registration open" value={draft.registrationOpen}
+            onValueChange={value => change('registrationOpen', value)} />
+        </View>
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={styles.label}>Enable attendance check-in</Text>
+            <Text style={styles.hint}>Optional RFID or manual arrival confirmation.</Text>
+          </View>
+          <Switch accessibilityLabel="Enable attendance check-in" value={draft.attendanceEnabled}
+            onValueChange={toggleAttendance} />
+        </View>
+        {draft.attendanceEnabled && <>
+          <Text style={styles.hint}>Check-in can run from 15 minutes before until 30 minutes after the start, ending no later than the event.</Text>
+          {renderTimeInput('checkInOpensAt', 'Check-in opens')}
+          {renderTimeInput('checkInClosesAt', 'Check-in closes')}
+        </>}
+        <View style={styles.reviewCard}>
+          <Text style={styles.reviewHeading}>Preview before publishing</Text>
+          <Text style={styles.reviewTitle}>{draft.title.trim() || 'Untitled activity'}</Text>
+          <Text style={styles.hint}>{draft.category} · {draft.locationName}</Text>
+          {timeInputs && <Text style={styles.hint}>
+            {timeInputs.startAt.date} {timeInputs.startAt.time} – {timeInputs.endAt.date} {timeInputs.endAt.time}
+          </Text>}
+          <Text style={styles.hint}>Capacity: {draft.capacity.trim() || 'Unlimited'}</Text>
+          <Text style={styles.hint}>Registration: {draft.registrationOpen ? 'Open' : 'Closed'} · Attendance: {draft.attendanceEnabled ? 'Enabled' : 'Optional / off'}</Text>
+          <Text style={styles.reviewNote}>Publishing makes this activity visible to other users. Review the location, start time and title.</Text>
+        </View>
+      </View>}
+
+      {!!wizardError && <Text style={styles.wizardError}>{wizardError}</Text>}
+      <View style={styles.wizardButtons}>
+        {wizardStep > 0 && <Pressable accessibilityRole="button" accessibilityLabel="Previous step"
+          disabled={busy} style={styles.secondaryAction} onPress={previousWizardStep}>
+          <Text style={styles.secondaryActionText}>‹ Back</Text>
+        </Pressable>}
+        {wizardStep < 2
+          ? <Pressable accessibilityRole="button" accessibilityLabel="Next step"
+              disabled={busy} style={styles.primaryAction} onPress={nextWizardStep}>
+              <Text style={styles.primaryActionText}>Continue →</Text>
+            </Pressable>
+          : <Pressable accessibilityRole="button"
+              accessibilityLabel={editing ? 'Save changes' : 'Publish activity'}
+              disabled={busy} style={styles.primaryAction} onPress={() => void save()}>
+              <Text style={styles.primaryActionText}>{editing ? 'Save changes' : 'Publish activity'}</Text>
+            </Pressable>}
       </View>
-      {draft.attendanceEnabled && <>
-        <Text style={styles.hint}>Check-in defaults to 15 minutes before through 30 minutes after the start. You can adjust these times within that allowed window.</Text>
-        {renderTimeInput('checkInOpensAt', 'Check-in opens')}
-        {renderTimeInput('checkInClosesAt', 'Check-in closes')}
-      </>}
-      <Button title={editing ? 'Save changes' : 'Publish activity'} disabled={busy}
-        onPress={() => void save()} />
+      <Text style={styles.hint}>Draft changes stay on this screen until saved or discarded.</Text>
     </View>}
     <Text style={styles.heading}>My organized events</Text>
     {organized.length === 0 && <Text style={styles.hint}>No events yet. Create one above.</Text>}
@@ -336,7 +502,7 @@ export default function OrganizerPanel({
         {!!unreadByActivity[activity.id] && onOpenMessages &&
           <Button title="View messages" disabled={busy} onPress={() => onOpenMessages(activity)} />}
         {activity.status === 'ACTIVE' && <Button title="Edit" disabled={busy}
-          onPress={() => { setEditing(activity); openEditor(draftFromActivity(activity)); setError(''); }} />}
+          onPress={() => startEditingActivity(activity)} />}
       </View>
     </View>)}
     {selected && <View style={styles.editor}>
@@ -393,5 +559,47 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   half: { flexGrow: 1, flexBasis: '45%', minWidth: 110, gap: 4 },
   timeGroup: { gap: 6, padding: 10, backgroundColor: '#f6f9fd', borderRadius: 10 },
-  map: { height: 220, width: '100%' },
+  map: { height: 220, width: '100%', borderRadius: 10 },
+  organizerActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  createButton: { flexGrow: 2, minHeight: 44, paddingHorizontal: 15, borderRadius: 12,
+    backgroundColor: '#1769c2', alignItems: 'center', justifyContent: 'center' },
+  createButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
+  refreshButton: { flexGrow: 1, minHeight: 44, borderRadius: 12, paddingHorizontal: 12,
+    backgroundColor: '#ebf3fd', alignItems: 'center', justifyContent: 'center' },
+  refreshButtonText: { color: '#1769c2', fontWeight: '700', fontSize: 13 },
+  editorTop: { gap: 3 },
+  stepTrack: { flexDirection: 'row', gap: 5 },
+  stepItem: { flex: 1, minWidth: 0, borderRadius: 8, paddingVertical: 8,
+    paddingHorizontal: 5, backgroundColor: '#eff2f7' },
+  stepItemActive: { backgroundColor: '#dfeefe' },
+  stepText: { color: '#708298', fontWeight: '600', fontSize: 10, textAlign: 'center' },
+  stepTextActive: { color: '#145baa' },
+  editorSection: { gap: 10, paddingTop: 8 },
+  formSectionTitle: { fontSize: 17, fontWeight: '800', color: '#213750' },
+  counter: { fontSize: 10, color: '#788ba1', textAlign: 'right', marginTop: -5 },
+  descriptionInput: { minHeight: 100 },
+  categoryOptions: { flexDirection: 'row', gap: 7, flexWrap: 'wrap' },
+  categoryOption: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 11, backgroundColor: '#edf2f8' },
+  categoryOptionSelected: { backgroundColor: '#e0efff', borderWidth: 1, borderColor: '#8dbbe8' },
+  categoryText: { color: '#62768d', fontSize: 12, fontWeight: '700' },
+  categoryTextSelected: { color: '#1769c2' },
+  linkButton: { paddingVertical: 6 },
+  linkText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },
+  demoButton: { padding: 12, backgroundColor: '#eef5ff', borderRadius: 11 },
+  demoButtonText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },
+  settingRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'center',
+    borderWidth: 1, borderColor: '#e7edf5', borderRadius: 12, padding: 12 },
+  settingText: { flex: 1, gap: 4 },
+  reviewCard: { gap: 7, padding: 14, backgroundColor: '#eef6ff', borderRadius: 12 },
+  reviewHeading: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
+  reviewTitle: { color: '#1d3653', fontSize: 19, fontWeight: '800' },
+  reviewNote: { color: '#576e88', fontSize: 12, marginTop: 3 },
+  wizardError: { color: '#a12e35', fontSize: 13, padding: 10, borderRadius: 10, backgroundColor: '#fff2f2' },
+  wizardButtons: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
+  secondaryAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16,
+    borderRadius: 11, backgroundColor: '#eff3f8' },
+  secondaryActionText: { color: '#546b85', fontWeight: '700' },
+  primaryAction: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: '#1769c2', borderRadius: 11, paddingHorizontal: 12 },
+  primaryActionText: { color: '#fff', fontWeight: '800', fontSize: 14 },
 });
