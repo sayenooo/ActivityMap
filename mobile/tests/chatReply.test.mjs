@@ -11,11 +11,13 @@ const sql = readFileSync(new URL('../../database/updates/20261117_chat_replies.s
 
 test('quoted replies have explicit selection, preview, cancel, and source-id display', () => {
   assert.ok(chat.includes('reply_to_id?: string | null'));
-  assert.ok(chat.includes('Reply to message from'));
+  assert.ok(chat.includes('Swipe right to reply'));
+  assert.ok(chat.includes('Reply to selected message'));
+  assert.ok(chat.includes('onLongPress={() => setActionMessage(item)}'));
   assert.ok(chat.includes('Cancel reply'));
   assert.ok(chat.includes('messagesById.get(item.reply_to_id)'));
   assert.ok(chat.includes('onSend(replyTo?.id)'));
-  assert.ok(chat.includes('if (sent) setReplyTo(null)'));
+  assert.ok(chat.includes('if (sent) { setReplyTo(null); setMediaPanel(null); }'));
   assert.ok(chat.includes('Original message unavailable'));
 });
 
