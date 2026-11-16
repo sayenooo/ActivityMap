@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import { api } from './api';
+import { SessionEpoch } from './sessionEpoch';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -38,41 +39,64 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const actionInFlight = useRef(false);
+  const sessionEpoch = useRef(new SessionEpoch());
+  const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<'explore' | 'joined' | 'organize'>('explore');
 
-  function acceptSession(session: AuthSession) {
+  // A fresh login changes the account generation; routine token rotation does not.
+  function acceptSession(session: AuthSession, freshLogin = false) {
+    if (freshLogin) {
+      sessionEpoch.current.invalidate();
+      setUserId(undefined); setMine([]); setSelected(null);
+      setMembership(null); setChat(null); setMessages([]); setDraft('');
+    }
     setRefreshToken(session.refresh_token);
     setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
     setToken(session.access_token);
   }
   async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
-  async function loadMine() { if (token) setMine(await api<Participation[]>('/me/activities', token)); }
+  async function loadMine() {
+    if (!token) return;
+    const generation = sessionEpoch.current.snapshot();
+    const rows = await api<Participation[]>('/me/activities', token);
+    if (sessionEpoch.current.isCurrent(generation)) setMine(rows);
+  }
   async function action(work: () => Promise<void>) {
     // React state updates are asynchronous. A ref blocks a second tap immediately.
     if (actionInFlight.current) return;
     actionInFlight.current = true;
+    const generation = sessionEpoch.current.snapshot();
     setBusy(true);
     try { await work(); }
-    catch (err) { Alert.alert('ActivityMap', err instanceof Error ? err.message : 'Request failed'); }
-    finally { actionInFlight.current = false; setBusy(false); }
+    catch (err) {
+      if (sessionEpoch.current.isCurrent(generation)) {
+        Alert.alert('ActivityMap', err instanceof Error ? err.message : 'Request failed');
+      }
+    } finally {
+      if (sessionEpoch.current.isCurrent(generation)) {
+        actionInFlight.current = false; setBusy(false);
+      }
+    }
   }
   useEffect(() => { void loadActivities().catch(() => setConnection('Unable to load activities. Tap Refresh.')); }, []);
   useEffect(() => {
     let active = true;
+    const generation = sessionEpoch.current.snapshot();
     if (!token) { setUserId(undefined); return; }
     void api<{ id: string }>('/me', token)
-      .then(profile => { if (active) setUserId(profile.id); })
-      .catch(() => { if (active) setConnection('Unable to verify account profile.'); });
+      .then(profile => { if (active && sessionEpoch.current.isCurrent(generation)) setUserId(profile.id); })
+      .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to verify account profile.'); });
     return () => { active = false; };
   }, [token]);
 
   useEffect(() => {
     let active = true;
+    const generation = sessionEpoch.current.snapshot();
     if (!token) { setMine([]); return; }
     void api<Participation[]>('/me/activities', token)
-      .then(rows => { if (active) setMine(rows); })
-      .catch(() => { if (active) setConnection('Unable to load joined activities. Tap Refresh.'); });
+      .then(rows => { if (active && sessionEpoch.current.isCurrent(generation)) setMine(rows); })
+      .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to load joined activities. Tap Refresh.'); });
     return () => { active = false; };
   }, [token]);
 
@@ -81,12 +105,17 @@ export default function App() {
   useEffect(() => {
     if (!token || !refreshToken || !sessionExpiresAt) return;
     let cancelled = false;
+    const generation = sessionEpoch.current.snapshot();
     const delay = Math.max(10_000, sessionExpiresAt - Date.now() - 90_000);
     const timeout = setTimeout(() => {
       void api<AuthSession>('/auth/refresh', undefined, 'POST', { refresh_token: refreshToken })
-        .then(session => { if (!cancelled) { acceptSession(session); setConnection(''); } })
+        .then(session => {
+          if (!cancelled && sessionEpoch.current.isCurrent(generation)) {
+            acceptSession(session); setConnection('');
+          }
+        })
         .catch(reason => {
-          if (cancelled) return;
+          if (cancelled || !sessionEpoch.current.isCurrent(generation)) return;
           if (reason instanceof Error && reason.message === 'Please sign in again.') {
             logout();
             Alert.alert('Session ended', 'Your sign-in has expired. Please sign in again.');
@@ -106,12 +135,15 @@ export default function App() {
     setMembership(null); setChat(null); setMessages([]); setDraft('');
   }, [selected?.id]);
 
+  selectedEventId.current = selected?.id ?? null;
+
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
     if (!token || !selected || screen === 'organize') return;
     let active = true;
     let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
     const id = selected.id;
     async function refresh() {
       if (inFlight) return;
@@ -121,14 +153,21 @@ export default function App() {
           api<Participation | null>(`/activities/${id}/participation`, token),
           api<Activity>(`/activities/${id}`, token),
         ]);
-        if (!active) return;
+        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
         setMembership(p); setSelected(details); setConnection('');
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
-          if (active) { setChat(access); setMessages(rows); }
-        } catch { if (active) { setChat(null); setMessages([]); } }
-      } catch { if (active) { setConnection('Connection unavailable. Status may be out of date.'); setChat(null); setMessages([]); } }
+          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(access); setMessages(rows); }
+        } catch {
+          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(null); setMessages([]); }
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Connection unavailable. Status may be out of date.');
+          setChat(null); setMessages([]);
+        }
+      }
       finally { inFlight = false; }
     }
     void refresh();
@@ -137,6 +176,10 @@ export default function App() {
   }, [token, selected?.id, screen]);
 
   function logout() {
+    sessionEpoch.current.invalidate();
+    actionInFlight.current = false;
+    setBusy(false);
+    setConnection('');
     setToken(undefined); setUserId(undefined); setRefreshToken(undefined); setSessionExpiresAt(undefined);
     setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
     setScreen('explore');
@@ -165,7 +208,7 @@ export default function App() {
             })} />
             <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
               const result = await api<AuthSession>('/auth/login', undefined, 'POST', { email, password });
-              acceptSession(result); setPassword('');
+              acceptSession(result, true); setPassword('');
             })} />
           </View>
         </View> : <Button title="Sign out" onPress={logout} />}
@@ -209,7 +252,9 @@ export default function App() {
         </View>}
         {token && screen === 'organize' && <OrganizerPanel token={token} request={api}
           onSaved={async (activity, openAfterSave = true) => {
+            const generation = sessionEpoch.current.snapshot();
             const refreshes = await Promise.allSettled([loadActivities(), loadMine()]);
+            if (!sessionEpoch.current.isCurrent(generation)) return;
             if (refreshes.some(result => result.status === 'rejected')) {
               setConnection('Activity saved. Some lists could not refresh; try Refresh later.');
             }
@@ -237,9 +282,15 @@ export default function App() {
             : <View style={styles.buttons}>
             <Button title={joined ? 'Leave activity' : 'Join activity'} disabled={busy || (!joined && (!selected.registration_open || selected.status !== 'ACTIVE' || Date.parse(selected.end_at) <= Date.now()))}
               onPress={() => void action(async () => {
-                await api(`/activities/${selected.id}/join`, token, joined ? 'DELETE' : 'POST');
-                if (joined) { setChat(null); setMessages([]); }
-                setMembership(await api<Participation | null>(`/activities/${selected.id}/participation`, token));
+                const eventId = selected.id;
+                const generation = sessionEpoch.current.snapshot();
+                await api(`/activities/${eventId}/join`, token, joined ? 'DELETE' : 'POST');
+                if (!sessionEpoch.current.isCurrent(generation)) return;
+                if (joined && selectedEventId.current === eventId) { setChat(null); setMessages([]); }
+                const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
+                if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+                  setMembership(updated);
+                }
                 await loadMine();
               })} />
           </View>}
@@ -254,8 +305,15 @@ export default function App() {
             {chat.status === 'ACTIVE' && <>
               <TextInput style={styles.input} placeholder="Message participants" value={draft} onChangeText={setDraft} maxLength={3000} multiline />
               <Button title="Send" disabled={busy || !draft.trim()} onPress={() => void action(async () => {
-                await api(`/activities/${selected.id}/messages`, token, 'POST', { content: draft.trim() });
-                setDraft(''); setMessages(await api<Message[]>(`/activities/${selected.id}/messages`, token));
+                const eventId = selected.id;
+                const generation = sessionEpoch.current.snapshot();
+                await api(`/activities/${eventId}/messages`, token, 'POST', { content: draft.trim() });
+                if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
+                setDraft('');
+                const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
+                if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+                  setMessages(updated);
+                }
               })} />
             </>}
           </View>}
