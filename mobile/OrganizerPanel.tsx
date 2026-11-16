@@ -148,6 +148,7 @@ export default function OrganizerPanel({
   }
 
   function changeTime(key: TimeKey, part: keyof LocalTimeParts, value: string) {
+    setWizardError('');
     setTimeInputs(previous => {
       if (!previous) return previous;
       const next = { ...previous, [key]: { ...previous[key], [part]: value } };
