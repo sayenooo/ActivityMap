@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { api } from '../api.ts';
+import { api, ApiHttpError } from '../api.ts';
 
 function fakeResponse(status, body) {
   return {
@@ -43,10 +43,11 @@ test('server failures do not expose SQL or private details', async () => {
     error => error.message === 'ActivityMap server is temporarily unavailable.');
 });
 
-test('HTTP validation failures keep public detail strings', async () => {
+test('HTTP validation failures preserve safe detail and numeric status', async () => {
   const fetcher = async () => fakeResponse(422, '{"detail":"Invalid activity time"}');
   await assert.rejects(api('/activities', undefined, 'POST', {}, fetcher),
-    error => error.message === 'Invalid activity time');
+    error => error instanceof ApiHttpError && error.status === 422
+      && error.message === 'Invalid activity time');
 });
 
 test('offline requests produce a human-readable network error', async () => {
