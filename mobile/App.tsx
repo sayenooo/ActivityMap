@@ -84,10 +84,16 @@ export default function App() {
     return () => { cancelled = true; clearTimeout(timeout); };
   }, [token, refreshToken, sessionExpiresAt]);
 
+  // A refreshed JWT is still the same user's session. Keep an in-progress
+  // chat message through refresh and temporary navigation to Organize.
+  // Clear per-activity state only when the selected event changes.
+  useEffect(() => {
+    setMembership(null); setChat(null); setMessages([]); setDraft('');
+  }, [selected?.id]);
+
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
-    setMembership(null); setChat(null); setMessages([]); setDraft(''); setConnection('');
     if (!token || !selected || screen === 'organize') return;
     let active = true;
     let inFlight = false;
