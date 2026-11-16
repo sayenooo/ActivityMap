@@ -48,8 +48,10 @@ export default function ChatInboxPanel({ rows, loading, error, onRefresh, onOpen
     {!!error && <Text style={styles.error}>{error}</Text>}
     {visible.length === 0
       ? <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>{rows.length === 0 ? 'No group chats yet' : 'No matching chats'}</Text>
-          <Text style={styles.subtitle}>{rows.length === 0
+          <Text style={styles.emptyTitle}>{loading && rows.length === 0 ? 'Loading group chats…'
+            : rows.length === 0 ? 'No group chats yet' : 'No matching chats'}</Text>
+          <Text style={styles.subtitle}>{loading && rows.length === 0 ? 'Checking your joined and organized events.'
+            : rows.length === 0
             ? 'Join or organize an activity to find its group chat here.'
             : 'Try clearing your search or selecting All chats.'}</Text>
         </View>
