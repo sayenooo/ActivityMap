@@ -1,0 +1,163 @@
+import React, { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { displayEventTime } from './timeUI';
+import { canOpenMyEventChat, groupMyEvents, myEventStatus } from './myEvents';
+import type { MyEventParticipation, MyEventRow, MyEventsFilter } from './myEvents';
+
+type Props<T extends MyEventParticipation> = {
+  participations: T[];
+  unreadCounts: Record<string, number>;
+  now: number;
+  busy: boolean;
+  chatEnabled: boolean;
+  onRefresh: () => void;
+  onBrowse: () => void;
+  onOpenChat: (participation: MyEventRow<T>) => void;
+  onOpenDetails: (participation: MyEventRow<T>) => void;
+};
+
+/** My Events remains a section of the app's parent ScrollView and bottom tab route. */
+export default function MyEventsPanel<T extends MyEventParticipation>({
+  participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
+  onOpenChat, onOpenDetails,
+}: Props<T>) {
+  const [filter, setFilter] = useState<MyEventsFilter>('upcoming');
+  const groups = groupMyEvents(participations, now);
+  const visible = groups[filter];
+
+  return <View style={styles.section}>
+    <View style={styles.header}>
+      <View style={styles.headerText}>
+        <Text accessibilityRole="header" style={styles.heading}>My Events</Text>
+        <Text style={styles.subtitle}>All the activities you joined, in one place.</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh my events"
+        onPress={onRefresh} disabled={busy} style={[styles.refresh, busy && styles.disabled]}>
+        <Text style={styles.refreshGlyph}>↻</Text>
+      </Pressable>
+    </View>
+    <View style={styles.tabs} accessibilityRole="tablist">
+      {([
+        ['upcoming', 'Upcoming'], ['past', 'Past'],
+      ] as const).map(([key, title]) => <Pressable key={key}
+        accessibilityRole="tab" accessibilityLabel={`${title} events`}
+        accessibilityState={{ selected: filter === key }}
+        style={[styles.tab, filter === key && styles.selectedTab]}
+        onPress={() => setFilter(key)}>
+        <Text style={[styles.tabText, filter === key && styles.selectedTabText]}>
+          {title} ({groups[key].length})
+        </Text>
+      </Pressable>)}
+    </View>
+
+    {busy && <ActivityIndicator size="small" />}
+    {!visible.length ? <View style={styles.empty}>
+      <Text style={styles.emptyIcon}>{filter === 'upcoming' ? '🗓️' : '🌱'}</Text>
+      <Text style={styles.emptyTitle}>{filter === 'upcoming' ? 'No upcoming activities' : 'No past activities yet'}</Text>
+      <Text style={styles.emptyDescription}>
+        {filter === 'upcoming'
+          ? 'Explore events nearby and join something that interests you.'
+          : 'Activities you attend will appear here after they end.'}
+      </Text>
+      {filter === 'upcoming' && <Pressable accessibilityRole="button" accessibilityLabel="Explore activities"
+        style={styles.browseButton} onPress={onBrowse}>
+        <Text style={styles.browseText}>Explore activities</Text>
+      </Pressable>}
+    </View> : visible.map(p => {
+      const activity = p.activity;
+      const unread = Math.max(0, unreadCounts[p.activity_id] ?? 0);
+      const status = myEventStatus(activity, now);
+      const canChat = chatEnabled && canOpenMyEventChat(p, now);
+      const checkedIn = p.attendance_status === 'CHECKED_IN';
+      return <View key={p.activity_id} style={styles.card}>
+        <View style={styles.cardTop}>
+          <Text style={styles.category}>{activity.category?.trim() || 'Activity'}</Text>
+          <Text style={[styles.status, status === 'Cancelled' && styles.cancelledStatus]}>
+            {status}
+          </Text>
+        </View>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel={`View event details: ${activity.title}`}
+          onPress={() => onOpenDetails(p)} style={styles.titleTap}>
+          <Text style={styles.cardTitle} numberOfLines={2}>{activity.title}</Text>
+          <Text style={styles.chevron}>›</Text>
+        </Pressable>
+        <Text style={styles.detailsLine}>📅 {displayEventTime(activity.start_at)}</Text>
+        <Text style={styles.detailsLine} numberOfLines={2}>📍 {activity.location_name}</Text>
+        <View style={styles.statusLine}>
+          <Text style={[styles.participation, checkedIn && styles.checkedIn]}>
+            {checkedIn ? '✓ Checked in' : '✓ Joined'}
+          </Text>
+          {!!unread && canChat && <Text style={styles.unreadBadge}>
+            {unread > 99 ? '99+' : unread} new
+          </Text>}
+          {activity.attendance_enabled && !checkedIn && filter === 'upcoming' &&
+            <Text style={styles.checkinHint}>Arrival not confirmed</Text>}
+        </View>
+        <View style={styles.actions}>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={`Event details: ${activity.title}`}
+            onPress={() => onOpenDetails(p)} style={styles.detailsButton}>
+            <Text style={styles.detailsButtonText}>Event details</Text>
+          </Pressable>
+          {canChat && <Pressable accessibilityRole="button"
+            accessibilityLabel={`Open chat: ${activity.title}`}
+            onPress={() => onOpenChat(p)} disabled={busy}
+            style={[styles.chatButton, busy && styles.disabled]}>
+            <Text style={styles.chatButtonText}>Open chat {unread ? `· ${unread > 99 ? '99+' : unread} new` : '›'}</Text>
+          </Pressable>}
+        </View>
+      </View>;
+    })}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  section: { gap: 14, paddingVertical: 6 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  headerText: { flex: 1, gap: 4 },
+  heading: { fontSize: 26, color: '#1c304b', fontWeight: '800' },
+  subtitle: { fontSize: 12, color: '#71839b' },
+  refresh: { backgroundColor: '#eaf3ff', width: 42, height: 42,
+    borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
+  refreshGlyph: { color: '#1769c2', fontSize: 26 },
+  disabled: { opacity: 0.5 },
+  tabs: { flexDirection: 'row', padding: 4, gap: 5, backgroundColor: '#eef2f7', borderRadius: 14 },
+  tab: { flex: 1, minHeight: 41, justifyContent: 'center', alignItems: 'center', borderRadius: 11 },
+  selectedTab: { backgroundColor: '#fff' },
+  tabText: { fontSize: 13, color: '#667b94', fontWeight: '700' },
+  selectedTabText: { color: '#1769c2', fontWeight: '800' },
+  empty: { padding: 24, alignItems: 'center', backgroundColor: '#f6f9fd',
+    borderRadius: 16, gap: 10 },
+  emptyIcon: { fontSize: 36 },
+  emptyTitle: { fontSize: 17, color: '#23364e', fontWeight: '800', textAlign: 'center' },
+  emptyDescription: { fontSize: 13, color: '#647a95', textAlign: 'center', lineHeight: 20 },
+  browseButton: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 12,
+    backgroundColor: '#1769c2', marginTop: 6 },
+  browseText: { color: '#fff', fontWeight: '800', fontSize: 13 },
+  card: { backgroundColor: '#fff', borderWidth: 1, borderColor: '#dde7f2',
+    borderRadius: 17, padding: 15, gap: 10 },
+  cardTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, alignItems: 'center' },
+  category: { backgroundColor: '#e8f2ff', color: '#1769c2', overflow: 'hidden',
+    borderRadius: 9, paddingHorizontal: 9, paddingVertical: 5, fontSize: 11, fontWeight: '700' },
+  status: { fontSize: 11, color: '#1c7452', fontWeight: '800' },
+  cancelledStatus: { color: '#b44643' },
+  titleTap: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 30 },
+  cardTitle: { color: '#203550', fontSize: 18, fontWeight: '800', flex: 1 },
+  chevron: { color: '#8094ac', fontSize: 28 },
+  detailsLine: { fontSize: 13, color: '#536b86' },
+  statusLine: { flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' },
+  participation: { backgroundColor: '#eaf6f0', color: '#28724c', fontWeight: '700',
+    fontSize: 11, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 6, overflow: 'hidden' },
+  checkedIn: { color: '#146a4b' },
+  unreadBadge: { color: '#fff', backgroundColor: '#c63b57', fontWeight: '800',
+    fontSize: 11, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 5, overflow: 'hidden' },
+  checkinHint: { color: '#8b714b', fontSize: 11 },
+  actions: { flexDirection: 'row', gap: 9, borderTopWidth: 1, borderColor: '#eff2f7', paddingTop: 11 },
+  detailsButton: { borderRadius: 11, backgroundColor: '#edf2f8', minHeight: 43,
+    paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', flex: 1 },
+  detailsButtonText: { color: '#516d8b', fontWeight: '700', fontSize: 12 },
+  chatButton: { borderRadius: 11, backgroundColor: '#1769c2', minHeight: 43,
+    paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', flex: 1 },
+  chatButtonText: { color: '#fff', fontWeight: '800', fontSize: 12 },
+});
