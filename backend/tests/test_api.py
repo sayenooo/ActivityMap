@@ -59,7 +59,7 @@ def test_chat_notifications_are_metadata_only_and_scoped_by_rls(monkeypatch):
     def fake_client(token):
         assert token == 'test-jwt'  # Use the caller's JWT, never elevated access.
         return SimpleNamespace(table=lambda table: FakeQuery() if table == 'messages' else None)
-    monkeypatch.setattr(db, 'new_client', fake_client)
+    monkeypatch.setattr(main, 'new_client', fake_client)
     response = client.get('/api/v1/me/chat-notifications')
     assert response.status_code == 200
     assert response.json() == [{
