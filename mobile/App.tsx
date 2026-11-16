@@ -48,6 +48,10 @@ export default function App() {
   function acceptSession(session: AuthSession, freshLogin = false) {
     if (freshLogin) {
       sessionEpoch.current.invalidate();
+      // Login intentionally advances the generation while inside action().
+      // Release its busy lock here, otherwise the old action's finally ignores it.
+      actionInFlight.current = false;
+      setBusy(false);
       setUserId(undefined); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setDraft('');
     }
@@ -190,6 +194,9 @@ export default function App() {
       .join(' ').toLowerCase().includes(search.trim().toLowerCase())
   );
   const joined = membership !== null && membership.left_at === null;
+  // The organizer callback must retain the account generation of this render,
+  // not capture a newer generation after an old request eventually finishes.
+  const renderedGeneration = sessionEpoch.current.snapshot();
 
   return (
     <SafeAreaView style={styles.container}>
@@ -252,7 +259,8 @@ export default function App() {
         </View>}
         {token && screen === 'organize' && <OrganizerPanel token={token} request={api}
           onSaved={async (activity, openAfterSave = true) => {
-            const generation = sessionEpoch.current.snapshot();
+            if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
+            const generation = renderedGeneration;
             const refreshes = await Promise.allSettled([loadActivities(), loadMine()]);
             if (!sessionEpoch.current.isCurrent(generation)) return;
             if (refreshes.some(result => result.status === 'rejected')) {
