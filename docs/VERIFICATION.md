@@ -39,3 +39,15 @@ Measure **from physical card tap to visible confirmation in the Android app**, n
 | 1–10 | Fill during test | | | | |
 
 A simulated API request is useful for integration checks but does not meet the physical-station deliverable. If the station fails on demo day, show manual confirmation and report the hardware failure explicitly.
+
+## Optional two-account staging smoke test
+
+The guarded `scripts/smoke_staging.py` test checks a real HTTPS FastAPI + Supabase **test** deployment (not local mocks). It requires two existing, email-verified test accounts and an isolated staging database. It creates one temporary activity, verifies access and records a manual arrival, then **cancels** that activity (does not delete historic test data). Do not point this at a production backend.
+
+Set the following environment variables *locally* (never commit values):
+- `ACTIVITYMAP_TEST_ONLY=YES`
+- `ACTIVITYMAP_API_BASE_URL=https://your-staging-api.example`
+- `ACTIVITYMAP_ORGANIZER_EMAIL` and `ACTIVITYMAP_ORGANIZER_PASSWORD`
+- `ACTIVITYMAP_PARTICIPANT_EMAIL` and `ACTIVITYMAP_PARTICIPANT_PASSWORD`
+
+Then run `python scripts/smoke_staging.py` from the repository root. The script tests token rotation, discovery, join/leave, chat visibility, manual check-in, cancellation and the 20-hour expiry metadata. It does **not** verify actual Android map rendering, RFID UID pairing, physical device timings, role security for all endpoints or the 20-hour expiry by waiting 20 real hours. Those remain separate checks.
