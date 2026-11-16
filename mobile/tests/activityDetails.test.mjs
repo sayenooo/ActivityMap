@@ -51,7 +51,9 @@ test('activity details opens directly from Explore markers, list cards and My Ev
   assert.ok(app.includes("import ActivityDetailsPanel from './ActivityDetailsPanel'"));
   assert.ok(app.includes("openActivityDetails(a, 'explore')"));
   assert.ok(app.includes("openActivityDetails(activity, 'explore')"));
-  assert.ok(app.includes("openActivityDetails(p.activity!, 'joined')"));
+  // My Events now delegates to a dedicated panel, but preserves its origin.
+  assert.ok(app.includes("screen === 'joined' && <MyEventsPanel"));
+  assert.ok(app.includes("openActivityDetails(p.activity, 'joined'); setScreen('explore');"));
   assert.ok(app.includes("openActivityDetails(activity, 'organize')"));
   assert.ok(app.includes("setScreen('explore')"));
   assert.ok(app.includes("selected && (!token || screen === 'explore')"));
