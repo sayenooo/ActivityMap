@@ -138,6 +138,7 @@ class ActivityState(Request):
 
 class MessageInput(Request):
     content: str = Field(min_length=1, max_length=3000)
+    reply_to_id: UUID | None = None
 
 
 class CardInput(Request):
