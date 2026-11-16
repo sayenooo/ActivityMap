@@ -17,6 +17,7 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
 
 
@@ -37,6 +38,27 @@ def require(name: str) -> str:
     if not value:
         raise RuntimeError(f"Missing required environment variable: {name}")
     return value
+
+
+def validated_base_url(value: str) -> str:
+    """Reject credential-bearing, ambiguous or non-TLS staging API origins."""
+    base = value.strip().rstrip("/")
+    if any(char.isspace() for char in base):
+        raise RuntimeError("Staging API URL contains whitespace")
+    try:
+        parsed = urlsplit(base)
+        hostname = parsed.hostname
+        _ = parsed.port  # Also validates invalid port values.
+    except ValueError:
+        raise RuntimeError("Invalid staging API URL") from None
+    if (not hostname or parsed.username is not None or parsed.password is not None
+            or parsed.path or parsed.query or parsed.fragment):
+        raise RuntimeError("Staging API URL must be a bare origin without credentials or a path")
+    if parsed.scheme == "https":
+        return base
+    if parsed.scheme == "http" and hostname in ("127.0.0.1", "localhost", "::1"):
+        return base
+    raise RuntimeError("Staging API must use HTTPS except for loopback development")
 
 
 def endpoint_url(base: str, path: str) -> str:
@@ -71,10 +93,7 @@ def request(base: str, method: str, path: str, *, token: str | None = None, data
 def main() -> None:
     if os.getenv("ACTIVITYMAP_TEST_ONLY") != "YES":
         raise RuntimeError("Refusing to create data without ACTIVITYMAP_TEST_ONLY=YES")
-    base = require("ACTIVITYMAP_API_BASE_URL").rstrip("/")
-    if not (base.startswith("https://") or base.startswith("http://127.0.0.1:") or
-            base.startswith("http://localhost:")):
-        raise RuntimeError("Staging API must be HTTPS (localhost is allowed)")
+    base = validated_base_url(require("ACTIVITYMAP_API_BASE_URL"))
     organizer = require("ACTIVITYMAP_ORGANIZER_EMAIL")
     organizer_pw = require("ACTIVITYMAP_ORGANIZER_PASSWORD")
     participant = require("ACTIVITYMAP_PARTICIPANT_EMAIL")
