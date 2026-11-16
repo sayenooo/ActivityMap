@@ -84,7 +84,7 @@ create function private.chat_readable(p_activity_id uuid) returns boolean langua
 as $$ select exists (
   select 1 from public.activities a where a.id = p_activity_id and a.hidden_at is null
   and (private.is_member(a.id) or a.organizer_id = auth.uid())
-  and now() < case when a.status = 'CANCELLED' then a.cancelled_at else a.end_at end + interval '24 hours'
+  and now() < case when a.status = 'CANCELLED' then a.cancelled_at else a.end_at end + interval '20 hours'
 ) $$;
 
 alter table private.admins enable row level security;
@@ -203,8 +203,8 @@ begin
   select * into v_act from public.activities where id=p_activity_id;
   select id into v_chat_id from public.chats where activity_id=p_activity_id;
   return jsonb_build_object('chat_id',v_chat_id, 'status',case when v_act.status='CANCELLED' then 'READ_ONLY' else 'ACTIVE' end,
-    'closes_at',case when v_act.status='CANCELLED' then v_act.cancelled_at else v_act.end_at end + interval '24 hours',
-    'notice',case when v_act.status='CANCELLED' then 'This activity was cancelled. Chat is read-only for 24 hours.' else null end);
+    'closes_at',case when v_act.status='CANCELLED' then v_act.cancelled_at else v_act.end_at end + interval '20 hours',
+    'notice',case when v_act.status='CANCELLED' then 'This activity was cancelled. Chat is read-only for 20 hours.' else null end);
 end $$;
 
 create function public.send_message(p_activity_id uuid, p_content text) returns jsonb
