@@ -15,7 +15,10 @@ test('group chat has its own phone-first screen instead of a nested event scroll
     'direct chat entry calls the parent, not Explore');
   assert.ok(app.includes('setChatOpen(false)'), 'support returning to activity');
   assert.ok(chat.includes('<FlatList'), 'use an efficient scrolling message list');
-  assert.ok(chat.includes('<KeyboardAvoidingView'), 'avoid obscuring the composer with the keyboard');
+  assert.ok(chat.includes('ref={chatRootRef} onLayout={remeasureKeyboardOnLayout}'),
+    'keep the keyboard-aware chat root measurable');
+  assert.ok(chat.includes('paddingBottom: keyboardInset'),
+    'raise the chat composer by the on-screen keyboard overlap');
   assert.ok(chat.includes("styles.ownBubble"), 'style own and other messages separately');
   assert.ok(chat.includes('onContentSizeChange'), 'scroll to latest messages when near bottom');
   assert.ok(chat.includes("chat.status === 'ACTIVE'"), 'honor server read-only state');
