@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const chat = readFileSync(new URL('../ChatScreen.tsx', import.meta.url), 'utf8');
+const memberCard = readFileSync(new URL('../MemberProfileCard.tsx', import.meta.url), 'utf8');
+const memberHelper = readFileSync(new URL('../memberProfile.ts', import.meta.url), 'utf8');
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const direct = readFileSync(new URL('../JoinedChatPanel.tsx', import.meta.url), 'utf8');
 const api = readFileSync(new URL('../../backend/app/main.py', import.meta.url), 'utf8');
@@ -23,10 +25,13 @@ test('member screen shows organizer and participant roles, only safe public name
   assert.ok(chat.includes('People in this activity'));
   assert.ok(chat.includes('member.display_name'));
   assert.ok(chat.includes("member.user_id === userId ? ' (You)'"));
-  assert.ok(chat.includes('Member profile'));
-  assert.ok(chat.includes('Contact details are private.'));
+  assert.ok(chat.includes('<MemberProfileCard member={selectedMember}'));
+  assert.ok(memberCard.includes('ACTIVITY MEMBER'));
+  assert.ok(memberCard.includes('Private by default'));
+  assert.ok(memberCard.includes('personal contact details are not shared'));
+  assert.ok(memberHelper.includes('verifiedMemberFromDirectory'));
   assert.ok(chat.includes("members.length === 100 ? 'Showing the first 100 people'"));
-  assert.ok(chat.includes('onPress={() => setSelectedMemberId('));
+  assert.ok(chat.includes('setSelectedMemberId(member.user_id)'));
   assert.ok(!chat.includes('member.email'));
   assert.ok(!chat.includes('member.phone'));
 });
