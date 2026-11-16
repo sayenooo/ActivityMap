@@ -391,18 +391,20 @@ def test_refresh_rejects_invalid_tokens_without_leaking_secret(monkeypatch):
     assert 'private-sensitive-value' not in response.text
 
 
-def test_me_returns_only_verified_callers_identity_and_public_nickname():
+def test_me_returns_only_verified_callers_identity_and_public_nickname(monkeypatch):
+    monkeypatch.setattr(main, 'rpc', lambda *args: 'alice')
     app.dependency_overrides[db.authenticated_user] = lambda: Identity(
         id=USER, token='test', display_name='Alice')
     response = client.get('/api/v1/me')
     assert response.status_code == 200
-    assert response.json() == {'id': USER, 'display_name': 'Alice'}
+    assert response.json() == {'id': USER, 'display_name': 'Alice', 'username': 'alice'}
     assert 'token' not in response.json()
 
-def test_me_without_nickname_still_works_for_existing_users():
+def test_me_without_nickname_still_works_for_existing_users(monkeypatch):
+    monkeypatch.setattr(main, 'rpc', lambda *args: None)
     app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
     response = client.get('/api/v1/me')
-    assert response.json() == {'id': USER, 'display_name': None}
+    assert response.json() == {'id': USER, 'display_name': None, 'username': None}
 
 
 def test_verified_user_metadata_is_cosmetic_not_authorization(monkeypatch):
@@ -539,3 +541,76 @@ def test_startup_failure_does_not_block_liveness_or_leak_details(monkeypatch):
     with TestClient(app) as live_client:
         assert live_client.get('/health').status_code == 200
     assert logs == ['Supabase startup readiness: unavailable; verify /ready']
+
+
+def test_username_registration_normalizes_optional_unique_handle(monkeypatch):
+    from app.schemas import Register
+    assert Register(display_name='Alice', email='alice@example.org', password='password123',
+                    username=' @Ali_Ce ').username == 'ali_ce'
+    for invalid in ('x', '9alice', 'bad.name', '@', 'a' * 31):
+        with pytest.raises(ValueError):
+            Register(display_name='Alice', email='alice@example.org', password='password123',
+                     username=invalid)
+    calls = []
+    monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(auth=SimpleNamespace(
+        sign_up=lambda data: calls.append(data))))
+    response = client.post('/api/v1/auth/register', json={
+        'display_name': 'Alice', 'username': '@Ali_Ce', 'email': 'alice@example.org',
+        'password': 'password123'})
+    assert response.status_code == 200
+    assert calls[0]['options']['data'] == {'display_name': 'Alice', 'username': 'ali_ce'}
+
+
+@pytest.mark.parametrize('identifier', ['alice', '@ALICE'])
+def test_login_with_username_resolves_email_only_inside_backend(monkeypatch, identifier):
+    calls = []
+    monkeypatch.setenv('USERNAME_LOOKUP_SECRET', 's' * 64)
+    session = SimpleNamespace(access_token='a', refresh_token='r', expires_in=3600)
+    class Fake:
+        auth = SimpleNamespace(sign_in_with_password=lambda details: (
+            calls.append(('login', details)) or SimpleNamespace(session=session,
+                user=SimpleNamespace(email='alice@example.org'))))
+        def rpc(self, name, params):
+            calls.append(('lookup', name, params))
+            return self
+        def execute(self):
+            return SimpleNamespace(data='alice@example.org')
+    monkeypatch.setattr(main, 'new_client', lambda: Fake())
+    result = client.post('/api/v1/auth/login', json={'identifier': identifier,
+                                                  'password': 'password123'})
+    assert result.status_code == 200
+    assert result.json()['email'] == 'alice@example.org'
+    assert calls[0] == ('lookup', 'login_email_for_username',
+                         {'p_username': 'alice', 'p_secret': 's' * 64})
+    assert calls[1] == ('login', {'email': 'alice@example.org', 'password': 'password123'})
+    assert 's' * 64 not in result.text
+
+
+def test_username_login_fails_closed_without_config_and_unknown_user(monkeypatch):
+    monkeypatch.delenv('USERNAME_LOOKUP_SECRET', raising=False)
+    response = client.post('/api/v1/auth/login',
+        json={'identifier': 'alice', 'password': 'password123'})
+    assert response.status_code == 503
+    assert 'email' not in response.text.lower()
+    monkeypatch.setenv('USERNAME_LOOKUP_SECRET', 's' * 64)
+    class Fake:
+        def rpc(self, *args): return self
+        def execute(self): return SimpleNamespace(data=None)
+    monkeypatch.setattr(main, 'new_client', lambda: Fake())
+    response = client.post('/api/v1/auth/login',
+        json={'identifier': '@unknown', 'password': 'password123'})
+    assert response.status_code == 401
+    assert response.json() == {'detail': 'Invalid credentials'}
+
+
+def test_claim_username_checks_session_and_uses_caller_jwt(monkeypatch):
+    assert client.put('/api/v1/me/username', json={'username': 'alice'}).status_code == 401
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test-jwt')
+    calls = []
+    monkeypatch.setattr(main, 'rpc', lambda name, params, token: (
+        calls.append((name, params, token)) or 'alice'))
+    response = client.put('/api/v1/me/username', json={'username': '@ALICE'})
+    assert response.status_code == 200
+    assert response.json() == {'username': 'alice'}
+    assert calls == [('claim_username', {'p_username': 'alice'}, 'test-jwt')]
+    assert response.headers['cache-control'] == 'no-store'
