@@ -77,6 +77,33 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
   creation. Do not auto-select it. An approval and an integration deployment
   are still pending.
 
+## Render staging deployed — 16 November 2026
+
+- Connected Render workspace `My Workspace` successfully fetched the private
+  ActivityMap feature branch. A **free** Docker service
+  [`activitymap-api-staging`](https://dashboard.render.com/web/srv-dbtee7rm8hqs73amd8t0)
+  is deployed in Singapore at `https://activitymap-api-staging.onrender.com`.
+  The first deploy `dep-dbtee8jm8hqs73amdbbg` reached **live** status,
+  and Render application logs show Uvicorn startup completed. Automatic
+  deployment is disabled; subsequent pushes are **not** on the server until
+  deliberately deployed.
+- Its `SUPABASE_URL` and `SUPABASE_ANON_KEY` are configured with the
+  separate staging project and a public publishable key (no service-role key).
+- **HTTP readiness is not yet verified:** external requests from this
+  environment failed to reach the host, so Render's `live` service status
+  should not be mistaken for a confirmed `/ready` response or an end-to-end
+  authenticated user session.
+- `scripts/check_deployed_api.py` now performs five read-only, no-credential
+  probes from a network-connected computer (`/health`, `/ready`,
+  `/api/v1/activities`, `/api/v1/me`, `/openapi.json`).
+  `scripts/verify_windows.ps1 -CheckRender` enables it. **Six offline probe
+  unit tests passed**, combined with six previous Supabase preflight tests.
+- The mobile example config points to the deployed HTTPS origin.
+  The shared mobile API permits 75 seconds for the first public
+  `GET /activities` on sleeping free-tier hosting, while writes remain at
+  20 seconds. The selected **13 Node 22 mobile unit tests passed**; full
+  Expo/Android build and physical checks are not yet verified.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
