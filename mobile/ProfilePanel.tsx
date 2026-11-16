@@ -8,10 +8,11 @@ type Props = {
   activeEvents: number;
   checkedInEvents: number;
   onSignOut: () => void;
+  onSwitchAccount: () => void;
   onSaveName: (displayName: string) => Promise<void>;
 };
 
-export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut, onSaveName }: Props) {
+export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut, onSwitchAccount, onSaveName }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -83,9 +84,14 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     </View>
     <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
     <Text style={styles.hint}>Profile photos are planned for a later version.</Text>
-    <Pressable style={styles.signOut} accessibilityRole="button" accessibilityLabel="Sign out"
+    <Pressable style={styles.switchAccount} accessibilityRole="button"
+      accessibilityLabel="Switch account" onPress={onSwitchAccount}>
+      <Text style={styles.switchText}>Switch account</Text>
+    </Pressable>
+    <Text style={styles.hint}>Switch account keeps encrypted sign-in tokens for quick testing on this phone. Sign out below removes all locally saved accounts.</Text>
+    <Pressable style={styles.signOut} accessibilityRole="button" accessibilityLabel="Sign out and forget saved accounts"
       onPress={onSignOut}>
-      <Text style={styles.signOutText}>Sign out</Text>
+      <Text style={styles.signOutText}>Sign out · Forget saved accounts</Text>
     </Pressable>
   </View>;
 }
@@ -121,6 +127,9 @@ const styles = StyleSheet.create({
   stat: { flex: 1, backgroundColor: '#f4f8fd', padding: 14, borderRadius: 12, gap: 6 },
   count: { color: '#1769c2', fontWeight: '700', fontSize: 24 },
   statLabel: { color: '#5a6f85', fontSize: 12 },
+  switchAccount: { borderColor: '#bcd3ed', borderWidth: 1, borderRadius: 11,
+    backgroundColor: '#edf5ff', padding: 13, alignItems: 'center' },
+  switchText: { color: '#1769c2', fontWeight: '700', fontSize: 14 },
   signOut: { borderColor: '#d6e0ea', borderWidth: 1, borderRadius: 11, padding: 13,
     alignItems: 'center' },
   signOutText: { color: '#a23838', fontWeight: '600', fontSize: 14 },
