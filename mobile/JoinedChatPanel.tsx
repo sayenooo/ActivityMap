@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
 import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
+import type { SharedSocialProfile } from './socialProfile';
 
 type ActivitySummary = { id: string; title: string };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -132,7 +133,9 @@ export default function JoinedChatPanel({
         onDraftChange={setDraft} onSend={send} onReact={react}
         onSendMedia={sendMedia} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
-        onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)} />
+        onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}
+        onLoadSocialProfile={memberId => request<SharedSocialProfile>(
+          `/activities/${activity.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
     </View>;
   }
   return <View style={styles.fallback}>
