@@ -18,6 +18,7 @@ import BottomTabs from './BottomTabs';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
+import type { SocialProfile, SharedSocialProfile } from './socialProfile';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
@@ -75,6 +76,7 @@ export default function App() {
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
+  const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
@@ -168,7 +170,7 @@ export default function App() {
       // Release its busy lock here, otherwise the old action's finally ignores it.
       actionInFlight.current = false;
       setBusy(false);
-      setUserId(undefined); setDisplayName(null); setUsername(null); setMine([]); setSelected(null);
+      setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
       setJoinedChatActivity(null);
       setJoinedChatOrigin('joined');
@@ -242,7 +244,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const generation = sessionEpoch.current.snapshot();
-    if (!token) { setUserId(undefined); setDisplayName(null); setUsername(null); return; }
+    if (!token) { setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); return; }
     void api<{ id: string; display_name?: string | null; username?: string | null }>('/me', token)
       .then(profile => {
         if (active && sessionEpoch.current.isCurrent(generation)) {
@@ -263,6 +265,22 @@ export default function App() {
       .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to load joined activities. Tap Refresh.'); });
     return () => { active = false; };
   }, [token]);
+
+  // Owner-private social settings: never mix old account data into a new session.
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    if (!token || !userId) { setSocialProfile(null); return; }
+    void api<SocialProfile>('/me/social-profile', token)
+      .then(profile => {
+        if (active && sessionEpoch.current.isCurrent(generation)) setSocialProfile(profile);
+      }).catch(() => {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Unable to load About me. Check the social profile service.');
+        }
+      });
+    return () => { active = false; };
+  }, [token, userId]);
 
   // Chat inbox includes both joined activities and the caller's own organized
   // events. Fetch only on its tab while foregrounded; do not enumerate other
@@ -448,7 +466,7 @@ export default function App() {
     actionInFlight.current = false;
     setBusy(false);
     setConnection('');
-    setToken(undefined); setUserId(undefined); setDisplayName(null); setUsername(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setToken(undefined); setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
     setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setJoinedChatActivity(null);
@@ -586,6 +604,16 @@ export default function App() {
     setUsername(result.username);
   }
 
+  async function saveSocialProfile(value: SocialProfile): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in before changing About me.');
+    const generation = sessionEpoch.current.snapshot();
+    const saved = await api<SocialProfile>('/me/social-profile', token, 'PUT', value);
+    if (!sessionEpoch.current.isCurrent(generation)) {
+      throw new Error('Account changed. Reopen your profile.');
+    }
+    setSocialProfile(saved);
+  }
+
   function openChatFromInbox(row: InboxRow) {
     const activity = organizedChats.find(item => item.id === row.activity.id) ??
       mine.find(item => item.activity_id === row.activity.id)?.activity;
@@ -703,7 +731,9 @@ export default function App() {
             onSend={sendChatMessage} onReact={reactChatMessage}
             onSendMedia={sendChatMedia}
             onBack={() => setChatOpen(false)}
-            onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)} />
+            onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
+            onLoadSocialProfile={memberId => api<SharedSocialProfile>(
+              `/activities/${selected.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
         : selected && (!token || screen === 'explore')
         ? <ActivityDetailsPanel activity={selected} membership={membership}
             membershipReady={membershipReady} token={token} userId={userId} chat={chat}
@@ -950,7 +980,8 @@ export default function App() {
             mainScrollRef.current?.scrollTo({ y: 0, animated: false });
             setScreen('explore');
           }}
-          onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username} onSignOut={logout}
+          onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username}
+          socialProfile={socialProfile} onSaveSocial={saveSocialProfile} onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
           onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
