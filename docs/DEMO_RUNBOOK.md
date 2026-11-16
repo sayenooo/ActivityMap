@@ -11,9 +11,16 @@ personal RFID identifiers. No fake check-in success is allowed.
    tables; see `database/README.md` for migration guidance.
 2. Create/verify two test Auth users (organizer and participant). For the RFID
    demo, use a third account and three compatible test cards.
-3. Copy `backend/.env.example` to `backend/.env`. Set `SUPABASE_URL` and
-   `SUPABASE_ANON_KEY` to the test project's **publishable or legacy anon
-   key**, not a service-role/secret key. Keep `.env` out of Git.
+3. The committed `backend/.env.example` already contains the **real staging
+   project URL and publishable-only API key**. From the repository root in
+   PowerShell, copy it once (without overwriting any existing local config):
+
+   ```powershell
+   if (-not (Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
+   ```
+
+   The file `backend/.env` stays out of Git. Never place a secret/service-role
+   key in it. Only the publishable key is present in the checked-in example.
 4. Provision one authorized admin and station only if doing the optional RFID
    demonstration; see `database/README.md` and `hardware/README.md`.
 
@@ -30,6 +37,20 @@ staging checks, PGlite database tests, mobile TypeScript/tests and Expo
 dependency validation. It does not need the Supabase test project, but package
 installation requires internet access. **Any failed command is a blocker**;
 do not report the build as passing.
+
+### Optional live Supabase Data API check
+
+Once `backend/.env` exists, run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify_windows.ps1 -SkipInstall -CheckSupabase
+```
+
+The additional preflight sends one **read-only GET** to the staging Supabase
+`activities` Data API, refusing redirects and hidden/secret keys. A passing
+check proves the public Data API can be read from **that computer**, not that
+FastAPI Auth, real user sessions or Android work. Omit `-SkipInstall` on the
+first verification run; use it only after dependencies were installed.
 
 ## C. Start API locally
 
