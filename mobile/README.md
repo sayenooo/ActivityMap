@@ -1,3 +1,23 @@
+## Chat reply and live display names — 17 November 2026
+
+- Tap **↩ Reply** beneath any message in an active activity chat.
+  A quoted message preview appears above the composer; **✕** cancels it.
+- Replies store the original message UUID as `reply_to_id`, and show the
+  original text/name where the target remains within the latest 100 messages.
+  If the target is outside the loaded history, a safe placeholder is shown.
+- Sender names shown on older messages now prefer current display names
+  from the caller-authorized **/activities/{id}/members** directory, refreshed
+  every 20 seconds while the chat is visible. Historical sender-name
+  snapshots remain as a fallback, particularly for people no longer in the
+  group. No emails or profile secrets are fetched.
+- Requires additive Supabase migration
+  `database/updates/20261117_chat_replies.sql` and a backend deployment
+  supporting optional `reply_to_id` in `POST /activities/{id}/messages`.
+  Plain messages continue through the original RPC for old clients.
+- Replies respect the same chat participation, cancellation, and 20-hour
+  close/read-only rules as ordinary messages. A target from a different chat
+  is rejected by the database.
+
 # Mobile application (Android MVP; iPhone Expo Go preview)
 
 **For Android or iPhone previews, follow the [Expo Go and APK guide](../docs/ANDROID_RELEASE.md).** A one-command Windows launcher is available at `scripts/start_mobile_demo_windows.ps1`. Android remains the MVP release target; a standalone APK requires an Expo account/project and an Android-restricted Google Maps API key.
