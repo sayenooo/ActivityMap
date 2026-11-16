@@ -29,6 +29,33 @@ python -m pytest -q
 
 Open `http://localhost:8000/docs` for the generated API forms, or `/openapi.json` for the contract. `/health` is liveness only. A real station demonstration needs reachable HTTPS; localhost/emulator addresses are not suitable for the ESP32.
 
+## Deploy a shared HTTPS backend for Android and ESP32
+
+The `backend/Dockerfile` now packages FastAPI in a non-root Python 3.12 container.
+It is compatible with providers that build Dockerfiles and supply a public HTTPS
+address (for example Render or Railway), but **no hosting service has been
+deployed or billed by this repository change**.
+
+1. Connect the **private** ActivityMap GitHub repository to your chosen host.
+   Use the feature branch while testing, the service root directory `backend/`,
+   and its Dockerfile. Ensure the hosted container runs on its provided `PORT`.
+2. In the hosting dashboard set `SUPABASE_URL` and
+   `SUPABASE_ANON_KEY` from `backend/.env.example` (these are for the isolated
+   ActivityMap staging project). These are **public/publishable** credentials;
+   do not use `service_role` or `sb_secret_` keys.
+3. Verify `https://<your-host>/health` returns `{"status":"ok"}` and
+   `https://<your-host>/ready` returns `{"status":"ready"}`. Readiness is
+   a database reachability check, not evidence of a successful login.
+4. In `mobile/.env`, set `EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL` to the
+   **HTTPS origin only**, such as `https://your-service.example`. Do not
+   append `/api/v1` — the app adds that prefix itself. Restart Expo.
+5. Use the same HTTPS origin and the appropriate trusted CA in the ESP32
+   firmware's untracked `config.h`; never disable certificate checks.
+
+The Dockerfile includes a liveness health probe on `/health`. Full Android
+device, authentication, RLS and RFID verification are still required.
+See [demo acceptance runbook](../docs/DEMO_RUNBOOK.md).
+
 ## API groups
 
 | Path under `/api/v1` | Purpose |
