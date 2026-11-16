@@ -12,7 +12,10 @@ test('four accessible bottom tabs replace the former header navigation', () => {
   }
   assert.ok(tabs.includes('accessibilityRole="tab"'));
   assert.ok(tabs.includes('accessibilityState={{ selected: active === tab.key }}'));
-  assert.ok(app.includes('<BottomTabs active={screen} onSelect={setScreen} />'));
+  assert.ok(app.includes('<BottomTabs active={screen} onSelect={setScreen}'));
+  assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
+  assert.ok(tabs.includes('unreadBadge'));
+  assert.ok(tabs.includes('99+'));
   assert.ok(!app.includes("screen === 'explore' ? '● Explore'"));
 });
 
