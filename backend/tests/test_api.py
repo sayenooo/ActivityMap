@@ -213,7 +213,7 @@ def test_verified_user_metadata_is_cosmetic_not_authorization(monkeypatch):
 
 @pytest.mark.parametrize('nickname,status', [
     ('', 422), (' ' * 10, 422), ('x' * 81, 422),
-    ('Alice\\nAdmin', 422), ('Name\\tTab', 422),
+    ('Alice\nAdmin', 422), ('Name\tTab', 422),
 ])
 def test_profile_rejects_invalid_nicknames(nickname, status):
     app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
