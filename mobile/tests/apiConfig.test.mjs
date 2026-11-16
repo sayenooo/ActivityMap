@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveApiBaseUrl } from '../apiConfig.ts';
+import { resolveApiBaseUrl, apiTimeoutMs } from '../apiConfig.ts';
 
 test('allows secure production API and removes trailing slash', () => {
   assert.equal(resolveApiBaseUrl(' https://api.activitymap.example/ '), 'https://api.activitymap.example');
@@ -47,4 +47,12 @@ test('does not allow embedded credentials or query secrets', () => {
 test('rejects invalid addresses', () => {
   assert.throws(() => resolveApiBaseUrl('some-host:8000'), /HTTPS|Invalid/);
   assert.throws(() => resolveApiBaseUrl(''), /Invalid/);
+});
+
+test('map discovery gets enough time to wake a sleeping backend, writes do not', () => {
+  assert.equal(apiTimeoutMs('/activities', 'GET'), 75_000);
+  assert.equal(apiTimeoutMs('/activities', 'POST'), 20_000);
+  assert.equal(apiTimeoutMs('/auth/login', 'POST'), 20_000);
+  assert.equal(apiTimeoutMs('/activities/123/messages', 'POST'), 20_000);
+  assert.equal(apiTimeoutMs('/activities/123/messages', 'GET'), 20_000);
 });
