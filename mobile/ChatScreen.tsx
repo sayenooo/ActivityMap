@@ -17,6 +17,7 @@ type Props = {
   onDraftChange: (value: string) => void;
   onSend: () => void;
   onBack: () => void;
+  backAccessibilityLabel?: string;
 };
 
 function dayHeader(value: string) {
@@ -29,13 +30,14 @@ function dayHeader(value: string) {
 
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onBack,
+  backAccessibilityLabel = 'Back to activity',
 }: Props) {
   const list = useRef<FlatList<ChatMessage>>(null);
   const nearBottom = useRef(true);
   const writable = chat.status === 'ACTIVE';
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.header}>
-      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to activity"
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
       <View style={styles.headerTitle}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
