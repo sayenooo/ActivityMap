@@ -2,8 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
 import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
-import { ApiHttpError } from './api';
-import { legacyQuotedReplyContent } from './chatMedia';
 
 type ActivitySummary = { id: string; title: string };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -34,7 +32,6 @@ export default function JoinedChatPanel({
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const sendInFlight = useRef(false);
   const latestReadReported = useRef('');
 
   useEffect(() => {
@@ -87,40 +84,29 @@ export default function JoinedChatPanel({
     onIncomingRead(activity.id, latest);
   }, [activity.id, chat, isForeground, messages, userId, onIncomingRead]);
 
-  async function send(replyToId?: string, media?: string): Promise<boolean> {
-    const text = (media ?? draft).trim();
-    if (!chat || chat.status !== 'ACTIVE' || !text || sendInFlight.current) return false;
-    sendInFlight.current = true;
-    setBusy(true);
+  async function send(content: string, replyToId?: string): Promise<ChatMessage> {
+    const text = content.trim();
+    if (!chat || chat.status !== 'ACTIVE' || !text || !isForeground) {
+      throw new Error('Chat is not writable.');
+    }
+    // Do not quote-retry 422: that would silently change the meaning of Reply.
+    // A reply is always persisted with its real source message UUID.
+    const saved = await request<ChatMessage>(`/activities/${activity.id}/messages`, token, 'POST',
+      replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+    if (!saved?.id) throw new Error('Server did not confirm your message.');
+    setMessages(previous => previous.some(message => message.id === saved.id)
+      ? previous : [...previous, saved]);
+    // Foreground polling will load the authoritative server snapshot.
+    return saved;
+  }
+
+  async function sendMedia(content: string): Promise<boolean> {
     try {
-      let usedLegacyQuote = false;
-      try {
-        await request(`/activities/${activity.id}/messages`, token, 'POST',
-          replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
-      } catch (reason) {
-        // Older API containers reject the new reply_to_id with HTTP 422.
-        // Retry ONLY a definitive validation rejection, never a timeout or 5xx,
-        // because those may have already saved the original message.
-        if (!(replyToId && reason instanceof ApiHttpError && reason.status === 422)) throw reason;
-        const original = messages.find(message => message.id === replyToId);
-        const quoted = legacyQuotedReplyContent(text, original);
-        if (!quoted) throw reason;
-        await request(`/activities/${activity.id}/messages`, token, 'POST', { content: quoted });
-        usedLegacyQuote = true;
-      }
-      if (media === undefined) setDraft(previous => previous.trim() === text ? '' : previous);
-      if (usedLegacyQuote) Alert.alert('Reply sent as quote',
-        'This server still needs the reply update. Your message was sent with a text quote instead.');
-      const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
-      setMessages(rows);
-      setError('');
+      await send(content);
       return true;
-    } catch {
-      Alert.alert('ActivityMap', 'Message could not be sent. Check your connection and chat access.');
+    } catch (reason) {
+      Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
       return false;
-    } finally {
-      setBusy(false);
-      sendInFlight.current = false;
     }
   }
 
@@ -144,7 +130,7 @@ export default function JoinedChatPanel({
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
         onDraftChange={setDraft} onSend={send} onReact={react}
-        onSendMedia={content => send(undefined, content)} onBack={onBack}
+        onSendMedia={sendMedia} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)} />
     </View>;
