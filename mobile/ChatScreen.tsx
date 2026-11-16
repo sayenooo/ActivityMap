@@ -320,6 +320,14 @@ export default function ChatScreen({
         const previous = index ? dayHeader(messages[index - 1].sent_at) : '';
         return <View>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
+          {!mine && (onLoadMembers
+            ? <Pressable accessibilityRole="button"
+                accessibilityLabel={`View member profile: ${getSenderName(item)}`}
+                onPress={() => { closeSearch(); void openMembers(item.sender_id, true); }}
+                style={styles.senderLink}>
+                <Text style={styles.senderLinkText}>{getSenderName(item)}  ›</Text>
+              </Pressable>
+            : <Text style={styles.senderLabel}>{getSenderName(item)}</Text>)}
           <Pressable accessibilityRole="button" accessibilityLabel={`Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
             onLongPress={() => setActionMessage(item)}
             onTouchStart={event => {
@@ -339,7 +347,6 @@ export default function ChatScreen({
             }}
             style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
               searchOpen && activeMatchId === item.id && styles.activeMatchBubble]}>
-            {!mine && <Text style={styles.sender}>{getSenderName(item)}</Text>}
             {!!item.reply_to_id && <View style={[styles.replyQuote, mine && styles.ownReplyQuote]}>
               {messagesById.get(item.reply_to_id) ? <>
                 <Text style={[styles.replyQuoteName, mine && styles.ownText]} numberOfLines={1}>
@@ -502,6 +509,10 @@ const styles = StyleSheet.create({
   otherBubble: { backgroundColor: '#fff', alignSelf: 'flex-start', borderBottomLeftRadius: 4,
     borderWidth: 1, borderColor: '#e1e8f2' },
   sender: { fontWeight: '600', color: '#526784', fontSize: 12 },
+  senderLink: { alignSelf: 'flex-start', marginBottom: 2, paddingVertical: 4,
+    paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#e7f1ff' },
+  senderLinkText: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
+  senderLabel: { color: '#526784', fontSize: 12, fontWeight: '600', marginBottom: 2 },
   body: { fontSize: 15, lineHeight: 21, color: '#142437' },
   gifImage: { width: 210, height: 155, borderRadius: 12 },
   actionMenu: { alignSelf: 'flex-start', padding: 8, borderRadius: 13, backgroundColor: '#ffffff',
@@ -581,11 +592,6 @@ const styles = StyleSheet.create({
   memberName: { fontSize: 15, fontWeight: '600', color: '#172b4d' },
   memberRole: { color: '#687b93', fontSize: 12 },
   memberArrow: { color: '#7c90ab', fontSize: 23 },
-  memberProfile: { padding: 15, gap: 8, backgroundColor: '#edf5ff',
-    borderRadius: 12, borderWidth: 1, borderColor: '#cfdef2' },
-  memberProfileTitle: { fontSize: 13, color: '#536a88', fontWeight: '600' },
-  memberProfileName: { fontSize: 18, color: '#172b4d', fontWeight: '700' },
-  memberNote: { fontSize: 12, color: '#687b93' },
   closed: { backgroundColor: '#fff', padding: 18 },
   closedText: { textAlign: 'center', color: '#657890' },
 });
