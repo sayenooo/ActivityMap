@@ -129,6 +129,31 @@ credentials and Apple Developer Program membership. Do not register push
 tokens in Expo Go or imply that push delivery is currently active.
 Documentation: https://docs.expo.dev/push-notifications/push-notifications-setup/
 
+## Search inside group chats (loaded history only)
+
+The shared messenger screen now has a **Search** action in its header.
+Search is private and entirely in memory: it filters the last
+**100 chat messages currently loaded** from the existing API, never
+uploads a search term, changes group membership or stores search history.
+Matches are highlighted, the active result gets a visible border,
+and the **up/down** controls step among results (wrapping at the ends).
+When the user scrolls back to older messages, **Latest messages ↓**
+jumps to the newest message; the existing composer and read-only
+restrictions remain intact.
+
+This feature is on every route into the same ChatScreen component:
+**Chats**, **My Events**, **Organize**, and **Explore**. It is a search of
+loaded messages, **not** full-message-history search. The message API
+currently returns 100 items; adding safe server-side pagination/search
+requires a separate future change.
+
+**iPhone acceptance:** open a busy group chat, tap Search, type a word
+that appears more than once, check the result count and yellow highlights,
+tap both arrows, then Close. Scroll to old messages and try
+**Latest messages ↓**. Repeat from My Events. Verify Send still works,
+and expired chat remains read-only. For no results, arrow buttons must
+be disabled. Search terms must never be logged or shared.
+
 ## Chats inbox — five-tab mobile navigation
 
 A dedicated **Chats** bottom tab now combines group conversations from
