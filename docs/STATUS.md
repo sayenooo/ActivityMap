@@ -1,5 +1,35 @@
 # Implementation status
 
+## Profile 2.0 — personal activity dashboard (17 November 2026)
+
+- The user confirmed the chat keyboard Send fix works on iPhone and asked
+  to continue building ActivityMap.
+- Backed up the last user-tested source in
+  `backup/iphone-working-20261117-chat-keyboard`, commit
+  `875742297f795cc61a927eeed78f0003bce403bb`.
+- Redesigned the authenticated Profile tab with a non-photographic initials
+  avatar, account name, @username, email and current authentication state.
+  The UI makes **no** unbacked claims of followers, reputation or friends.
+- Shows **Joined now**, **Check-ins** and **Upcoming** based only on
+  `GET /me/activities` for the authenticated account. Counts refer to
+  current memberships, not lifetime attendance. Cancelled/completed/ended
+  events are excluded from Upcoming. A nearest upcoming/in-progress
+  activity shows its actual start and location or a grounded empty state.
+- Added direct **My Events** and **Explore** navigation, scroll-resetting
+  to the top of each destination. Profile editing remains validated and
+  authenticated through existing `PUT /me` and username endpoints under
+  a collapsible **Edit profile & account** section. Quick account switch
+  and full sign-out still retain their existing security semantics.
+- Added `mobile/profileSummary.ts`,
+  `mobile/tests/profileSummary.test.mjs`,
+  `mobile/tests/profileUI.test.mjs`. No new backend endpoints, SQL
+  schema migrations, package changes or permissions.
+- **Pending:** Windows TypeScript and 193 unit tests, and on-iPhone
+  validation of My Events / Explore buttons, accurate upcoming count,
+  next activity card, name and username editing, switch account and
+  sign-out. Source-level contract checks passed; device tests not run here.
+
+
 ## Chat iPhone keyboard Send fix — 17 November 2026
 
 - Following successful My Events 2.0 iPhone testing, user reported having
