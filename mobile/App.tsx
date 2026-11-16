@@ -11,6 +11,7 @@ import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import ChatInboxPanel from './ChatInboxPanel';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
+import MyEventsPanel from './MyEventsPanel';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
@@ -920,24 +921,18 @@ export default function App() {
               </Pressable>}
           </>}
         </View>}
-        {token && screen === 'joined' && <View style={styles.section}>
-          <Text style={styles.subtitle}>My Activities</Text>
-          {!mine.length && <Text>Activities you join appear here.</Text>}
-          {mine.map(p => p.activity && <View key={p.activity_id} style={styles.message}>
-            <View style={styles.activityTitleRow}>
-              <Text style={styles.subtitle}>{p.activity.title}</Text>
-              {!!unreadCounts[p.activity_id] &&
-                <Text style={styles.unreadInline}>{unreadCounts[p.activity_id] > 99 ? '99+' : unreadCounts[p.activity_id]} new</Text>}
-            </View>
-            <Text style={styles.muted}>{displayEventTime(p.activity.start_at)} · {p.attendance_status}</Text>
-            <View style={styles.buttons}>
-              {p.left_at === null && <Button title="Open chat" disabled={!userId || busy}
-                onPress={() => { setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity!); }} />}
-              <Button title="Event details"
-                onPress={() => { openActivityDetails(p.activity!, 'joined'); setScreen('explore'); }} />
-            </View>
-          </View>)}
-        </View>}
+        {token && screen === 'joined' && <MyEventsPanel
+          participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
+          busy={busy} chatEnabled={!!userId}
+          onRefresh={() => void action(async () => { await loadMine(); })}
+          onBrowse={() => { setSelected(null); setScreen('explore'); }}
+          onOpenChat={p => {
+            if (!userId || busy || p.left_at !== null) return;
+            setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity);
+          }}
+          onOpenDetails={p => {
+            openActivityDetails(p.activity, 'joined'); setScreen('explore');
+          }} />}
         {token && screen === 'chats' && <ChatInboxPanel rows={inboxRows}
           loading={inboxLoading} error={inboxError}
           onRefresh={() => setInboxRefreshTick(value => value + 1)}
