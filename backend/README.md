@@ -8,7 +8,7 @@ The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/
 
 ## Authentication sessions
 
-Login returns short-lived access and rotating refresh tokens; `POST /api/v1/auth/refresh` accepts `{\"refresh_token\":\"...\"}` and returns the next pair. Never log, store in source, or commit refresh tokens. Client sessions are currently memory-only.
+Login returns short-lived access and rotating refresh tokens with `Cache-Control: no-store`; `POST /api/v1/auth/refresh` accepts `{\"refresh_token\":\"...\"}` and returns the next pair. Never log, store in source, or commit refresh tokens. Client sessions are currently memory-only. `GET /api/v1/me` returns only the authenticated caller's UUID for client-side 'You' and organizer display; it does not expose other profiles.
 
 ## Run locally
 
