@@ -131,6 +131,8 @@ def test_leave_uses_history_preserving_rpc(monkeypatch):
     {'end_at':'2026-10-15T08:00:00Z'},
     {'attendance_enabled':True},
     {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T09:00:00Z', 'check_in_closes_at':'2026-10-16T10:00:00Z'},
+    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T08:44:59Z', 'check_in_closes_at':'2026-10-15T09:30:00Z'},
+    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T08:45:00Z', 'check_in_closes_at':'2026-10-15T09:30:01Z'},
 ])
 def test_invalid_event_times_are_rejected(fields):
     with pytest.raises(ValueError):
@@ -176,3 +178,14 @@ def test_me_returns_only_authenticated_own_id():
     response = client.get('/api/v1/me')
     assert response.status_code == 200
     assert response.json() == {'id': USER}
+
+
+def test_valid_checkin_boundary_accepts_exact_fifteen_before_and_thirty_after():
+    event = ActivityInput.model_validate({
+        'title': 'Workshop', 'category': 'Campus', 'latitude': 37, 'longitude': 127,
+        'location_name': 'Campus', 'start_at': '2026-10-15T09:00:00Z',
+        'end_at': '2026-10-15T11:00:00Z', 'attendance_enabled': True,
+        'check_in_opens_at': '2026-10-15T08:45:00Z',
+        'check_in_closes_at': '2026-10-15T09:30:00Z',
+    })
+    assert event.attendance_enabled is True
