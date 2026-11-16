@@ -594,20 +594,24 @@ export default function App() {
       });
   }
 
-  function sendChatMessage() {
-    if (!token || !selected || chat?.status !== 'ACTIVE' || !draft.trim()) return;
+  async function sendChatMessage(replyToId?: string): Promise<boolean> {
+    if (!token || !selected || chat?.status !== 'ACTIVE' || !draft.trim() || actionInFlight.current) return false;
     const text = draft.trim();
-    void action(async () => {
+    let sent = false;
+    await action(async () => {
       const eventId = selected.id;
       const generation = sessionEpoch.current.snapshot();
-      await api(`/activities/${eventId}/messages`, token, 'POST', { content: text });
+      await api(`/activities/${eventId}/messages`, token, 'POST',
+        replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
       if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
+      sent = true;
       setDraft(current => current.trim() === text ? '' : current);
       const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
       if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
         setMessages(updated);
       }
     });
+    return sent;
   }
 
   return (
