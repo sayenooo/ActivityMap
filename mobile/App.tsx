@@ -307,6 +307,41 @@ export default function App() {
   // not capture a newer generation after an old request eventually finishes.
   const renderedGeneration = sessionEpoch.current.snapshot();
 
+  async function saveProfileName(value: string): Promise<void> {
+    if (!token || !refreshToken || !userId) throw new Error('Sign in before updating your profile.');
+    if (actionInFlight.current) throw new Error('Finish the current action and retry.');
+    const generation = sessionEpoch.current.snapshot();
+    actionInFlight.current = true;
+    setBusy(true);
+    try {
+      const updated = await api<{ id: string; display_name: string }>('/me', token, 'PUT',
+        { display_name: value });
+      if (!sessionEpoch.current.isCurrent(generation) || updated.id !== userId) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      setDisplayName(updated.display_name);
+      // New sender names are snapshotted from JWT user_metadata at send time.
+      // Rotate after editing to update that claim without requiring re-login.
+      try {
+        const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
+          { refresh_token: refreshToken });
+        if (sessionEpoch.current.isCurrent(generation)) {
+          acceptSession(renewed);
+          setConnection('');
+        }
+      } catch {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Name saved. Sign in again if the chat still shows your previous name.');
+        }
+      }
+    } finally {
+      if (sessionEpoch.current.isCurrent(generation)) {
+        actionInFlight.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
   function sendChatMessage() {
     if (!token || !selected || chat?.status !== 'ACTIVE' || !draft.trim()) return;
     const text = draft.trim();
@@ -404,7 +439,7 @@ export default function App() {
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
-          onSignOut={logout} />}
+          onSaveName={saveProfileName} onSignOut={logout} />}
         {token && screen === 'organize' && <OrganizerPanel token={token} isForeground={isForeground} request={api}
           onSaved={async (activity, openAfterSave = true) => {
             if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
