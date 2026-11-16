@@ -758,6 +758,7 @@ export default function App() {
             onSendMedia={sendChatMedia}
             onBack={() => setChatOpen(false)}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
+            activityId={selected.id} authToken={token}
             onLoadSocialProfile={memberId => api<SharedSocialProfile>(
               `/activities/${selected.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
         : selected && (!token || screen === 'explore')
