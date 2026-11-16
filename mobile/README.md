@@ -1,3 +1,36 @@
+## Messenger interactions — 17 November 2026
+
+**Reply:** Swipe a message to the right, or hold it to open the action menu.
+The permanent Reply button below every message has been removed. A reply
+preview appears above the composer. Until the updated FastAPI is deployed,
+legacy servers that reject `reply_to_id` with HTTP 422 automatically receive
+one **plain text quote** instead. This is explicitly announced to the sender;
+it is not a linked reply and avoids retrying ambiguous network failures.
+
+**Reactions:** Hold a bubble for ❤️ 😂 👍 🔥 😮 😢. Each authenticated
+participant may select one emoji per message and tap that emoji to remove it.
+The database validates same-chat membership and returns only reaction
+counts and the caller's own selection; React Native never receives other
+reactors' identities.
+
+**Stickers:** Tap ☺ to send one of 18 built-in emoji-style stickers as an
+ordinary chat message. No image assets or copyrighted sticker packs are
+bundled.
+
+**GIF:** Tap GIF and paste a direct HTTPS `.gif` media URL from GIPHY or
+Tenor. The client previews allowed provider URLs as images. This is not yet
+a browsable GIF search library; a provider API integration, attribution and
+app/SDK review would be required for that. GIF media loads from its hosting
+provider when recipients open the chat.
+
+**Required backend:** Reactions require the updated FastAPI GET messages
+aggregator and POST messages/reactions route. The staging Supabase migration
+`database/updates/20261117_message_reactions.sql` is applied already.
+Without deploying the FastAPI changes, reaction taps will report a server
+error, even though the updated mobile UI appears. Do not reapply that migration.
+The existing Expo Go Windows launch checks TypeScript and mobile unit tests
+before showing the QR; real two-account validation remains required.
+
 ## Chat reply and live display names — 17 November 2026
 
 - Tap **↩ Reply** beneath any message in an active activity chat.
