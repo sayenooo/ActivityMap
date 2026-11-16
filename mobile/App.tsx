@@ -7,7 +7,7 @@ import OrganizerPanel from './OrganizerPanel';
 import { api } from './api';
 
 type Activity = {
-  id: string; title: string; description: string; category: string; latitude: number; longitude: number;
+  id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
   location_name: string; start_at: string; end_at: string; capacity: number | null;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'; attendance_enabled: boolean; registration_open: boolean;
 };
@@ -24,6 +24,7 @@ export default function App() {
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [token, setToken] = useState<string>();
+  const [userId, setUserId] = useState<string>();
   const [refreshToken, setRefreshToken] = useState<string>();
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
   const [items, setItems] = useState<Activity[]>([]);
@@ -57,6 +58,15 @@ export default function App() {
     finally { actionInFlight.current = false; setBusy(false); }
   }
   useEffect(() => { void loadActivities().catch(() => setConnection('Unable to load activities. Tap Refresh.')); }, []);
+  useEffect(() => {
+    let active = true;
+    if (!token) { setUserId(undefined); return; }
+    void api<{ id: string }>('/me', token)
+      .then(profile => { if (active) setUserId(profile.id); })
+      .catch(() => { if (active) setConnection('Unable to verify account profile.'); });
+    return () => { active = false; };
+  }, [token]);
+
   useEffect(() => {
     let active = true;
     if (!token) { setMine([]); return; }
@@ -127,7 +137,7 @@ export default function App() {
   }, [token, selected?.id, screen]);
 
   function logout() {
-    setToken(undefined); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setToken(undefined); setUserId(undefined); setRefreshToken(undefined); setSessionExpiresAt(undefined);
     setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
     setScreen('explore');
   }
@@ -221,7 +231,10 @@ export default function App() {
             Checked-In · {membership.check_in_method} · {new Date(membership.checked_in_at!).toLocaleString()}
           </Text>}
           {joined && membership.attendance_status === 'JOINED' && <Text>Joined{selected.attendance_enabled ? ' · arrival unconfirmed' : ''}</Text>}
-          {!token ? <Text>Sign in to join and access participant chat.</Text> : <View style={styles.buttons}>
+          {!token ? <Text>Sign in to join and access participant chat.</Text>
+            : !userId ? <Text>Checking your account…</Text>
+            : selected.organizer_id === userId ? <Text>You organize this event and already have chat access.</Text>
+            : <View style={styles.buttons}>
             <Button title={joined ? 'Leave activity' : 'Join activity'} disabled={busy || (!joined && (!selected.registration_open || selected.status !== 'ACTIVE' || Date.parse(selected.end_at) <= Date.now()))}
               onPress={() => void action(async () => {
                 await api(`/activities/${selected.id}/join`, token, joined ? 'DELETE' : 'POST');
@@ -235,6 +248,7 @@ export default function App() {
             {!!chat.notice && <Text>{chat.notice}</Text>}
             <Text style={styles.muted}>Available until {new Date(chat.closes_at).toLocaleString()}</Text>
             {messages.map(message => <View key={message.id} style={styles.message}>
+              <Text style={styles.muted}>{userId && message.sender_id === userId ? 'You' : 'Participant'}</Text>
               <Text>{message.content}</Text><Text style={styles.muted}>{new Date(message.sent_at).toLocaleTimeString()}</Text>
             </View>)}
             {chat.status === 'ACTIVE' && <>
