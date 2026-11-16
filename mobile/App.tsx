@@ -4,6 +4,7 @@ import MapView, { Marker, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
+import { api } from './api';
 
 type Activity = {
   id: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -17,19 +18,6 @@ type Participation = {
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 type Message = { id: string; sender_id: string; content: string; sent_at: string };
 type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string };
-const BASE_URL = process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL ?? 'http://10.0.2.2:8000';
-
-async function api<T>(path: string, token?: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(BASE_URL + '/api/v1' + path, {
-    method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(response.status === 401 ? 'Please sign in again.' :
-    typeof result.detail === 'string' ? result.detail : 'Please check the entered values.');
-  return result as T;
-}
 
 export default function App() {
   const [email, setEmail] = useState('');
