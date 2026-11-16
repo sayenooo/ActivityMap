@@ -536,7 +536,9 @@ export default function App() {
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
           onSaveName={saveProfileName} onSignOut={logout} />}
-        {token && screen === 'organize' && <OrganizerPanel token={token} isForeground={isForeground} request={api}
+        {token && screen === 'organize' && <OrganizerPanel token={token}
+          isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
+          onOpenMessages={activity => { setSelected(activity); setScreen('explore'); }}
           onSaved={async (activity, openAfterSave = true) => {
             if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
             const generation = renderedGeneration;
