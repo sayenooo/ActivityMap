@@ -1,5 +1,8 @@
 """ActivityMap campus-pilot API. Live Supabase and device validation remain required."""
+import asyncio
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+import logging
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Response
@@ -8,7 +11,7 @@ from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       Identity, Login, MessageInput, Refresh, Register, StationAssignment)
 
-app = FastAPI(title='ActivityMap', version='0.2.0')
+logger = logging.getLogger('activitymap')
 
 
 def query_data(query):
@@ -16,6 +19,35 @@ def query_data(query):
         return query.execute().data
     except Exception:
         raise HTTPException(503, 'Data unavailable') from None
+
+
+def check_supabase_readiness():
+    # Exact same read-only query as /ready, without relying on an external
+    # HTTP probe when the deployment environment cannot be reached directly.
+    query_data(new_client().table('activities').select('id').limit(1))
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    # This is informative only: transient Supabase downtime must not prevent
+    # startup, and the actual /ready endpoint still checks each request.
+    try:
+        await asyncio.wait_for(asyncio.to_thread(check_supabase_readiness), timeout=12)
+    except Exception:
+        logger.warning('Supabase startup readiness: unavailable; verify /ready')
+    else:
+        logger.info('Supabase startup readiness: passed')
+    yield
+
+
+app = FastAPI(title='ActivityMap', version='0.2.0', lifespan=lifespan)
+
+
+@app.get('/')
+def index():
+    # A useful response at the Render service URL, without exposing secrets.
+    return {'service': 'ActivityMap API', 'version': app.version,
+            'docs': '/docs', 'health': '/health', 'readiness': '/ready'}
 
 
 @app.get('/health')
@@ -27,7 +59,7 @@ def health():
 @app.get('/ready')
 def readiness():
     # Read-only readiness probe. Never return credentials or SQL errors.
-    query_data(new_client().table('activities').select('id').limit(1))
+    check_supabase_readiness()
     return {'status': 'ready'}
 
 
