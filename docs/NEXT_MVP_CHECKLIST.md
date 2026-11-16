@@ -54,9 +54,11 @@ laptop and phone must reach one another or a tunnel must be used.
 
 **P0 — before external pilot**
 - Verify Android and iOS device flows end to end with two test accounts.
-- Add secure session persistence so a legitimate user does not need to log
-  in after every app restart (platform-secure storage only, never plain
-  AsyncStorage).
+- Verify the newly implemented Expo SecureStore session recovery on
+  a real iPhone: sign-in → app relaunch should auto-restore; Sign out →
+  relaunch should not restore. Access tokens remain memory-only and the
+  refresh token is encrypted by the platform; this is not yet device-verified.
+  Do not use plain AsyncStorage.
 - Validate password reset, registration confirmation and Supabase's
   redirect URL in staging.
 - Audit app permissions, Supabase RLS, organizer moderation, cancellation,
