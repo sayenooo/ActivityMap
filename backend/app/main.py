@@ -4,16 +4,17 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
 import os
+from pathlib import Path
 
 import httpx
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment)
+                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -80,6 +81,81 @@ and choose <strong>Sign in</strong> using your email and password.</p>
 <p>If sign-in still says your email is not confirmed, request a new confirmation link.</p>
 <small>This page does not collect passwords or verification tokens.</small>
 </main></body></html>"""
+
+
+_RESET_PAGE = Path(__file__).with_name('password_reset.html')
+_RESET_SCRIPT = Path(__file__).with_name('password_reset.js')
+_RESET_REDIRECT = 'https://activitymap-api-staging.onrender.com/auth/reset'
+
+
+@app.get('/auth/reset', response_class=HTMLResponse, include_in_schema=False)
+def password_reset_page(response: Response):
+    """The URL fragment containing a recovery token is never sent to this route."""
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    response.headers['Content-Security-Policy'] = (
+        "default-src 'none'; script-src 'self'; connect-src 'self'; "
+        "style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+        "frame-ancestors 'none'"
+    )
+    return _RESET_PAGE.read_text(encoding='utf-8')
+
+
+@app.get('/auth/password-reset.js', include_in_schema=False)
+def password_reset_script():
+    response = FileResponse(_RESET_SCRIPT, media_type='application/javascript')
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@app.post('/api/v1/auth/forgot-password', status_code=202)
+def forgot_password(payload: ForgotPassword, response: Response):
+    """Never reveal whether an email address belongs to an account."""
+    response.headers['Cache-Control'] = 'no-store'
+    result = {'message': 'If this email has an account, a recovery link may arrive shortly. Check your inbox and spam.'}
+    try:
+        # Exact redirect must be allowlisted in Supabase Auth URL Configuration.
+        new_client().auth.reset_password_for_email(
+            str(payload.email), {'redirect_to': _RESET_REDIRECT}
+        )
+    except Exception:
+        # Intentional: errors must not permit email enumeration. Supabase
+        # controls mail delivery quotas and per-address send frequency.
+        pass
+    return result
+
+
+@app.post('/api/v1/auth/reset/complete')
+def complete_password_reset(payload: CompletePasswordReset, response: Response):
+    """Use a short-lived account-scoped recovery access token to change password.
+
+    Do not accept user IDs or service-role credentials; never log secrets.
+    The browser has already removed the recovery token from the URL fragment.
+    """
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Pragma'] = 'no-cache'
+    url, key = os.getenv('SUPABASE_URL'), os.getenv('SUPABASE_ANON_KEY')
+    if not url or not key:
+        raise HTTPException(503, 'Password reset service is unavailable')
+    try:
+        with httpx.Client(timeout=12.0, follow_redirects=False) as client:
+            result = client.put(url.rstrip('/') + '/auth/v1/user',
+                headers={'apikey': key, 'Authorization': 'Bearer ' + payload.access_token},
+                json={'password': payload.password})
+        if result.status_code in (401, 403):
+            raise HTTPException(401, 'Recovery link expired. Request a new one.')
+        if result.status_code == 429:
+            raise HTTPException(429, 'Too many attempts. Try again later.')
+        if not 200 <= result.status_code < 300:
+            raise HTTPException(503, 'Unable to change password. Try again later.')
+        return {'message': 'Password updated. Return to ActivityMap and sign in.'}
+    except HTTPException:
+        raise
+    except httpx.HTTPError:
+        raise HTTPException(503, 'Password reset service is unavailable') from None
 
 
 @app.get('/health')
