@@ -647,6 +647,15 @@ export default function App() {
     return saved;
   }
 
+  function openActivityDetails(activity: Activity, origin: MainTab) {
+    // Switching directly from event A to B must not briefly display A's
+    // membership or chat access, even before React's cleanup effects run.
+    setMembership(null); setMembershipReady(false); setChat(null);
+    setMessages([]); setDraft(''); setChatOpen(false);
+    setDetailsOrigin(origin);
+    setSelected(activity);
+  }
+
   function joinLeaveSelectedActivity() {
     if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;
     const wasJoined = membership !== null && membership.left_at === null;
@@ -813,7 +822,7 @@ export default function App() {
           <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
             {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
             {visible.map(a => <Marker key={a.id} coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-              title={a.title} description={a.location_name} onPress={() => { setDetailsOrigin('explore'); setSelected(a); }} />)}
+              title={a.title} description={a.location_name} onPress={() => openActivityDetails(a, 'explore')} />)}
           </MapView>
           {TILE_URL && <Text style={styles.muted}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
           {!visible.length && <Text>No matching activities.</Text>}
@@ -821,7 +830,7 @@ export default function App() {
             <Text style={styles.subtitle}>{activity.title}</Text>
             <Text style={styles.muted}>{activity.category} · {activity.location_name}</Text>
             <Text style={styles.muted}>{displayEventTime(activity.start_at)}</Text>
-            <Button title="View activity" onPress={() => { setDetailsOrigin('explore'); setSelected(activity); }} />
+            <Button title="View activity" onPress={() => openActivityDetails(activity, 'explore')} />
           </View>)}
           {visible.length > 20 && <Text style={styles.muted}>Showing 20 of {visible.length} events. Narrow your search to find more.</Text>}
         </View>}
@@ -839,7 +848,7 @@ export default function App() {
               {p.left_at === null && <Button title="Open chat" disabled={!userId || busy}
                 onPress={() => { setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity!); }} />}
               <Button title="Event details"
-                onPress={() => { setDetailsOrigin('joined'); setSelected(p.activity!); setScreen('explore'); }} />
+                onPress={() => { openActivityDetails(p.activity!, 'joined'); setScreen('explore'); }} />
             </View>
           </View>)}
         </View>}
@@ -865,8 +874,11 @@ export default function App() {
             if (refreshes.some(result => result.status === 'rejected')) {
               setConnection('Activity saved. Some lists could not refresh; try Refresh later.');
             }
-            setSelected(previous => openAfterSave || previous?.id === activity.id ? activity : previous);
-            if (openAfterSave) { setDetailsOrigin('organize'); setScreen('explore'); }
+            if (openAfterSave) {
+              openActivityDetails(activity, 'organize'); setScreen('explore');
+            } else {
+              setSelected(previous => previous?.id === activity.id ? activity : previous);
+            }
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
