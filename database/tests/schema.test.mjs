@@ -94,6 +94,22 @@ test('proposal rules and database access', async t => {
       await as(admin); await assert.rejects(call('join_activity',[event.id]));
       await as(owner); await assert.rejects(call('save_activity',[event.id,details({capacity:1})]));
     });
+    await t.test('editing a started event preserves an unchanged PostgreSQL microsecond start', async () => {
+      await as(owner);
+      const stored = await db.query(
+        'select to_jsonb(a) as details from public.activities a where a.id=$1',
+        [event.id],
+      );
+      const exact = stored.rows[0].details;
+      // This event already started in the join test above. A title-only edit
+      // must not trigger the 14-day rescheduling rule.
+      const changed = await call('save_activity', [
+        event.id, { ...exact, title: 'Updated while event is in progress' },
+      ]);
+      assert.equal(changed.title, 'Updated while event is in progress');
+      assert.equal(changed.start_at, exact.start_at);
+      assert.equal(changed.end_at, exact.end_at);
+    });
     await t.test('only owner assigns a station; an active assignment cannot be stolen', async () => {
       await as(bob); await assert.rejects(call('assign_station',[station,event.id]));
       await as(owner); await call('assign_station',[station,event.id]);
