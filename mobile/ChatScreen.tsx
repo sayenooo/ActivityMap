@@ -354,6 +354,10 @@ export default function ChatScreen({
       onContentSizeChange={() => {
         if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: true });
       }}
+      onLayout={() => {
+        // When the keyboard appears, keep the newest conversation in view.
+        if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: false });
+      }}
       onScrollToIndexFailed={info => {
         list.current?.scrollToOffset({
           offset: Math.max(0, info.averageItemLength * info.index),
