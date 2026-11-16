@@ -4,7 +4,7 @@ The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/
 
 ## Health and readiness
 
-`GET /health` is liveness only. `GET /ready` checks if the backend can perform an anonymous read-only Supabase activities query. A 503 indicates unconfigured or unreachable database, without disclosing connection details. Neither endpoint verifies authentication or the RFID station.
+`GET /` provides a non-sensitive service index (API docs and health/readiness paths). `GET /health` is liveness only. `GET /ready` checks if the backend can perform an anonymous read-only Supabase activities query. A 503 indicates unconfigured or unreachable database, without disclosing connection details. On each service startup a bounded 12-second, read-only version of the same database query logs **`Supabase startup readiness: passed`** or **`unavailable`** without exception details. Startup success does not replace `/ready`, and no endpoint verifies authentication or the RFID station.
 
 ## Authentication sessions
 
