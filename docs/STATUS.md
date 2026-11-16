@@ -41,6 +41,16 @@ Verification hardening (16 November): fixed millisecond clock drift in PostgreSQ
 
 GitHub Actions remains blocked before runner allocation. These code fixes are committed only to PR #2; they do not establish a completed Android/Supabase/RFID integration.
 
+## Live Supabase staging — 16 November 2026
+
+- A dedicated free-tier Supabase project named **ActivityMap** was created in the Seoul region (project ref `czledzfecigynsfnufny`; API origin `https://czledzfecigynsfnufny.supabase.co`).
+- Fresh empty-project `database/schema.sql` was applied successfully through the connected Supabase migration tool. Existing installations were not touched.
+- Verified **six public tables** (`activities`, `stations`, `card_links`, `participations`, `chats`, `messages`), all with RLS enabled; **four SELECT policies** and **five essential RPCs** are present.
+- Live privilege checks: anonymous callers cannot execute `join_activity`; authenticated callers can, while table/RPC rules enforce individual access. The anonymous `hardware_check_in` RPC is deliberately exposed for ESP32 and validates the revocable device key inside SQL; this design raises a security-advisor warning and needs abuse/rate-limit review before production.
+- Supabase security advisor also flags all intentionally privileged `SECURITY DEFINER` RPCs and three private-by-design tables without SELECT policies. These are **not** blanket proof of vulnerabilities, and are **not** cleared for production without explicit authorization/abuse tests.
+- No Auth test users, HTTPS-hosted FastAPI instance, deployed Expo Android app, or physical RFID station has been validated against this project. Configure the backend locally using the project's **publishable** key in untracked `backend/.env`; never commit keys or use the service-role key.
+- GitHub Actions still does not allocate runners; a successful database schema migration is not equivalent to passing the app/integration test suite.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
