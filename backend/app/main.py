@@ -105,6 +105,13 @@ def details(activity_id: UUID, user: Identity = Depends(authenticated_user)):
     return result[0]
 
 
+@app.get('/api/v1/me')
+def current_account(user: Identity = Depends(authenticated_user)):
+    # The caller's UUID is verified against the access token on each request.
+    # No participant email, metadata or admin-only profile information is exposed.
+    return {'id': user.id}
+
+
 @app.get('/api/v1/me/activities')
 def my_activities(user: Identity = Depends(authenticated_user)):
     return query_data(new_client(user.token).table('participations').select('*,activity:activities(*)')
