@@ -37,29 +37,14 @@ try {
         Write-Host 'Keeping existing mobile/.env. Check it points to the correct HTTPS API.'
     }
 
-    # An SDK upgrade changes package.json before a new lockfile can be
-    # generated on the developer's Windows machine. In that case npm ci
-    # would fail (stale lock) and -SkipInstall would retain SDK 57 in
-    # node_modules. Detect both cases and migrate with npm install.
-    $manifest = Get-Content 'package.json' -Raw | ConvertFrom-Json
-    if ($manifest.dependencies.expo -notmatch '^~58\.') {
-        throw "Expected Expo SDK 58 in mobile/package.json; update the feature branch with git pull."
+    # Node.js inspects the npm lockfile and installed Expo major version.
+    # Windows PowerShell 5.1 cannot decode npm's empty-string root key.
+    $sdkState = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') $mobile
+    if ($LASTEXITCODE -ne 0) { throw 'Expo SDK alignment inspection failed' }
+    $migrationNeeded = $sdkState -eq 'UPGRADE'
+    if ($sdkState -ne 'UPGRADE' -and $sdkState -ne 'READY') {
+        throw "Unexpected SDK check result: $sdkState"
     }
-    # Windows PowerShell 5.1 cannot ConvertFrom-Json package-lock.json:
-    # npm uses an empty-string key in "packages". Let Node.js read it.
-    $lockMatches = $false
-    if (Test-Path 'package-lock.json') {
-        $comparison = & node -e 'const m=require("./package.json");const l=require("./package-lock.json");const r=l.packages[""];const names=["expo","react","react-native","react-native-maps"];process.stdout.write(String(!!r && names.every(n=>m.dependencies[n]===r.dependencies[n])));'
-        if ($LASTEXITCODE -ne 0) {
-            throw 'Unable to read package-lock.json; check that it is valid JSON.'
-        }
-        $lockMatches = $comparison -eq 'true'
-    }
-    $installedExpo = ''
-    if (Test-Path 'node_modules/expo/package.json') {
-        $installedExpo = (Get-Content 'node_modules/expo/package.json' -Raw | ConvertFrom-Json).version
-    }
-    $migrationNeeded = -not $lockMatches -or $installedExpo -notmatch '^58\.'
     if ($migrationNeeded) {
         Write-Host 'Expo SDK 58 upgrade: synchronizing stale lockfile and dependencies...' -ForegroundColor Yellow
         Write-Host 'Even with -SkipInstall, this one-time migration is required to open the app in iPhone Expo Go.'
@@ -71,7 +56,7 @@ try {
         & npm ci --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
     } else {
-        Write-Host "SDK $installedExpo is already installed with a synchronized lockfile."
+        Write-Host 'Expo SDK 58 is already installed with a synchronized lockfile.'
     }
 
     & npm run typecheck
