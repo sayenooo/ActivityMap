@@ -86,6 +86,41 @@ test user sees the new nickname; previous messages must retain their
 previous sender label. Test Cancel, empty/overlong names, and sign-out.
 The backend never grants organizer/admin privileges based on display names.
 
+## Forgot password (works from Expo Go)
+
+On the sign-in screen, enter the account's email and tap **Forgot password?**.
+ActivityMap asks the staging API to send a Supabase Auth recovery email. For
+privacy the response is always generic; it never reveals whether an email
+address is registered. The email's recovery link should open the HTTPS
+`/auth/reset` page, where the user enters and confirms the new password.
+That web form handles the short-lived Supabase recovery token in the URL
+fragment, removes it from the browser's address bar, and sends it to the
+own API over HTTPS. The application does not store reset tokens or passwords.
+
+**Required one-time configuration (Supabase Dashboard):** Authentication →
+URL Configuration → Redirect URLs must include exactly
+`https://activitymap-api-staging.onrender.com/auth/reset`. The redirect
+URL must point at this deployed HTTPS host. Supabase's email provider
+quotas/rate limits apply; inbox delivery and the redirect flow must be
+verified with a controlled test account. Do not paste a reset link or
+fragment containing an access token in chat or public issue logs.
+
+**Acceptance test:** sign out; enter a test account email; tap Forgot
+password?; open the actual email and update the password in your iPhone
+browser; sign in using the new password; confirm the previous password
+fails. If the link lands at the generic confirmation page, fix the
+Supabase redirect allowlist. A successful code-level test does not prove
+that a recovery email was delivered.
+
+## Native push notification prerequisites
+
+Expo Go SDK 58 cannot receive remote push notifications; in-app unread
+badges do not require native push credentials. After making an iOS
+development build, opt-in push will require an Expo EAS project, APNs
+credentials and Apple Developer Program membership. Do not register push
+tokens in Expo Go or imply that push delivery is currently active.
+Documentation: https://docs.expo.dev/push-notifications/push-notifications-setup/
+
 ## In-app unread notification test
 
 1. Refresh the ActivityMap Expo app on two test accounts. User A opens a joined
