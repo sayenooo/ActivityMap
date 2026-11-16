@@ -28,7 +28,9 @@ create table public.activities (
   created_at timestamptz not null default now(),
   check (end_at > start_at),
   check ((attendance_enabled and check_in_opens_at is not null and check_in_closes_at is not null
-          and check_in_opens_at < check_in_closes_at and check_in_closes_at <= end_at)
+          and check_in_opens_at < check_in_closes_at and check_in_closes_at <= end_at
+          and check_in_opens_at >= start_at - interval '15 minutes'
+          and check_in_closes_at <= start_at + interval '30 minutes')
       or (not attendance_enabled and check_in_opens_at is null and check_in_closes_at is null)),
   check ((status = 'CANCELLED') = (cancelled_at is not null))
 );
@@ -232,7 +234,10 @@ declare v_act public.activities%rowtype; v_p public.participations%rowtype; v_du
 begin
   select * into v_act from public.activities where id=p_activity_id;
   if not found or v_act.hidden_at is not null or v_act.status <> 'ACTIVE' or not v_act.attendance_enabled
-     or now() < v_act.check_in_opens_at or now() >= v_act.check_in_closes_at or now() >= v_act.end_at then
+     or now() < v_act.check_in_opens_at or now() >= v_act.check_in_closes_at or now() >= v_act.end_at
+     -- Enforce the campus pilot window even for pre-existing legacy rows.
+     or now() < v_act.start_at - interval '15 minutes'
+     or now() >= v_act.start_at + interval '30 minutes' then
     raise exception 'check-in window is closed';
   end if;
   select * into v_p from public.participations where activity_id=p_activity_id and user_id=p_user_id for update;
@@ -308,7 +313,9 @@ begin
   select * into v_act from public.activities where id=v_station.activity_id;
   return jsonb_build_object('station_id',v_station.id,'label',v_station.label,'activity_id',v_act.id,'title',v_act.title,
     'check_in_open',coalesce(v_act.hidden_at is null and v_act.status='ACTIVE' and v_act.attendance_enabled
-       and now() >= v_act.check_in_opens_at and now() < v_act.check_in_closes_at and now() < v_act.end_at,false));
+       and now() >= v_act.check_in_opens_at and now() < v_act.check_in_closes_at and now() < v_act.end_at
+       and now() >= v_act.start_at - interval '15 minutes'
+       and now() < v_act.start_at + interval '30 minutes',false));
 end $$;
 
 create function public.hardware_check_in(p_activity_id uuid, p_device_key text, p_card_uid text) returns jsonb
