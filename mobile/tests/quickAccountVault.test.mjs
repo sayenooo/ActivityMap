@@ -47,15 +47,17 @@ test('forget deletes a revoked account without affecting another, clear wipes al
  assert.equal(storage.data.size,0);
 });
 test('writes are serialized so slow token refresh cannot revive cleared vault',async()=>{
- let unblock;
+ let unblock, started;
+ const writing=new Promise(resolve=>{started=resolve});
  const raw=store();
  const s={...raw,setItemAsync:async(k,v)=>{
+   started();
    await new Promise(resolve=>{unblock=resolve}); raw.data.set(k,v);
  }};
  const vault=new QuickAccountVault(s);
  const remembered=vault.remember(account('a'));
  const cleared=vault.clear();
- await Promise.resolve();await Promise.resolve();await Promise.resolve();
+ await writing;
  assert.equal(typeof unblock,'function');
  unblock();
  await Promise.all([remembered,cleared]);
