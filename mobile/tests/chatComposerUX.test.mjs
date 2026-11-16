@@ -58,3 +58,11 @@ test('single chat implementation covers activity details, My Events and Chats in
   assert.ok(joined.includes('onDraftChange={setDraft} onSend={send}'));
   assert.ok(chat.includes('keyboardShouldPersistTaps="handled"'));
 });
+
+test('incoming and newly composed messages stay visible as iOS resizes the chat area',()=>{
+  assert.ok(chat.includes('onContentSizeChange={() => {'));
+  assert.ok(chat.includes('onLayout={() => {'));
+  assert.ok(chat.includes('nearBottom.current) list.current?.scrollToEnd({ animated: false })'));
+  assert.ok(chat.includes('onScrollToIndexFailed={info =>'));
+  assert.ok(chat.includes('keyboardDismissMode={Platform.OS === \'ios\' ? \'interactive\' : \'on-drag\'}'));
+});
