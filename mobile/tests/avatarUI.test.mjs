@@ -77,3 +77,16 @@ test('photo operations do not expose Supabase keys or public URLs to the client'
  assert.ok(!profile.includes('SUPABASE_ANON_KEY'));
  assert.ok(!card.includes('SUPABASE_ANON_KEY'));
 });
+
+test('profile photo upload is visible immediately instead of falsely marked coming soon',()=>{
+ const hero=profile.slice(profile.indexOf('<View style={styles.profileHero}>'),
+   profile.indexOf('<View style={styles.stats}>'));
+ assert.ok(hero.includes('accessibilityLabel="Add or change profile photo"'),
+   'add or change photo button must be visible at the top of Profile');
+ assert.ok(hero.includes("onPress={() => void chooseProfilePhoto()}"));
+ assert.ok(hero.includes("'+ Add profile photo'"));
+ assert.ok(profile.includes('accessibilityLabel="Choose profile photo"'),
+   'full photo controls remain below the header');
+ assert.ok(!profile.includes('Profile photos are planned for a later version.'),
+   'never display outdated coming-soon copy for shipped functionality');
+});
