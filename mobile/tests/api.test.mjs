@@ -60,3 +60,26 @@ test('malformed HTML errors never break JSON parsing or expose raw content', asy
   await assert.rejects(api('/activities', undefined, 'GET', undefined, fetcher),
     error => error.message === 'ActivityMap server is temporarily unavailable.');
 });
+
+test('timeout while reading response body is reported as a timeout', async () => {
+  const aborted = Object.assign(new Error('raw network details must not leak'), { name: 'AbortError' });
+  const fetcher = async () => ({
+    ok: true, status: 200,
+    text: async () => { throw aborted; },
+  });
+  await assert.rejects(
+    api('/activities', undefined, 'GET', undefined, fetcher),
+    error => error.message === 'Request timed out. Check your network and retry.',
+  );
+});
+
+test('an unreadable response body cannot reveal network internals', async () => {
+  const fetcher = async () => ({
+    ok: true, status: 200,
+    text: async () => { throw new Error('private TLS/cookie information'); },
+  });
+  await assert.rejects(
+    api('/activities', undefined, 'GET', undefined, fetcher),
+    error => error.message === 'Cannot connect to ActivityMap. Check your network and backend address.',
+  );
+});
