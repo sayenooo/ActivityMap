@@ -1,0 +1,171 @@
+import React from 'react';
+import { ActivityIndicator, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
+import { TILE_URL } from './mapTiles';
+import { displayEventTime } from './timeUI';
+import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import type { ActivityDetailData, ParticipationDetailData } from './activityDetails';
+
+type ChatPreview = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string };
+type Props = {
+  activity: ActivityDetailData;
+  membership: ParticipationDetailData | null;
+  membershipReady: boolean;
+  token?: string;
+  userId?: string;
+  chat: ChatPreview | null;
+  unreadCount: number;
+  busy: boolean;
+  connectionError?: string;
+  backLabel: string;
+  onBack: () => void;
+  onJoinLeave: () => void;
+  onOpenChat: () => void;
+};
+
+/** One-screen activity details: no detour through the bottom of Explore. */
+export default function ActivityDetailsPanel({
+  activity, membership, membershipReady, token, userId, chat, unreadCount,
+  busy, connectionError, backLabel, onBack, onJoinLeave, onOpenChat,
+}: Props) {
+  const joined = isJoinedToActivity(membership);
+  const organizer = !!userId && activity.organizer_id === userId;
+  const canJoin = canJoinActivity(activity, Date.now());
+  const chatAvailable = canShowChat(joined, organizer, chat !== null);
+  const hasCoordinates = Number.isFinite(activity.latitude) && Number.isFinite(activity.longitude) &&
+    Math.abs(activity.latitude) <= 90 && Math.abs(activity.longitude) <= 180;
+
+  return <SafeAreaView style={styles.root}>
+    <View style={styles.navigation}>
+      <Pressable accessibilityRole="button" accessibilityLabel={backLabel}
+        onPress={onBack} style={styles.back}>
+        <Text style={styles.backText}>‹ {backLabel}</Text>
+      </Pressable>
+      <Text style={styles.navigationTitle}>Activity details</Text>
+    </View>
+
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={styles.hero}>
+        <View style={styles.badgeRow}>
+          <Text style={styles.category}>{activity.category}</Text>
+          <Text style={styles.availability}>{activityAvailability(activity, Date.now())}</Text>
+        </View>
+        <Text accessibilityRole="header" style={styles.title}>{activity.title}</Text>
+        <Text style={styles.locationSummary}>📍 {activity.location_name}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>When</Text>
+        <Text style={styles.label}>Starts</Text>
+        <Text style={styles.value}>{displayEventTime(activity.start_at)}</Text>
+        <View style={styles.separator} />
+        <Text style={styles.label}>Ends</Text>
+        <Text style={styles.value}>{displayEventTime(activity.end_at)}</Text>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>About this activity</Text>
+        <Text style={styles.description}>{activity.description?.trim() || 'No description provided.'}</Text>
+        <View style={styles.separator} />
+        <Text style={styles.secondary}>Capacity: {activity.capacity ?? 'No limit'}</Text>
+        <Text style={styles.secondary}>
+          {activity.attendance_enabled ? 'Organizer may confirm your arrival at the event.' : 'No check-in required for this activity.'}
+        </Text>
+      </View>
+
+      {hasCoordinates && <View style={styles.card}>
+        <Text style={styles.cardTitle}>Where</Text>
+        <Text style={styles.secondary}>{activity.location_name}</Text>
+        <MapView
+          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          style={styles.map}
+          mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
+          initialRegion={{ latitude: activity.latitude, longitude: activity.longitude, latitudeDelta: 0.015, longitudeDelta: 0.015 }}
+          scrollEnabled={false} zoomEnabled={false} rotateEnabled={false} pitchEnabled={false}>
+          {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
+          <Marker coordinate={{ latitude: activity.latitude, longitude: activity.longitude }}
+            title={activity.title} description={activity.location_name} />
+        </MapView>
+        {!!TILE_URL && <Text style={styles.attribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+      </View>}
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Your participation</Text>
+        {!token ? <Text style={styles.secondary}>Sign in to join this activity.</Text>
+          : !userId || !membershipReady ? <View style={styles.loadingRow}>
+              <ActivityIndicator size="small" />
+              <Text style={styles.secondary}>Checking your participation…</Text>
+            </View>
+          : organizer ? <Text style={styles.statusGood}>You organize this activity.</Text>
+          : joined ? <>
+              <Text style={styles.statusGood}>You're attending this activity.</Text>
+              {membership?.attendance_status === 'CHECKED_IN' && membership.checked_in_at ?
+                <Text style={styles.secondary}>Arrival confirmed · {membership.check_in_method ?? 'MANUAL'} · {displayEventTime(membership.checked_in_at)}</Text>
+                : activity.attendance_enabled ? <Text style={styles.secondary}>Arrival not yet confirmed.</Text> : null}
+            </>
+          : <Text style={styles.secondary}>
+              {canJoin ? 'Join to meet the group and access its chat.' : 'Joining is not available for this activity.'}
+            </Text>}
+      </View>
+
+      {!!connectionError && <Text style={styles.error}>{connectionError}</Text>}
+    </ScrollView>
+
+    <View style={styles.actions}>
+      {!!token && !!userId && membershipReady && !organizer &&
+        <Pressable accessibilityRole="button" accessibilityLabel={joined ? 'Leave activity' : 'Join activity'}
+          onPress={onJoinLeave} disabled={busy || (!joined && !canJoin)}
+          style={[styles.primaryButton, (busy || (!joined && !canJoin)) && styles.disabledButton]}>
+          <Text style={styles.primaryText}>{busy ? 'Working…' : joined ? 'Leave activity' : 'Join activity'}</Text>
+        </Pressable>}
+      {!!token && !!userId && chatAvailable &&
+        <Pressable accessibilityRole="button" accessibilityLabel="Open activity chat"
+          onPress={onOpenChat} disabled={busy} style={[styles.chatButton, busy && styles.disabledButton]}>
+          <Text style={styles.chatText}>Open group chat{unreadCount > 0 ? ` · ${unreadCount} new` : ''}</Text>
+          <Text style={styles.chatHint}>{chat?.status === 'READ_ONLY' ? 'Read only' : '›'}</Text>
+        </Pressable>}
+      {!token && <Text style={styles.signInHint}>Return to Explore to sign in.</Text>}
+    </View>
+  </SafeAreaView>;
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#f7f9fc' },
+  navigation: { paddingHorizontal: 16, paddingVertical: 13, flexDirection: 'row', gap: 14,
+    alignItems: 'center', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e2e9f2' },
+  back: { paddingVertical: 7, paddingRight: 5 },
+  backText: { color: '#1769c2', fontWeight: '700', fontSize: 13 },
+  navigationTitle: { color: '#192c46', fontSize: 16, fontWeight: '700' },
+  scroll: { flex: 1 },
+  content: { padding: 16, gap: 15, paddingBottom: 26 },
+  hero: { backgroundColor: '#fff', borderRadius: 17, padding: 19, gap: 11 },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  category: { color: '#1769c2', fontSize: 12, fontWeight: '700',
+    backgroundColor: '#eaf3ff', paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden', borderRadius: 14 },
+  availability: { color: '#54677e', fontSize: 12, fontWeight: '600' },
+  title: { fontSize: 26, fontWeight: '800', color: '#1c2f49', lineHeight: 33 },
+  locationSummary: { fontSize: 14, color: '#52647a' },
+  card: { backgroundColor: '#fff', borderRadius: 15, padding: 17, gap: 9 },
+  cardTitle: { color: '#233853', fontSize: 16, fontWeight: '700', marginBottom: 3 },
+  label: { fontSize: 11, color: '#7a8ba0', fontWeight: '600' },
+  value: { fontSize: 15, fontWeight: '600', color: '#293e57' },
+  separator: { height: 1, backgroundColor: '#e6ecf4', marginVertical: 4 },
+  description: { fontSize: 14, lineHeight: 22, color: '#32465e' },
+  secondary: { color: '#5c718a', fontSize: 13, lineHeight: 20 },
+  statusGood: { color: '#176944', fontSize: 14, fontWeight: '700' },
+  loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  map: { height: 185, width: '100%', borderRadius: 12, marginTop: 4 },
+  attribution: { fontSize: 10, color: '#64758a' },
+  error: { color: '#a12c2c', fontSize: 13, padding: 10 },
+  actions: { backgroundColor: '#fff', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14,
+    gap: 9, borderTopWidth: 1, borderTopColor: '#e0e9f2' },
+  primaryButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center',
+    borderRadius: 13, backgroundColor: '#1769c2', padding: 12 },
+  primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  disabledButton: { opacity: 0.45 },
+  chatButton: { minHeight: 48, backgroundColor: '#eef5ff', borderRadius: 13, paddingHorizontal: 14,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  chatText: { color: '#1769c2', fontWeight: '700', fontSize: 14, flex: 1 },
+  chatHint: { color: '#4775a8', fontWeight: '700', fontSize: 13 },
+  signInHint: { color: '#60728a', fontSize: 13, textAlign: 'center' },
+});
