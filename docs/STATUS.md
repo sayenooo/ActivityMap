@@ -1,5 +1,46 @@
 # Implementation status
 
+## Social 2.0 — private profile photos (17 November 2026)
+
+- User confirmed Social 1.0 works on iPhone and asked to continue.
+- Backed up working commit `a9ad8fab0f6b5d6d3b002c55a4bc92905959d553`
+  as `backup/iphone-working-20261117-social-1`.
+- Profile now offers **Choose photo**, **Remove photo**, and an independent
+  **Show photo to members of my activities** toggle, default **off**.
+  Uses `expo-image-picker@~58.0.10` (Expo SDK 58).
+- Images selected with the system gallery picker are sent to the
+  authenticated API, bounded to 1.8 MB input. Backend Pillow validates
+  format/dimensions, applies EXIF orientation, re-encodes to a
+  <=512-pixel JPEG, strips EXIF/GPS metadata, and uploads the result
+  under the verified caller UUID, never a user-supplied filename.
+- Private Supabase Storage bucket `activitymap-private-avatars` has
+  1 MB JPEG-only limit and four storage.objects policies. Owner may
+  upload, replace and delete. Authenticated same-group members can
+  read only while their chat is currently accessible, the target is
+  an active participant/organizer, and target independently enabled
+  photo visibility. No globally public URL, service-role key, public
+  search or cross-account editing is introduced.
+- Migration `database/updates/20261117_private_profile_avatars.sql`
+  was successfully applied in the connected ActivityMap Supabase
+  project. Read-only checks: private bucket, two new profile metadata
+  fields, 4 avatar policies, owner/authorized-member helper not
+  callable by anon and `social_profiles` still not readable by anon.
+- API: authenticated `POST/DELETE/GET /api/v1/me/avatar` plus
+  authorized group GET `/api/v1/activities/{id}/members/{memberId}/avatar`.
+  The existing social profile endpoints carry `avatar_version` and
+  `avatar_is_shared`; the chat profile RPC discloses only opted-in
+  version metadata and reads are independently authorized by Storage RLS.
+  All image responses use no-store and no-sniff headers.
+- New tests `backend/tests/test_avatar.py` and
+  `mobile/tests/avatarUI.test.mjs`. Earlier Social 1.0 tests updated
+  for new metadata fields; no new friends/DM schema or photo guessing.
+- Windows launcher detects the manifest change and performs one-time
+  npm dependency synchronization even with `-SkipInstall`, before
+  running TypeScript and Node tests. User must test on physical iPhone
+  to verify native picker, replacement, sharing/opt-out, removal and
+  both chat entrypoints. Runtime/device behavior is not yet confirmed.
+
+
 ## Social 1.0 — opt-in About me and private group preview (17 November 2026)
 
 - User confirmed Chat 3.0 works on iPhone and asked to continue with
