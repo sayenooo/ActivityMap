@@ -29,7 +29,8 @@ test('both chat entry points send only chosen target and preserve ordinary messa
 
 test('nicknames refresh from authorized member directory, without changing persisted history', () => {
   assert.ok(chat.includes('currentNames[message.sender_id] || message.sender_name?.trim()'));
-  assert.ok(chat.includes('memberLoader.current()'));
+  assert.ok(chat.includes('const loadMembers = memberLoader.current;'));
+  assert.ok(chat.includes('const rows = await loadMembers();'));
   assert.ok(chat.includes('setInterval(() => { void refreshNames(); }, 20_000)'));
   assert.ok(chat.includes('getSenderName(item)'));
   assert.ok(!chat.includes('item.sender_name?.trim() || \'Participant\''));
