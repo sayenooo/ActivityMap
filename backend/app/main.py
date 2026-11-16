@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
 import os
+import re
 from pathlib import Path
 
 import httpx
@@ -14,7 +15,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment)
+                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -174,8 +175,11 @@ def readiness():
 @app.post('/api/v1/auth/register')
 def register(payload: Register):
     try:
+        metadata = {'display_name': payload.display_name}
+        if payload.username:
+            metadata['username'] = payload.username
         new_client().auth.sign_up({'email': payload.email, 'password': payload.password,
-                                  'options': {'data': {'display_name': payload.display_name}}})
+                                  'options': {'data': metadata}})
         return {'message': 'Registration requested. Verify your email if prompted.'}
     except HTTPException:
         raise
@@ -183,19 +187,46 @@ def register(payload: Register):
         raise HTTPException(400, 'Unable to register') from None
 
 
+def _login_email(identifier: str) -> str:
+    """Resolve a handle only on the server; never expose private email in API."""
+    entered = identifier.strip()
+    if '@' in entered and not entered.startswith('@'):
+        return entered
+    username = entered.lstrip('@').lower()
+    if not re.fullmatch(r'[a-z][a-z0-9_]{2,29}', username):
+        raise HTTPException(401, 'Invalid credentials')
+    secret = os.getenv('USERNAME_LOOKUP_SECRET')
+    if not secret or len(secret) != 64:
+        raise HTTPException(503, 'Username login is temporarily unavailable')
+    try:
+        email = new_client().rpc('login_email_for_username', {
+            'p_username': username, 'p_secret': secret,
+        }).execute().data
+    except Exception:
+        raise HTTPException(503, 'Username login is temporarily unavailable') from None
+    if not isinstance(email, str) or '@' not in email:
+        raise HTTPException(401, 'Invalid credentials')
+    return email
+
+
 @app.post('/api/v1/auth/login')
 def login(payload: Login, response: Response):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['Pragma'] = 'no-cache'
+    identifier = str(payload.email) if payload.email is not None else (payload.identifier or '')
+    account_email = _login_email(identifier)
     try:
-        result = new_client().auth.sign_in_with_password({'email': payload.email, 'password': payload.password})
+        result = new_client().auth.sign_in_with_password({
+            'email': account_email, 'password': payload.password,
+        })
         if not result.session:
             raise ValueError('Missing session')
+        verified_email = getattr(result.user, 'email', None) or account_email
         return {'access_token': result.session.access_token, 'refresh_token': result.session.refresh_token,
-                'expires_in': result.session.expires_in, 'token_type': 'bearer'}
-    except HTTPException:
-        raise
+                'expires_in': result.session.expires_in, 'token_type': 'bearer',
+                'email': verified_email}
     except Exception:
+        # Neither wrong password nor unknown handle reveals the account email.
         raise HTTPException(401, 'Invalid credentials') from None
 
 
@@ -249,7 +280,18 @@ def details(activity_id: UUID, user: Identity = Depends(authenticated_user)):
 def current_account(user: Identity = Depends(authenticated_user)):
     # The caller's UUID is verified against the access token on each request.
     # No participant email, metadata or admin-only profile information is exposed.
-    return {'id': user.id, 'display_name': user.display_name}
+    handle = rpc('my_username', {}, user.token)
+    return {'id': user.id, 'display_name': user.display_name,
+            'username': handle if isinstance(handle, str) else None}
+
+
+@app.put('/api/v1/me/username')
+def update_own_username(payload: UsernameUpdate, response: Response,
+                        user: Identity = Depends(authenticated_user)):
+    """Claim a globally unique case-insensitive handle for this caller only."""
+    response.headers['Cache-Control'] = 'no-store'
+    value = rpc('claim_username', {'p_username': payload.username}, user.token)
+    return {'username': value}
 
 
 @app.put('/api/v1/me')
