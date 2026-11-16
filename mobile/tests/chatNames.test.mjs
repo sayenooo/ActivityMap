@@ -9,7 +9,9 @@ const sql = readFileSync(new URL('../../database/migrations/20261116_chat_sender
 
 test('chat shows real sender nickname and safe fallback for historic messages', () => {
   assert.ok(chat.includes('sender_name?: string | null'));
-  assert.ok(chat.includes("item.sender_name?.trim() || 'Participant'"));
+  assert.ok(chat.includes("currentNames[message.sender_id] || message.sender_name?.trim() || 'Participant'"));
+  assert.ok(chat.includes('setInterval(() => { void refreshNames(); }, 20_000)'));
+  assert.ok(chat.includes('getSenderName(item)'));
   assert.ok(app.includes('sender_name?: string | null'));
   assert.ok(chat.includes('item.sender_id === userId'));
 });
