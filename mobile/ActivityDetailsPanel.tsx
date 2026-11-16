@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
 import { displayEventTime } from './timeUI';
@@ -35,7 +35,7 @@ export default function ActivityDetailsPanel({
   const hasCoordinates = Number.isFinite(activity.latitude) && Number.isFinite(activity.longitude) &&
     Math.abs(activity.latitude) <= 90 && Math.abs(activity.longitude) <= 180;
 
-  return <SafeAreaView style={styles.root}>
+  return <View style={styles.root}>
     <View style={styles.navigation}>
       <Pressable accessibilityRole="button" accessibilityLabel={backLabel}
         onPress={onBack} style={styles.back}>
@@ -126,7 +126,7 @@ export default function ActivityDetailsPanel({
         </Pressable>}
       {!token && <Text style={styles.signInHint}>Return to Explore to sign in.</Text>}
     </View>
-  </SafeAreaView>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
