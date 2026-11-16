@@ -1,3 +1,17 @@
+## Dedicated Activity Details — 17 November 2026
+
+Map markers and Explore activity cards now open a dedicated phone-sized
+activity-detail page instead of a panel buried at the bottom of Explore.
+The page includes the location map, time range, description, registration
+status, capacity, attendance/check-in, Join/Leave and authorized chat entry.
+It opens from My Events as well; Back returns to the source tab.
+
+Participation is checked against the verified caller's existing endpoint
+before enabling Join/Leave; changing events clears prior activity state
+immediately. No new API methods, mobile packages or location permissions
+are required. Node 22 checks are in `mobile/tests/activityDetails.test.mjs`.
+A complete Expo iPhone check is still needed.
+
 ## Messenger interactions — 17 November 2026
 
 **Reply:** Swipe a message to the right, or hold it to open the action menu.
