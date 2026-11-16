@@ -30,6 +30,34 @@ The additive function has already been applied to staging as migration
 in the API just to read member data. Membership permissions belong
 in the database RPC, not the caller's editable display name.
 
+## Username or email sign-in
+
+ActivityMap accepts either the user's verified email or a globally unique
+`@username` with the same Supabase-managed password.
+`POST /api/v1/auth/login` accepts `{"identifier":"@handle","password":"..."}`
+and still accepts the legacy `{"email":"...","password":"..."}` shape.
+A successful login returns the verified account's email alongside the
+rotating session token pair; neither a nonexistent username nor an
+incorrect password reveals an email.
+
+For username inputs, the API calls `login_email_for_username` with a
+random, server-side-only `USERNAME_LOOKUP_SECRET` held as an environment
+variable in Render; the private DB has only its SHA-256 digest. The
+function itself is SQL SECURITY DEFINER, but refuses access when the
+secret is missing or incorrect. It does not grant public SELECT over
+`auth.users` or `account_usernames`, and returns an email only to the
+backend. Secret rotation must update the DB digest and the Render secret
+together. Avoid logging RPC inputs or putting secrets in mobile bundles.
+
+The additive migration `activitymap_username_login_20261116` creates
+the unique handle table, signup trigger, private secret configuration,
+and authenticated `claim_username`/`my_username` RPCs. Signups with
+`username` claim a unique handle at user creation; older users may set
+a username through `PUT /api/v1/me/username`. The `GET /api/v1/me`
+response now includes `username` or null. The handle is never an
+authorization credential; authenticated user IDs still decide all
+membership, chat and organizer privileges.
+
 ## Password recovery on iPhone (Expo Go compatible)
 
 An unauthenticated user can call `POST /api/v1/auth/forgot-password` with an
