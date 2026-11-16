@@ -3,6 +3,9 @@ import asyncio
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
+import os
+
+import httpx
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Response
@@ -10,7 +13,7 @@ from fastapi.responses import HTMLResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      Identity, Login, MessageInput, Refresh, Register, StationAssignment)
+                      Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -171,6 +174,41 @@ def current_account(user: Identity = Depends(authenticated_user)):
     # The caller's UUID is verified against the access token on each request.
     # No participant email, metadata or admin-only profile information is exposed.
     return {'id': user.id, 'display_name': user.display_name}
+
+
+@app.put('/api/v1/me')
+def update_own_profile(payload: ProfileUpdate, response: Response,
+                       user: Identity = Depends(authenticated_user)):
+    """Update only the caller's optional public nickname using their own JWT.
+
+    No service-role key, admin API, user-provided UUID or authorization based
+    on user_metadata. Access tokens are never returned or logged.
+    """
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Pragma'] = 'no-cache'
+    url, key = os.getenv('SUPABASE_URL'), os.getenv('SUPABASE_ANON_KEY')
+    if not url or not key:
+        raise HTTPException(503, 'Backend database is not configured')
+    try:
+        # GoTrue Auth user endpoint accepts a caller-scoped JWT. Redirects are
+        # disabled so no token can be forwarded to an unexpected host.
+        with httpx.Client(timeout=12.0, follow_redirects=False) as client:
+            result = client.put(url.rstrip('/') + '/auth/v1/user',
+                                headers={'apikey': key, 'Authorization': 'Bearer ' + user.token},
+                                json={'data': {'display_name': payload.display_name}})
+        if result.status_code in (401, 403):
+            raise HTTPException(401, 'Please sign in again.')
+        if result.status_code == 429:
+            raise HTTPException(429, 'Too many profile updates. Try again later.')
+        if not 200 <= result.status_code < 300:
+            raise HTTPException(503, 'Profile update unavailable. Please retry.')
+        # A successful GoTrue response is authoritative. No other metadata
+        # or account information is sent back to the mobile client.
+        return {'id': user.id, 'display_name': payload.display_name}
+    except HTTPException:
+        raise
+    except (httpx.HTTPError, ValueError):
+        raise HTTPException(503, 'Profile update unavailable. Please retry.') from None
 
 
 @app.get('/api/v1/me/activities')
