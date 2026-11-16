@@ -1,5 +1,50 @@
 # Implementation status
 
+## Social 1.0 — opt-in About me and private group preview (17 November 2026)
+
+- User confirmed Chat 3.0 works on iPhone and asked to continue with
+  social features.
+- Backed up the user-tested branch at
+  `backup/iphone-working-20261117-chat-3`
+  (commit `97b67974674da87399025efbb974364ec687fd65`).
+- Added an authenticated **About me** editor to Profile: optional
+  160-character introduction and a **Share with members of my activities**
+  switch. **Sharing is off by default**. Display name, @username and
+  existing account security flows remain unchanged.
+- A group member card reads another person's bio ONLY if (a) the viewer
+  has current chat access, (b) the target is a current participant or
+  organizer of that activity, and (c) the target explicitly enabled
+  sharing. Otherwise there is no shared bio. Other users cannot directly
+  SELECT another user's row. No public people search, email/phone exposure,
+  follower counts, private messaging or photo upload was introduced.
+- New Supabase `public.social_profiles` table, owner-only
+  `SELECT/INSERT/UPDATE` RLS policies, and
+  `activity_member_social_profile(uuid,uuid)` SECURITY DEFINER
+  function with explicit current-chat/member checks.
+  Migration applied to the connected ActivityMap project as
+  `activitymap_social_profile_opt_in_20261117`.
+  Read-only checks confirmed RLS on, 3 policies, no anon SELECT or
+  anon RPC access, authenticated owner table privileges and
+  authenticated-only RPC access. The database security advisor flags
+  authenticated SECURITY DEFINER functions generally; this new
+  function's grant is deliberate and scoped by `private.chat_readable`
+  and target membership rather than exposed to anon.
+- FastAPI: `GET/PUT /api/v1/me/social-profile`,
+  `GET /api/v1/activities/{id}/members/{memberId}/social-profile`.
+  All endpoints require a JWT. The authenticated owner ID comes from
+  the verified token, not the PUT payload; other members' bios are
+  retrieved only through the membership-checking RPC.
+- New mobile `socialProfile.ts`, tests
+  `socialProfile.test.mjs`, `socialProfileUI.test.mjs`, and backend
+  `test_social_profile.py`. Owner data is cleared on account switch
+  and stale async responses are ignored.
+- No new mobile dependencies or storage buckets. Avatar upload and
+  friend requests are later phases requiring deliberate privacy,
+  moderation and storage design.
+- **Pending:** physical iPhone test of editing, opt-in, member preview,
+  opt-out, switching accounts, and full Windows TypeScript/Node test run.
+
+
 ## Chat 3.0 — real Replies + one Send + optimistic delivery (17 November 2026)
 
 - User confirmed previous iPhone keyboard fixes work, but reported that
