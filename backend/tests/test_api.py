@@ -227,20 +227,22 @@ def test_root_describes_service_without_secrets():
     }
 
 
-def test_startup_reports_successful_db_check_without_secrets(monkeypatch, caplog):
-    checks = []
+def test_startup_reports_successful_db_check_without_secrets(monkeypatch):
+    checks, logs = [], []
     monkeypatch.setattr(main, 'check_supabase_readiness', lambda: checks.append('called'))
-    with caplog.at_level('INFO', logger='activitymap'), TestClient(app) as live_client:
+    monkeypatch.setattr(main.logger, 'info', lambda message: logs.append(message))
+    with TestClient(app) as live_client:
         assert live_client.get('/health').status_code == 200
     assert checks == ['called']
-    assert 'Supabase startup readiness: passed' in caplog.text
+    assert logs == ['Supabase startup readiness: passed']
 
 
-def test_startup_failure_does_not_block_liveness_or_leak_details(monkeypatch, caplog):
+def test_startup_failure_does_not_block_liveness_or_leak_details(monkeypatch):
+    logs = []
     def fail():
         raise RuntimeError('sensitive database hostname and credentials')
     monkeypatch.setattr(main, 'check_supabase_readiness', fail)
-    with caplog.at_level('WARNING', logger='activitymap'), TestClient(app) as live_client:
+    monkeypatch.setattr(main.logger, 'warning', lambda message: logs.append(message))
+    with TestClient(app) as live_client:
         assert live_client.get('/health').status_code == 200
-    assert 'Supabase startup readiness: unavailable' in caplog.text
-    assert 'sensitive database' not in caplog.text
+    assert logs == ['Supabase startup readiness: unavailable; verify /ready']
