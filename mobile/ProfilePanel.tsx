@@ -26,7 +26,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
 
   async function save() {
     const value = draft.trim();
-    if (!value || value.length > 80 || Array.from(value).some(c => /[\\p{C}]/u.test(c))) {
+    if (!value || value.length > 80 || Array.from(value).some(c => /[\p{C}]/u.test(c))) {
       setError('Enter a name of 1–80 characters without control characters.');
       return;
     }
