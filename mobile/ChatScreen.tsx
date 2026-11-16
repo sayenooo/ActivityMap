@@ -1,0 +1,140 @@
+import React, { useRef } from 'react';
+import {
+  FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
+} from 'react-native';
+import { displayEventTime, displayMessageTime } from './timeUI';
+
+export type ChatMessage = { id: string; sender_id: string; content: string; sent_at: string };
+export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
+
+type Props = {
+  title: string;
+  userId?: string;
+  chat: ChatAccess;
+  messages: ChatMessage[];
+  draft: string;
+  busy: boolean;
+  onDraftChange: (value: string) => void;
+  onSend: () => void;
+  onBack: () => void;
+};
+
+function dayHeader(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+  }).format(date);
+}
+
+export default function ChatScreen({
+  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onBack,
+}: Props) {
+  const list = useRef<FlatList<ChatMessage>>(null);
+  const nearBottom = useRef(true);
+  const writable = chat.status === 'ACTIVE';
+  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.header}>
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to activity"
+        style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
+      <View style={styles.headerTitle}>
+        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        <Text style={styles.subtitle}>{writable ? 'Group chat' : 'Chat is read-only'}</Text>
+      </View>
+    </View>
+    <View style={styles.notice}>
+      <Text style={styles.noticeText}>Chat closes {displayEventTime(chat.closes_at)}</Text>
+      {!!chat.notice && <Text style={styles.noticeText}>{chat.notice}</Text>}
+    </View>
+    <FlatList
+      ref={list}
+      style={styles.list}
+      contentContainerStyle={styles.listContent}
+      data={messages}
+      keyExtractor={item => item.id}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      onScroll={event => {
+        const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+        nearBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
+      }}
+      scrollEventThrottle={200}
+      onContentSizeChange={() => {
+        if (nearBottom.current) list.current?.scrollToEnd({ animated: true });
+      }}
+      ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
+      renderItem={({ item, index }) => {
+        const mine = !!userId && item.sender_id === userId;
+        const day = dayHeader(item.sent_at);
+        const previous = index ? dayHeader(messages[index - 1].sent_at) : '';
+        return <View>
+          {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
+          <View style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble]}>
+            {!mine && <Text style={styles.sender}>Participant</Text>}
+            <Text style={[styles.body, mine && styles.ownText]}>{item.content}</Text>
+            <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
+          </View>
+        </View>;
+      }}
+    />
+    {writable
+      ? <View style={styles.composer}>
+          <TextInput
+            style={styles.messageInput}
+            value={draft}
+            onChangeText={onDraftChange}
+            multiline
+            maxLength={3000}
+            placeholder="Message your group…"
+            accessibilityLabel="Message your group"
+            textAlignVertical="center"
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            disabled={busy || !draft.trim()}
+            onPress={onSend}
+            style={[styles.send, (busy || !draft.trim()) && styles.sendDisabled]}
+          >
+            <Text style={styles.sendText}>{busy ? '…' : 'Send'}</Text>
+          </Pressable>
+        </View>
+      : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>}
+  </KeyboardAvoidingView>;
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: '#f7f9fc' },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 10,
+    borderBottomWidth: 1, borderColor: '#e2e8f0', backgroundColor: 'white' },
+  backButton: { paddingVertical: 8, paddingHorizontal: 6 },
+  backLabel: { fontSize: 16, color: '#1769c2', fontWeight: '600' },
+  headerTitle: { flex: 1 }, title: { fontSize: 17, fontWeight: '700', color: '#172b4d' },
+  subtitle: { fontSize: 12, color: '#63748b', marginTop: 2 },
+  notice: { backgroundColor: '#eef4fb', paddingHorizontal: 16, paddingVertical: 7, gap: 3 },
+  noticeText: { fontSize: 12, color: '#4c617d', textAlign: 'center' },
+  list: { flex: 1 },
+  listContent: { paddingHorizontal: 14, paddingVertical: 16, flexGrow: 1, justifyContent: 'flex-end', gap: 8 },
+  empty: { color: '#6b7e97', textAlign: 'center', marginTop: 36, fontSize: 14 },
+  dayHeader: { alignSelf: 'center', marginVertical: 10, color: '#6a7b91', fontSize: 12 },
+  bubble: { maxWidth: '83%', borderRadius: 17, paddingHorizontal: 13, paddingVertical: 9, gap: 4 },
+  ownBubble: { backgroundColor: '#1769c2', alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  otherBubble: { backgroundColor: '#fff', alignSelf: 'flex-start', borderBottomLeftRadius: 4,
+    borderWidth: 1, borderColor: '#e1e8f2' },
+  sender: { fontWeight: '600', color: '#526784', fontSize: 12 },
+  body: { fontSize: 15, lineHeight: 21, color: '#142437' },
+  ownText: { color: 'white' },
+  time: { alignSelf: 'flex-end', color: '#78899b', fontSize: 10 },
+  ownTime: { color: '#e2efff' },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', padding: 10, gap: 8,
+    backgroundColor: 'white', borderTopWidth: 1, borderColor: '#e2e8f0' },
+  messageInput: { flex: 1, minHeight: 42, maxHeight: 130, borderWidth: 1,
+    borderColor: '#cfdae8', borderRadius: 22, paddingHorizontal: 15, paddingVertical: 9,
+    color: '#152337', backgroundColor: '#f9fbfe', fontSize: 15 },
+  send: { backgroundColor: '#1769c2', minHeight: 42, borderRadius: 22, paddingHorizontal: 16,
+    alignItems: 'center', justifyContent: 'center' },
+  sendDisabled: { backgroundColor: '#9cb2cc' },
+  sendText: { color: 'white', fontWeight: '700', fontSize: 14 },
+  closed: { backgroundColor: '#fff', padding: 18 },
+  closedText: { textAlign: 'center', color: '#657890' },
+});
