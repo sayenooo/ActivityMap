@@ -1,18 +1,19 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export type MainTab = 'explore' | 'joined' | 'organize' | 'profile';
+export type MainTab = 'explore' | 'joined' | 'chats' | 'organize' | 'profile';
 
 const TABS: { key: MainTab; title: string; glyph: string }[] = [
   { key: 'explore', title: 'Explore', glyph: '⌖' },
   { key: 'joined', title: 'My Events', glyph: '▣' },
+  { key: 'chats', title: 'Chats', glyph: '◌' },
   { key: 'organize', title: 'Organize', glyph: '+' },
   { key: 'profile', title: 'Profile', glyph: '●' },
 ];
 
-type Props = { active: MainTab; onSelect: (tab: MainTab) => void; joinedUnread?: number; organizerUnread?: number };
+type Props = { active: MainTab; onSelect: (tab: MainTab) => void; joinedUnread?: number; organizerUnread?: number; totalUnread?: number };
 
-export default function BottomTabs({ active, onSelect, joinedUnread = 0, organizerUnread = 0 }: Props) {
+export default function BottomTabs({ active, onSelect, joinedUnread = 0, organizerUnread = 0, totalUnread = 0 }: Props) {
   return <View style={styles.bar} accessibilityRole="tablist">
     {TABS.map(tab => <Pressable
       key={tab.key}
@@ -23,11 +24,11 @@ export default function BottomTabs({ active, onSelect, joinedUnread = 0, organiz
       style={[styles.tab, active === tab.key && styles.activeTab]}>
       <View style={styles.glyphRow}>
         <Text style={[styles.glyph, active === tab.key && styles.activeLabel]}>{tab.glyph}</Text>
-        {(tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : 0) > 0 &&
+        {(tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : tab.key === 'chats' ? totalUnread : 0) > 0 &&
           <View style={styles.unreadBadge}>
             <Text style={styles.badgeText}>
-              {(tab.key === 'joined' ? joinedUnread : organizerUnread) > 99 ? '99+' :
-                String(tab.key === 'joined' ? joinedUnread : organizerUnread)}
+              {(tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : totalUnread) > 99 ? '99+' :
+                String(tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : totalUnread)}
             </Text>
           </View>}
       </View>
