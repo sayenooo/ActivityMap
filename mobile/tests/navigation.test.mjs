@@ -24,7 +24,10 @@ test('five accessible bottom tabs include a dedicated Chats inbox', () => {
 
 test('the chat stays full-screen and tabs remain outside the event scroll view', () => {
   const chatIndex = app.indexOf('? <ChatScreen');
-  const scrollIndex = app.indexOf('<ScrollView style={styles.scroll}');
+  // The main ScrollView may gain a ref for wizard navigation.
+  // Match its scroll style independently of prop order/optional refs.
+  const scrollMatch = /<ScrollView\b[^>]*\bstyle=\{styles\.scroll\}/.exec(app);
+  const scrollIndex = scrollMatch?.index ?? -1;
   const tabsIndex = app.indexOf('<BottomTabs active={screen}');
   assert.ok(chatIndex !== -1 && scrollIndex !== -1 && tabsIndex > scrollIndex);
   const lastScrollClose = app.lastIndexOf('</ScrollView>');
