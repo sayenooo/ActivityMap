@@ -225,8 +225,9 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
         'Registration and check-in stop. The chat follows its scheduled closing time.',
       [{ text: 'Keep activity', style: 'cancel' }, { text: 'Confirm', style: 'destructive', onPress: () => {
         void run(async () => {
-          const changed = await request<ManagedActivity>('/activities/' + selected.id + '/state',
-            token, 'PATCH', { status });
+          await request('/activities/' + selected.id + '/state', token, 'PATCH', { status });
+          // State RPC returns only { status }; fetch the full row for the UI.
+          const changed = await request<ManagedActivity>('/activities/' + selected.id, token);
           await refreshOrganized();
           await onSaved(changed);
           await showDetails(changed);
