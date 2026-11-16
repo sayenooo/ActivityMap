@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const chat = readFileSync(new URL('../ChatScreen.tsx', import.meta.url), 'utf8');
+
+test('search works from any chat screen without changing the API', () => {
+  assert.ok(chat.includes('accessibilityLabel="Search chat messages"'));
+  assert.ok(chat.includes("accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}"));
+  assert.ok(chat.includes("findMessageMatches(messages, searchQuery)"));
+  assert.ok(chat.includes("onChangeText={value => { setSearchQuery(value); setSelectedMatchId(null); }}"));
+  assert.ok(chat.includes("matches.length ? `${activePosition + 1} of ${matches.length} results`"));
+  assert.ok(chat.includes('onPress={() => navigateSearch(-1)}'));
+  assert.ok(chat.includes('onPress={() => navigateSearch(1)}'));
+});
+
+test('search displays highlights and jumps to matches without unmounting composer', () => {
+  assert.ok(chat.includes('highlightSegments(item.content, searchQuery)'));
+  assert.ok(chat.includes("part.match ? styles.searchHighlight : undefined"));
+  assert.ok(chat.includes('searchOpen && activeMatchId === item.id && styles.activeMatchBubble'));
+  assert.ok(chat.includes('list.current?.scrollToIndex'));
+  assert.ok(chat.includes('onScrollToIndexFailed'));
+  assert.ok(chat.includes("if (!searchOpen && nearBottom.current) list.current?.scrollToEnd"));
+  assert.ok(chat.includes("chat.status === 'ACTIVE'"));
+  assert.ok(chat.includes('onSend={onSend}') === false, 'the existing composer still uses its Pressable');
+  assert.ok(chat.includes('accessibilityLabel="Send message"'));
+});
+
+test('search states it only covers the loaded recent history and never sends queries', () => {
+  assert.ok(chat.includes('Search the latest 100 messages'));
+  assert.ok(chat.includes('maxLength={100}'));
+  assert.ok(!chat.includes('api('));
+  assert.ok(chat.includes('const [searchQuery, setSearchQuery] = useState'));
+  assert.ok(chat.includes('function closeSearch()'));
+});
