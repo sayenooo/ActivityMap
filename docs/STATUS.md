@@ -2,6 +2,34 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Editable profile nickname — 16 November 2026
+
+- User confirmed the prior sender-name integration works on iPhone.
+- Saved the prior source at branch
+  `backup/iphone-working-20261116-sender-names` (commit
+  `f5653a03d37fdd3a5ded9c8fb5389d13bfdd662b`).
+- Added the authenticated `PUT /api/v1/me` endpoint for updating *only*
+  the caller's self-selected display name via Supabase GoTrue, forwarding
+  their own verified bearer token and the public API key. No service-role
+  credentials, raw Auth table access, account ID input or authorization
+  decisions based on the nickname.
+- Display names are trimmed, bounded to 80 characters, and checked for
+  control characters. The mobile Profile tab includes Edit/Cancel/Save
+  actions with error and loading states; after save the app attempts a
+  refresh-token rotation so new chat messages use updated JWT metadata.
+- Render staging deployment `dep-dbtg4qff3r2c73b6euq0` reached `live`;
+  Docker verified **54/54 backend tests**. The new mobile source guard
+  test is committed, but **device testing and full mobile typecheck/tests
+  remain pending**.
+- The existing sender-name snapshot design is intentional: earlier
+  messages keep their original name, and editing a nickname never
+  changes `sender_id` or privilege. Sign-out and session recovery
+  remain untouched.
+- Next iPhone acceptance: edit your nickname, verify Profile persists
+  after restart, send a *new* message in a joined event and confirm the
+  other test account sees the new name. Test Cancel and invalid names.
+  Do not merge into `main` until these pass.
+
 ## Secure session recovery follow-up — 16 November 2026
 
 - Last user-tested iPhone build saved to recovery branch
