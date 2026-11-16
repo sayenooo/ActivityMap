@@ -2,7 +2,7 @@
  * Shared API adapter for the Expo app.
  * Access tokens stay in memory and are never included in thrown errors.
  */
-import { resolveApiBaseUrl } from './apiConfig.ts';
+import { resolveApiBaseUrl, apiTimeoutMs } from './apiConfig.ts';
 
 export const BASE_URL = resolveApiBaseUrl(
   process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL ?? 'http://10.0.2.2:8000',
@@ -16,7 +16,7 @@ export async function api<T>(
   transport: typeof fetch = fetch,
 ): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const timer = setTimeout(() => controller.abort(), apiTimeoutMs(path, method));
   let response: Response;
   let text: string;
   try {
