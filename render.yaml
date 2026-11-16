@@ -10,7 +10,7 @@ services:
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     healthCheckPath: /health
-    autoDeployTrigger: off
+    autoDeployTrigger: 'off'
     envVars:
       - key: SUPABASE_URL
         value: https://czledzfecigynsfnufny.supabase.co
