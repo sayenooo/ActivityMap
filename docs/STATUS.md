@@ -21,7 +21,11 @@ Repository baseline: **15 October 2026**. Feature branch updates: **16 November 
 - Mobile: TypeScript check passed; Expo dependency check passed; Android JavaScript/Hermes bundle exported successfully (613 modules).
 - Fresh database schema applied successfully in the local PostgreSQL-compatible test engine.
 
-**Do not treat the baseline results above as current branch test results.** On 16 November, pure organizer validation (6 scenarios) and shared API error handling (8 scenarios, including response-body timeout) passed independent JavaScript execution after removing TypeScript annotations. Full Node 22 tests, mobile TypeScript checks, FastAPI tests and PGlite checks remain pending because GitHub Actions runs fail before a runner starts (see issue #3). Added `GET /ready` checks database reachability without revealing errors. No live Supabase project or Android/ESP32 validation has been completed. The five-second hardware target is unmeasured.
+**Do not treat the baseline results above as current branch test results.**
+
+Additional review (16 November): mobile chat drafts now survive token refresh, form/network actions prevent duplicate rapid taps, and organizer attendee records remain visible even when the RFID station endpoint fails. API request timeout now covers both headers and response body. These changes have not undergone a complete Android build.
+
+ On 16 November, pure organizer validation (6 scenarios) and shared API error handling (8 scenarios, including response-body timeout) passed independent JavaScript execution after removing TypeScript annotations. Full Node 22 tests, mobile TypeScript checks, FastAPI tests and PGlite checks remain pending because GitHub Actions runs fail before a runner starts (see issue #3). Added `GET /ready` checks database reachability without revealing errors. No live Supabase project or Android/ESP32 validation has been completed. The five-second hardware target is unmeasured.
 
 ## Remaining delivery work
 
