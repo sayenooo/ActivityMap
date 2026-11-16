@@ -13,6 +13,8 @@ import { displayEventTime } from './timeUI';
 import { api } from './api';
 import { SessionEpoch } from './sessionEpoch';
 import { SessionVault } from './sessionVault';
+import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
+import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
 
 type Activity = {
@@ -50,6 +52,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
+  const readTracker = useRef(new ReadTracker(SecureStore));
+  const [readMarkers, setReadMarkers] = useState<ReadMarkers | null>(null);
+  const [incomingEvents, setIncomingEvents] = useState<IncomingChatEvent[]>([]);
   const actionInFlight = useRef(false);
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
@@ -204,6 +209,71 @@ export default function App() {
     return () => { active = false; };
   }, [token]);
 
+  // Read watermarks are device-local, scoped to this verified account and
+  // stored separately from authentication credentials.
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    setReadMarkers(null); setIncomingEvents([]);
+    if (!userId) return () => { active = false; };
+    void readTracker.current.load(userId).then(value => {
+      if (active && sessionEpoch.current.isCurrent(generation)) setReadMarkers(value);
+    }).catch(() => {
+      if (active && sessionEpoch.current.isCurrent(generation)) {
+        // Secure storage can be unavailable in a dev environment; badges work
+        // in memory for this session but cannot promise restart persistence.
+        setReadMarkers({ baseline: new Date().toISOString(), reads: {} });
+        setConnection('Unread markers are not available in secure storage on this device.');
+      }
+    });
+    return () => { active = false; };
+  }, [userId]);
+
+  // Poll lightweight RLS-scoped message metadata only while the app is open.
+  // No message body or sensitive account information is fetched for badges.
+  useEffect(() => {
+    if (!token || !userId || !readMarkers || !isForeground) return;
+    let active = true;
+    let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
+    async function poll() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const rows = await api<IncomingChatEvent[]>('/me/chat-notifications', token);
+        if (active && sessionEpoch.current.isCurrent(generation)) setIncomingEvents(rows);
+      } catch {
+        // Keep the last known state instead of fabricating a zero unread count.
+      } finally { inFlight = false; }
+    }
+    void poll();
+    const timer = setInterval(() => { void poll(); }, 15_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, userId, readMarkers?.baseline, isForeground]);
+
+  // Only messages ACTUALLY loaded in an open chat are marked read. Opening
+  // details or browsing the map never clears someone else's unread messages.
+  useEffect(() => {
+    if (!chatOpen || !selected || !userId || !readMarkers || !isForeground) return;
+    const latest = messages.filter(message => message.sender_id !== userId)
+      .map(message => message.sent_at)
+      .filter(value => Number.isFinite(Date.parse(value)))
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    if (!latest) return;
+    const seen = readMarkers.reads[selected.id] ?? readMarkers.baseline;
+    if (Date.parse(latest) <= Date.parse(seen)) return;
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    void readTracker.current.markRead(userId, selected.id, latest).then(updated => {
+      if (active && sessionEpoch.current.isCurrent(generation)) setReadMarkers(updated);
+    }).catch(() => {
+      if (active && sessionEpoch.current.isCurrent(generation)) {
+        setConnection('Unable to save chat read position on this device.');
+      }
+    });
+    return () => { active = false; };
+  }, [chatOpen, selected?.id, userId, messages, readMarkers, isForeground]);
+
   // Rotate the short-lived JWT before expiry. Access tokens remain in memory;
   // each new refresh token replaces the previous one in native secure storage.
   // Offline refresh failures are retried without deleting saved credentials.
@@ -292,6 +362,7 @@ export default function App() {
     setBusy(false);
     setConnection('');
     setToken(undefined); setUserId(undefined); setDisplayName(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setScreen('explore');
   }
@@ -303,6 +374,13 @@ export default function App() {
       .map(name => [name.toLocaleLowerCase(), name] as const)
   ).values()).sort((a, b) => a.localeCompare(b));
   const joined = membership !== null && membership.left_at === null;
+  const unreadCounts = unreadByActivity(incomingEvents, readMarkers);
+  const allUnread = unreadCount(unreadCounts);
+  const joinedIds = new Set(mine.map(row => row.activity_id));
+  const joinedUnread = Object.entries(unreadCounts)
+    .filter(([id]) => joinedIds.has(id)).reduce((sum, [, count]) => sum + count, 0);
+  const organizerUnread = allUnread - joinedUnread;
+  const newMessageActivity = Object.entries(unreadCounts).find(([, count]) => count > 0)?.[0];
   // The organizer callback must retain the account generation of this render,
   // not capture a newer generation after an old request eventually finishes.
   const renderedGeneration = sessionEpoch.current.snapshot();
@@ -368,6 +446,20 @@ export default function App() {
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
         <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
+        {token && newMessageActivity && <Pressable accessibilityRole="button"
+          accessibilityLabel="View new group messages" style={styles.unreadBanner}
+          onPress={() => void action(async () => {
+            const id = newMessageActivity;
+            const generation = sessionEpoch.current.snapshot();
+            const known = items.find(row => row.id === id) ??
+              mine.find(row => row.activity_id === id)?.activity;
+            const activity = known ?? await api<Activity>(`/activities/${id}`, token);
+            if (!sessionEpoch.current.isCurrent(generation)) return;
+            setSelected(activity);
+            setScreen('explore');
+          })}>
+          <Text style={styles.unreadBannerText}>🔔 {allUnread > 99 ? '99+' : allUnread} new group messages · View</Text>
+        </Pressable>}
         {restoringSession ? <View style={styles.section}>
           <ActivityIndicator />
           <Text style={styles.muted}>Restoring your secure sign-in…</Text>
@@ -431,7 +523,11 @@ export default function App() {
           <Text style={styles.subtitle}>My Activities</Text>
           {!mine.length && <Text>Activities you join appear here.</Text>}
           {mine.map(p => p.activity && <View key={p.activity_id} style={styles.message}>
-            <Text style={styles.subtitle}>{p.activity.title}</Text>
+            <View style={styles.activityTitleRow}>
+              <Text style={styles.subtitle}>{p.activity.title}</Text>
+              {!!unreadCounts[p.activity_id] &&
+                <Text style={styles.unreadInline}>{unreadCounts[p.activity_id] > 99 ? '99+' : unreadCounts[p.activity_id]} new</Text>}
+            </View>
             <Text style={styles.muted}>{displayEventTime(p.activity.start_at)} · {p.attendance_status}</Text>
             <Button title="Open activity" onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
           </View>)}
@@ -487,14 +583,15 @@ export default function App() {
           </View>}
           {chat && <View style={styles.chatEntry}>
             <View style={styles.chatEntryText}>
-              <Text style={styles.subtitle}>Group chat</Text>
+              <Text style={styles.subtitle}>Group chat{!!unreadCounts[selected.id] ? ` · ${unreadCounts[selected.id]} new` : ''}</Text>
               <Text style={styles.muted}>{messages.length} messages · {chat.status === 'ACTIVE' ? 'Open for messaging' : 'Read-only'}</Text>
             </View>
             <Button title="Open chat" onPress={() => setChatOpen(true)} />
           </View>}
         </View>}
       </ScrollView>
-      {token && <BottomTabs active={screen} onSelect={setScreen} />}
+      {token && <BottomTabs active={screen} onSelect={setScreen}
+        joinedUnread={joinedUnread} organizerUnread={organizerUnread} />}
       </>}
     </SafeAreaView>
   );
@@ -503,6 +600,13 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' }, scroll: { flex: 1 },
   content: { padding: 16, gap: 16, paddingBottom: 28 },
+  unreadBanner: { backgroundColor: '#eef4ff', borderColor: '#c7d9f8', borderWidth: 1,
+    padding: 12, borderRadius: 10 },
+  unreadBannerText: { color: '#1258a4', fontWeight: '700', fontSize: 13 },
+  activityTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  unreadInline: { color: '#fff', backgroundColor: '#c63b57',
+    overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12,
+    fontSize: 11, fontWeight: '700' },
   chips: { flexGrow: 0 }, chipContent: { gap: 8, paddingRight: 8, paddingVertical: 2 },
   chip: { backgroundColor: '#f2f6fb', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18 },
   activeChip: { backgroundColor: '#1769c2' },
