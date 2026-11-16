@@ -75,6 +75,113 @@ def test_chat_notifications_are_metadata_only_and_scoped_by_rls(monkeypatch):
     ]
 
 
+def test_reset_landing_does_not_send_token_back_to_server():
+    page = client.get('/auth/reset')
+    assert page.status_code == 200
+    assert page.headers['cache-control'] == 'no-store'
+    assert page.headers['referrer-policy'] == 'no-referrer'
+    assert "script-src 'self'" in page.headers['content-security-policy']
+    assert "form-action 'none'" in page.headers['content-security-policy']
+    assert '<form id="reset-form" hidden>' in page.text
+    js = client.get('/auth/password-reset.js')
+    assert js.status_code == 200
+    assert js.headers['cache-control'] == 'no-store'
+    assert 'window.location.hash.slice(1)' in js.text
+    assert "params.get('type') === 'recovery'" in js.text
+    assert "window.history.replaceState(null, '', window.location.pathname)" in js.text
+    assert "credentials: 'omit'" in js.text
+    assert 'localStorage' not in js.text
+    assert 'sessionStorage' not in js.text
+
+
+@pytest.mark.parametrize('email', ['not-an-email', ''])
+def test_forgot_password_validates_email(email):
+    assert client.post('/api/v1/auth/forgot-password', json={'email':email}).status_code == 422
+
+
+def test_forgot_password_uses_fixed_redirect_and_generic_reply(monkeypatch):
+    captured = []
+    def send(email, options):
+        captured.append((email, options))
+    monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(
+        auth=SimpleNamespace(reset_password_for_email=send)))
+    result = client.post('/api/v1/auth/forgot-password', json={'email':'user@example.org'})
+    assert result.status_code == 202
+    assert result.headers['cache-control'] == 'no-store'
+    assert 'account exists' not in result.text.lower() or 'if this email' in result.text.lower()
+    assert captured == [('user@example.org', {
+        'redirect_to': 'https://activitymap-api-staging.onrender.com/auth/reset'
+    })]
+
+
+def test_forgot_password_does_not_expose_upstream_issues_or_user_existence(monkeypatch):
+    def fail(email, options):
+        raise ValueError('unknown user address and secrets')
+    monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(
+        auth=SimpleNamespace(reset_password_for_email=fail)))
+    response = client.post('/api/v1/auth/forgot-password', json={'email':'missing@example.org'})
+    assert response.status_code == 202
+    assert 'unknown user' not in response.text
+    assert 'secrets' not in response.text
+
+
+@pytest.mark.parametrize('password', ['too7', '', 'x'*129])
+def test_password_reset_rejects_invalid_password(password):
+    response = client.post('/api/v1/auth/reset/complete',
+                           json={'access_token':'x'*32,'password':password})
+    assert response.status_code == 422
+
+
+def test_password_reset_requires_credentials():
+    response = client.post('/api/v1/auth/reset/complete', json={'password':'new-password-123'})
+    assert response.status_code == 422
+
+
+def test_password_reset_only_forwards_token_to_supabase_auth(monkeypatch):
+    requests = []
+    class FakeClient:
+        def __init__(self, **options):
+            assert options['follow_redirects'] is False
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def put(self, url, **options):
+            requests.append((url, options))
+            return SimpleNamespace(status_code=200)
+    monkeypatch.setenv('SUPABASE_URL','https://test-project.supabase.co')
+    monkeypatch.setenv('SUPABASE_ANON_KEY','sb_publishable_for_tests')
+    monkeypatch.setattr(main.httpx,'Client',FakeClient)
+    response = client.post('/api/v1/auth/reset/complete',
+                           json={'access_token':'test-recovery-access-token-1234',
+                                 'password':'some-very-new-password'})
+    assert response.status_code == 200
+    assert response.headers['cache-control'] == 'no-store'
+    assert requests == [('https://test-project.supabase.co/auth/v1/user', {
+        'headers': {'apikey':'sb_publishable_for_tests',
+                    'Authorization':'Bearer test-recovery-access-token-1234'},
+        'json': {'password':'some-very-new-password'},
+    })]
+    assert 'recovery-access-token' not in response.text
+    assert 'some-very-new-password' not in response.text
+
+
+@pytest.mark.parametrize('code,expected', [(401,401),(403,401),(429,429),(400,503),(500,503)])
+def test_password_reset_never_leaks_upstream_errors(monkeypatch,code,expected):
+    class FakeClient:
+        def __init__(self, **options): pass
+        def __enter__(self): return self
+        def __exit__(self,*args): return False
+        def put(self, url, **options):
+            return SimpleNamespace(status_code=code,text='SECRET_PASSWORD_NEVER_SHOW')
+    monkeypatch.setenv('SUPABASE_URL','https://test-project.supabase.co')
+    monkeypatch.setenv('SUPABASE_ANON_KEY','sb_publishable_for_tests')
+    monkeypatch.setattr(main.httpx,'Client',FakeClient)
+    response = client.post('/api/v1/auth/reset/complete',
+                           json={'access_token':'test-recovery-access-token-1234',
+                                 'password':'some-very-new-password'})
+    assert response.status_code == expected
+    assert 'SECRET_PASSWORD_NEVER_SHOW' not in response.text
+
+
 def test_health_is_only_liveness():
     assert client.get('/health').json() == {'status': 'ok'}
 
