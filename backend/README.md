@@ -2,6 +2,10 @@
 
 The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/schemas.py`, database/session helpers in `app/db.py`, and routes in `app/main.py`. Transactional rules are maintained once in [database/schema.sql](../database/schema.sql).
 
+## Authentication sessions
+
+Login returns short-lived access and rotating refresh tokens; `POST /api/v1/auth/refresh` accepts `{\"refresh_token\":\"...\"}` and returns the next pair. Never log, store in source, or commit refresh tokens. Client sessions are currently memory-only.
+
 ## Run locally
 
 Use Python 3.12. From `backend/`:
