@@ -18,7 +18,7 @@ test('bio editing requires an explicit user opt-in with private default',()=>{
  assert.ok(profile.includes('value={shareDraft} onValueChange={setShareDraft}'));
  assert.ok(profile.includes('socialProfile.is_shared'));
  assert.ok(profile.includes('Private · only you can see your bio'));
- assert.ok(profile.includes('onSaveSocial({ bio: normalizeBio(bioDraft), is_shared: shareDraft })'));
+ assert.ok(profile.includes('onSaveSocial({ bio: normalizeBio(bioDraft), is_shared: shareDraft,'));
  assert.ok(profile.includes('onSaveUsername(value)'));
  assert.ok(profile.includes('onSaveName(value)'));
 });
