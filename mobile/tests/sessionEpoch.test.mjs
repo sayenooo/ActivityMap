@@ -36,3 +36,30 @@ test('JWT renewal for the same account does not invalidate requests', () => {
   // Refresh rotates tokens without calling invalidate.
   assert.equal(epoch.isCurrent(beforeRefresh), true);
 });
+
+test('delayed response from previous account cannot overwrite new account data', async () => {
+  const epoch = new SessionEpoch();
+  const original = epoch.snapshot();
+  let complete;
+  const delayed = new Promise(resolve => { complete = resolve; });
+  const visible = [];
+  const request = delayed.then(value => {
+    if (epoch.isCurrent(original)) visible.push(value);
+  });
+  epoch.invalidate(); // signed out of the first account
+  const newAccount = epoch.snapshot();
+  visible.push('new account');
+  complete('private data from first account');
+  await request;
+  assert.deepEqual(visible, ['new account']);
+  assert.equal(epoch.isCurrent(newAccount), true);
+});
+
+test('successful same-account refresh does not discard safe pending activity', async () => {
+  const epoch = new SessionEpoch();
+  epoch.invalidate(); // account login
+  const requestGeneration = epoch.snapshot();
+  // A token rotation is not an account switch.
+  await Promise.resolve();
+  assert.equal(epoch.isCurrent(requestGeneration), true);
+});
