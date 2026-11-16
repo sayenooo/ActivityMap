@@ -18,6 +18,7 @@ import { displayEventTime } from './timeUI';
 import { api } from './api';
 import { SessionEpoch } from './sessionEpoch';
 import { SessionVault } from './sessionVault';
+import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
@@ -39,6 +40,9 @@ export default function App() {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+  const [quickEmails, setQuickEmails] = useState<string[]>([]);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const [token, setToken] = useState<string>();
   const [userId, setUserId] = useState<string>();
   const [displayName, setDisplayName] = useState<string | null>(null);
@@ -63,6 +67,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
+  const quickVault = useRef(new QuickAccountVault(SecureStore));
   const readTracker = useRef(new ReadTracker(SecureStore));
   const [readMarkers, setReadMarkers] = useState<ReadMarkers | null>(null);
   const [incomingEvents, setIncomingEvents] = useState<IncomingChatEvent[]>([]);
@@ -91,6 +96,16 @@ export default function App() {
     return () => clearInterval(interval);
   }, [isForeground]);
 
+  // The picker reveals only saved account email labels; refresh credentials
+  // are retrieved from encrypted SecureStore only on explicit user tap.
+  useEffect(() => {
+    let active = true;
+    void quickVault.current.listEmails().then(emails => {
+      if (active) setQuickEmails(emails);
+    }).catch(() => { if (active) setQuickEmails([]); });
+    return () => { active = false; };
+  }, []);
+
   // Rehydrate through the server: a saved refresh token is not by itself
   // an authenticated account. Never restore a cached access token.
   useEffect(() => {
@@ -100,6 +115,7 @@ export default function App() {
       try {
         const saved = await sessionVault.current.load();
         if (!active || !sessionEpoch.current.isCurrent(generation) || !saved) return;
+        setEmail(saved.email);
         try {
           const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
             { refresh_token: saved.refreshToken });
@@ -111,6 +127,8 @@ export default function App() {
           if (!active || !sessionEpoch.current.isCurrent(generation)) return;
           if (reason instanceof Error && reason.message === 'Please sign in again.') {
             await sessionVault.current.clear();
+            const emails = await quickVault.current.forget(saved.email);
+            if (active && sessionEpoch.current.isCurrent(generation)) setQuickEmails(emails);
           } else {
             // Network errors must not erase a valid saved session.
             setConnection('Saved sign-in could not be restored. Connect and sign in normally.');
@@ -149,11 +167,17 @@ export default function App() {
       // Serialize writes with sign-out so a delayed token rotation cannot
       // bring back the credentials of an account that already logged out.
       const generation = sessionEpoch.current.snapshot();
-      void sessionVault.current.remember({
-        email: sessionEmail.trim(), refreshToken: session.refresh_token,
-      }).catch(() => {
+      const account = { email: sessionEmail.trim(), refreshToken: session.refresh_token };
+      void sessionVault.current.remember(account).catch(() => {
         if (sessionEpoch.current.isCurrent(generation)) {
           setConnection('Unable to save sign-in securely. You may need to sign in again after restarting.');
+        }
+      });
+      void quickVault.current.remember(account).then(emails => {
+        if (sessionEpoch.current.isCurrent(generation)) setQuickEmails(emails);
+      }).catch(() => {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Quick account switching is unavailable on this device.');
         }
       });
     }
@@ -402,12 +426,8 @@ export default function App() {
     return () => { active = false; clearInterval(timer); };
   }, [token, selected?.id, screen, isForeground]);
 
-  function logout() {
+  function clearLiveAccount() {
     sessionEpoch.current.invalidate();
-    void sessionVault.current.clear().catch(() => {
-      Alert.alert('Sign-out storage warning',
-        'Your session was cleared in this app, but secure storage could not be erased. Retry signing out after reopening the app.');
-    });
     actionInFlight.current = false;
     setBusy(false);
     setConnection('');
@@ -416,7 +436,57 @@ export default function App() {
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setJoinedChatActivity(null);
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
+    setAuthMode('signin');
     setScreen('explore');
+  }
+
+  async function switchAccount() {
+    // Explicit account switching keeps the saved refresh tokens encrypted,
+    // but clears the active bearer token and all account-scoped UI immediately.
+    clearLiveAccount();
+    setSwitchingAccount(true);
+    try {
+      await sessionVault.current.clear();
+      setQuickEmails(await quickVault.current.listEmails());
+    } catch {
+      Alert.alert('ActivityMap', 'Could not clear the active session securely. Try again.');
+    } finally {
+      setSwitchingAccount(false);
+    }
+  }
+
+  function logout() {
+    // Full sign-out is distinct from switching: remove EVERY locally saved
+    // login token so the next person with the phone cannot sign in as them.
+    clearLiveAccount();
+    setQuickEmails([]);
+    setSwitchingAccount(true);
+    void Promise.all([sessionVault.current.clear(), quickVault.current.clear()])
+      .catch(() => {
+        Alert.alert('Sign-out storage warning',
+          'Some saved credentials could not be erased. Retry Sign out when secure storage is available.');
+      }).finally(() => setSwitchingAccount(false));
+  }
+
+  function signInWithSavedAccount(savedEmail: string) {
+    void action(async () => {
+      const saved = await quickVault.current.get(savedEmail);
+      if (!saved) throw new Error('This account is no longer saved on this device.');
+      setEmail(saved.email);
+      try {
+        const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
+          { refresh_token: saved.refreshToken });
+        acceptSession(renewed, true, saved.email);
+        setPassword('');
+      } catch (reason) {
+        if (reason instanceof Error && reason.message === 'Please sign in again.') {
+          const emails = await quickVault.current.forget(saved.email);
+          setQuickEmails(emails);
+          throw new Error('This saved login expired. Use your password once to sign in again.');
+        }
+        throw reason;
+      }
+    });
   }
   const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
   const availableCategories = Array.from(new Map(
@@ -546,29 +616,59 @@ export default function App() {
           })}>
           <Text style={styles.unreadBannerText}>🔔 {allUnread > 99 ? '99+' : allUnread} new group messages · View</Text>
         </Pressable>}
-        {restoringSession ? <View style={styles.section}>
+        {restoringSession || switchingAccount ? <View style={styles.section}>
           <ActivityIndicator />
           <Text style={styles.muted}>Restoring your secure sign-in…</Text>
         </View> : !token ? <View style={styles.section}>
-          <Text style={styles.subtitle}>Sign in</Text>
-          <TextInput style={styles.input} placeholder="Display name for registration" value={name} onChangeText={setName} />
-          <TextInput style={styles.input} placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <TextInput style={styles.input} placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
-          <View style={styles.buttons}>
-            <Button title="Register" disabled={busy} onPress={() => void action(async () => {
-              await api('/auth/register', undefined, 'POST', { display_name: name, email, password });
-              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
-            })} />
+          <Text style={styles.subtitle}>{authMode === 'signin' ? 'Welcome back' : 'Create an account'}</Text>
+          {authMode === 'signin' && quickEmails.length > 0 && <View style={styles.quickAccounts}>
+            <Text style={styles.quickTitle}>Saved test accounts</Text>
+            <Text style={styles.muted}>Choose a saved account to sign in without a password.</Text>
+            {quickEmails.map(savedEmail => <Pressable key={savedEmail}
+              accessibilityRole="button" accessibilityLabel={`Sign in as ${savedEmail}`}
+              style={styles.quickAccount} disabled={busy}
+              onPress={() => signInWithSavedAccount(savedEmail)}>
+              <Text style={styles.quickAccountEmail} numberOfLines={1}>{savedEmail}</Text>
+              <Text style={styles.quickAccountArrow}>›</Text>
+            </Pressable>)}
+          </View>}
+          {authMode === 'register' && <TextInput style={styles.input}
+            placeholder="Display name for registration" value={name} onChangeText={setName}
+            autoCapitalize="words" autoComplete="name" />}
+          <TextInput style={styles.input} placeholder="Email" autoCapitalize="none"
+            keyboardType="email-address" autoCorrect={false}
+            autoComplete="email" textContentType="username"
+            value={email} onChangeText={setEmail} />
+          <TextInput style={styles.input} placeholder="Password" secureTextEntry
+            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+            textContentType={authMode === 'register' ? 'newPassword' : 'password'}
+            value={password} onChangeText={setPassword} />
+          {authMode === 'signin' ? <View style={styles.buttons}>
             <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
-              const result = await api<AuthSession>('/auth/login', undefined, 'POST', { email, password });
-              acceptSession(result, true); setPassword('');
+              const normalizedEmail = email.trim();
+              const result = await api<AuthSession>('/auth/login', undefined, 'POST',
+                { email: normalizedEmail, password });
+              acceptSession(result, true, normalizedEmail); setPassword('');
             })} />
             <Button title="Forgot password?" disabled={busy} onPress={() => void action(async () => {
               if (!email.trim()) throw new Error('Enter your account email above first.');
               await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
               Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
             })} />
-          </View>
+            <Button title="Create account" disabled={busy} onPress={() => {
+              setAuthMode('register'); setPassword('');
+            }} />
+          </View> : <View style={styles.buttons}>
+            <Button title="Register" disabled={busy} onPress={() => void action(async () => {
+              await api('/auth/register', undefined, 'POST', { display_name: name, email: email.trim(), password });
+              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
+              setAuthMode('signin'); setPassword('');
+            })} />
+            <Button title="Back to sign in" disabled={busy} onPress={() => {
+              setAuthMode('signin'); setPassword('');
+            }} />
+          </View>}
+          <Text style={styles.muted}>Only refresh tokens are saved in iPhone secure storage, never passwords. Use Switch account in Profile to change test accounts without typing again.</Text>
         </View> : null}
         {busy && <ActivityIndicator />}
 
@@ -635,7 +735,8 @@ export default function App() {
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
-          onSaveName={saveProfileName} onSignOut={logout} />}
+          onSaveName={saveProfileName} onSignOut={logout}
+          onSwitchAccount={() => { void switchAccount(); }} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
           onOpenMessages={activity => {
@@ -704,6 +805,14 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' }, scroll: { flex: 1 },
   content: { padding: 16, gap: 16, paddingBottom: 28 },
+  quickAccounts: { gap: 9, backgroundColor: '#eef5ff', padding: 13,
+    borderRadius: 12, borderWidth: 1, borderColor: '#d0e1f5' },
+  quickTitle: { color: '#19395e', fontSize: 15, fontWeight: '700' },
+  quickAccount: { backgroundColor: '#fff', borderRadius: 10,
+    paddingHorizontal: 13, paddingVertical: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 8 },
+  quickAccountEmail: { flex: 1, color: '#1769c2', fontSize: 14, fontWeight: '600' },
+  quickAccountArrow: { color: '#1769c2', fontSize: 22, fontWeight: '600' },
   unreadBanner: { backgroundColor: '#eef4ff', borderColor: '#c7d9f8', borderWidth: 1,
     padding: 12, borderRadius: 10 },
   unreadBannerText: { color: '#1258a4', fontWeight: '700', fontSize: 13 },
