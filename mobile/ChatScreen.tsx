@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
@@ -154,8 +154,15 @@ export default function ChatScreen({
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
   async function sendSelectedReply() {
+    if (busy || !writable || !draft.trim()) return;
     const sent = await onSend(replyTo?.id);
-    if (sent) { setReplyTo(null); setMediaPanel(null); }
+    if (sent) {
+      setReplyTo(null);
+      setMediaPanel(null);
+      // Sending is a single action even with the iPhone keyboard visible.
+      // Keep the typed message and keyboard in place if the send failed.
+      Keyboard.dismiss();
+    }
   }
   async function reactToMessage(messageId: string, emoji: string) {
     if (!onReact) return;
@@ -409,6 +416,11 @@ export default function ChatScreen({
             value={draft}
             onChangeText={onDraftChange}
             multiline
+            // iOS multi-line inputs normally insert a newline instead of sending.
+            // Give the software keyboard an explicit Send key and submit action.
+            returnKeyType="send"
+            submitBehavior="blurAndSubmit"
+            onSubmitEditing={() => { void sendSelectedReply(); }}
             maxLength={3000}
             placeholder="Message your group…"
             accessibilityLabel="Message your group"
