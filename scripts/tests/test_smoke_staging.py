@@ -7,10 +7,39 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from smoke_staging import ApiFailure, RefuseRedirect, endpoint_url, request
+from smoke_staging import ApiFailure, RefuseRedirect, endpoint_url, request, validated_base_url
 
 
 class SmokeRoutingTest(unittest.TestCase):
+    def test_staging_origin_allows_https_or_local_loopback(self):
+        for origin in (
+            "https://api.activitymap.example",
+            "https://api.activitymap.example:8443/",
+            "http://localhost:8000/",
+            "http://127.0.0.1:8000",
+            "http://[::1]:8000",
+        ):
+            with self.subTest(origin=origin):
+                self.assertEqual(validated_base_url(origin), origin.rstrip("/"))
+
+    def test_staging_origin_blocks_insecure_or_ambiguous_targets(self):
+        for origin in (
+            "http://192.168.1.23:8000", "http://api.activitymap.example",
+            "https://user:password@api.activitymap.example",
+            "https://api.activitymap.example?token=secret",
+            "https://api.activitymap.example/#fragment",
+            "https://api.activitymap.example/api/v1",
+            "https://api.activitymap.example/..",
+            "https://api.activitymap.example:broken",
+            "https://api.activitymap.example:99999",
+            "https://api.activitymap.example\\nX-Injected: value",
+            "ftp://api.activitymap.example",
+            "https://", "",
+        ):
+            with self.subTest(origin=origin):
+                with self.assertRaises(RuntimeError):
+                    validated_base_url(origin)
+
     def test_liveness_and_readiness_are_at_root(self):
         base = "https://staging.example"
         self.assertEqual(endpoint_url(base, "/health"), base + "/health")
