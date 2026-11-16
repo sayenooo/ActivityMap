@@ -7,11 +7,11 @@
 | `python -m pytest -q` in `backend` | API authorization, validation, RFID-only contract, failure handling and soft-leave RPC | Supabase responses are mocked |
 | `npm test` in `database` | Real PostgreSQL/PGlite transactions, rule checks and RLS with minimal Auth fixtures | Does not emulate Supabase Auth HTTP/PostgREST or concurrent network requests |
 | `npm run typecheck` in `mobile` | TypeScript source consistency | Does not run the Android UI |
-| `npm test` in `mobile` | Organizer validation, shared API errors, transport security and session-epoch isolation | Pure Node unit tests; does not render native screens |
+| `npm test` in `mobile` | Organizer validation, shared API errors, transport security and session-epoch isolation | Node.js 22 strip-types, no Android/native rendering |
 | `npx expo install --check` in `mobile` | Expo dependency compatibility | Does not verify a device map |
 | `npx expo export --platform android` in `mobile` | Metro/Hermes bundle generation | Does not install or run an Android app |
 
-GitHub Actions is configured for API, database and mobile checks on pushes and pull requests, including mobile unit tests. As of 16 Nov 2026 jobs failed before runner allocation and no steps executed; see [CI blocker](https://github.com/sayenooo/ActivityMap/issues/3). This is not a passing test result.
+The API adapter must import `./apiConfig.ts` (not an extensionless path), otherwise Node 22's native test loader fails before running assertions. `mobile/tsconfig.json` enables `allowImportingTsExtensions` for its no-emit build.\n\nGitHub Actions is configured for API, database and mobile checks on pushes and pull requests, including mobile unit tests. As of 16 Nov 2026 jobs failed before runner allocation and no steps executed; see [CI blocker](https://github.com/sayenooo/ActivityMap/issues/3). This is not a passing test result.
 
 ## Deployment readiness
 
