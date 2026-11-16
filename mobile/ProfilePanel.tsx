@@ -96,9 +96,8 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       });
       if (chosen.canceled || !chosen.assets?.[0]) return;
       const asset = chosen.assets[0];
-      if (asset.fileSize && asset.fileSize > 1800000) {
-        throw new Error('Choose a smaller photo (up to 1.8 MB).');
-      }
+      // fileSize may describe the original iPhone HEIC, not the cropped
+      // JPEG returned as base64. Validate the actual upload bytes instead.
       if (!asset.base64 || asset.base64.length > 2400000) {
         throw new Error('This photo is too large. Try another picture.');
       }
