@@ -27,9 +27,12 @@
   retry an ambiguous POST timeout (which may have committed).
 - The ActivityMap Supabase project has the reply_to_id column and
   `public.send_message_reply(uuid,text,uuid)` RPC already applied.
-  Render service `activitymap-api-staging` has automatic deploy off
-  and was serving commit `16bf287`, which preceded the FastAPI reply
-  route. **Deploy of current branch required for true Reply**.
+  Render service `activitymap-api-staging` has automatic deploy off.
+  Triggered staging deploy `dep-dbtj7d8m7kps73b5a8m0` from commit
+  `b608265` (contains FastAPI reply support); Render reports **live**.
+  Read-only Supabase checks confirm authenticated role may execute
+  `send_message_reply`, while anon/public may not. Real authenticated
+  send/Reply still requires iPhone validation.
 - No new database schema / auth permissions / packages. New helper
   `mobile/chatOutbox.ts` and `mobile/tests/chatOutbox.test.mjs`
   (6 tests), and updated legacy UI/reply/keyboard tests.
