@@ -261,7 +261,16 @@ export default function OrganizerPanel({
           checkInClosesAt: resolveLocalTime(timeInputs.checkInClosesAt, draft.checkInClosesAt, 'Check-in closes'),
         } : {}),
       };
-      const payload = validateActivityDraft(normalized, editing);
+      // Publish-time validation remains authoritative. Keep errors beside the
+      // wizard buttons so the organizer can correct them without hunting at
+      // the top of the long Organize tab.
+      let payload: ReturnType<typeof validateActivityDraft>;
+      try {
+        payload = validateActivityDraft(normalized, editing);
+      } catch (reason) {
+        setWizardError(reason instanceof Error ? reason.message : 'Check your activity details.');
+        throw reason;
+      }
       const path = editing ? '/activities/' + editing.id : '/activities';
       const saved = await request<ManagedActivity>(path, token, editing ? 'PUT' : 'POST', payload);
       // Persist server-confirmed changes locally before any follow-up fetch.
