@@ -20,6 +20,9 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Staging URL routing tests (offline)
+        run: python -m unittest discover -s scripts/tests -v
+        working-directory: .
   database:
     runs-on: ubuntu-latest
     defaults:
