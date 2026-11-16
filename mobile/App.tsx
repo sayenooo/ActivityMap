@@ -533,12 +533,14 @@ export default function App() {
           onPress={() => void action(async () => {
             const id = newMessageActivity;
             const generation = sessionEpoch.current.snapshot();
-            const known = items.find(row => row.id === id) ??
-              mine.find(row => row.activity_id === id)?.activity;
+            const known = organizedChats.find(row => row.id === id) ??
+              mine.find(row => row.activity_id === id)?.activity ??
+              items.find(row => row.id === id);
             const activity = known ?? await api<Activity>(`/activities/${id}`, token);
             if (!sessionEpoch.current.isCurrent(generation)) return;
-            setSelected(activity);
-            setScreen('explore');
+            setJoinedChatOrigin('chats');
+            setScreen('chats');
+            setJoinedChatActivity(activity);
           })}>
           <Text style={styles.unreadBannerText}>🔔 {allUnread > 99 ? '99+' : allUnread} new group messages · View</Text>
         </Pressable>}
