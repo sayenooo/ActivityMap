@@ -81,7 +81,19 @@ try {
 
     Push-Location (Join-Path $root 'mobile')
     try {
-        if (-not $SkipInstall) { Invoke-Checked 'Install Expo mobile dependencies' { & npm ci } }
+        $sdkState = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') (Get-Location).Path
+        if ($LASTEXITCODE -ne 0) { throw 'Expo SDK inspection failed' }
+        if ($sdkState -eq 'UPGRADE') {
+            if ($SkipInstall) {
+                throw 'SDK 58 dependencies not installed yet. Run scripts\start_mobile_demo_windows.ps1 once to upgrade.'
+            }
+            Invoke-Checked 'Migrate Expo 58 package-lock and dependencies' { & npm install --no-audit --no-fund }
+            Invoke-Checked 'Align Expo 58 native versions' { & npx expo install --fix --npm }
+        } elseif ($sdkState -eq 'READY') {
+            if (-not $SkipInstall) { Invoke-Checked 'Install Expo mobile dependencies' { & npm ci --no-audit --no-fund } }
+        } else {
+            throw "Unexpected Expo SDK inspection: $sdkState"
+        }
         Invoke-Checked 'Mobile TypeScript check' { & npm run typecheck }
         Invoke-Checked 'Mobile unit tests' { & npm test }
         Invoke-Checked 'Expo dependency validation' { & npx expo install --check }
