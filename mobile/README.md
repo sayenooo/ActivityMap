@@ -33,7 +33,7 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 ## Implemented source
 
 - Registration/sign-in, in-memory token refresh, category-filtered map and details.
-- Three top-level screens: Explore, My Activities and Organize; text/category search and event cards in Explore.
+- Four bottom navigation tabs: Explore, My Events, Organize and a read-only Profile (signed-in email, currently joined events/check-ins, Sign out). The Explore map now has horizontal category chips alongside the existing text/category search and event cards.
 - Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
 - Separate messenger-style group chat screen with left/right message bubbles, date separators, scroll-to-latest, keyboard-safe composer, read-only notice and drafts preserved through token refresh.
 - Two-second polling of the selected activity for attendance/chat updates.
