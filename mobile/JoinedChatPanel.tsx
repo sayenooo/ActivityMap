@@ -107,7 +107,8 @@ export default function JoinedChatPanel({
       {!!error && <Text style={styles.notice}>{error}</Text>}
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
-        onDraftChange={setDraft} onSend={() => void send()} onBack={onBack} />
+        onDraftChange={setDraft} onSend={() => void send()} onBack={onBack}
+        backAccessibilityLabel="Back to My Events" />
     </View>;
   }
   return <View style={styles.fallback}>
