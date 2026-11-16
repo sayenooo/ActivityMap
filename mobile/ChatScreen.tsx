@@ -16,6 +16,11 @@ export type ChatMessage = {
   sender_name?: string | null; reply_to_id?: string | null;
   reactions?: { emoji: string; count: number; mine: boolean }[];
 };
+type ChatViewMessage = ChatMessage & {
+  delivery?: 'sending' | 'sent' | 'failed';
+  savedId?: string;
+  deliveryError?: string;
+};
 export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 export type ChatMember = {
   user_id: string;
@@ -51,7 +56,7 @@ export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers,
 }: Props) {
-  const list = useRef<FlatList<ChatMessage>>(null);
+  const list = useRef<FlatList<ChatViewMessage>>(null);
   // React Native 0.88 uses native *Instance types for function-component refs.
   const chatRootRef = useRef<ViewInstance>(null);
   const keyboardTopRef = useRef<number | null>(null);
@@ -113,11 +118,7 @@ export default function ChatScreen({
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const pendingSequence = useRef(0);
-  const [outbox, setOutbox] = useState<(ChatMessage & {
-    delivery: 'sending' | 'sent' | 'failed';
-    savedId?: string;
-    deliveryError?: string;
-  })[]>([]);
+  const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
   const visibleMessages = useMemo(() => {
     const confirmedIds = new Set(messages.map(message => message.id));
     return [...messages, ...outbox.filter(message =>
@@ -240,7 +241,7 @@ export default function ChatScreen({
     const localId = `local-${++pendingSequence.current}`;
     // Optimistic UI: clear the composer and show the outgoing bubble BEFORE
     // the network finishes; each tap carries a frozen text + reply target.
-    const localMessage: ChatMessage & { delivery: 'sending' } = {
+    const localMessage: ChatViewMessage = {
       id: localId, sender_id: userId, sender_name: 'You', content,
       sent_at: new Date().toISOString(), reply_to_id: replyToId, delivery: 'sending',
     };
@@ -377,7 +378,7 @@ export default function ChatScreen({
       {!membersLoading && members.length === 0 && !membersError &&
         <Text style={styles.memberSubtitle}>No active members to display.</Text>}
       </>}
-    </ScrollView> : <FlatList
+    </ScrollView> : <FlatList<ChatViewMessage>
       ref={list}
       style={styles.list}
       contentContainerStyle={styles.listContent}
