@@ -1,5 +1,37 @@
 # Implementation status
 
+## My Events 2.0 — participant dashboard (17 November 2026)
+
+- The user verified Organize 2.0 on iPhone and asked to continue.
+- Backed up working source in
+  `backup/iphone-working-20261117-organize-2`,
+  commit `40cddcd39c6a586868918b8cf76f7d3dd24ad776`.
+- New **My Events** section shows **Upcoming / Past** tabs with counts.
+  "Upcoming" includes active upcoming and in-progress activities; "Past"
+  includes ended/completed/cancelled activities for **current memberships**.
+- Importantly, `GET /me/activities` currently filters `left_at IS NULL`.
+  We do NOT present left activities or fabricated full attendance history.
+  Extending history would require an explicit RLS-safe backend feature.
+- My Events cards display server-supplied title, category, start time,
+  venue and status, plus **Joined / Checked in** based on actual
+  `attendance_status`. Unread counts use the existing metadata-only
+  notification feed; no message bodies, personal contacts or tokens
+  are persisted.
+- **Open chat** still routes straight to `JoinedChatPanel` with the
+  existing authenticated chat-access endpoint; the UI only offers the
+  button during the known 20-hour closure window and while joined.
+  **Event details** keeps the existing origin-aware Back to My Events.
+  Events with closed chats still retain their details.
+- Added `mobile/MyEventsPanel.tsx`, `mobile/myEvents.ts`,
+  `mobile/tests/myEvents.test.mjs`,
+  `mobile/tests/myEventsUI.test.mjs`. Updated regression tests that
+  previously assumed My Events buttons were directly in App.tsx.
+- No new packages, schema migrations, backend changes, permissions or
+  account changes. **Pending:** the full Windows TypeScript + unit suite
+  and physical-device verification: two tabs, Past state, checked-in
+  badge, direct chat, expiry, Refresh, Event details and Back.
+
+
 ## Organize 2.0 — three-step activity wizard (17 November 2026)
 
 - The user confirmed Explore 2.0 works on their iPhone and requested the next
