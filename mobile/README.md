@@ -9,14 +9,22 @@ React Native / Expo / TypeScript. This is the sole active mobile project; the ol
 Use a current Node.js 22 release. From `mobile/`:
 
 ```sh
-npm ci
+npm install
+npx expo install --fix --npm
 npm run typecheck
 npm test
 npx expo install --check
-npm start
+npx expo start --clear
 ```
 
-The checked-in package and lockfile use the Expo 57 blank TypeScript template's compatible versions plus `react-native-maps`. Do not create a second Expo project and copy files into it.
+**Expo Go iPhone SDK 58:** the project's package.json is updated for Expo
+58 / React 19.3 / React Native 0.88 / react-native-maps 1.29.11. The
+previously committed package-lock.json is still from SDK 57 until regenerated
+by an internet-connected npm install, so **do not run `npm ci` before that
+first migration**. The Windows launcher detects and upgrades the old lockfile
+automatically, even with `-SkipInstall`. The updated lockfile is currently
+a local change until verified and committed upstream. Do not create a second
+Expo project or copy files into it.
 
 Copy `.env.example` to `.env` (or update an existing `.env`): the example now points to the shared **HTTPS staging API** at `https://activitymap-api-staging.onrender.com`. `http://10.0.2.2:8000` remains an option for an Android emulator using a backend running on the development computer. A physical phone needs a backend address it can reach. The app rejects plain HTTP for remote hosts, including LAN addresses, and forbids URL-embedded credentials. Use a reachable **HTTPS** backend for the integrated demonstration. Restart Expo after changing the environment variable.
 
