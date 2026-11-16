@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Button, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
-import MapView, { Marker, UrlTile } from 'react-native-maps';
+import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import { blankDraft, draftFromActivity, validateActivityDraft, withDemoSchedule } from './organizerValidation';
@@ -185,7 +185,7 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
       <TextInput style={styles.input} placeholder="Location name" value={draft.locationName}
         onChangeText={value => change('locationName', value)} maxLength={200} />
       <Text style={styles.hint}>Tap the map to place your event pin.</Text>
-      <MapView style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} key={editing?.id ?? 'new'}
+      <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} key={editing?.id ?? 'new'}
         initialRegion={{
           latitude: editing?.latitude ?? 37.5503, longitude: editing?.longitude ?? 127.0731,
           latitudeDelta: 0.02, longitudeDelta: 0.02,
