@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { resolveApiBaseUrl } from '../apiConfig.ts';
 
 test('allows secure production API and removes trailing slash', () => {
-  assert.equal(resolveApiBaseUrl(' https://api.activitymap.example/v1/ '), 'https://api.activitymap.example/v1');
+  assert.equal(resolveApiBaseUrl(' https://api.activitymap.example/ '), 'https://api.activitymap.example');
   assert.equal(resolveApiBaseUrl('https://api.activitymap.example:8443'), 'https://api.activitymap.example:8443');
 });
 
 test('allows explicitly approved local development hosts', () => {
   assert.equal(resolveApiBaseUrl('http://10.0.2.2:8000'), 'http://10.0.2.2:8000');
   assert.equal(resolveApiBaseUrl('http://127.0.0.1:8000'), 'http://127.0.0.1:8000');
-  assert.equal(resolveApiBaseUrl('http://localhost:8000'), 'http://localhost:8000');
+  assert.equal(resolveApiBaseUrl('http://localhost:8000/'), 'http://localhost:8000');
 });
 
 test('rejects credentials over LAN/public plain HTTP', () => {
@@ -20,6 +20,17 @@ test('rejects credentials over LAN/public plain HTTP', () => {
     'ftp://api.activitymap.example',
   ]) {
     assert.throws(() => resolveApiBaseUrl(address), /HTTPS/);
+  }
+});
+
+test('rejects double-prefixed /api/v1 and arbitrary backend paths', () => {
+  for (const address of [
+    'https://api.activitymap.example/v1/',
+    'https://api.activitymap.example/api/v1',
+    'http://10.0.2.2:8000/api/v1',
+    'https://api.activitymap.example//other-host',
+  ]) {
+    assert.throws(() => resolveApiBaseUrl(address), /bare origin/);
   }
 });
 
