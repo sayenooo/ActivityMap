@@ -1,3 +1,25 @@
+## My Events 2.0 — Upcoming and Past
+
+The My Events tab now has Upcoming / Past filters, clean participant cards
+and real **Joined / Checked in** indicators. Each card shows the actual
+category, location, start date, registration lifecycle status and unread
+badge from the existing metadata-only notification feed. **Open chat**
+still goes directly to the authorized group chat and is hidden after
+the known 20-hour closure; **Event details** opens the existing
+full-screen activity view and returns to My Events on Back.
+
+Only current participations are available from `/me/activities`;
+`Past` means *ended or cancelled activities the user still belongs to*,
+not an archival list of activities the user previously left. Empty views
+provide a route to Explore. The screen uses existing API calls and adds
+no permissions, database migrations or dependencies.
+
+Run the normal Windows `scripts/start_mobile_demo_windows.ps1` checks,
+then verify the two tabs, read-only chat window, check-in status,
+Event details / Back and Refresh on iPhone. New tests:
+`mobile/tests/myEvents.test.mjs` and
+`mobile/tests/myEventsUI.test.mjs`.
+
 ## Organize 2.0 — create and edit in three steps
 
 The **Organize** tab now guides organizers through Basics → When & where →
