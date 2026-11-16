@@ -7,12 +7,14 @@
       },
       "env": {
         "EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL": "https://activitymap-api-staging.onrender.com"
-      }
+      },
+      "environment": "preview"
     },
     "production": {
       "android": {
         "buildType": "app-bundle"
-      }
+      },
+      "environment": "production"
     }
   }
 }
