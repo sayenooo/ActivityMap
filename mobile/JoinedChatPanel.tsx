@@ -85,15 +85,15 @@ export default function JoinedChatPanel({
     onIncomingRead(activity.id, latest);
   }, [activity.id, chat, isForeground, messages, userId, onIncomingRead]);
 
-  async function send(replyToId?: string): Promise<boolean> {
-    const text = draft.trim();
+  async function send(replyToId?: string, media?: string): Promise<boolean> {
+    const text = (media ?? draft).trim();
     if (!chat || chat.status !== 'ACTIVE' || !text || sendInFlight.current) return false;
     sendInFlight.current = true;
     setBusy(true);
     try {
       await request(`/activities/${activity.id}/messages`, token, 'POST',
         replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
-      setDraft(previous => previous.trim() === text ? '' : previous);
+      if (media === undefined) setDraft(previous => previous.trim() === text ? '' : previous);
       const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
       setMessages(rows);
       setError('');
@@ -107,12 +107,27 @@ export default function JoinedChatPanel({
     }
   }
 
+  async function react(messageId: string, emoji: string): Promise<boolean> {
+    if (!chat || !isForeground) return false;
+    try {
+      await request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
+        { message_id: messageId, emoji });
+      const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
+      setMessages(rows);
+      return true;
+    } catch {
+      Alert.alert('ActivityMap', 'Reaction could not be saved. Please retry.');
+      return false;
+    }
+  }
+
   if (chat) {
     return <View style={styles.root}>
       {!!error && <Text style={styles.notice}>{error}</Text>}
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
-        onDraftChange={setDraft} onSend={send} onBack={onBack}
+        onDraftChange={setDraft} onSend={send} onReact={react}
+        onSendMedia={content => send(undefined, content)} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)} />
     </View>;
