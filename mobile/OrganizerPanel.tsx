@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Button, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { blankDraft, draftFromActivity, validateActivityDraft } from './organizerValidation';
@@ -37,6 +37,7 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
+  const detailsRequestId = useRef(0);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
   const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
@@ -45,11 +46,12 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
 
   useEffect(() => {
     let active = true;
+    detailsRequestId.current += 1;
     setOrganized([]); setSelectedId(null); setDraft(null); setError('');
     void request<ManagedActivity[]>('/me/organized', token)
       .then(rows => { if (active) setOrganized(rows); })
       .catch(() => { if (active) setError('Could not load organized activities.'); });
-    return () => { active = false; };
+    return () => { active = false; detailsRequestId.current += 1; };
   }, [token, request]);
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
@@ -69,16 +71,21 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
   }
 
   async function showDetails(activity: ManagedActivity) {
+    const requestId = ++detailsRequestId.current;
     setSelectedId(activity.id); setAttendance([]); setStations([]); setLoadingDetails(true); setError('');
     try {
       const [attendeeRows, stationRows] = await Promise.all([
         request<Attendee[]>('/activities/' + activity.id + '/attendance', token),
         request<Station[]>('/stations', token),
       ]);
-      setAttendance(attendeeRows); setStations(stationRows);
+      if (detailsRequestId.current === requestId) {
+        setAttendance(attendeeRows); setStations(stationRows);
+      }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Could not load attendance/stations.');
-    } finally { setLoadingDetails(false); }
+      if (detailsRequestId.current === requestId) {
+        setError(reason instanceof Error ? reason.message : 'Could not load attendance/stations.');
+      }
+    } finally { if (detailsRequestId.current === requestId) setLoadingDetails(false); }
   }
 
   async function save() {
@@ -247,7 +254,10 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
               disabled={busy} onPress={() => void assignStation(station)} />}
         </View>)}
       </View>}
-      <Button title="Close management" onPress={() => { setSelectedId(null); setAttendance([]); setStations([]); }} />
+      <Button title="Close management" onPress={() => {
+        detailsRequestId.current += 1;
+        setSelectedId(null); setAttendance([]); setStations([]); setLoadingDetails(false);
+      }} />
     </View>}
   </View>;
 }
