@@ -5,6 +5,7 @@ Repository alignment date: **15 October 2026**. This file separates source chang
 ## Available source
 
 - Canonical FastAPI/Supabase backend and React Native/Expo Android project.
+- Authentication source now provides refresh-token rotation and an in-memory mobile renewal path (pending end-to-end validation).
 - Database rules for 14-day publication, in-progress Join, capacity, soft Leave, private attendance, cancellation/expiry and moderation.
 - Participant text messaging, My Activities and own arrival display in the mobile source.
 - Organizer mobile source now includes three-screen navigation, create/edit, map pin placement, lifecycle actions, attendance and station assignment (pending independent typecheck/live test).
