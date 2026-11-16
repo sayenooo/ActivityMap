@@ -416,8 +416,6 @@ export default function ChatScreen({
             value={draft}
             onChangeText={onDraftChange}
             multiline
-            // iOS multi-line inputs normally insert a newline instead of sending.
-            // Give the software keyboard an explicit Send key and submit action.
             returnKeyType="send"
             submitBehavior="blurAndSubmit"
             onSubmitEditing={() => { void sendSelectedReply(); }}
