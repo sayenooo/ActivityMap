@@ -4,6 +4,7 @@ Database rule/RLS behavior is exercised separately in database/tests.
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
 
@@ -27,6 +28,7 @@ def clean_overrides():
 @pytest.mark.parametrize('method,path', [
     ('post', f'/activities/{EVENT}/join'), ('delete', f'/activities/{EVENT}/join'),
     ('get', '/me'), ('get', '/me/activities'), ('get', '/me/chat-notifications'),
+    ('get', f'/activities/{EVENT}/members'),
     ('get', f'/activities/{EVENT}/chat-access'),
     ('get', f'/activities/{EVENT}/messages'), ('get', f'/activities/{EVENT}/attendance'),
     ('post', f'/activities/{EVENT}/attendance/{USER}'), ('get', '/stations'),
@@ -34,6 +36,62 @@ def clean_overrides():
 ])
 def test_user_routes_require_session(method, path):
     assert getattr(client, method)('/api/v1' + path).status_code == 401
+
+
+def test_group_member_list_requires_caller_jwt_and_exposes_no_private_fields(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    def mock_rpc(name, params, jwt):
+        assert name == 'activity_members'
+        assert params == {'p_activity_id': EVENT}
+        assert jwt == 'caller-jwt'
+        return [
+            {'user_id': USER, 'display_name': 'My Name', 'role': 'Organizer',
+             'email': 'private@example.com', 'phone': '01012345678',
+             'raw_user_meta_data': {'secret': 'do not display'}},
+            {'user_id': '00000000-0000-0000-0000-000000000003',
+             'display_name': 'Participant Two', 'role': 'Participant'}
+        ]
+    monkeypatch.setattr(main, 'rpc', mock_rpc)
+    response = client.get(f'/api/v1/activities/{EVENT}/members')
+    assert response.status_code == 200
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.json() == [
+        {'user_id': USER, 'display_name': 'My Name', 'role': 'Organizer'},
+        {'user_id': '00000000-0000-0000-0000-000000000003',
+         'display_name': 'Participant Two', 'role': 'Participant'},
+    ]
+    assert 'private@example.com' not in response.text
+    assert 'phone' not in response.text
+    assert 'secret' not in response.text
+
+
+def test_group_member_list_never_falls_back_to_service_key_or_public_user_query(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    def forbidden(*args, **kwargs):
+        raise AssertionError('Cannot query auth users directly from API')
+    monkeypatch.setattr(main, 'new_client', forbidden)
+    monkeypatch.setattr(main, 'rpc', lambda name, params, jwt: [])
+    response = client.get(f'/api/v1/activities/{EVENT}/members')
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_group_member_list_rejects_unauthorized_chat(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    def deny(name, params, jwt):
+        raise HTTPException(403, 'Operation rejected')
+    monkeypatch.setattr(main, 'rpc', deny)
+    response = client.get(f'/api/v1/activities/{EVENT}/members')
+    assert response.status_code == 403
+    assert 'member' not in response.text.lower()
+
+
+def test_group_member_list_fails_closed_on_bad_upstream_shape(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    monkeypatch.setattr(main, 'rpc', lambda *args: {'unexpected': 'private'})
+    response = client.get(f'/api/v1/activities/{EVENT}/members')
+    assert response.status_code == 503
+    assert 'private' not in response.text
 
 
 def test_chat_notifications_are_metadata_only_and_scoped_by_rls(monkeypatch):
