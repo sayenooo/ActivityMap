@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import ChatScreen from './ChatScreen';
+import JoinedChatPanel from './JoinedChatPanel';
 import BottomTabs from './BottomTabs';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
@@ -49,6 +50,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
+  const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
@@ -126,6 +128,7 @@ export default function App() {
       setBusy(false);
       setUserId(undefined); setDisplayName(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
+      setJoinedChatActivity(null);
     }
     setRefreshToken(session.refresh_token);
     setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
@@ -364,6 +367,7 @@ export default function App() {
     setToken(undefined); setUserId(undefined); setDisplayName(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
     setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
+    setJoinedChatActivity(null);
     setScreen('explore');
   }
   const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
@@ -420,6 +424,20 @@ export default function App() {
     }
   }
 
+  function markJoinedChatRead(activityId: string, newestIncomingAt: string) {
+    if (!userId) return;
+    const generation = sessionEpoch.current.snapshot();
+    void readTracker.current.markRead(userId, activityId, newestIncomingAt)
+      .then(updated => {
+        if (sessionEpoch.current.isCurrent(generation)) setReadMarkers(updated);
+      })
+      .catch(() => {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Unable to save the read position for this chat.');
+        }
+      });
+  }
+
   function sendChatMessage() {
     if (!token || !selected || chat?.status !== 'ACTIVE' || !draft.trim()) return;
     const text = draft.trim();
@@ -438,7 +456,13 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {chatOpen && selected && chat && token
+      {joinedChatActivity && token && userId
+        ? <JoinedChatPanel key={userId + ':' + joinedChatActivity.id}
+            activity={joinedChatActivity} token={token} userId={userId}
+            isForeground={isForeground} request={api}
+            onIncomingRead={markJoinedChatRead}
+            onBack={() => setJoinedChatActivity(null)} />
+        : chatOpen && selected && chat && token
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onBack={() => setChatOpen(false)} />
@@ -534,7 +558,12 @@ export default function App() {
                 <Text style={styles.unreadInline}>{unreadCounts[p.activity_id] > 99 ? '99+' : unreadCounts[p.activity_id]} new</Text>}
             </View>
             <Text style={styles.muted}>{displayEventTime(p.activity.start_at)} · {p.attendance_status}</Text>
-            <Button title="Open activity" onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
+            <View style={styles.buttons}>
+              {p.left_at === null && <Button title="Open chat" disabled={!userId || busy}
+                onPress={() => setJoinedChatActivity(p.activity!)} />}
+              <Button title="Event details"
+                onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
+            </View>
           </View>)}
         </View>}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
