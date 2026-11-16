@@ -85,19 +85,22 @@ export default function JoinedChatPanel({
     onIncomingRead(activity.id, latest);
   }, [activity.id, chat, isForeground, messages, userId, onIncomingRead]);
 
-  async function send() {
+  async function send(replyToId?: string): Promise<boolean> {
     const text = draft.trim();
-    if (!chat || chat.status !== 'ACTIVE' || !text || sendInFlight.current) return;
+    if (!chat || chat.status !== 'ACTIVE' || !text || sendInFlight.current) return false;
     sendInFlight.current = true;
     setBusy(true);
     try {
-      await request(`/activities/${activity.id}/messages`, token, 'POST', { content: text });
+      await request(`/activities/${activity.id}/messages`, token, 'POST',
+        replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
       setDraft(previous => previous.trim() === text ? '' : previous);
       const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
       setMessages(rows);
       setError('');
+      return true;
     } catch {
       Alert.alert('ActivityMap', 'Message could not be sent. Check your connection and chat access.');
+      return false;
     } finally {
       setBusy(false);
       sendInFlight.current = false;
@@ -109,7 +112,7 @@ export default function JoinedChatPanel({
       {!!error && <Text style={styles.notice}>{error}</Text>}
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
-        onDraftChange={setDraft} onSend={() => void send()} onBack={onBack}
+        onDraftChange={setDraft} onSend={send} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)} />
     </View>;
