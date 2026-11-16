@@ -1,3 +1,16 @@
+## Group chat replies (17 November 2026)
+
+`POST /api/v1/activities/{activity_id}/messages` accepts an optional
+`reply_to_id` UUID in addition to `content`. Without that field, the
+original `send_message` RPC is called unchanged for compatibility. With it,
+the backend uses `send_message_reply`, which verifies the caller's chat
+access, writable state, message length, and **same-chat** target ownership
+inside a database transaction. The database migration
+`database/updates/20261117_chat_replies.sql` was applied to the staging
+Supabase project on 17 November 2026; verify the Render service is running a
+backend commit containing this route before testing reply sends. Adding the
+database column alone does not update a running backend container.
+
 # FastAPI backend
 
 The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/schemas.py`, database/session helpers in `app/db.py`, and routes in `app/main.py`. Transactional rules are maintained once in [database/schema.sql](../database/schema.sql).
