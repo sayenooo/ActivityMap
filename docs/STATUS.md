@@ -2,6 +2,26 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Navigation and profile follow-up — 16 November 2026
+
+- The user reported the previous chat and local time improvements work on iPhone.
+- Saved the last user-tested source revision at GitHub branch
+  `backup/iphone-working-20261116` (commit `52682aa16a8addbe4a3dc13f612e27d8e734a59f`).
+  This is a GitHub recovery branch, **not** a signed iOS/Android release.
+- Added bottom navigation for Explore, My Events, Organize and Profile;
+  profile shows the signed-in email and counts derived from the existing
+  `/me/activities` response, without claiming profile editing support.
+- Explore includes scrollable category chips from the currently discoverable
+  events, preserving free-text search. Moving to a hidden tab now pauses
+  selected-activity polling; group chat remains full-screen.
+- Added navigation-focused source-level checks plus existing TSX parse guard.
+  **Updated code has not yet been typechecked or tried on a physical device**.
+  Before merging into main, run `npm run typecheck`, `npm test`,
+  `npx expo install --check`, and exercise all four tabs on an iPhone.
+- Existing `mobile/package-lock.json` migration caveat still applies:
+  SDK 58 is installed and working on the user's PC, while the repository's
+  checked-in lockfile previously targeted SDK 57.
+
 ## Mobile usability iteration — 16 November 2026
 
 - User confirmed ActivityMap registration/launch and reported friction in chat and
