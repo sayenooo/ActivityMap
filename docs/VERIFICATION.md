@@ -19,6 +19,7 @@ Use **three test accounts, three linked compatible cards, one station and two ac
 | Scenario | Pass condition |
 |---|---|
 | Discover and join | User finds a marker, views details, joins once, sees My Activities and participant messages |
+| Session renewal | Authenticate, renew token via refresh endpoint, verify the old refresh token is not reused and logout clears local in-memory values |
 | Publish/reschedule | Past starts and starts beyond 14 days are rejected; exactly 14 days is allowed |
 | Participation | Duplicate join/capacity rejection; joining during an open event works; leaving removes chat access and retains arrival history |
 | Enrollment | Authorized admin pairs each test card with the correct account, with participant present |
