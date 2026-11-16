@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { ActivityIndicator, Alert, AppState, Button, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
@@ -84,7 +85,7 @@ export default function App() {
   const [readMarkers, setReadMarkers] = useState<ReadMarkers | null>(null);
   const [incomingEvents, setIncomingEvents] = useState<IncomingChatEvent[]>([]);
   const actionInFlight = useRef(false);
-  const mainScrollRef = useRef<ScrollView>(null);
+  const mainScrollRef = useRef<ScrollViewInstance>(null);
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
