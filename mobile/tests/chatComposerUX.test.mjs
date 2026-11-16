@@ -49,7 +49,8 @@ test('Send key keeps focus and visible Send button uses the same action',()=>{
   assert.ok(send.includes("onDraftChange('')"));
   assert.ok(!send.includes('Keyboard.dismiss('), 'sending must not close the keyboard');
   assert.ok(!send.includes('.blur('), 'sending must not blur the text field');
-  assert.ok(send.includes('if (busy || !writable || !userId || !content) return;'));
+  assert.ok(send.includes('submitGuard.current === content) return;'));
+  assert.ok(send.includes('submitGuard.current = content;'), 'same-frame double taps are suppressed');
 });
 
 test('single chat implementation covers activity details, My Events and Chats inbox',()=>{
