@@ -1,3 +1,16 @@
+## Chat: keyboard Send on iPhone
+
+The shared full-screen chat composer now exposes a **Send** return key
+even though its input is multiline. Pressing that key submits through the
+same reply-aware action as the visible Send button and blurs the keyboard.
+After a successful visible-button send, the keyboard also dismisses.
+Failed sends keep the draft available for retry.
+
+This applies to chat opened directly from My Events/Chats and via
+Activity Details, without any backend, SQL, or dependency change.
+Covered by `mobile/tests/chatKeyboard.test.mjs`; verify on an actual
+iPhone after the normal Windows TypeScript/unit test launcher completes.
+
 ## My Events 2.0 — Upcoming and Past
 
 The My Events tab now has Upcoming / Past filters, clean participant cards
