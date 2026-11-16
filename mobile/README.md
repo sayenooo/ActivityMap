@@ -129,6 +129,41 @@ credentials and Apple Developer Program membership. Do not register push
 tokens in Expo Go or imply that push delivery is currently active.
 Documentation: https://docs.expo.dev/push-notifications/push-notifications-setup/
 
+## Email or username sign-in
+
+The sign-in screen now accepts an **email address or @username** in one field
+using the existing password. `username` is a unique case-insensitive account
+handle; `display_name` remains an independent, non-unique name shown in
+chats. This is **not** Google OAuth / Continue with Google.
+
+**New users:** choose a username when registering. Valid handles use 3–30
+lowercase ASCII letters/numbers/underscores, start with a letter, and are
+case-insensitive. Confirm your email if Supabase requires it. A duplicate
+username cannot be registered.
+
+**Existing users:** sign in once with your current email, then
+**Profile → Set username**, e.g. `sayenooo`. You can subsequently sign
+in with `sayenooo`, `@sayenooo`, or your email and the same password.
+**Profile → Change username** updates the handle; the old handle stops
+being a login. Changing a handle never changes event/chat ownership.
+Password recovery still requires the associated email address.
+
+**Backend:** username-to-email resolution is performed only server-side
+inside a secret-gated Supabase RPC; email is returned to mobile only
+after successful password authentication (for secure token persistence).
+The dedicated `USERNAME_LOOKUP_SECRET` must stay in Render's backend
+environment and the corresponding SHA-256 digest in the private DB.
+Never copy it into Expo or source control. `public.account_usernames`
+is not client-readable; the caller's ownership is verified in SQL for
+username edits.
+
+**Acceptance on iPhone:** update the app, open Profile → Set username
+on an existing account, save it, use Switch account and enter username
+with existing password, and verify the same events/chats appear. Repeat
+with email. Try the same username on a second account (should reject
+without modifying the first). Check Saved test accounts still use the
+verified email and do not require retyping passwords.
+
 ## Quick sign-in for repeated iPhone tests
 
 ActivityMap automatically restores its *current* account using a rotated
