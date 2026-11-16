@@ -1,5 +1,44 @@
 # Implementation status
 
+## Chat 3.0 — real Replies + one Send + optimistic delivery (17 November 2026)
+
+- User confirmed previous iPhone keyboard fixes work, but reported that
+  tapping Reply still produces an ordinary quoted message, the duplicated
+  keyboard and composer Send controls are confusing, and sending feels slow.
+- Saved working branch as
+  `backup/iphone-working-20261117-chat-before-fast-send`
+  (commit `06285d22c2fa23fcc76e6012ce5fd34eedf339ed`).
+- **Single Send control:** only the blue composer Send submits. The iOS
+  multiline keyboard uses `returnKeyType="default"` and
+  `submitBehavior="newline"`; Return inserts a newline like a messenger.
+  Keyboard remains open and the composer stays above the keyboard.
+- **Immediate optimistic bubble:** each tap freezes text and optional
+  `reply_to_id`, clears the draft and shows its outgoing bubble before
+  awaiting the server, with Sending / sent / Not confirmed status.
+  No global network lock or GET-before-confirmation prevents a second
+  message. API POST result is inserted into the visible chat by UUID,
+  and local optimistic rows are removed only on exact UUID match to
+  avoid duplicating messages with the same content.
+- **Real Reply:** frontend sends `{content, reply_to_id}` to the
+  authenticated FastAPI endpoint. Deleted fallback that silently retried
+  HTTP 422 as ordinary text. If a server is too old, a failed reply
+  stays visible with a clear warning; it is NEVER transformed into a
+  quote. The user can restore a failed draft intentionally, never auto
+  retry an ambiguous POST timeout (which may have committed).
+- The ActivityMap Supabase project has the reply_to_id column and
+  `public.send_message_reply(uuid,text,uuid)` RPC already applied.
+  Render service `activitymap-api-staging` has automatic deploy off
+  and was serving commit `16bf287`, which preceded the FastAPI reply
+  route. **Deploy of current branch required for true Reply**.
+- No new database schema / auth permissions / packages. New helper
+  `mobile/chatOutbox.ts` and `mobile/tests/chatOutbox.test.mjs`
+  (6 tests), and updated legacy UI/reply/keyboard tests.
+- **Pending:** Windows TypeScript and unit suite, and on-phone test of
+  three rapid sends, one button, multiline Return, actual reply card,
+  quoted-reply disappearance, offline failure and chat history
+  reconciliation.
+
+
 ## Chat composer 2.0 — continuous typing and keyboard visibility (17 November 2026)
 
 - User tested the existing mobile group chat on iPhone and supplied side-by-side
