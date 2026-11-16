@@ -25,11 +25,12 @@ type Station = {
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
 type Props = {
   token: string;
+  isForeground: boolean;
   request: Request;
   onSaved: (activity: ManagedActivity, openAfterSave?: boolean) => Promise<void> | void;
 };
 
-export default function OrganizerPanel({ token, request, onSaved }: Props) {
+export default function OrganizerPanel({ token, isForeground, request, onSaved }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<Attendee[]>([]);
@@ -43,9 +44,11 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
   const actionInFlight = useRef(false);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
+    if (!isForeground) return;
+    setClock(Date.now());
     const interval = setInterval(() => setClock(Date.now()), 10000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isForeground]);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
   const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
