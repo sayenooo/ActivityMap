@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
 
-export type ChatMessage = { id: string; sender_id: string; content: string; sent_at: string };
+export type ChatMessage = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null };
 export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 
 type Props = {
@@ -70,7 +70,7 @@ export default function ChatScreen({
         return <View>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
           <View style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble]}>
-            {!mine && <Text style={styles.sender}>Participant</Text>}
+            {!mine && <Text style={styles.sender}>{item.sender_name?.trim() || 'Participant'}</Text>}
             <Text style={[styles.body, mine && styles.ownText]}>{item.content}</Text>
             <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
           </View>
