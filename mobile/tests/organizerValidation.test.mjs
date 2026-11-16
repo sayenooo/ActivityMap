@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateActivityDraft, draftFromActivity } from '../organizerValidation.ts';
+import { validateActivityDraft, draftFromActivity, withDemoSchedule } from '../organizerValidation.ts';
 
 const now = Date.parse('2026-11-16T00:00:00Z');
 function form(changes = {}) {
@@ -139,4 +139,21 @@ test('invalid calendar dates are rejected instead of rolling into another month'
   assert.throws(() => payload({ endAt: '2026-04-31T17:00:00+09:00' }), /End: invalid date or time/);
   assert.throws(() => payload({ startAt: '2025-02-29T15:00:00+09:00' }), /Start: invalid date or time/);
   assert.throws(() => payload({ endAt: '2026-11-31T17:00:00+09:00' }), /End: invalid date or time/);
+});
+
+test('quick demo schedule opens check-in immediately without bypassing the 14-day rule', () => {
+  const clock = Date.parse('2026-11-16T09:00:00Z');
+  const original = form({ title: ' Demo event ', capacity: '8', category: 'Campus' });
+  const scheduled = withDemoSchedule(original, new Date(clock));
+  assert.equal(scheduled.title, original.title);
+  assert.equal(scheduled.capacity, '8');
+  assert.equal(scheduled.attendanceEnabled, true);
+  assert.equal(Date.parse(scheduled.startAt), clock + 10 * 60_000);
+  assert.equal(Date.parse(scheduled.endAt), clock + 130 * 60_000);
+  assert.equal(Date.parse(scheduled.checkInOpensAt), clock - 5 * 60_000);
+  assert.equal(Date.parse(scheduled.checkInClosesAt), clock + 40 * 60_000);
+  const valid = validateActivityDraft(scheduled, null, clock);
+  assert.equal(valid.attendance_enabled, true);
+  assert.ok(Date.parse(valid.check_in_opens_at) <= clock);
+  assert.ok(Date.parse(valid.check_in_closes_at) > clock);
 });
