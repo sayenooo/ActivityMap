@@ -27,7 +27,7 @@ Use **three test accounts, three linked compatible cards, one station and two ac
 | Station reuse | First event ends, station is assigned/confirmed for the second; old assignment cannot receive new scans |
 | Connectivity failure | No new success feedback when offline; after connection returns, organizer can confirm manually within the window |
 | Access control | Participant cannot read another person's card link/full attendance list or use organizer/admin actions |
-| Lifecycle | Completion follows scheduled chat expiry; cancellation shows a read-only notice for 24 hours, then denies chat access |
+| Lifecycle | Completion follows scheduled chat expiry; cancellation shows a read-only notice for 20 hours, then denies chat access |
 
 ## Timing sheet
 
