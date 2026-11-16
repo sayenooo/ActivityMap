@@ -35,7 +35,8 @@ test('profile displays only real account and membership values, with sign out', 
   assert.ok(app.includes("event.attendance_status === 'CHECKED_IN'"));
   assert.ok(profile.includes('Account connected'));
   assert.ok(profile.includes("userId ? 'Account connected' : 'Checking your account…'"));
-  assert.ok(profile.includes('Profile photos and editing will be available'));
+  assert.ok(profile.includes('Profile photos are planned for a later version.'));
+  assert.ok(profile.includes('Edit display name'));
   assert.ok(!profile.includes('AsyncStorage'), 'never persist tokens in a plain storage');
 });
 
