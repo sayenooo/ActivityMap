@@ -71,6 +71,7 @@ def main() -> None:
         raise RuntimeError("Provide two separate staging test accounts")
 
     assert request(base, "GET", "/health")["status"] == "ok"
+    assert request(base, "GET", "/ready")["status"] == "ready", "Staging backend cannot reach database"
     organizer_session = request(base, "POST", "/auth/login",
                                 data={"email": organizer, "password": organizer_pw})
     rotated = request(base, "POST", "/auth/refresh",
