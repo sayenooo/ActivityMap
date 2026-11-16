@@ -1,0 +1,20 @@
+# Free-tier staging only. Creating a Blueprint does NOT happen on git push;
+# the Render workspace owner must first approve its deployment plan.
+services:
+  - type: web
+    name: activitymap-api-staging
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: feat/mobile-organizer-workflow-20261116
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    envVars:
+      - key: SUPABASE_URL
+        value: https://czledzfecigynsfnufny.supabase.co
+      # Copy the PUBLIC publishable key from backend/.env.example during setup.
+      # Do not put service_role or sb_secret_ values into this service.
+      - key: SUPABASE_ANON_KEY
+        sync: false
