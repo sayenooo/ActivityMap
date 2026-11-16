@@ -1,5 +1,36 @@
 # Implementation status
 
+## Explore 2.0 — 17 November 2026
+
+- The user confirmed the dedicated Activity Details screen works on their
+  iPhone and asked to continue to the next planned product milestone.
+- Saved the current tested source at recovery branch
+  `backup/iphone-working-20261117-activity-details`, commit
+  `1185dd68a3ed727abe200d5b1cbc19c2762e8bf1`.
+- Explore now offers **Map / List** modes (Map is the default). The map
+  retains the same existing, interactive activity markers. Map mode shows
+  three quick preview cards; List mode presents up to 20 cards, then a
+  **Show more** control for additional events.
+- Cards use actual event title, category, description, location, start time,
+  registration-open flag and total capacity. A tap opens the existing
+  Activity Details screen without bypassing its membership and chat gates.
+  No inferred remaining capacity, ratings or stock imagery are shown.
+- Search remains title/description/category/location text search. Category
+  chips remain available; the redundant manual category text field was
+  removed. Added time chips **Any time / Today / Next 7 days**, plus a
+  reset button for empty searches. Results sort by actual start time.
+  Today uses the phone's local calendar. The list is computed from the
+  existing server-visible events, without requesting device location.
+- Added `mobile/ExploreActivityCard.tsx`,
+  `mobile/exploreFilters.ts`, and associated Node 22 tests
+  `exploreFilters.test.mjs` and `exploreUI.test.mjs`. Updated the old
+  category-navigation source assertion to match category chips.
+- This is mobile-only: no Supabase migrations, backend deploy, new npm
+  dependencies, GPS permissions or changes to login/chat. **Pending:**
+  full Windows TypeScript/unit test run and physical iPhone Map/List,
+  time chip, search, details navigation and load-more acceptance.
+
+
 ## Dedicated Activity Details screen — 17 November 2026
 
 - The user confirmed the previous messenger release runs on iPhone; chat
