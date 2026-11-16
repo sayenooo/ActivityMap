@@ -58,6 +58,25 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
 - `backend/Dockerfile` and `backend/.dockerignore` were added for non-root, deployable Python 3.12 hosting with a process health check and `PORT` support; five static checks passed. No Docker image has been built and no cloud host has been deployed.
 - A connected deployment provider is still needed for a public HTTPS FastAPI URL, then Expo on a physical device must be configured to use the origin. No live end-to-end Android/ESP32 integration claim is made.
 
+## Late 16 November — discovery freshness and deployment preparation
+
+- Expo Explore now filters out cancelled/completed events, malformed end
+  timestamps and activities at or past `end_at`; it refreshes the local
+  clock every 30 seconds in the foreground. A selected event's successful
+  backend poll also updates its card/marker state in the Explore list.
+- **4/4 discovery unit tests passed** on local Node.js 22; the isolated
+  `mobile/discovery.ts` module passed strict TypeScript compilation. Full
+  Expo typecheck and Android rendering are **not** verified.
+- Added a Render `render.yaml` Blueprint for a free-tier Singapore Docker
+  staging API using the current feature branch. Future auto-deploy is disabled,
+  and the publishable Supabase key must be provided to Render during initial
+  setup. YAML structure passed an offline parsing check; **no Render service
+  has been created**.
+- The connected Render account reports a workspace `My Workspace`, but
+  its tool requires **explicit selection of a workspace** before service
+  creation. Do not auto-select it. An approval and an integration deployment
+  are still pending.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
