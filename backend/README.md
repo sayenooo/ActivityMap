@@ -52,6 +52,8 @@ deployed or billed by this repository change**.
 5. Use the same HTTPS origin and the appropriate trusted CA in the ESP32
    firmware's untracked `config.h`; never disable certificate checks.
 
+The Dockerfile now runs the FastAPI pytest suite in a required build stage; a failing test prevents deployment of the new image. Runtime remains a separate non-root Python image. **A passing Docker build does not prove Android, live authenticated flows or RFID hardware.**
+
 The Dockerfile includes a liveness health probe on `/health`. Full Android
 device, authentication, RLS and RFID verification are still required.
 See [demo acceptance runbook](../docs/DEMO_RUNBOOK.md).
