@@ -23,6 +23,8 @@ Power the RC522 at 3.3V. Use USB power for the ESP32, a breadboard and jumper wi
 
 Copy [config.example.h](esp32/activitymap_checkin/config.example.h) to `config.h` beside the sketch. Enter the demo Wi-Fi, HTTPS API base URL, station secret and the backend TLS CA certificate. `config.h` is ignored by Git. The device never needs a Supabase key or a user token. Do not disable certificate verification to work around a connection problem.
 
+**Clock and TLS:** On a cold boot the station synchronizes UTC using SNTP before sending any HTTPS request. Wi-Fi association alone is insufficient for certificate verification. If NTP is blocked by campus Wi-Fi, Serial Monitor reports `Time sync unavailable` and the device refuses check-in; use an approved network with NTP access. The synchronization attempt is bounded to 8 seconds and is retried on later requests. Never bypass certificate checks to make a demo work.
+
 Provision the matching station record as described in [database setup](../database/README.md). Use a preconfigured demo Wi-Fi network; general Wi-Fi provisioning/fleet management is outside the pilot.
 
 ## Supervised enrollment
