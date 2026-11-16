@@ -150,6 +150,30 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
 - See [Android demo and APK guide](ANDROID_RELEASE.md) for the Windows
   preview command, EAS build requirements and acceptance criteria.
 
+## iPhone Expo Go SDK 58 compatibility — 16 November 2026
+
+- An actual iPhone screenshot showed Expo Go installed for **SDK 58.0.0**
+  rejecting the prior ActivityMap **SDK 57** project.
+- Updated `mobile/package.json` to target Expo `~58.0.0`, React 19.3.0,
+  React Native 0.88.x and react-native-maps 1.29.11; React typings target
+  19.3. These follow current official SDK 58 requirements.
+- The previous `mobile/package-lock.json` **still contains SDK 57**
+  because this build environment cannot reach the npm registry. Do not
+  claim a completed reproducible dependency upgrade. The Windows Expo Go
+  launcher detects the stale lock and installed packages via
+  `scripts/check_mobile_sdk.cjs`, runs `npm install` plus
+  `npx expo install --fix --npm`, and restarts Metro with `--clear`.
+  The first online run regenerates `mobile/package-lock.json` locally.
+- The SDK migration checker passed five local Node.js 22 fixture tests
+  covering matched and stale lockfiles, installed SDK57, and unsupported
+  manifests; the full updated Expo TypeScript/runtime suite **still must
+  be run in the user's Windows environment**.
+- `scripts/verify_windows.ps1` also checks stale SDK58 dependencies before
+  attempting `npm ci`. Existing Render FastAPI deployment remains unaffected.
+- Required iPhone acceptance: scan a new Expo SDK 58 QR code from a fresh
+  Metro session, confirm the app opens and maps render, then verify auth/Join
+  and participant chat using test accounts.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
