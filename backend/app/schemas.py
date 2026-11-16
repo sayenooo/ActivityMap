@@ -93,6 +93,20 @@ class ProfileUpdate(Request):
         return trimmed
 
 
+class SocialProfileUpdate(Request):
+    # Strictly optional sharing. Users must explicitly opt in.
+    bio: str = Field(max_length=160)
+    is_shared: bool
+
+    @field_validator('bio')
+    @classmethod
+    def clean_bio(cls, value: str) -> str:
+        text = value.strip()
+        if any(unicodedata.category(ch).startswith('C') for ch in text):
+            raise ValueError('Bio cannot contain control characters')
+        return text
+
+
 class ActivityInput(Request):
     title: str = Field(min_length=1, max_length=120)
     description: str = Field(default='', max_length=3000)
