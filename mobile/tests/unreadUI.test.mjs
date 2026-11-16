@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const app=readFileSync(new URL('../App.tsx',import.meta.url),'utf8');
 const organizer=readFileSync(new URL('../OrganizerPanel.tsx',import.meta.url),'utf8');
+const myEvents=readFileSync(new URL('../MyEventsPanel.tsx',import.meta.url),'utf8');
 const tabs=readFileSync(new URL('../BottomTabs.tsx',import.meta.url),'utf8');
 const readTracker=readFileSync(new URL('../unreadTracker.ts',import.meta.url),'utf8');
 
@@ -24,7 +25,8 @@ test('counts and banners surface on events and organizer tabs',()=>{
   assert.ok(app.includes('unreadByActivity(incomingEvents, readMarkers)'));
   assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
   assert.ok(app.includes('View new group messages'));
-  assert.ok(app.includes('unreadCounts[p.activity_id]'));
+  assert.ok(myEvents.includes('unreadCounts[p.activity_id]'));
+  assert.ok(app.includes('unreadCounts={unreadCounts}'));
   assert.ok(organizer.includes('unreadByActivity[activity.id]'));
   assert.ok(organizer.includes('View messages'));
   assert.ok(tabs.includes('unreadBadge'));
