@@ -105,6 +105,23 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
     });
   }
 
+  function toggleAttendance(enabled: boolean) {
+    if (enabled && !draft?.attendanceEnabled && timeInputs) {
+      try {
+        const start = Date.parse(resolveLocalTime(timeInputs.startAt, draft!.startAt, 'Start'));
+        const end = Date.parse(resolveLocalTime(timeInputs.endAt, draft!.endAt, 'End'));
+        if (Number.isFinite(start) && Number.isFinite(end)) {
+          setTimeInputs(previous => previous ? {
+            ...previous,
+            checkInOpensAt: dateTimeParts(new Date(start - 15 * 60000).toISOString()),
+            checkInClosesAt: dateTimeParts(new Date(Math.min(start + 30 * 60000, end)).toISOString()),
+          } : previous);
+        }
+      } catch { /* incomplete input will produce a clear error on Save */ }
+    }
+    change('attendanceEnabled', enabled);
+  }
+
   function renderTimeInput(key: TimeKey, label: string) {
     if (!timeInputs) return null;
     return <View style={styles.timeGroup}>
@@ -292,7 +309,7 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
       </View>
       <View style={styles.row}>
         <Text>Enable RFID/manual attendance</Text>
-        <Switch value={draft.attendanceEnabled} onValueChange={value => change('attendanceEnabled', value)} />
+        <Switch value={draft.attendanceEnabled} onValueChange={toggleAttendance} />
       </View>
       {draft.attendanceEnabled && <>
         <Text style={styles.hint}>Check-in defaults to 15 minutes before through 30 minutes after the start. You can adjust these times within that allowed window.</Text>
