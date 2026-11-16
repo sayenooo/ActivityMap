@@ -1,6 +1,15 @@
 /** Social 1.0 is opt-in, and visible only to authorized activity group members. */
-export type SocialProfile = { bio: string; is_shared: boolean };
-export type SharedSocialProfile = { bio: string | null };
+export type SocialProfile = {
+  bio: string; is_shared: boolean;
+  avatar_version: number; avatar_is_shared: boolean;
+};
+export type SocialProfileUpdate = Pick<SocialProfile, 'bio' | 'is_shared' | 'avatar_is_shared'>;
+export type SharedSocialProfile = { bio: string | null; avatar_version?: number | null };
+
+export function hasAvatar(version: number | null | undefined): boolean {
+  return typeof version === 'number' && Number.isSafeInteger(version) && version > 0;
+}
+
 
 export function normalizeBio(value: string): string {
   return value.trim();
