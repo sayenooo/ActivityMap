@@ -1,7 +1,7 @@
 # Run the ActivityMap checks on Windows when GitHub Actions runners are unavailable.
 # From the repository root:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1
-# Requires Node.js 22, npm, Python 3.12, network access for first install.
+# Requires Node.js 22, npm, Python 3.12 or 3.13, and network access for first install.
 param([switch]$SkipInstall)
 
 $ErrorActionPreference = 'Stop'
@@ -28,10 +28,25 @@ try {
         if ($SkipInstall) {
             throw "No backend virtual environment. Run without -SkipInstall once."
         }
+        # Prefer the course baseline (3.12), but Python 3.13 is supported by
+        # our dependency ranges. A launcher is not mandatory when python is on PATH.
+        $launcherVersion = $null
         if (Get-Command py -ErrorAction SilentlyContinue) {
-            Invoke-Checked 'Create Python 3.12 virtual environment' { & py -3.12 -m venv (Join-Path $root 'backend\.venv') }
+            foreach ($candidate in @('-3.12', '-3.13')) {
+                & py $candidate --version *> $null
+                if ($LASTEXITCODE -eq 0) { $launcherVersion = $candidate; break }
+            }
+        }
+        if ($launcherVersion) {
+            Invoke-Checked 'Create Python virtual environment' { & py $launcherVersion -m venv (Join-Path $root 'backend\.venv') }
+        } elseif (Get-Command python -ErrorAction SilentlyContinue) {
+            $versionText = (& python --version) -join ''
+            if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^Python 3\.(12|13)\.') {
+                throw "Python 3.12 or 3.13 is required. Found: $versionText"
+            }
+            Invoke-Checked 'Create Python virtual environment' { & python -m venv (Join-Path $root 'backend\.venv') }
         } else {
-            throw "Python 3.12 launcher not found. Install Python 3.12 with the Windows py launcher."
+            throw "Install Python 3.12 or 3.13 and ensure 'py' or 'python' is on PATH."
         }
     }
 
