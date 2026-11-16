@@ -32,3 +32,9 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 The session is held in memory; the app rotates access/refresh tokens while it is running, but users sign in again after app restart. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`; profile editing, session refresh and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Dates entered in the organizer use ISO 8601 with a timezone offset, such as `2026-11-20T15:00:00+09:00`. The backend enforces organizer ownership and schedule/check-in limits. See [UI scope](../docs/UI.md).
 
 A typecheck or bundle export does not establish map rendering, Supabase integration, physical check-in or the five-second target. Run the [live demonstration protocol](../docs/VERIFICATION.md).
+
+## Optional OpenStreetMap-derived tiles
+
+The default map continues to use the platform map SDK. To use a licensed XYZ raster tile provider, set `EXPO_PUBLIC_ACTIVITYMAP_TILE_URL` to its public `{z}/{x}/{y}` HTTPS template in `.env`. Activity discovery and the organizer's pin picker will both show that overlay; Android disables underlying native tiles. Credit to OpenStreetMap contributors is visible. Do not embed private tile API keys in an `EXPO_PUBLIC_` variable.
+
+Do **not** blindly use `tile.openstreetmap.org` as a production endpoint: the [OSMF tile policy](https://operations.osmfoundation.org/policies/tiles/) requires identifiable native requests, caching and attribution, which the default raster overlay implementation might not satisfy. Prefer a provider licensed for mobile traffic and verify its usage requirements. Native Android map rendering still requires device validation and possibly SDK configuration.
