@@ -1,3 +1,28 @@
+## Chat 3.0 — true Telegram-style sending and Reply
+
+The chat now has **one blue Send button**. The software keyboard's
+Return key inserts a new line in the multiline composer. Pressing Send
+immediately clears the draft and displays a local outgoing bubble with
+a **Sending…** status. Typing remains focused above the iPhone keyboard,
+and you can send again without waiting for network round-trips.
+
+The backend POST returns an actual server message ID and the app
+reconciles the temporary bubble by that exact UUID (not by text or
+timestamp); duplicate identical messages are distinct. Network failures
+show an explicit **Not confirmed** status and allow a deliberate
+"Restore draft" action. The app does not automatically retry an
+ambiguous timeout, which could create duplicates.
+
+Reply transmits an actual `reply_to_id` and renders a linked preview
+in the message bubble. It is never silently converted into a textual
+quote if an older API rejects the request; a real Reply requires a
+staging API deploy after the Supabase reply migration. The database
+migration is already present in the connected ActivityMap Supabase
+project. Tests: `chatOutbox.test.mjs`, plus updated
+`chatReply.test.mjs`, `chatKeyboard.test.mjs`,
+`chatComposerUX.test.mjs`, `chatMessenger.test.mjs` and
+`memberProfileUI.test.mjs`.
+
 ## Chat composer 2.0 — fast Telegram-like typing
 
 Group chat keeps the composer visible **above the iPhone keyboard**. The
