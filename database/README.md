@@ -2,6 +2,30 @@
 
 [Schema](schema.sql) defines the campus-pilot data model and transactional business rules. It is a **fresh-project baseline**, not a migration or reset script. No live Supabase database is modified by committing this file.
 
+## Unique login usernames (staging, November 2026)
+
+An additive migration `activitymap_username_login_20261116` creates
+`public.account_usernames` for globally unique lowercase handles, an
+`auth.users` signup trigger for new accounts, and owner-scoped
+`claim_username`/`my_username` RPCs. Existing user IDs and chat/
+event ownership stay unchanged. Old accounts may claim a username later
+after ordinary email/password sign-in.
+
+Username → email lookup is a special *backend-only* operation. The
+`login_email_for_username` function requires a 256-bit random server
+secret before reading private auth email data; only its SHA-256 digest
+is stored in `private.username_lookup_keys`. Access to the username
+table is revoked for anon and authenticated; neither role can query it
+directly. The Render-only `USERNAME_LOOKUP_SECRET` must be rotated
+together with the DB hash and **never included in the frontend**.
+The lookup function is exposed via PostgREST solely for this gated
+backend call; audit its SECURITY DEFINER implementation on every update.
+
+Security verification confirmed no anonymous username claims, no
+direct public username table reads and a configured private secret
+digest. This does not replace testing a complete verified sign-in on
+an actual iPhone.
+
 ## Group member directory (staging, November 2026)
 
 The live pilot database has an additive migration
