@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { BASE_URL } from './api';
 import { displayEventTime } from './timeUI';
 import { profileInitial } from './profileSummary';
 import type { ProfileActivity } from './profileSummary';
 import { normalizeBio, validateBio } from './socialProfile';
-import type { SocialProfile } from './socialProfile';
+import type { SocialProfile, SocialProfileUpdate } from './socialProfile';
+import { hasAvatar } from './socialProfile';
 
 type Props = {
   email: string;
@@ -22,15 +25,20 @@ type Props = {
   onSaveName: (displayName: string) => Promise<void>;
   onSaveUsername: (username: string) => Promise<void>;
   socialProfile: SocialProfile | null;
-  onSaveSocial: (profile: SocialProfile) => Promise<void>;
+  onSaveSocial: (profile: SocialProfileUpdate) => Promise<void>;
+  authToken?: string;
+  onUploadAvatar: (base64: string) => Promise<void>;
+  onDeleteAvatar: () => Promise<void>;
 };
 
 export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents,
   upcomingEvents, nextEvent, onOpenMyEvents, onExplore,
   onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername,
-  socialProfile, onSaveSocial }: Props) {
+  socialProfile, onSaveSocial, authToken, onUploadAvatar, onDeleteAvatar }: Props) {
   const [editing, setEditing] = useState(false);
   const [editingBio, setEditingBio] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
   const [bioDraft, setBioDraft] = useState('');
   const [shareDraft, setShareDraft] = useState(false);
   const [savingBio, setSavingBio] = useState(false);
@@ -76,12 +84,45 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     catch (reason) { setHandleError(reason instanceof Error ? reason.message : 'Username unavailable.'); }
     finally { setSavingHandle(false); }
   }
+  async function chooseProfilePhoto() {
+    if (photoBusy) return;
+    setPhotoBusy(true); setPhotoError('');
+    try {
+      // iOS system photo picker supports limited-library choice, without
+      // requesting access to the entire personal photo library.
+      const chosen = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1],
+        quality: 0.75, base64: true, exif: false,
+      });
+      if (chosen.canceled || !chosen.assets?.[0]) return;
+      const asset = chosen.assets[0];
+      if (asset.fileSize && asset.fileSize > 1800000) {
+        throw new Error('Choose a smaller photo (up to 1.8 MB).');
+      }
+      if (!asset.base64 || asset.base64.length > 2400000) {
+        throw new Error('This photo is too large. Try another picture.');
+      }
+      await onUploadAvatar(asset.base64);
+    } catch (reason) {
+      setPhotoError(reason instanceof Error ? reason.message : 'Could not upload photo.');
+    } finally { setPhotoBusy(false); }
+  }
+
+  async function removeProfilePhoto() {
+    if (photoBusy) return;
+    setPhotoBusy(true); setPhotoError('');
+    try { await onDeleteAvatar(); }
+    catch (reason) { setPhotoError(reason instanceof Error ? reason.message : 'Could not remove photo.'); }
+    finally { setPhotoBusy(false); }
+  }
+
   async function saveBio() {
     const errorText = validateBio(bioDraft);
     if (errorText) { setBioError(errorText); return; }
     setSavingBio(true); setBioError('');
     try {
-      await onSaveSocial({ bio: normalizeBio(bioDraft), is_shared: shareDraft });
+      await onSaveSocial({ bio: normalizeBio(bioDraft), is_shared: shareDraft,
+        avatar_is_shared: socialProfile?.avatar_is_shared ?? false });
       setEditingBio(false);
     } catch (reason) {
       setBioError(reason instanceof Error ? reason.message : 'Unable to save About me.');
@@ -94,8 +135,15 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.heroEyebrow}>MY ACTIVITYMAP</Text>
       <Text accessibilityRole="header" style={styles.heading}>Your profile</Text>
       <View style={styles.identity}>
-        <View style={styles.avatar} accessibilityLabel={`Avatar initials: ${initial}`}>
-          <Text style={styles.avatarText}>{initial}</Text>
+        <View style={styles.avatar} accessibilityLabel={hasAvatar(socialProfile?.avatar_version) ? 'Your profile photo' : `Avatar initials: ${initial}`}>
+          {authToken && hasAvatar(socialProfile?.avatar_version)
+            ? <Image key={String(socialProfile?.avatar_version)}
+                source={{
+                  uri: `${BASE_URL}/api/v1/me/avatar?v=${socialProfile?.avatar_version}`,
+                  headers: { Authorization: `Bearer ${authToken}` },
+                }}
+                style={styles.avatarPhoto} resizeMode="cover" />
+            : <Text style={styles.avatarText}>{initial}</Text>}
         </View>
         <View style={styles.details}>
           <Text style={styles.displayName} numberOfLines={2}>{headline}</Text>
@@ -119,6 +167,40 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         </View>
       </View>
       <Text style={styles.heroFootnote}>Counts reflect your current memberships, not lifetime achievements.</Text>
+    </View>
+
+    <View style={styles.photoCard}>
+      <Text style={styles.sectionTitle}>Profile photo</Text>
+      <Text style={styles.hint}>A private photo you control. Sharing with activity members is off by default.</Text>
+      <View style={styles.photoActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Choose profile photo"
+          disabled={!userId || photoBusy} onPress={() => void chooseProfilePhoto()}
+          style={[styles.photoPrimary, photoBusy && styles.disabled]}>
+          <Text style={styles.primaryQuickText}>Choose photo</Text>
+        </Pressable>
+        {hasAvatar(socialProfile?.avatar_version) && <Pressable accessibilityRole="button"
+          accessibilityLabel="Remove profile photo" disabled={photoBusy}
+          onPress={() => void removeProfilePhoto()} style={styles.photoRemove}>
+          <Text style={styles.photoRemoveText}>Remove photo</Text>
+        </Pressable>}
+      </View>
+      {photoBusy && <ActivityIndicator size="small" />}
+      {!!photoError && <Text style={styles.error}>{photoError}</Text>}
+      {hasAvatar(socialProfile?.avatar_version) && socialProfile && <View style={styles.shareRow}>
+        <View style={styles.shareText}>
+          <Text style={styles.shareTitle}>Show photo to members of my activities</Text>
+          <Text style={styles.hint}>Only members with access to the same group chat. Saving is separate from About me visibility.</Text>
+        </View>
+        <Switch accessibilityLabel="Share profile photo with activity members"
+          value={socialProfile.avatar_is_shared} disabled={photoBusy || savingBio}
+          onValueChange={value => {
+            void onSaveSocial({
+              bio: socialProfile.bio, is_shared: socialProfile.is_shared,
+              avatar_is_shared: value,
+            }).catch(reason => setPhotoError(
+              reason instanceof Error ? reason.message : 'Could not update photo privacy.'));
+          }} />
+      </View>}
     </View>
 
     <View style={styles.actionsSection}>
@@ -301,6 +383,12 @@ const styles = StyleSheet.create({
   avatar: { width: 75, height: 75, backgroundColor: '#1769c2', borderRadius: 38,
     alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontSize: 30, fontWeight: '800' },
+  avatarPhoto: { width: 75, height: 75, borderRadius: 38 },
+  photoCard: { borderRadius: 16, borderWidth: 1, borderColor: '#dce6f2', padding: 15, gap: 12 },
+  photoActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  photoPrimary: { backgroundColor: '#1769c2', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 11 },
+  photoRemove: { paddingVertical: 12, paddingHorizontal: 16, borderRadius: 11, backgroundColor: '#f9ecee' },
+  photoRemoveText: { color: '#a43b4d', fontWeight: '700', fontSize: 13 },
   actionsSection: { gap: 11 },
   sectionTitle: { fontWeight: '800', color: '#223b58', fontSize: 16 },
   nextCard: { backgroundColor: '#f4f8fd', borderWidth: 1, borderColor: '#dce9f7',
