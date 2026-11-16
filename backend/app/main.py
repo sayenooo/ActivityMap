@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, HTTPException
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      Identity, Login, MessageInput, Register, StationAssignment)
+                      Identity, Login, MessageInput, Refresh, Register, StationAssignment)
 
 app = FastAPI(title='ActivityMap', version='0.2.0')
 
@@ -42,11 +42,27 @@ def login(payload: Login):
         result = new_client().auth.sign_in_with_password({'email': payload.email, 'password': payload.password})
         if not result.session:
             raise ValueError('Missing session')
-        return {'access_token': result.session.access_token, 'token_type': 'bearer'}
+        return {'access_token': result.session.access_token, 'refresh_token': result.session.refresh_token,
+                'expires_in': result.session.expires_in, 'token_type': 'bearer'}
     except HTTPException:
         raise
     except Exception:
         raise HTTPException(401, 'Invalid credentials') from None
+
+
+@app.post('/api/v1/auth/refresh')
+def refresh_session(payload: Refresh):
+    # Rotate the single-use refresh token. Never return it in an error message or server log.
+    try:
+        result = new_client().auth.refresh_session(payload.refresh_token)
+        if not result.session:
+            raise ValueError('Missing session')
+        return {'access_token': result.session.access_token, 'refresh_token': result.session.refresh_token,
+                'expires_in': result.session.expires_in, 'token_type': 'bearer'}
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(401, 'Session expired; please sign in again') from None
 
 
 @app.get('/api/v1/activities')
