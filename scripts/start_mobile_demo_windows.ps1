@@ -15,9 +15,17 @@ $mobile = Join-Path $root 'mobile'
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
+# A missing executable normally causes a confusing PowerShell CommandNotFoundException.
+# Catch it early and explain the environment prerequisite.
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    throw "Node.js is not installed or not in PATH. Install Node.js 22 (winget install --id OpenJS.NodeJS.22 --exact), close ALL CMD/PowerShell windows, reopen one, and verify node -v and npm -v."
+}
+if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
+    throw "npm is not in PATH. Repair/reinstall Node.js 22 with npm and open a new terminal."
+}
 $version = (& node --version).Trim()
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^v22\.') {
-    throw "Node.js 22 is required. Found: $version"
+    throw "Node.js 22 is required for this project. Found: $version. Install Node.js 22, then restart the terminal."
 }
 
 Push-Location $mobile
