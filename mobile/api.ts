@@ -14,6 +14,7 @@ export async function api<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   let response: Response;
+  let text: string;
   try {
     response = await transport(BASE_URL + '/api/v1' + path, {
       method,
@@ -25,8 +26,11 @@ export async function api<T>(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: controller.signal,
     });
+    // Keep the timeout active until the ENTIRE response has been read.
+    // A server can return headers promptly but stall the response body.
+    text = await response.text();
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
+    if (controller.signal.aborted || (error instanceof Error && error.name === 'AbortError')) {
       throw new Error('Request timed out. Check your network and retry.');
     }
     throw new Error('Cannot connect to ActivityMap. Check your network and backend address.');
@@ -36,7 +40,6 @@ export async function api<T>(
 
   let result: unknown;
   try {
-    const text = await response.text();
     result = text ? JSON.parse(text) as unknown : null;
   } catch {
     if (response.ok) throw new Error('Server returned an invalid response. Please retry.');
