@@ -127,6 +127,29 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
   `GET /` → HTTP 200. The running image is commit `3a6cd18`;
   later documentation-only commits are not automatically deployed.
 
+## Android and iPhone preview preparation — 16 November 2026
+
+- Added `mobile/eas.json` with an **internal-distribution Android APK preview**
+  profile targeting the shared Render HTTPS API; no production build profile
+  is enabled, to avoid accidentally distributing a staging backend.
+- Added stable Android package ID `com.sayenooo.activitymap`. The Expo
+  dynamic config `mobile/app.config.js` takes an Android-restricted
+  `ACTIVITYMAP_ANDROID_GOOGLE_MAPS_API_KEY` from the EAS preview environment
+  and configures the `react-native-maps` plugin only when the key is present.
+  Google Maps API access/billing and signing-certificate SHA-1 restrictions
+  must be arranged before a usable standalone APK.
+- `mobile/app.json` now permits **both Android and iOS Expo Go previews**.
+  Only Android APK distribution is in scope; no iOS native build or store
+  release exists.
+- Added regression tests for EAS profile, Android package, optional native
+  Maps plugin and key isolation. **Ten source-level configuration checks
+  passed**; a full Android native build has *not* been executed.
+- Added `scripts/start_mobile_demo_windows.ps1` with dependency checks and
+  Expo Go QR startup. Full Expo unit/typecheck and actual device acceptance
+  have **not** been executed in this environment.
+- See [Android demo and APK guide](ANDROID_RELEASE.md) for the Windows
+  preview command, EAS build requirements and acceptance criteria.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
