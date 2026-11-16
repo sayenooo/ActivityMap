@@ -1,3 +1,23 @@
+## Explore 2.0 — Map / List discovery
+
+Explore defaults to the existing interactive map, now with a brief set
+of three upcoming activity cards. Tap **List** to browse cards with
+actual event category, schedule, location, capacity and registration status;
+tap any marker or card for the same dedicated Activity Details screen.
+Long lists reveal 20 at a time through **Show more**.
+
+Search still filters visible server-authorized activities by title,
+description, category or location. Category chips and **Any time /
+Today / Next 7 days** filters refine the results further and show an
+actionable empty state. Today follows the iPhone's local day, and event
+ordering is soonest first. No device GPS permission or new third-party
+dependencies are required.
+
+The backend and database remain unchanged. Tests:
+`mobile/tests/exploreFilters.test.mjs` and
+`mobile/tests/exploreUI.test.mjs`. Complete the standard Windows
+launcher checks and phone validation before considering this live-tested.
+
 ## Dedicated Activity Details — 17 November 2026
 
 Map markers and Explore activity cards now open a dedicated phone-sized
