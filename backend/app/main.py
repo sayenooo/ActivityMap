@@ -290,7 +290,12 @@ def update_own_username(payload: UsernameUpdate, response: Response,
                         user: Identity = Depends(authenticated_user)):
     """Claim a globally unique case-insensitive handle for this caller only."""
     response.headers['Cache-Control'] = 'no-store'
-    value = rpc('claim_username', {'p_username': payload.username}, user.token)
+    try:
+        value = rpc('claim_username', {'p_username': payload.username}, user.token)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            raise HTTPException(409, 'Username is already taken. Try another one.') from None
+        raise
     return {'username': value}
 
 
