@@ -1,3 +1,26 @@
+## Group member previews (chat)
+
+In both chat entry routes (My Events/Chats and Activity Details),
+**tap the blue sender name above an incoming message** to open an
+activity-member card. The **Members** button also leads to the same card
+from a member row. Back returns to the original chat or directory.
+
+The card only displays the verified activity member's display name, role
+(Organizer or Participant), an initials avatar, and the current activity.
+It is *not* a globally public profile. Email, phone numbers, contact
+details, followers, images and private account identifiers are omitted.
+On sender tap, the app revalidates that person against the existing
+JWT-authorized `/activities/{id}/members` list; old message nicknames
+never authorize profile access. The directory is limited to its server
+100-member result cap, and unavailable members show a safe fallback.
+
+The sender name is a separate tap target from the bubble, preserving
+swipe-to-reply and long-press reactions. No database changes or new
+permissions are required. Added tests:
+`memberProfile.test.mjs`, `memberProfileUI.test.mjs` and updated
+`chatMembersUI.test.mjs`. Re-run the usual Windows TypeScript and unit
+tests, then verify on an actual iPhone.
+
 ## Profile 2.0 — personal dashboard
 
 The authenticated Profile tab now has an initials avatar, name,
