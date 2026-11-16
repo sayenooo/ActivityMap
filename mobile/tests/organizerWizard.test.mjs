@@ -38,7 +38,7 @@ test('When & where rejects missing place, invalid pin, bad dates and reversed ra
 test('new schedules must be future and within 14 days; unchanged edits may remain past', () => {
   const start = '2026-11-18T12:00:00Z', end = '2026-11-18T14:00:00Z';
   const tooLate = new Date(now + 15 * 86400_000).toISOString();
-  assert.match(organizerStepError(1, draft(), tooLate, end, null, now), /14 days/);
+  assert.match(organizerStepError(1, draft(), tooLate, new Date(Date.parse(tooLate) + 3600000).toISOString(), null, now), /14 days/);
   assert.match(organizerStepError(1, draft(), new Date(now - 1000).toISOString(), end, null, now), /later|future/);
   const previouslyStarted = {start_at: new Date(now - 3600000).toISOString()};
   assert.equal(organizerStepError(1, draft(), previouslyStarted.start_at, new Date(now + 3600000).toISOString(), previouslyStarted, now), null);
