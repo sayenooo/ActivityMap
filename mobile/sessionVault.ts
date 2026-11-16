@@ -19,7 +19,9 @@ const KEY = 'activitymap.auth.session.v1';
 export class SessionVault {
   private pending: Promise<void> = Promise.resolve();
 
-  constructor(private readonly storage: Storage) {}
+  private readonly storage: Storage;
+
+  constructor(storage: Storage) { this.storage = storage; }
 
   async load(): Promise<StoredSession | null> {
     await this.pending;
