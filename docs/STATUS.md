@@ -2,6 +2,37 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Dedicated Chats tab — 16 November 2026
+
+- User confirmed the one-tap **My Events → Open chat** update works on
+  their iPhone and requested autonomous continued development.
+- Saved the previous verified phone baseline as
+  `backup/iphone-working-20261116-direct-my-events-chat` at commit
+  `093d7e83b523cf32dff12e522e228eb9865a3d2d`.
+- Added fifth bottom tab, **Chats**, combining authenticated joined and
+  organized events, deduplicated by event ID. Each entry directly opens
+  the existing group messenger, preserving 20-hour closing/access rules.
+- Added search by event title, an Unread filter, per-chat unread counts
+  and recent *incoming* message times from the existing 500-message
+  metadata feed. Sorts unread first, then by recent incoming activity.
+  No full message text is fetched for the inbox list.
+- **Back** returns to the originating tab (Chats, My Events or Organize).
+  Organizer View messages and the global new-message banner now open
+  the conversation directly, instead of detouring through Explore.
+- The inbox fetches the caller's joined and organized activities only
+  while foregrounded and on its own tab, every 30 seconds.
+- New source: `mobile/chatInbox.ts`, `mobile/ChatInboxPanel.tsx`;
+  behavioral tests `mobile/tests/chatInbox.test.mjs` and UI/navigation
+  contract tests `mobile/tests/chatsTab.test.mjs`.
+- Added GitHub Actions `.github/workflows/mobile-checks.yml` to run
+  TypeScript + tests for mobile pull requests. It temporarily uses
+  npm install because the repository's committed package-lock still
+  represents an older Expo SDK and needs regeneration in a separate pass.
+- **Pending:** CI confirmation, Windows full TypeScript/mobile tests,
+  and physical iPhone 12 mini five-tab layout/connection checks.
+  Do not merge the draft feature PR into main until verified.
+- Backend and DB unchanged for this step.
+
 ## Direct My Events chat navigation — 16 November 2026
 
 - User reported current iPhone build working and requested one-tap chat
