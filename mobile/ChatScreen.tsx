@@ -1,12 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
+  FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 
 export type ChatMessage = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null };
 export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
+export type ChatMember = {
+  user_id: string;
+  display_name: string;
+  role: 'Organizer' | 'Participant';
+};
 
 type Props = {
   title: string;
@@ -19,6 +24,7 @@ type Props = {
   onSend: () => void;
   onBack: () => void;
   backAccessibilityLabel?: string;
+  onLoadMembers?: () => Promise<ChatMember[]>;
 };
 
 function dayHeader(value: string) {
@@ -31,12 +37,18 @@ function dayHeader(value: string) {
 
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onBack,
-  backAccessibilityLabel = 'Back to activity',
+  backAccessibilityLabel = 'Back to activity', onLoadMembers,
 }: Props) {
   const list = useRef<FlatList<ChatMessage>>(null);
   const nearBottom = useRef(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState('');
+  const [members, setMembers] = useState<ChatMember[]>([]);
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const membersRequest = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const matches = useMemo(() => findMessageMatches(messages, searchQuery), [messages, searchQuery]);
@@ -70,6 +82,34 @@ export default function ChatScreen({
     setShowJumpToLatest(false);
     list.current?.scrollToEnd({ animated: true });
   }
+  async function openMembers() {
+    if (!onLoadMembers) return;
+    const generation = ++membersRequest.current;
+    setMembersOpen(true);
+    setMembersLoading(true);
+    setMembersError('');
+    setSelectedMemberId(null);
+    try {
+      const result = await onLoadMembers();
+      if (membersRequest.current === generation) setMembers(result);
+    } catch {
+      if (membersRequest.current === generation) {
+        setMembers([]);
+        setMembersError('Unable to load members. Try again later.');
+      }
+    } finally {
+      if (membersRequest.current === generation) setMembersLoading(false);
+    }
+  }
+  function closeMembers() {
+    membersRequest.current += 1;
+    setMembersOpen(false);
+    setMembers([]);
+    setSelectedMemberId(null);
+    setMembersLoading(false);
+    setMembersError('');
+  }
+  const selectedMember = members.find(member => member.user_id === selectedMemberId);
   const writable = chat.status === 'ACTIVE';
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.header}>
@@ -79,14 +119,20 @@ export default function ChatScreen({
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         <Text style={styles.subtitle}>{writable ? 'Group chat' : 'Chat is read-only'}</Text>
       </View>
-      <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}
+      {onLoadMembers && <Pressable accessibilityRole="button"
+        accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
+        style={styles.searchToggle}
+        onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}>
+        <Text style={styles.searchToggleText}>{membersOpen ? 'Chat' : 'Members'}</Text>
+      </Pressable>}
+      {!membersOpen && <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}
         style={styles.searchToggle} onPress={() => {
           if (searchOpen) closeSearch(); else setSearchOpen(true);
         }}>
         <Text style={styles.searchToggleText}>{searchOpen ? 'Close' : 'Search'}</Text>
-      </Pressable>
+      </Pressable>}
     </View>
-    {searchOpen && <View style={styles.searchPanel}>
+    {!membersOpen && searchOpen && <View style={styles.searchPanel}>
       <TextInput style={styles.searchInput} value={searchQuery}
         onChangeText={value => { setSearchQuery(value); setSelectedMatchId(null); }}
         maxLength={100} autoCapitalize="none" autoCorrect={false}
@@ -109,11 +155,46 @@ export default function ChatScreen({
         </Pressable>
       </View>
     </View>}
-    <View style={styles.notice}>
+    {!membersOpen && <View style={styles.notice}>
       <Text style={styles.noticeText}>Chat closes {displayEventTime(chat.closes_at)}</Text>
       {!!chat.notice && <Text style={styles.noticeText}>{chat.notice}</Text>}
-    </View>
-    <FlatList
+    </View>}
+    {membersOpen ? <ScrollView style={styles.memberScroll}
+      contentContainerStyle={styles.memberContent} keyboardShouldPersistTaps="handled">
+      <Text style={styles.memberHeading}>People in this activity</Text>
+      <Text style={styles.memberSubtitle}>
+        {membersLoading ? 'Loading people…' :
+          members.length === 100 ? 'Showing the first 100 people' : `${members.length} people`}
+      </Text>
+      {!!membersError && <Text style={styles.memberError}>{membersError}</Text>}
+      {!membersLoading && !!membersError && <Pressable accessibilityRole="button"
+        accessibilityLabel="Retry loading members" onPress={() => void openMembers()}
+        style={styles.memberRetry}><Text style={styles.memberRetryText}>Retry</Text></Pressable>}
+      {members.map(member => <Pressable key={member.user_id} accessibilityRole="button"
+        accessibilityLabel={`View member: ${member.display_name}`}
+        onPress={() => setSelectedMemberId(member.user_id === selectedMemberId ? null : member.user_id)}
+        style={styles.memberRow}>
+        <View style={styles.memberAvatar}>
+          <Text style={styles.memberInitial}>{member.display_name.trim().slice(0, 1).toUpperCase() || '?'}</Text>
+        </View>
+        <View style={styles.memberDetails}>
+          <Text style={styles.memberName} numberOfLines={1}>
+            {member.display_name}{member.user_id === userId ? ' (You)' : ''}
+          </Text>
+          <Text style={styles.memberRole}>{member.role}</Text>
+        </View>
+        <Text style={styles.memberArrow}>›</Text>
+      </Pressable>)}
+      {!!selectedMember && <View style={styles.memberProfile}>
+        <Text style={styles.memberProfileTitle}>Member profile</Text>
+        <Text style={styles.memberProfileName}>{selectedMember.display_name}
+          {selectedMember.user_id === userId ? ' (You)' : ''}</Text>
+        <Text style={styles.memberRole}>{selectedMember.role} · Activity group member</Text>
+        <Text style={styles.memberNote}>Contact details are private.</Text>
+      </View>}
+      {!membersLoading && members.length === 0 && !membersError &&
+        <Text style={styles.memberSubtitle}>No active members to display.</Text>}
+    </ScrollView> : <FlatList
       ref={list}
       style={styles.list}
       contentContainerStyle={styles.listContent}
@@ -157,13 +238,13 @@ export default function ChatScreen({
           </View>
         </View>;
       }}
-    />
-    {showJumpToLatest && <Pressable accessibilityRole="button"
+    />}
+    {!membersOpen && showJumpToLatest && <Pressable accessibilityRole="button"
       accessibilityLabel="Jump to latest message" onPress={jumpToLatest}
       style={styles.jumpButton}>
       <Text style={styles.jumpText}>Latest messages ↓</Text>
     </Pressable>}
-    {writable
+    {!membersOpen && (writable
       ? <View style={styles.composer}>
           <TextInput
             style={styles.messageInput}
@@ -185,7 +266,7 @@ export default function ChatScreen({
             <Text style={styles.sendText}>{busy ? '…' : 'Send'}</Text>
           </Pressable>
         </View>
-      : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>}
+      : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
   </KeyboardAvoidingView>;
 }
 
@@ -239,6 +320,29 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { backgroundColor: '#9cb2cc' },
   sendText: { color: 'white', fontWeight: '700', fontSize: 14 },
+  memberScroll: { flex: 1, backgroundColor: '#f7f9fc' },
+  memberContent: { padding: 15, gap: 10, paddingBottom: 36 },
+  memberHeading: { fontSize: 20, fontWeight: '700', color: '#172b4d' },
+  memberSubtitle: { color: '#5c7088', fontSize: 12 },
+  memberError: { color: '#9f2d2d', fontSize: 13 },
+  memberRetry: { alignSelf: 'flex-start', backgroundColor: '#e0eefd', borderRadius: 10,
+    paddingHorizontal: 16, paddingVertical: 10 },
+  memberRetryText: { color: '#1769c2', fontWeight: '700' },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#e1e8f2',
+    borderRadius: 12, padding: 11 },
+  memberAvatar: { height: 42, width: 42, borderRadius: 21, backgroundColor: '#dfeafb',
+    alignItems: 'center', justifyContent: 'center' },
+  memberInitial: { color: '#1769c2', fontSize: 18, fontWeight: '700' },
+  memberDetails: { flex: 1, gap: 3 },
+  memberName: { fontSize: 15, fontWeight: '600', color: '#172b4d' },
+  memberRole: { color: '#687b93', fontSize: 12 },
+  memberArrow: { color: '#7c90ab', fontSize: 23 },
+  memberProfile: { padding: 15, gap: 8, backgroundColor: '#edf5ff',
+    borderRadius: 12, borderWidth: 1, borderColor: '#cfdef2' },
+  memberProfileTitle: { fontSize: 13, color: '#536a88', fontWeight: '600' },
+  memberProfileName: { fontSize: 18, color: '#172b4d', fontWeight: '700' },
+  memberNote: { fontSize: 12, color: '#687b93' },
   closed: { backgroundColor: '#fff', padding: 18 },
   closedText: { textAlign: 'center', color: '#657890' },
 });
