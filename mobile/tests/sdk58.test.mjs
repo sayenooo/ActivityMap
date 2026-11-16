@@ -91,6 +91,10 @@ test('Expo Go launcher automatically repairs lockfile and clears old Metro cache
   assert.ok(script.indexOf('npm test') < script.indexOf('npx expo start'), 'tests before Metro');
   assert.ok(script.includes('npx expo install --fix --npm'), 'SDK migration aligns native dependencies');
   assert.ok(script.includes('check_mobile_sdk.cjs'), 'Windows invokes standalone safe Node checker');
+  assert.ok(script.includes("if ($LASTEXITCODE -ne 0 -or $verifiedSdk -ne 'READY')"),
+    'never show QR before installed Expo 58 is verified');
+  assert.ok(script.includes('Verified local Expo SDK $actualSdk'),
+    'print the installed SDK version before starting Metro');
   assert.ok(script.includes('npx expo start --clear'), 'stale Metro cache is cleared');
   assert.ok(!script.includes("Get-Content 'package-lock.json' -Raw | ConvertFrom-Json"),
     'Windows PowerShell 5.1 cannot parse empty npm lockfile package key');
