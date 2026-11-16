@@ -1,5 +1,38 @@
 # Implementation status
 
+## Organize 2.0 — three-step activity wizard (17 November 2026)
+
+- The user confirmed Explore 2.0 works on their iPhone and requested the next
+  development step: a clearer creation/editing flow for organizers.
+- Backed up the preceding working code on
+  `backup/iphone-working-20261117-explore-2`, commit
+  `4cdcd869a8f19ba44642a8beb998722cf456809f`.
+- Organizer event creation and editing now share **3 steps**:
+  **Basics** (title, category presets, description), **When & where**
+  (venue/map pin, local date/time, existing 10-minute quick-test schedule),
+  and **Review & publish** (capacity, registration toggle, optional
+  attendance/check-in, preview of submitted information).
+- **Continue** checks required fields, map coordinates, chronological event
+  times and the existing 14-day publication window. The final publish
+  still calls the unchanged authoritative `validateActivityDraft` and the
+  existing `POST /activities` or `PUT /activities/{id}` endpoint.
+- Closing or switching away from an unsaved editor now asks for confirmation,
+  and changes survive switching wizard steps. A completed wizard still
+  requires a deliberate **Publish activity / Save changes** tap.
+- Main app scroll moves to the top when the wizard starts or moves steps,
+  reducing mobile navigation friction.
+- Existing organizer management, lifecycle cancellation, check-in, RFID
+  station assignment and event-state APIs are unchanged; no new database
+  permissions, migrations, dependencies or backend deploy.
+- Added `mobile/organizerWizard.ts`,
+  `mobile/tests/organizerWizard.test.mjs` and
+  `mobile/tests/organizerWizardUI.test.mjs`.
+- **Pending:** full TypeScript and Node test run on the user's Windows,
+  then a real iPhone create/edit flow. Verify negative cases (missing title,
+  invalid date/map pin), quick demo timing, and that cancel/attendance
+  management still works. No claim of passing tests before those checks.
+
+
 ## Explore 2.0 — 17 November 2026
 
 - The user confirmed the dedicated Activity Details screen works on their
