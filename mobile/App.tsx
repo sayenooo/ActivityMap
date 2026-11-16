@@ -266,7 +266,7 @@ export default function App() {
             <Button title="Open activity" onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
           </View>)}
         </View>}
-        {token && screen === 'organize' && <OrganizerPanel token={token} request={api}
+        {token && screen === 'organize' && <OrganizerPanel token={token} isForeground={isForeground} request={api}
           onSaved={async (activity, openAfterSave = true) => {
             if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
             const generation = renderedGeneration;
