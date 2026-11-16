@@ -34,7 +34,7 @@ test('Expo photo picker uses scoped gallery selection and removes EXIF upstream'
 });
 
 test('owner image URL and member image URL require a bearer header',()=>{
- assert.ok(profile.includes("uri: `${BASE_URL}/api/v1/me/avatar?v=${socialProfile?.avatar_version}`"));
+ assert.ok(profile.includes("uri: `${BASE_URL}/api/v1/me/avatar?uid=${encodeURIComponent(userId ?? '')}&v=${socialProfile?.avatar_version}`"));
  assert.ok(profile.includes("headers: { Authorization: `Bearer ${authToken}` }"));
  assert.ok(card.includes("headers: {Authorization: `Bearer ${avatarToken}`}"));
  assert.ok(chat.includes('hasAvatar(sharedSocial?.avatar_version)'));
