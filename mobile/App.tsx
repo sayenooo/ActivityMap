@@ -92,7 +92,23 @@ export default function App() {
       }
     }
   }
-  useEffect(() => { void loadActivities().catch(() => setConnection('Unable to load activities. Tap Refresh.')); }, []);
+  // Fetch discovery again after returning from the background: other organizers
+  // may have published/cancelled events while the app was suspended.
+  // Ignore responses from an obsolete foreground cycle.
+  useEffect(() => {
+    if (!isForeground) return;
+    let active = true;
+    void api<Activity[]>('/activities')
+      .then(rows => {
+        if (!active) return;
+        setItems(rows);
+        setConnection(previous => previous === 'Unable to load activities. Tap Refresh.' ? '' : previous);
+      })
+      .catch(() => {
+        if (active) setConnection('Unable to load activities. Tap Refresh.');
+      });
+    return () => { active = false; };
+  }, [isForeground]);
   useEffect(() => {
     let active = true;
     const generation = sessionEpoch.current.snapshot();
