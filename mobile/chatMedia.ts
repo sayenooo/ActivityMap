@@ -20,17 +20,3 @@ export function isSafeGifUrl(input: string): boolean {
     return false;
   }
 }
-
-/** Until the FastAPI reply route is deployed, a 422 may come from its
- * legacy request schema. Keep the user's reply usable as a visible quote,
- * but never silently truncate the text they typed. */
-export function legacyQuotedReplyContent(
-  text: string,
-  source?: { content: string; sender_name?: string | null },
-): string | null {
-  if (!source || !text.trim()) return null;
-  const name = source.sender_name?.trim().slice(0, 50) || 'Participant';
-  const original = source.content.trim().replace(/\s+/g, ' ').slice(0, 120);
-  const prefix = `↪ ${name}: ${original}\n\n`;
-  return text.length + prefix.length <= 3000 ? prefix + text : null;
-}
