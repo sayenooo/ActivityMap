@@ -55,7 +55,8 @@ export async function api<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401) throw new Error('Please sign in again.');
+    if (response.status === 401) throw new Error(path === '/auth/login' ?
+      'Invalid email/username or password.' : 'Please sign in again.');
     if (response.status >= 500) throw new Error('ActivityMap server is temporarily unavailable.');
     const detail = result && typeof result === 'object' && 'detail' in result
       ? (result as { detail: unknown }).detail : null;
