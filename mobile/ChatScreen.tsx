@@ -50,7 +50,9 @@ export default function ChatScreen({
   backAccessibilityLabel = 'Back to activity', onLoadMembers,
 }: Props) {
   const list = useRef<FlatList<ChatMessage>>(null);
-  const chatRootRef = useRef<View>(null);
+  // React Native 0.88's View is a function component, not an instance type.
+  // ComponentRef derives the native ref with measureInWindow() from View itself.
+  const chatRootRef = useRef<React.ComponentRef<typeof View>>(null);
   const keyboardTopRef = useRef<number | null>(null);
   const [keyboardInset, setKeyboardInset] = useState(0);
   // iPhone/Expo Go may leave the KAV composer behind the software keyboard.
