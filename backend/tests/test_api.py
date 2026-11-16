@@ -39,6 +39,33 @@ def test_health_is_only_liveness():
     assert client.get('/health').json() == {'status': 'ok'}
 
 
+def test_readiness_requires_database_not_just_running_process(monkeypatch):
+    class FakeQuery:
+        def select(self, _):
+            return self
+        def limit(self, _):
+            return self
+        def execute(self):
+            return SimpleNamespace(data=[])
+    monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(table=lambda _: FakeQuery()))
+    assert client.get('/ready').json() == {'status': 'ready'}
+
+
+def test_readiness_hides_database_error_details(monkeypatch):
+    class BrokenQuery:
+        def select(self, _):
+            return self
+        def limit(self, _):
+            return self
+        def execute(self):
+            raise OSError('connection string contains a private secret')
+    monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(table=lambda _: BrokenQuery()))
+    response = client.get('/ready')
+    assert response.status_code == 503
+    assert response.json() == {'detail': 'Data unavailable'}
+    assert 'private secret' not in response.text
+
+
 @pytest.mark.parametrize('headers', [{}, {'X-Device-Key': 'short'}])
 def test_station_requires_device_key(headers):
     assert client.post('/api/v1/hardware/check-in', headers=headers,
