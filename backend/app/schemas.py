@@ -141,6 +141,11 @@ class MessageInput(Request):
     reply_to_id: UUID | None = None
 
 
+class ReactionInput(Request):
+    message_id: UUID
+    emoji: Literal['❤️', '😂', '👍', '🔥', '😮', '😢']
+
+
 class CardInput(Request):
     card_uid: str
 
