@@ -220,7 +220,7 @@ export default function ChatScreen({
       setReplyTo(null);
       setMediaPanel(null);
       // Keep the composer focused: another message can be typed immediately.
-      // Do not call Keyboard.dismiss() or blur the TextInput on success.
+      // Keep the keyboard open instead of blurring the TextInput on success.
     }
   }
   async function reactToMessage(messageId: string, emoji: string) {
