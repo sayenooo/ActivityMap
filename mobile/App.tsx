@@ -25,7 +25,7 @@ type Participation = {
   checked_in_at: string | null; check_in_method: 'RFID' | 'MANUAL' | null; activity?: Activity | null;
 };
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
-type Message = { id: string; sender_id: string; content: string; sent_at: string };
+type Message = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null };
 type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string };
 
 export default function App() {
@@ -34,6 +34,7 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [token, setToken] = useState<string>();
   const [userId, setUserId] = useState<string>();
+  const [displayName, setDisplayName] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string>();
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
   const [items, setItems] = useState<Activity[]>([]);
@@ -118,7 +119,7 @@ export default function App() {
       // Release its busy lock here, otherwise the old action's finally ignores it.
       actionInFlight.current = false;
       setBusy(false);
-      setUserId(undefined); setMine([]); setSelected(null);
+      setUserId(undefined); setDisplayName(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
     }
     setRefreshToken(session.refresh_token);
@@ -182,9 +183,13 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const generation = sessionEpoch.current.snapshot();
-    if (!token) { setUserId(undefined); return; }
-    void api<{ id: string }>('/me', token)
-      .then(profile => { if (active && sessionEpoch.current.isCurrent(generation)) setUserId(profile.id); })
+    if (!token) { setUserId(undefined); setDisplayName(null); return; }
+    void api<{ id: string; display_name?: string | null }>('/me', token)
+      .then(profile => {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setUserId(profile.id); setDisplayName(profile.display_name?.trim() || null);
+        }
+      })
       .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to verify account profile.'); });
     return () => { active = false; };
   }, [token]);
@@ -286,7 +291,7 @@ export default function App() {
     actionInFlight.current = false;
     setBusy(false);
     setConnection('');
-    setToken(undefined); setUserId(undefined); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setToken(undefined); setUserId(undefined); setDisplayName(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setScreen('explore');
   }
@@ -396,7 +401,7 @@ export default function App() {
             <Button title="Open activity" onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
           </View>)}
         </View>}
-        {token && screen === 'profile' && <ProfilePanel email={email} userId={userId}
+        {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
           onSignOut={logout} />}
