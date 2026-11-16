@@ -46,7 +46,7 @@ Editing an existing activity preserves unchanged PostgreSQL microsecond-precisio
 
 The mobile unit tests use Node.js 22's TypeScript type stripping. The API test adapter imports `apiConfig.ts` explicitly (Node ESM requires file extensions), and `allowImportingTsExtensions` is enabled for no-emit typechecking. A passing unit test does not prove native Android rendering.
 
-The access token remains in memory. The refresh token and account email are saved using iOS Keychain / Android Keystore-backed Expo SecureStore; the app validates the refresh token against FastAPI when reopened and rotates it after each refresh. Sign out deletes the stored credential. An expired/revoked refresh token requires a fresh login; network failure does not erase the saved credential. In-flight requests from an old account are discarded after logout or new sign-in. Foreground-only activity polling pauses automatically while the app is backgrounded. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`; profile editing and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Organizer dates now use device-local `DD.MM.YYYY` and 24-hour `HH:mm` input (for example, `20.11.2026` and `15:00`), and API requests still use timezone-aware ISO 8601 internally. Changing unrelated event fields preserves original PostgreSQL microsecond timestamps. The backend enforces organizer ownership and check-in from 15 minutes before until 30 minutes after event start (or event end, if sooner). See [UI scope](../docs/UI.md).
+The access token remains in memory. The refresh token and account email are saved using iOS Keychain / Android Keystore-backed Expo SecureStore; the app validates the refresh token against FastAPI when reopened and rotates it after each refresh. Sign out deletes the stored credential. An expired/revoked refresh token requires a fresh login; network failure does not erase the saved credential. In-flight requests from an old account are discarded after logout or new sign-in. Foreground-only activity polling pauses automatically while the app is backgrounded. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`. Profile supports editing the authenticated user's display name via the HTTPS API; the app refreshes the JWT afterward so new chat messages use the updated nickname. Existing messages keep their original sender-name snapshot. Organizer actions require a signed-in user and a configured backend. Organizer dates now use device-local `DD.MM.YYYY` and 24-hour `HH:mm` input (for example, `20.11.2026` and `15:00`), and API requests still use timezone-aware ISO 8601 internally. Changing unrelated event fields preserves original PostgreSQL microsecond timestamps. The backend enforces organizer ownership and check-in from 15 minutes before until 30 minutes after event start (or event end, if sooner). See [UI scope](../docs/UI.md).
 
 A typecheck or bundle export does not establish map rendering, Supabase integration, physical check-in or the five-second target. Run the [live demonstration protocol](../docs/VERIFICATION.md).
 
@@ -67,6 +67,14 @@ password. Then tap Sign out, fully restart and verify that the sign-in form
 appears. Test airplane mode during relaunch: the app should show sign-in with
 a network message rather than discard saved credentials; once connected,
 sign in or reopen. Do not use real passwords in screenshots or shared logs.
+
+**Profile name editing acceptance test:** On iPhone open **Profile → Edit display
+name**, enter a new nickname and tap **Save name**. The name should update
+without changing the account email, and persist after closing and reopening
+Expo Go. In a joined group chat, send a *new* message and verify a second
+test user sees the new nickname; previous messages must retain their
+previous sender label. Test Cancel, empty/overlong names, and sign-out.
+The backend never grants organizer/admin privileges based on display names.
 
 ## Optional OpenStreetMap-derived tiles
 
