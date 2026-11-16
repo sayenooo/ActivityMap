@@ -15,7 +15,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
+                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -427,7 +427,40 @@ def messages(activity_id: UUID, user: Identity = Depends(authenticated_user)):
     chat = rpc('chat_access', {'p_activity_id': str(activity_id)}, user.token)
     rows = query_data(new_client(user.token).table('messages').select('*').eq('chat_id', chat['chat_id'])
                       .order('sent_at', desc=True).limit(100))
-    return list(reversed(rows))
+    rows = list(reversed(rows))
+    if not rows:
+        return rows
+    # RLS on message_reactions limits visibility to this chat's members.
+    # The public response includes only an emoji summary and the caller's
+    # own selection; never expose the reacting members' UUIDs.
+    reactions = query_data(
+        new_client(user.token).table('message_reactions')
+        .select('message_id,user_id,emoji')
+        .in_('message_id', [str(row['id']) for row in rows]).limit(2000)
+    )
+    summary = {str(row['id']): {} for row in rows}
+    for reaction in reactions:
+        message_id = str(reaction.get('message_id', ''))
+        if message_id not in summary:
+            continue
+        emoji = str(reaction.get('emoji', ''))
+        if emoji not in ('❤️','😂','👍','🔥','😮','😢'):
+            continue
+        group = summary[message_id].setdefault(emoji, {'emoji': emoji, 'count': 0, 'mine': False})
+        group['count'] += 1
+        if str(reaction.get('user_id')) == user.id:
+            group['mine'] = True
+    return [{**row, 'reactions': list(summary[str(row['id'])].values())} for row in rows]
+
+
+@app.post('/api/v1/activities/{activity_id}/messages/reactions', status_code=200)
+def toggle_reaction(activity_id: UUID, payload: ReactionInput,
+                    user: Identity = Depends(authenticated_user)):
+    return rpc('toggle_message_reaction', {
+        'p_activity_id': str(activity_id),
+        'p_message_id': str(payload.message_id),
+        'p_emoji': payload.emoji,
+    }, user.token)
 
 
 @app.post('/api/v1/activities/{activity_id}/messages', status_code=201)
