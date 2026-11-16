@@ -22,6 +22,10 @@ export async function api<T>(
   try {
     response = await transport(BASE_URL + '/api/v1' + path, {
       method,
+      // Best-effort defense: do not follow redirects with credentials.
+      // Validate behavior on a physical Android device: native fetch redirect
+      // handling is not identical to browser fetch.
+      redirect: 'error',
       headers: {
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
