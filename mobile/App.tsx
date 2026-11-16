@@ -15,7 +15,8 @@ import BottomTabs from './BottomTabs';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { displayEventTime } from './timeUI';
-import { api } from './api';
+import { api, ApiHttpError } from './api';
+import { legacyQuotedReplyContent } from './chatMedia';
 import { SessionEpoch } from './sessionEpoch';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
@@ -601,9 +602,21 @@ export default function App() {
     await action(async () => {
       const eventId = selected.id;
       const generation = sessionEpoch.current.snapshot();
-      await api(`/activities/${eventId}/messages`, token, 'POST',
-        replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+      let usedLegacyQuote = false;
+      try {
+        await api(`/activities/${eventId}/messages`, token, 'POST',
+          replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+      } catch (reason) {
+        if (!(replyToId && reason instanceof ApiHttpError && reason.status === 422)) throw reason;
+        const original = messages.find(message => message.id === replyToId);
+        const quoted = legacyQuotedReplyContent(text, original);
+        if (!quoted) throw reason;
+        await api(`/activities/${eventId}/messages`, token, 'POST', { content: quoted });
+        usedLegacyQuote = true;
+      }
       if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
+      if (usedLegacyQuote) Alert.alert('Reply sent as quote',
+        'The backend still needs the reply update. Your reply was sent as quoted text.');
       sent = true;
       if (media === undefined) setDraft(current => current.trim() === text ? '' : current);
       const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
