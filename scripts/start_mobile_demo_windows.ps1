@@ -4,7 +4,9 @@
 # Add -Tunnel when the phone and PC are not on the same local network.
 param(
     [switch]$Tunnel,
-    [switch]$SkipInstall
+    [switch]$SkipInstall,
+    [ValidateRange(1024, 65535)]
+    [int]$Port = 8093
 )
 
 $ErrorActionPreference = 'Stop'
@@ -79,14 +81,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Expo dependency validation failed' }
 
     Write-Host ''
-    Write-Host 'Open Expo Go on Android or iPhone and scan the Expo QR code.' -ForegroundColor Green
+    Write-Host 'Open Expo Go on Android or iPhone and scan ONLY the NEW QR code.' -ForegroundColor Green
+    Write-Host "Using a fresh Metro port $Port so the previous SDK 57 server on port 8081 cannot be reused." -ForegroundColor Yellow
     Write-Host 'This starts a dev preview; it does not build an APK or prove a full user flow.'
-    # A previous Metro server/cache may still advertise SDK 57.
-    # Clear Metro cache after the dependency migration.
+    # A separate port prevents an old Metro process on :8081 or cached
+    # exp:// IP:8081 history entries from being mistaken for this SDK 58 app.
     if ($Tunnel) {
-        & npx expo start --clear --tunnel
+        & npx expo start --clear --port $Port --tunnel
     } else {
-        & npx expo start --clear
+        & npx expo start --clear --port $Port
     }
     if ($LASTEXITCODE -ne 0) { throw 'Expo server exited with an error' }
 }
