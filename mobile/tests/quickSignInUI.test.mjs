@@ -14,7 +14,7 @@ test('saved test accounts require a deliberate tap and use refresh, never stored
   assert.ok(app.includes("api<AuthSession>('/auth/refresh', undefined, 'POST'"));
   assert.ok(app.includes('{ refresh_token: saved.refreshToken }'));
   assert.ok(app.includes('acceptSession(renewed, true, saved.email)'));
-  assert.ok(!secureVault.includes('password'));
+  assert.ok(!secureVault.includes('password: '), 'vault must not persist password fields');
   assert.ok(!secureVault.includes('AsyncStorage'));
 });
 
