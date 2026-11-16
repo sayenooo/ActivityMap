@@ -4,11 +4,12 @@ import {
 } from 'react-native';
 import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
-import { ApiHttpError } from './api';
+import { ApiHttpError, BASE_URL } from './api';
 import { chatKeyboardOverlap } from './chatKeyboardLayout';
 import { visibleChatMessages, pruneConfirmedOutbox } from './chatOutbox';
 import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
+import { hasAvatar } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
@@ -45,6 +46,8 @@ type Props = {
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
   onLoadSocialProfile?: (memberId: string) => Promise<SharedSocialProfile>;
+  activityId?: string;
+  authToken?: string;
 };
 
 function dayHeader(value: string) {
@@ -58,6 +61,7 @@ function dayHeader(value: string) {
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
+  activityId, authToken,
 }: Props) {
   const list = useRef<FlatList<ChatViewMessage>>(null);
   // React Native 0.88 uses native *Instance types for function-component refs.
@@ -358,6 +362,10 @@ export default function ChatScreen({
           <MemberProfileCard member={selectedMember}
             isSelf={selectedMember.user_id === userId}
             activityTitle={title} socialProfile={sharedSocial} loadingBio={sharedBioLoading}
+            avatarToken={authToken}
+            avatarUri={activityId && authToken && hasAvatar(sharedSocial?.avatar_version)
+              ? `${BASE_URL}/api/v1/activities/${encodeURIComponent(activityId)}/members/${encodeURIComponent(selectedMember.user_id)}/avatar?v=${sharedSocial?.avatar_version}`
+              : null}
             backLabel={profileFromMessage ? 'Back to chat' : 'Back to members'}
             onBack={backFromMemberProfile} /> : null}
         {!membersLoading && !membersError && !selectedMember &&
