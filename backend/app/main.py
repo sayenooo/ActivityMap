@@ -6,6 +6,7 @@ import logging
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.responses import HTMLResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
@@ -48,6 +49,34 @@ def index():
     # A useful response at the Render service URL, without exposing secrets.
     return {'service': 'ActivityMap API', 'version': app.version,
             'docs': '/docs', 'health': '/health', 'readiness': '/ready'}
+
+
+@app.get('/auth/confirmed', response_class=HTMLResponse, include_in_schema=False)
+def email_confirmation_landing(response: Response):
+    """Public landing page for Supabase confirmation email redirects.
+
+    The Supabase /auth/v1/verify endpoint validates the token *before*
+    redirecting here. Reaching this page alone does not prove verification.
+    A confirmation token/session must never be logged or accepted here.
+    """
+    response.headers['Cache-Control'] = 'no-store'
+    response.headers['Referrer-Policy'] = 'no-referrer'
+    response.headers['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"
+    return """<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ActivityMap — return to the app</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;max-width:560px;margin:15vh auto;padding:0 24px;color:#172b4d;background:#f6f9fc}
+main{background:white;border:1px solid #e4e9f2;border-radius:16px;padding:26px;box-shadow:0 4px 16px #172b4d12}
+h1{margin-top:0;font-size:1.7rem}p{line-height:1.6}small{color:#56657a}
+</style></head><body><main>
+<h1>Return to ActivityMap</h1>
+<p>If you just clicked the email confirmation link, return to ActivityMap in Expo Go
+and choose <strong>Sign in</strong> using your email and password.</p>
+<p>If sign-in still says your email is not confirmed, request a new confirmation link.</p>
+<small>This page does not collect passwords or verification tokens.</small>
+</main></body></html>"""
 
 
 @app.get('/health')
