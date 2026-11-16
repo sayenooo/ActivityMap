@@ -41,9 +41,13 @@ type Props = {
   isForeground: boolean;
   request: Request;
   onSaved: (activity: ManagedActivity, openAfterSave?: boolean) => Promise<void> | void;
+  unreadByActivity?: Record<string, number>;
+  onOpenMessages?: (activity: ManagedActivity) => void;
 };
 
-export default function OrganizerPanel({ token, isForeground, request, onSaved }: Props) {
+export default function OrganizerPanel({
+  token, isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages,
+}: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<Attendee[]>([]);
@@ -323,9 +327,14 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
     {organized.length === 0 && <Text style={styles.hint}>No events yet. Create one above.</Text>}
     {organized.map(activity => <View key={activity.id} style={styles.item}>
       <Text style={styles.label}>{activity.title}</Text>
+      {!!unreadByActivity[activity.id] && <Text style={styles.unreadNote}>
+        {unreadByActivity[activity.id] > 99 ? '99+' : unreadByActivity[activity.id]} unread group messages
+      </Text>
       <Text style={styles.hint}>{activity.status} · {displayEventTime(activity.start_at)}</Text>
       <View style={styles.row}>
         <Button title="Manage" disabled={busy} onPress={() => { void showDetails(activity); }} />
+        {!!unreadByActivity[activity.id] && onOpenMessages &&
+          <Button title="View messages" disabled={busy} onPress={() => onOpenMessages(activity)} />}
         {activity.status === 'ACTIVE' && <Button title="Edit" disabled={busy}
           onPress={() => { setEditing(activity); openEditor(draftFromActivity(activity)); setError(''); }} />}
       </View>
@@ -378,6 +387,7 @@ const styles = StyleSheet.create({
   heading: { fontWeight: '700', fontSize: 18 },
   label: { fontWeight: '600', fontSize: 14 },
   hint: { color: '#536579', fontSize: 12 },
+  unreadNote: { color: '#ba3151', fontSize: 12, fontWeight: '700' },
   error: { color: '#9f2d2d' },
   input: { borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8, padding: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
