@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { displayEventTime } from './timeUI';
 import { profileInitial } from './profileSummary';
 import type { ProfileActivity } from './profileSummary';
+import { normalizeBio, validateBio } from './socialProfile';
+import type { SocialProfile } from './socialProfile';
 
 type Props = {
   email: string;
@@ -19,12 +21,20 @@ type Props = {
   onSwitchAccount: () => void;
   onSaveName: (displayName: string) => Promise<void>;
   onSaveUsername: (username: string) => Promise<void>;
+  socialProfile: SocialProfile | null;
+  onSaveSocial: (profile: SocialProfile) => Promise<void>;
 };
 
 export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents,
   upcomingEvents, nextEvent, onOpenMyEvents, onExplore,
-  onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername }: Props) {
+  onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername,
+  socialProfile, onSaveSocial }: Props) {
   const [editing, setEditing] = useState(false);
+  const [editingBio, setEditingBio] = useState(false);
+  const [bioDraft, setBioDraft] = useState('');
+  const [shareDraft, setShareDraft] = useState(false);
+  const [savingBio, setSavingBio] = useState(false);
+  const [bioError, setBioError] = useState('');
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [editingHandle, setEditingHandle] = useState(false);
   const [handleDraft, setHandleDraft] = useState('');
@@ -65,6 +75,17 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     try { await onSaveUsername(value); setEditingHandle(false); }
     catch (reason) { setHandleError(reason instanceof Error ? reason.message : 'Username unavailable.'); }
     finally { setSavingHandle(false); }
+  }
+  async function saveBio() {
+    const errorText = validateBio(bioDraft);
+    if (errorText) { setBioError(errorText); return; }
+    setSavingBio(true); setBioError('');
+    try {
+      await onSaveSocial({ bio: normalizeBio(bioDraft), is_shared: shareDraft });
+      setEditingBio(false);
+    } catch (reason) {
+      setBioError(reason instanceof Error ? reason.message : 'Unable to save About me.');
+    } finally { setSavingBio(false); }
   }
   const initial = profileInitial(preferredName, email);
   const headline = preferredName || (username ? '@' + username : 'ActivityMap member');
@@ -125,6 +146,60 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.secondaryQuickText}>⌖ Explore</Text>
         </Pressable>
       </View>
+    </View>
+
+    <View style={styles.aboutCard}>
+      <View style={styles.aboutHeader}>
+        <View style={styles.aboutHeading}>
+          <Text style={styles.sectionTitle}>About me</Text>
+          <Text style={styles.hint}>Add a short introduction for activity members.</Text>
+        </View>
+        {socialProfile && !editingBio && <Pressable accessibilityRole="button"
+          accessibilityLabel="Edit About me" style={styles.aboutEdit}
+          onPress={() => {
+            setBioDraft(socialProfile.bio);
+            setShareDraft(socialProfile.is_shared);
+            setBioError(''); setEditingBio(true);
+          }}>
+          <Text style={styles.editButtonText}>Edit</Text>
+        </Pressable>}
+      </View>
+      {!socialProfile ? <ActivityIndicator size="small" /> : editingBio
+        ? <View style={styles.editor}>
+          <TextInput value={bioDraft} onChangeText={setBioDraft}
+            accessibilityLabel="About me text"
+            placeholder="E.g. Love hiking, coding and weekend adventures!"
+            maxLength={160} multiline style={[styles.nameInput, styles.bioInput]} />
+          <Text style={styles.bioLength}>{bioDraft.length}/160</Text>
+          <View style={styles.shareRow}>
+            <View style={styles.shareText}>
+              <Text style={styles.shareTitle}>Show to members in my activities</Text>
+              <Text style={styles.hint}>Off by default. Only people with access to the same group chat can see this bio.</Text>
+            </View>
+            <Switch accessibilityLabel="Share About me with activity members"
+              value={shareDraft} onValueChange={setShareDraft} />
+          </View>
+          {!!bioError && <Text style={styles.error}>{bioError}</Text>}
+          {savingBio && <ActivityIndicator size="small" />}
+          <View style={styles.row}>
+            <Pressable accessibilityRole="button" disabled={savingBio}
+              onPress={() => { setEditingBio(false); setBioError(''); }}
+              style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Save About me"
+              disabled={savingBio} onPress={() => void saveBio()}
+              style={[styles.save, savingBio && styles.disabled]}>
+              <Text style={styles.saveText}>Save About me</Text>
+            </Pressable>
+          </View>
+        </View>
+        : <>
+          <Text style={styles.aboutBody}>
+            {socialProfile.bio || 'Introduce yourself with a few words!'}
+          </Text>
+          <Text style={[styles.shareStatus, socialProfile.is_shared && styles.shareStatusActive]}>
+            {socialProfile.is_shared ? 'Visible to members of your activity groups' : 'Private · only you can see your bio'}
+          </Text>
+        </>}
     </View>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
@@ -207,6 +282,18 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
 const styles = StyleSheet.create({
   panel: { gap: 15, backgroundColor: '#fff' },
   profileHero: { gap: 14, borderRadius: 18, backgroundColor: '#eaf3ff', padding: 18 },
+  aboutCard: { borderRadius: 16, borderWidth: 1, borderColor: '#dce6f2', padding: 15, gap: 11 },
+  aboutHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  aboutHeading: { flex: 1, gap: 4 },
+  aboutEdit: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#ecf4ff', borderRadius: 10 },
+  aboutBody: { fontSize: 14, color: '#2b405a', lineHeight: 21 },
+  bioInput: { minHeight: 82, textAlignVertical: 'top' },
+  bioLength: { alignSelf: 'flex-end', color: '#76869b', fontSize: 11 },
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  shareText: { flex: 1, gap: 3 },
+  shareTitle: { color: '#284b70', fontWeight: '700', fontSize: 13 },
+  shareStatus: { alignSelf: 'flex-start', color: '#6a7890', fontSize: 11, fontWeight: '700' },
+  shareStatusActive: { color: '#1c7958' },
   heroEyebrow: { color: '#1769c2', fontWeight: '800', fontSize: 10, letterSpacing: 1.8 },
   heroFootnote: { color: '#657b94', fontSize: 11, lineHeight: 15 },
   heading: { fontSize: 25, fontWeight: '800', color: '#162b46' },
