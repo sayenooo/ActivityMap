@@ -20,12 +20,19 @@ try {
   try { installedExpo = read('node_modules/expo/package.json').version; }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 
-  const packages = ['expo', 'react', 'react-native', 'react-native-maps'];
+  let installedSecureStore = '';
+  try { installedSecureStore = read('node_modules/expo-secure-store/package.json').version; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+
+  // Compare ALL direct manifest requirements, not only Expo itself.
+  // This makes -SkipInstall safe when a new native Expo Go module is added.
   const lockedDeps = lock?.packages?.['']?.dependencies;
-  const lockMatches = !!lockedDeps && packages.every(name =>
-    lockedDeps[name] === manifest.dependencies[name]
-  ) && lock.packages[''].devDependencies?.['@types/react'] === manifest.devDependencies?.['@types/react'];
-  const installedMatches = /^58\./.test(installedExpo);
+  const lockedDevDeps = lock?.packages?.['']?.devDependencies;
+  const lockMatches = !!lockedDeps && !!lockedDevDeps &&
+    Object.entries(manifest.dependencies ?? {}).every(([name, version]) => lockedDeps[name] === version) &&
+    Object.entries(manifest.devDependencies ?? {}).every(([name, version]) => lockedDevDeps[name] === version);
+  const installedMatches = /^58\./.test(installedExpo) &&
+    (!manifest.dependencies?.['expo-secure-store'] || /^58\./.test(installedSecureStore));
   process.stdout.write(lockMatches && installedMatches ? 'READY' : 'UPGRADE');
 } catch (error) {
   console.error('SDK check failed: ' + error.message);
