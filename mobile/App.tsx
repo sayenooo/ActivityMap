@@ -9,6 +9,7 @@ import ChatScreen from './ChatScreen';
 import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import ChatInboxPanel from './ChatInboxPanel';
+import ActivityDetailsPanel from './ActivityDetailsPanel';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
@@ -60,6 +61,8 @@ export default function App() {
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Activity | null>(null);
+  const [detailsOrigin, setDetailsOrigin] = useState<MainTab>('explore');
+  const [membershipReady, setMembershipReady] = useState(false);
   const [membership, setMembership] = useState<Participation | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -386,7 +389,7 @@ export default function App() {
   // chat message through refresh and temporary navigation to Organize.
   // Clear per-activity state only when the selected event changes.
   useEffect(() => {
-    setMembership(null); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
+    setMembership(null); setMembershipReady(false); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
   }, [selected?.id]);
 
   selectedEventId.current = selected?.id ?? null;
@@ -408,7 +411,7 @@ export default function App() {
           api<Activity>(`/activities/${id}`, token),
         ]);
         if (!active || !sessionEpoch.current.isCurrent(generation)) return;
-        setMembership(p); setSelected(details); setConnection('');
+        setMembership(p); setMembershipReady(true); setSelected(details); setConnection('');
         // Keep the Explore list in sync with changes observed in a selected event.
         setItems(previous => previous.map(item => item.id === details.id ? details : item));
         try {
@@ -516,7 +519,6 @@ export default function App() {
       .filter(Boolean)
       .map(name => [name.toLocaleLowerCase(), name] as const)
   ).values()).sort((a, b) => a.localeCompare(b));
-  const joined = membership !== null && membership.left_at === null;
   const unreadCounts = unreadByActivity(incomingEvents, readMarkers);
   const allUnread = unreadCount(unreadCounts);
   const inboxRows = buildChatInbox(mine, organizedChats, incomingEvents, unreadCounts, discoveryNow);
@@ -645,6 +647,28 @@ export default function App() {
     return saved;
   }
 
+  function joinLeaveSelectedActivity() {
+    if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;
+    const wasJoined = membership !== null && membership.left_at === null;
+    if (!wasJoined && (selected.status !== 'ACTIVE' || !selected.registration_open ||
+        Date.parse(selected.end_at) <= Date.now())) return;
+    void action(async () => {
+      const eventId = selected.id;
+      const generation = sessionEpoch.current.snapshot();
+      await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST');
+      if (!sessionEpoch.current.isCurrent(generation)) return;
+      if (wasJoined && selectedEventId.current === eventId) {
+        setChat(null); setMessages([]); setChatOpen(false);
+      }
+      const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
+      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+        setMembership(updated);
+        setMembershipReady(true);
+      }
+      await loadMine();
+    });
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       {joinedChatActivity && token && userId
@@ -662,6 +686,16 @@ export default function App() {
             onSendMedia={content => sendChatMessage(undefined, content)}
             onBack={() => setChatOpen(false)}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)} />
+        : selected && (!token || screen === 'explore')
+        ? <ActivityDetailsPanel activity={selected} membership={membership}
+            membershipReady={membershipReady} token={token} userId={userId} chat={chat}
+            unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
+            connectionError={connection}
+            backLabel={detailsOrigin === 'joined' ? 'Back to My Events' :
+              detailsOrigin === 'organize' ? 'Back to Organize' : 'Back to Explore'}
+            onBack={() => { setSelected(null); setScreen(detailsOrigin); }}
+            onJoinLeave={joinLeaveSelectedActivity}
+            onOpenChat={() => setChatOpen(true)} />
         : <>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
@@ -779,7 +813,7 @@ export default function App() {
           <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
             {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
             {visible.map(a => <Marker key={a.id} coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-              title={a.title} description={a.location_name} onPress={() => setSelected(a)} />)}
+              title={a.title} description={a.location_name} onPress={() => { setDetailsOrigin('explore'); setSelected(a); }} />)}
           </MapView>
           {TILE_URL && <Text style={styles.muted}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
           {!visible.length && <Text>No matching activities.</Text>}
@@ -787,7 +821,7 @@ export default function App() {
             <Text style={styles.subtitle}>{activity.title}</Text>
             <Text style={styles.muted}>{activity.category} · {activity.location_name}</Text>
             <Text style={styles.muted}>{displayEventTime(activity.start_at)}</Text>
-            <Button title="View activity" onPress={() => setSelected(activity)} />
+            <Button title="View activity" onPress={() => { setDetailsOrigin('explore'); setSelected(activity); }} />
           </View>)}
           {visible.length > 20 && <Text style={styles.muted}>Showing 20 of {visible.length} events. Narrow your search to find more.</Text>}
         </View>}
@@ -805,7 +839,7 @@ export default function App() {
               {p.left_at === null && <Button title="Open chat" disabled={!userId || busy}
                 onPress={() => { setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity!); }} />}
               <Button title="Event details"
-                onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
+                onPress={() => { setDetailsOrigin('joined'); setSelected(p.activity!); setScreen('explore'); }} />
             </View>
           </View>)}
         </View>}
@@ -832,49 +866,9 @@ export default function App() {
               setConnection('Activity saved. Some lists could not refresh; try Refresh later.');
             }
             setSelected(previous => openAfterSave || previous?.id === activity.id ? activity : previous);
-            if (openAfterSave) setScreen('explore');
+            if (openAfterSave) { setDetailsOrigin('organize'); setScreen('explore'); }
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
-        {selected && (!token || screen === 'explore') && <View style={styles.section}>
-          <View style={styles.buttons}>
-            <Text style={styles.subtitle}>{selected.title}</Text>
-            <Button title="Close" onPress={() => setSelected(null)} />
-          </View>
-          <Text>{selected.description}</Text>
-          <Text>{selected.category} · {selected.location_name}</Text>
-          <Text>{displayEventTime(selected.start_at)} – {displayEventTime(selected.end_at)}</Text>
-          <Text>Capacity: {selected.capacity ?? 'No limit'} · {selected.status}</Text>
-          <Text>{selected.attendance_enabled ? 'Arrival confirmation available at this event.' : 'No arrival check-in required.'}</Text>
-          {membership?.attendance_status === 'CHECKED_IN' && <Text style={styles.confirmed}>
-            Checked-In · {membership.check_in_method} · {displayEventTime(membership.checked_in_at!)}
-          </Text>}
-          {joined && membership.attendance_status === 'JOINED' && <Text>Joined{selected.attendance_enabled ? ' · arrival unconfirmed' : ''}</Text>}
-          {!token ? <Text>Sign in to join and access participant chat.</Text>
-            : !userId ? <Text>Checking your account…</Text>
-            : selected.organizer_id === userId ? <Text>You organize this event and already have chat access.</Text>
-            : <View style={styles.buttons}>
-            <Button title={joined ? 'Leave activity' : 'Join activity'} disabled={busy || (!joined && (!selected.registration_open || selected.status !== 'ACTIVE' || Date.parse(selected.end_at) <= Date.now()))}
-              onPress={() => void action(async () => {
-                const eventId = selected.id;
-                const generation = sessionEpoch.current.snapshot();
-                await api(`/activities/${eventId}/join`, token, joined ? 'DELETE' : 'POST');
-                if (!sessionEpoch.current.isCurrent(generation)) return;
-                if (joined && selectedEventId.current === eventId) { setChat(null); setMessages([]); setChatOpen(false); }
-                const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
-                if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
-                  setMembership(updated);
-                }
-                await loadMine();
-              })} />
-          </View>}
-          {chat && <View style={styles.chatEntry}>
-            <View style={styles.chatEntryText}>
-              <Text style={styles.subtitle}>Group chat{!!unreadCounts[selected.id] ? ` · ${unreadCounts[selected.id]} new` : ''}</Text>
-              <Text style={styles.muted}>{messages.length} messages · {chat.status === 'ACTIVE' ? 'Open for messaging' : 'Read-only'}</Text>
-            </View>
-            <Button title="Open chat" onPress={() => setChatOpen(true)} />
-          </View>}
-        </View>}
       </ScrollView>
       {token && <BottomTabs active={screen} onSelect={setScreen}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={allUnread} />}
