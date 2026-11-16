@@ -13,6 +13,7 @@ type Props = {
   isForeground: boolean;
   request: Request;
   onBack: () => void;
+  backAccessibilityLabel?: string;
   onIncomingRead: (activityId: string, newestIncomingAt: string) => void;
 };
 
@@ -22,7 +23,8 @@ type Props = {
  * RPC controls membership, read-only status and the 20-hour closing rule.
  */
 export default function JoinedChatPanel({
-  activity, token, userId, isForeground, request, onBack, onIncomingRead,
+  activity, token, userId, isForeground, request, onBack,
+  backAccessibilityLabel = 'Back to My Events', onIncomingRead,
 }: Props) {
   const [chat, setChat] = useState<ChatAccess | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -108,11 +110,11 @@ export default function JoinedChatPanel({
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
         onDraftChange={setDraft} onSend={() => void send()} onBack={onBack}
-        backAccessibilityLabel="Back to My Events" />
+        backAccessibilityLabel={backAccessibilityLabel} />
     </View>;
   }
   return <View style={styles.fallback}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Back to My Events"
+    <Pressable accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
       onPress={onBack} style={styles.back}>
       <Text style={styles.backText}>‹ Back to My Events</Text>
     </Pressable>
