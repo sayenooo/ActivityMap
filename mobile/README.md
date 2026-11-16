@@ -32,7 +32,7 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 
 ## Implemented source
 
-- Registration/sign-in, in-memory token refresh, category-filtered map and details.
+- Registration/sign-in, secure refresh-token recovery across Expo Go restarts (Expo SecureStore), category-filtered map and details.
 - Four bottom navigation tabs: Explore, My Events, Organize and a read-only Profile (signed-in email, currently joined events/check-ins, Sign out). The Explore map now has horizontal category chips alongside the existing text/category search and event cards.
 - Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
 - Separate messenger-style group chat screen with left/right message bubbles, date separators, scroll-to-latest, keyboard-safe composer, read-only notice and drafts preserved through token refresh.
@@ -46,9 +46,27 @@ Editing an existing activity preserves unchanged PostgreSQL microsecond-precisio
 
 The mobile unit tests use Node.js 22's TypeScript type stripping. The API test adapter imports `apiConfig.ts` explicitly (Node ESM requires file extensions), and `allowImportingTsExtensions` is enabled for no-emit typechecking. A passing unit test does not prove native Android rendering.
 
-The session is held in memory; the app rotates access/refresh tokens while it is running, but users sign in again after app restart. In-flight requests from an old account are discarded after logout or new sign-in. Foreground-only activity polling pauses automatically while the app is backgrounded. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`; profile editing and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Organizer dates now use device-local `DD.MM.YYYY` and 24-hour `HH:mm` input (for example, `20.11.2026` and `15:00`), and API requests still use timezone-aware ISO 8601 internally. Changing unrelated event fields preserves original PostgreSQL microsecond timestamps. The backend enforces organizer ownership and check-in from 15 minutes before until 30 minutes after event start (or event end, if sooner). See [UI scope](../docs/UI.md).
+The access token remains in memory. The refresh token and account email are saved using iOS Keychain / Android Keystore-backed Expo SecureStore; the app validates the refresh token against FastAPI when reopened and rotates it after each refresh. Sign out deletes the stored credential. An expired/revoked refresh token requires a fresh login; network failure does not erase the saved credential. In-flight requests from an old account are discarded after logout or new sign-in. Foreground-only activity polling pauses automatically while the app is backgrounded. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`; profile editing and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Organizer dates now use device-local `DD.MM.YYYY` and 24-hour `HH:mm` input (for example, `20.11.2026` and `15:00`), and API requests still use timezone-aware ISO 8601 internally. Changing unrelated event fields preserves original PostgreSQL microsecond timestamps. The backend enforces organizer ownership and check-in from 15 minutes before until 30 minutes after event start (or event end, if sooner). See [UI scope](../docs/UI.md).
 
 A typecheck or bundle export does not establish map rendering, Supabase integration, physical check-in or the five-second target. Run the [live demonstration protocol](../docs/VERIFICATION.md).
+
+
+**First run after the secure-login update:** `expo-secure-store@~58.0.3` is a new
+SDK 58 dependency and is included in Expo Go. The Windows launcher now detects a
+missing native module or outdated lockfile even with `-SkipInstall`, then runs
+`npm install` and Expo's dependency alignment before showing a QR code.
+The local `mobile/package-lock.json` can change; the repository lockfile is
+still waiting for regeneration on an internet-connected machine. Do not use
+`npm ci` against that stale committed lockfile. If SecureStore is unavailable,
+the app still allows manual sign-in but warns that the session might not survive
+a restart. This feature does not add Face ID prompts or collect extra data.
+
+**Secure-login acceptance test:** Sign in in Expo Go, fully close and reopen
+the app, and verify that Profile shows your account without retyping the
+password. Then tap Sign out, fully restart and verify that the sign-in form
+appears. Test airplane mode during relaunch: the app should show sign-in with
+a network message rather than discard saved credentials; once connected,
+sign in or reopen. Do not use real passwords in screenshots or shared logs.
 
 ## Optional OpenStreetMap-derived tiles
 
