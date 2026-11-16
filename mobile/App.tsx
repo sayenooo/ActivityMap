@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -36,6 +36,7 @@ export default function App() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const actionInFlight = useRef(false);
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<'explore' | 'joined' | 'organize'>('explore');
 
@@ -47,9 +48,13 @@ export default function App() {
   async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
   async function loadMine() { if (token) setMine(await api<Participation[]>('/me/activities', token)); }
   async function action(work: () => Promise<void>) {
+    // React state updates are asynchronous. A ref blocks a second tap immediately.
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusy(true);
-    try { await work(); } catch (err) { Alert.alert('ActivityMap', err instanceof Error ? err.message : 'Request failed'); }
-    finally { setBusy(false); }
+    try { await work(); }
+    catch (err) { Alert.alert('ActivityMap', err instanceof Error ? err.message : 'Request failed'); }
+    finally { actionInFlight.current = false; setBusy(false); }
   }
   useEffect(() => { void loadActivities().catch(() => setConnection('Unable to load activities. Tap Refresh.')); }, []);
   useEffect(() => {
