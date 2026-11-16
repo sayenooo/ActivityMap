@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import OrganizerPanel from './OrganizerPanel';
 
 type Activity = {
   id: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -134,6 +135,11 @@ export default function App() {
           {!mine.length && <Text>Activities you join appear here.</Text>}
           {mine.map(p => p.activity && <Button key={p.activity_id} title={p.activity.title} onPress={() => setSelected(p.activity!)} />)}
         </View>}
+        {token && <OrganizerPanel token={token} request={api}
+          onSaved={async activity => {
+            await Promise.all([loadActivities(), loadMine()]);
+            setSelected(activity);
+          }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
         {selected && <View style={styles.section}>
           <Text style={styles.subtitle}>{selected.title}</Text>
