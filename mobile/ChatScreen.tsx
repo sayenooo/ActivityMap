@@ -36,6 +36,7 @@ export default function ChatScreen({
   const list = useRef<FlatList<ChatMessage>>(null);
   const nearBottom = useRef(true);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const matches = useMemo(() => findMessageMatches(messages, searchQuery), [messages, searchQuery]);
@@ -62,6 +63,12 @@ export default function ChatScreen({
     setSearchOpen(false);
     setSearchQuery('');
     setSelectedMatchId(null);
+  }
+  function jumpToLatest() {
+    closeSearch();
+    nearBottom.current = true;
+    setShowJumpToLatest(false);
+    list.current?.scrollToEnd({ animated: true });
   }
   const writable = chat.status === 'ACTIVE';
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -116,7 +123,9 @@ export default function ChatScreen({
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       onScroll={event => {
         const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
-        nearBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
+        const atBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
+        nearBottom.current = atBottom;
+        setShowJumpToLatest(messages.length > 5 && !atBottom);
       }}
       scrollEventThrottle={200}
       onContentSizeChange={() => {
@@ -149,6 +158,11 @@ export default function ChatScreen({
         </View>;
       }}
     />
+    {showJumpToLatest && <Pressable accessibilityRole="button"
+      accessibilityLabel="Jump to latest message" onPress={jumpToLatest}
+      style={styles.jumpButton}>
+      <Text style={styles.jumpText}>Latest messages ↓</Text>
+    </Pressable>}
     {writable
       ? <View style={styles.composer}>
           <TextInput
@@ -213,6 +227,9 @@ const styles = StyleSheet.create({
   ownText: { color: 'white' },
   time: { alignSelf: 'flex-end', color: '#78899b', fontSize: 10 },
   ownTime: { color: '#e2efff' },
+  jumpButton: { alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 9,
+    borderRadius: 18, backgroundColor: '#e4efff', marginBottom: 6 },
+  jumpText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },
   composer: { flexDirection: 'row', alignItems: 'flex-end', padding: 10, gap: 8,
     backgroundColor: 'white', borderTopWidth: 1, borderColor: '#e2e8f0' },
   messageInput: { flex: 1, minHeight: 42, maxHeight: 130, borderWidth: 1,
