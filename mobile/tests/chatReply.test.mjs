@@ -16,12 +16,13 @@ test('quoted replies have explicit selection, preview, cancel, and source-id dis
   assert.ok(chat.includes('onLongPress={() => setActionMessage(item)}'));
   assert.ok(chat.includes('Cancel reply'));
   assert.ok(chat.includes('messagesById.get(item.reply_to_id)'));
-  assert.ok(chat.includes('onSend(replyTo?.id)'));
-  // Whitespace and extra post-send UI actions must not break reply tests.
-  const sendAction = chat.slice(chat.indexOf('async function sendSelectedReply()'),
+  assert.ok(chat.includes('onSend(content, replyToId)'));
+  assert.ok(chat.includes('reply_to_id: replyToId'));
+  const sendAction = chat.slice(chat.indexOf('function sendSelectedReply()'),
     chat.indexOf('async function reactToMessage('));
-  assert.match(sendAction, /if \(sent\) \{\s*setReplyTo\(null\);\s*setMediaPanel\(null\);/,
-    'reply selection is cleared only after a confirmed send');
+  assert.ok(sendAction.includes('setReplyTo(null)'));
+  assert.ok(sendAction.includes("onDraftChange('')"), 'reply selection and composer clear immediately');
+  assert.ok(sendAction.includes('delivery: \'failed\''), 'failed replies are visible rather than converted');
   assert.ok(chat.includes('Original message unavailable'));
 });
 
@@ -30,7 +31,7 @@ test('both chat entry points send only chosen target and preserve ordinary messa
   assert.ok(app.includes('replyToId ? { content: text, reply_to_id: replyToId } : { content: text }'));
   assert.ok(joined.includes('return false;'));
   assert.ok(joined.includes('return true;'));
-  assert.ok(app.includes('return sent;'));
+  assert.ok(app.includes('return saved;'));
 });
 
 test('nicknames refresh from authorized member directory, without changing persisted history', () => {
