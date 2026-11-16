@@ -34,7 +34,7 @@ def require(name: str) -> str:
 
 
 def request(base: str, method: str, path: str, *, token: str | None = None, data: dict | None = None):
-    url = base + (path if path == "/health" else "/api/v1" + path)
+    url = base + (path if path in ("/health", "/ready") else "/api/v1" + path)
     headers = {"Accept": "application/json"}
     if token:
         headers["Authorization"] = "Bearer " + token
@@ -80,7 +80,7 @@ def main() -> None:
     participant_token = request(base, "POST", "/auth/login",
                                 data={"email": participant, "password": participant_pw})["access_token"]
     now = datetime.now(timezone.utc)
-    start = now + timedelta(minutes=20)
+    start = now + timedelta(minutes=10)
     end = now + timedelta(hours=1)
     activity_id = None
     try:
@@ -91,8 +91,8 @@ def main() -> None:
             "location_name": "Test campus location", "start_at": start.isoformat(),
             "end_at": end.isoformat(), "capacity": 2, "registration_open": True,
             "attendance_enabled": True,
-            "check_in_opens_at": (now - timedelta(minutes=1)).isoformat(),
-            "check_in_closes_at": end.isoformat(),
+            "check_in_opens_at": (start - timedelta(minutes=15)).isoformat(),
+            "check_in_closes_at": (start + timedelta(minutes=30)).isoformat(),
         })
         activity_id = activity["id"]
         discovered = request(base, "GET", "/activities")
