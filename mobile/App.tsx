@@ -366,8 +366,8 @@ export default function App() {
         .catch(reason => {
           if (cancelled || !sessionEpoch.current.isCurrent(generation)) return;
           if (reason instanceof Error && reason.message === 'Please sign in again.') {
-            logout();
-            Alert.alert('Session ended', 'Your sign-in has expired. Please sign in again.');
+            void expireSession(email);
+            Alert.alert('Session ended', 'Your saved login expired. Choose another saved account or sign in with your password.');
           } else {
             setConnection('Connection unavailable; retrying session refresh shortly.');
             setSessionExpiresAt(Date.now() + 25_000);
@@ -466,6 +466,22 @@ export default function App() {
         Alert.alert('Sign-out storage warning',
           'Some saved credentials could not be erased. Retry Sign out when secure storage is available.');
       }).finally(() => setSwitchingAccount(false));
+  }
+
+  async function expireSession(expiredEmail: string) {
+    // A single expired account must not delete other deliberately saved
+    // testing accounts. Only explicit full Sign out forgets every account.
+    clearLiveAccount();
+    setSwitchingAccount(true);
+    try {
+      await sessionVault.current.clear();
+      const emails = await quickVault.current.forget(expiredEmail);
+      setQuickEmails(emails);
+    } catch {
+      setConnection('Saved credentials could not be cleared. Please try Sign out.');
+    } finally {
+      setSwitchingAccount(false);
+    }
   }
 
   function signInWithSavedAccount(savedEmail: string) {
