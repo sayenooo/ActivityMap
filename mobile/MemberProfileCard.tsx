@@ -1,8 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { memberAvatarInitial } from './memberProfile';
 import type { AuthorizedMember } from './memberProfile';
-import { visibleMemberBio } from './socialProfile';
+import { hasAvatar, visibleMemberBio } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
 
 type Props = {
@@ -10,6 +10,8 @@ type Props = {
   isSelf: boolean;
   activityTitle: string;
   socialProfile?: SharedSocialProfile | null;
+  avatarUri?: string | null;
+  avatarToken?: string;
   loadingBio?: boolean;
   backLabel: string;
   onBack: () => void;
@@ -17,7 +19,7 @@ type Props = {
 
 /** Same-group member preview: no cross-event discovery or personal contacts. */
 export default function MemberProfileCard({
-  member, isSelf, activityTitle, socialProfile, loadingBio, backLabel, onBack,
+  member, isSelf, activityTitle, socialProfile, avatarUri, avatarToken, loadingBio, backLabel, onBack,
 }: Props) {
   const bio = visibleMemberBio(socialProfile);
   return <View style={styles.profile}>
@@ -27,8 +29,12 @@ export default function MemberProfileCard({
     </Pressable>
     <View style={styles.hero}>
       <Text style={styles.eyebrow}>ACTIVITY MEMBER</Text>
-      <View style={styles.avatar} accessibilityLabel="Member initials avatar">
-        <Text style={styles.avatarText}>{memberAvatarInitial(member.display_name)}</Text>
+      <View style={styles.avatar} accessibilityLabel={avatarUri && avatarToken && hasAvatar(socialProfile?.avatar_version)
+        ? 'Shared member photo' : 'Member initials avatar'}>
+        {avatarUri && avatarToken && hasAvatar(socialProfile?.avatar_version)
+          ? <Image source={{uri: avatarUri, headers: {Authorization: `Bearer ${avatarToken}`}}}
+              style={styles.avatarImage} resizeMode="cover" />
+          : <Text style={styles.avatarText}>{memberAvatarInitial(member.display_name)}</Text>}
       </View>
       <Text accessibilityRole="header" style={styles.name} numberOfLines={2}>
         {member.display_name}{isSelf ? ' (You)' : ''}
@@ -68,6 +74,7 @@ const styles = StyleSheet.create({
   avatar: { height: 84, width: 84, borderRadius: 42, justifyContent: 'center',
     alignItems: 'center', backgroundColor: '#1769c2' },
   avatarText: { fontSize: 35, color: '#fff', fontWeight: '800' },
+  avatarImage: { width: 84, height: 84, borderRadius: 42 },
   name: { fontSize: 23, color: '#1c304b', fontWeight: '800', textAlign: 'center' },
   role: { fontSize: 12, fontWeight: '800', color: '#1769c2', backgroundColor: '#fff',
     overflow: 'hidden', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 14 },
