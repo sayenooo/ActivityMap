@@ -37,6 +37,16 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 - Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
 - Separate messenger-style group chat with sender display names for new messages (legacy messages remain 'Participant'), left/right bubbles, date separators, scroll-to-latest, keyboard-safe composer, read-only notice and drafts preserved through token refresh. Profile now displays your signup nickname returned by the verified `/me` endpoint.
 - Two-second polling of the selected activity for attendance/chat updates.
+- In-app unread group messages: foreground-only 15-second polling of an
+  authenticated, RLS-scoped metadata-only API feed (message IDs, activity IDs,
+  timestamps, no content), red unread badges on My Events and Organize, and
+  a tap-to-open banner. Opening the actual chat marks loaded incoming messages
+  as read; merely opening an event card does not.
+  Read watermarks are stored per account in Expo SecureStore on the *device*,
+  not synced between devices. First run baselines old messages as read. Counts
+  are limited to the latest 500 incoming messages across accessible chats.
+  No OS push permission is requested, and no notification appears when Expo Go
+  is closed or the phone is locked.
 - Light interface, shared API client with a 20-second request-and-body timeout (75 seconds for the initial public map request to accommodate sleeping free-tier hosting) and explicit network-error feedback.
 - Organizer dashboard for publishing/editing and completing/cancelling events, placing map pins, selecting a station and viewing/manually confirming attendance.
 
@@ -75,6 +85,28 @@ Expo Go. In a joined group chat, send a *new* message and verify a second
 test user sees the new nickname; previous messages must retain their
 previous sender label. Test Cancel, empty/overlong names, and sign-out.
 The backend never grants organizer/admin privileges based on display names.
+
+## In-app unread notification test
+
+1. Refresh the ActivityMap Expo app on two test accounts. User A opens a joined
+   activity's chat once, then returns to Profile or My Events.
+2. User B sends two **new** messages. Wait up to 15 seconds while User A's
+   app stays open and in the foreground. My Events should show `2` unread
+   and the banner should show a new-message alert.
+3. User A taps View, opens the *actual group chat*, and confirms the badge
+   clears. New messages during an open chat should be marked read as the
+   messages load.
+4. Repeat for an event organized by User A: the red badge belongs on
+   Organize, and the event card offers View messages.
+5. Close and reopen Expo Go. Read markers should remain for this account.
+   Sign out and sign in as a different user; read markers must not cross over.
+6. Test a cancelled/expired chat; the existing server policy must still hide
+   inaccessible conversations after the 20-hour deadline.
+
+**Not implemented yet:** APNs/FCM/Expo Push notification tokens, background
+delivery, lock-screen notifications, server-synced read receipts, and unread
+counts beyond the last 500 received message records. Do not describe the
+foreground banner as a push notification.
 
 ## Optional OpenStreetMap-derived tiles
 
