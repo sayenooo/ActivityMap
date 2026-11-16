@@ -78,7 +78,7 @@ def test_owner_upload_uses_verified_jwt_and_does_not_share_without_opt_in(monkey
     assert len(uploads)==1
     method,owner,jwt,photo=uploads[0]
     assert (method,owner,jwt)==('POST',USER,'caller')
-    assert photo.startswith(b'\\xff\\xd8')
+    assert photo.startswith(bytes([0xff, 0xd8]))
 
 
 def test_private_member_avatar_does_not_read_file_when_not_shared(monkeypatch):
