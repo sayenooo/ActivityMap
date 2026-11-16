@@ -54,6 +54,24 @@ export function blankDraft(): Draft {
   };
 }
 
+/**
+ * A one-tap staging schedule for testing the complete join -> attendance flow.
+ * The event starts in 10 minutes, making the -15/+30 minute check-in window
+ * available immediately. This does NOT bypass API or database validations.
+ */
+export function withDemoSchedule(draft: Draft, now = new Date()): Draft {
+  const start = new Date(now.getTime() + 10 * 60_000);
+  const end = new Date(start.getTime() + 2 * 60 * 60_000);
+  return {
+    ...draft,
+    startAt: localTimestamp(start),
+    endAt: localTimestamp(end),
+    attendanceEnabled: true,
+    checkInOpensAt: localTimestamp(new Date(start.getTime() - 15 * 60_000)),
+    checkInClosesAt: localTimestamp(new Date(start.getTime() + 30 * 60_000)),
+  };
+}
+
 export function draftFromActivity(activity: ManagedActivity): Draft {
   return {
     title: activity.title, description: activity.description ?? '', category: activity.category,
