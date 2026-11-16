@@ -11,7 +11,7 @@ from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       Identity, Login, MessageInput, Refresh, Register, StationAssignment)
 
-logger = logging.getLogger('activitymap')
+logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
 
 def query_data(query):
