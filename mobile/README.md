@@ -1,3 +1,23 @@
+## Organize 2.0 — create and edit in three steps
+
+The **Organize** tab now guides organizers through Basics → When & where →
+Review & publish. You can pick a category with one tap, enter an address
+label and map pin, choose dates in local phone time, configure registration,
+capacity and optional attendance, and see a preview before saving.
+**Continue** provides early validation, and the original
+`validateActivityDraft` still validates the final payload.
+
+Closing a form or opening another event for editing asks whether to discard
+the current unsaved draft. A draft is held in component memory until published
+or discarded, **not persisted across application restarts**. The existing
+10-minute demo schedule remains available on the second step. The backend
+and database are unchanged.
+
+Run `npm run typecheck` and `npm test` inside `mobile`, or launch with
+`scripts/start_mobile_demo_windows.ps1` for the standard Windows checks.
+Then test Create → Continue → Map & dates → Continue → Review → Publish on
+iPhone, followed by editing an existing activity and managing attendance.
+
 ## Explore 2.0 — Map / List discovery
 
 Explore defaults to the existing interactive map, now with a brief set
