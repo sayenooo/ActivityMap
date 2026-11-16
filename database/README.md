@@ -2,6 +2,29 @@
 
 [Schema](schema.sql) defines the campus-pilot data model and transactional business rules. It is a **fresh-project baseline**, not a migration or reset script. No live Supabase database is modified by committing this file.
 
+## Group member directory (staging, November 2026)
+
+The live pilot database has an additive migration
+`activitymap_chat_members_20261116`, tracked in Supabase migration history.
+Its reviewable SQL is in [activity_members_rpc.sql](updates/activity_members_rpc.sql)
+and the same function is included in [schema.sql](schema.sql) for brand-new
+database setups. **Do not reapply the initial schema to the live database.**
+
+`public.activity_members(activity_id)` runs only after checking
+`auth.uid()` and `private.chat_readable(activity_id)`, the same server-side
+membership, event visibility and 20-hour chat expiry rules as messages.
+The function returns at most 100 currently active participants plus organizer,
+deduplicated by user ID, with only a display nickname, a role and the ID
+required to label the current user's own profile. Display nicknames are
+read from user-editable metadata for UI only, NEVER authorization. It
+returns no email, phone, attendance timestamps or arbitrary auth metadata.
+`anon` has no EXECUTE privilege; `authenticated` does. SQL security
+verification confirmed fixed empty search_path, chat access check and
+no anonymous execution. The existing Supabase Advisor flags callable
+SECURITY DEFINER functions, as it does for other checked project RPCs.
+See [the Supabase advisor rule](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable).
+Review new functions against their explicit authorization before deployment.
+
 ## Model and access
 
 | Table | Purpose | Client access |
