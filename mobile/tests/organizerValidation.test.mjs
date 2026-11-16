@@ -74,7 +74,24 @@ test('optional attendance requires an eligible check-in window', () => {
   const event = payload({
     attendanceEnabled: true,
     checkInOpensAt: '2026-11-20T14:45:00+09:00',
-    checkInClosesAt: '2026-11-20T17:00:00+09:00',
+    checkInClosesAt: '2026-11-20T15:30:00+09:00',
   });
   assert.equal(event.check_in_opens_at, '2026-11-20T05:45:00.000Z');
+  assert.equal(event.check_in_closes_at, '2026-11-20T06:30:00.000Z');
+});
+
+test('attendance never opens earlier than start minus 15 minutes', () => {
+  assert.throws(() => payload({
+    attendanceEnabled: true,
+    checkInOpensAt: '2026-11-20T14:44:59+09:00',
+    checkInClosesAt: '2026-11-20T15:30:00+09:00',
+  }), /15 minutes/);
+});
+
+test('attendance never stays open past start plus 30 minutes', () => {
+  assert.throws(() => payload({
+    attendanceEnabled: true,
+    checkInOpensAt: '2026-11-20T14:45:00+09:00',
+    checkInClosesAt: '2026-11-20T15:30:01+09:00',
+  }), /30 minutes/);
 });
