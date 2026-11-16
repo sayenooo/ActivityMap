@@ -2,7 +2,7 @@
  * Shared API adapter for the Expo app.
  * Access tokens stay in memory and are never included in thrown errors.
  */
-import { resolveApiBaseUrl } from './apiConfig';
+import { resolveApiBaseUrl } from './apiConfig.ts';
 
 export const BASE_URL = resolveApiBaseUrl(
   process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL ?? 'http://10.0.2.2:8000',
