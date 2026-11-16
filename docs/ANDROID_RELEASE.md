@@ -34,6 +34,17 @@ and a valid staging account can sign in. Use two separate **test accounts**
 to check organizer → publish → participant → join → chat. Do **not** use
 real student or production account credentials.
 
+## Test with Expo Go on iPhone (no iOS build)
+
+For an iPhone, install **Expo Go** from the App Store, then run the same
+`npm ci` and `npx expo start` commands on the development computer.
+Scan Expo's QR code from the iPhone Camera/Expo Go. The application now
+permits both Android and iOS *in Expo Go*, while EAS release configuration
+continues to target Android APK. On iOS, `react-native-maps` uses Apple
+Maps by default; the Android Google Maps API key is not needed for Expo Go.
+Test on a real device before reporting iOS support as accepted. No iOS
+standalone or App Store release has been built.
+
 ## Installable Android APK with Expo Application Services
 
 The repository now includes `mobile/eas.json` with a `preview` profile
