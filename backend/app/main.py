@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
 import os
+import re
 from pathlib import Path
 
 import httpx
@@ -14,7 +15,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment)
+                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate, USERNAME_PATTERN)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -174,25 +175,58 @@ def readiness():
 @app.post('/api/v1/auth/register')
 def register(payload: Register):
     try:
-        new_client().auth.sign_up({'email': payload.email, 'password': payload.password,
-                                  'options': {'data': {'display_name': payload.display_name}}})
+        metadata = {'display_name': payload.display_name}
+        if payload.username:
+            # Atomic auth.users trigger reserves this unique handle at sign-up.
+            metadata['username'] = payload.username
+        new_client().auth.sign_up({'email': str(payload.email), 'password': payload.password,
+                                  'options': {'data': metadata}})
         return {'message': 'Registration requested. Verify your email if prompted.'}
     except HTTPException:
         raise
     except Exception:
-        raise HTTPException(400, 'Unable to register') from None
+        # Avoid leaking whether an email already belongs to an account.
+        raise HTTPException(400, 'Unable to register. Check your username and email.') from None
+
+
+def email_for_login(identifier: str) -> str:
+    identifier = identifier.strip()
+    if '@' in identifier and not identifier.startswith('@'):
+        return identifier  # Passwords are still checked by Supabase Auth.
+    username = identifier.removeprefix('@').lower()
+    if not USERNAME_PATTERN.fullmatch(username):
+        raise HTTPException(401, 'Invalid credentials')
+    secret = os.getenv('USERNAME_LOOKUP_SECRET', '')
+    if len(secret) != 64:
+        raise HTTPException(503, 'Username sign-in is temporarily unavailable')
+    try:
+        # This RPC compares a hashed backend-only secret and never exposes
+        # auth.users.email to anonymous Data API callers without that secret.
+        value = new_client().rpc('login_email_for_username',
+            {'p_username': username, 'p_secret': secret}).execute().data
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(503, 'Username sign-in is temporarily unavailable') from None
+    if not isinstance(value, str) or not value:
+        raise HTTPException(401, 'Invalid credentials')
+    return value
 
 
 @app.post('/api/v1/auth/login')
 def login(payload: Login, response: Response):
     response.headers['Cache-Control'] = 'no-store'
     response.headers['Pragma'] = 'no-cache'
+    email = email_for_login(payload.identifier or str(payload.email))
     try:
-        result = new_client().auth.sign_in_with_password({'email': payload.email, 'password': payload.password})
+        result = new_client().auth.sign_in_with_password({'email': email, 'password': payload.password})
         if not result.session:
             raise ValueError('Missing session')
+        verified_email = getattr(getattr(result, 'user', None), 'email', None) or email
+        # The canonical email is returned ONLY after successful password
+        # verification, to label the encrypted quick-account switcher.
         return {'access_token': result.session.access_token, 'refresh_token': result.session.refresh_token,
-                'expires_in': result.session.expires_in, 'token_type': 'bearer'}
+                'expires_in': result.session.expires_in, 'token_type': 'bearer', 'email': verified_email}
     except HTTPException:
         raise
     except Exception:
@@ -249,7 +283,21 @@ def details(activity_id: UUID, user: Identity = Depends(authenticated_user)):
 def current_account(user: Identity = Depends(authenticated_user)):
     # The caller's UUID is verified against the access token on each request.
     # No participant email, metadata or admin-only profile information is exposed.
-    return {'id': user.id, 'display_name': user.display_name}
+    return {'id': user.id, 'display_name': user.display_name,
+            'username': rpc('my_username', {}, user.token)}
+
+
+@app.put('/api/v1/me/username')
+def update_my_username(payload: UsernameUpdate, response: Response,
+                       user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        claimed = rpc('claim_username', {'p_username': payload.username}, user.token)
+    except HTTPException as exc:
+        if exc.status_code == 409:
+            raise HTTPException(409, 'That username is already taken') from None
+        raise
+    return {'username': claimed}
 
 
 @app.put('/api/v1/me')
