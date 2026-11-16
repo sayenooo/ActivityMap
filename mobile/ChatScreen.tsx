@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
+import { chatKeyboardOverlap } from './chatKeyboardLayout';
 import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
@@ -49,6 +50,52 @@ export default function ChatScreen({
   backAccessibilityLabel = 'Back to activity', onLoadMembers,
 }: Props) {
   const list = useRef<FlatList<ChatMessage>>(null);
+  const chatRootRef = useRef<View>(null);
+  const keyboardTopRef = useRef<number | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  // iPhone/Expo Go may leave the KAV composer behind the software keyboard.
+  // Measure the actual on-screen overlap instead of blindly adding keyboard height.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    let active = true;
+    function measureKeyboardOverlap() {
+      const top = keyboardTopRef.current;
+      if (top === null) return;
+      chatRootRef.current?.measureInWindow((_x, y, _width, height) => {
+        if (active && keyboardTopRef.current === top) {
+          setKeyboardInset(chatKeyboardOverlap(y, height, top));
+        }
+      });
+    }
+    function clearKeyboardOverlap() {
+      keyboardTopRef.current = null;
+      if (active) setKeyboardInset(0);
+    }
+    const changed = Keyboard.addListener('keyboardWillChangeFrame', event => {
+      keyboardTopRef.current = event.endCoordinates.screenY;
+      Keyboard.scheduleLayoutAnimation(event);
+      measureKeyboardOverlap();
+    });
+    const shown = Keyboard.addListener('keyboardDidShow', event => {
+      keyboardTopRef.current = event.endCoordinates.screenY;
+      measureKeyboardOverlap();
+    });
+    const hiding = Keyboard.addListener('keyboardWillHide', clearKeyboardOverlap);
+    const hidden = Keyboard.addListener('keyboardDidHide', clearKeyboardOverlap);
+    return () => {
+      active = false;
+      changed.remove(); shown.remove(); hiding.remove(); hidden.remove();
+    };
+  }, []);
+  function remeasureKeyboardOnLayout() {
+    const top = keyboardTopRef.current;
+    if (Platform.OS !== 'ios' || top === null) return;
+    chatRootRef.current?.measureInWindow((_x, y, _width, height) => {
+      if (keyboardTopRef.current === top) {
+        setKeyboardInset(chatKeyboardOverlap(y, height, top));
+      }
+    });
+  }
   const nearBottom = useRef(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
@@ -172,9 +219,8 @@ export default function ChatScreen({
     if (sent) {
       setReplyTo(null);
       setMediaPanel(null);
-      // Sending is a single action even with the iPhone keyboard visible.
-      // Keep the typed message and keyboard in place if the send failed.
-      Keyboard.dismiss();
+      // Keep the composer focused: another message can be typed immediately.
+      // Do not call Keyboard.dismiss() or blur the TextInput on success.
     }
   }
   async function reactToMessage(messageId: string, emoji: string) {
@@ -190,7 +236,8 @@ export default function ChatScreen({
       if (success) { setMediaPanel(null); setGifUrl(''); }
     } finally { setMediaBusy(false); }
   }
-  return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+  return <View ref={chatRootRef} onLayout={remeasureKeyboardOnLayout}
+    style={[styles.root, keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined]}>
     <View style={styles.header}>
       <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
@@ -453,7 +500,7 @@ export default function ChatScreen({
             onChangeText={onDraftChange}
             multiline
             returnKeyType="send"
-            submitBehavior="blurAndSubmit"
+            submitBehavior="submit"
             onSubmitEditing={() => { void sendSelectedReply(); }}
             maxLength={3000}
             placeholder="Message your group…"
@@ -472,7 +519,7 @@ export default function ChatScreen({
           </View>
         </View>
       : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
-  </KeyboardAvoidingView>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
