@@ -211,6 +211,63 @@ def test_verified_user_metadata_is_cosmetic_not_authorization(monkeypatch):
     assert not hasattr(identity, 'role')
 
 
+@pytest.mark.parametrize('nickname,status', [
+    ('', 422), (' ' * 10, 422), ('x' * 81, 422),
+    ('Alice\\nAdmin', 422), ('Name\\tTab', 422),
+])
+def test_profile_rejects_invalid_nicknames(nickname, status):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
+    response = client.put('/api/v1/me', json={'display_name': nickname})
+    assert response.status_code == status
+
+
+def test_profile_update_requires_sign_in():
+    assert client.put('/api/v1/me', json={'display_name': 'Alice'}).status_code == 401
+
+
+def test_profile_update_uses_callers_jwt_and_never_service_role(monkeypatch):
+    requests = []
+
+    class FakeClient:
+        def __init__(self, **options):
+            assert options.get('follow_redirects') is False
+        def __enter__(self): return self
+        def __exit__(self, *_): return None
+        def put(self, url, **kwargs):
+            requests.append((url, kwargs))
+            return SimpleNamespace(status_code=200)
+
+    monkeypatch.setenv('SUPABASE_URL', 'https://activitymap-test.supabase.co')
+    monkeypatch.setenv('SUPABASE_ANON_KEY', 'public-publishable-key')
+    monkeypatch.setattr(main.httpx, 'Client', FakeClient)
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='jwt-for-caller')
+    response = client.put('/api/v1/me', json={'display_name': '  New Nickname  '})
+    assert response.status_code == 200
+    assert response.json() == {'id': USER, 'display_name': 'New Nickname'}
+    assert response.headers['cache-control'] == 'no-store'
+    assert requests == [('https://activitymap-test.supabase.co/auth/v1/user', {
+        'headers': {'apikey': 'public-publishable-key', 'Authorization': 'Bearer jwt-for-caller'},
+        'json': {'data': {'display_name': 'New Nickname'}},
+    })]
+
+
+@pytest.mark.parametrize('status,expected', [(401,401),(403,401),(429,429),(400,503),(500,503)])
+def test_profile_update_handles_supabase_failure_without_leaking_details(monkeypatch, status, expected):
+    class FakeClient:
+        def __init__(self, **options): pass
+        def __enter__(self): return self
+        def __exit__(self, *_): return None
+        def put(self, url, **kwargs):
+            return SimpleNamespace(status_code=status, text='sensitive auth internals')
+    monkeypatch.setenv('SUPABASE_URL','https://activitymap-test.supabase.co')
+    monkeypatch.setenv('SUPABASE_ANON_KEY','public-publishable-key')
+    monkeypatch.setattr(main.httpx, 'Client', FakeClient)
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='jwt-for-caller')
+    response = client.put('/api/v1/me', json={'display_name': 'Alice'})
+    assert response.status_code == expected
+    assert 'sensitive auth internals' not in response.text
+
+
 def test_valid_checkin_boundary_accepts_exact_fifteen_before_and_thirty_after():
     event = ActivityInput.model_validate({
         'title': 'Workshop', 'category': 'Campus', 'latitude': 37, 'longitude': 127,
