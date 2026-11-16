@@ -329,7 +329,7 @@ export default function OrganizerPanel({
       <Text style={styles.label}>{activity.title}</Text>
       {!!unreadByActivity[activity.id] && <Text style={styles.unreadNote}>
         {unreadByActivity[activity.id] > 99 ? '99+' : unreadByActivity[activity.id]} unread group messages
-      </Text>
+      </Text>}
       <Text style={styles.hint}>{activity.status} · {displayEventTime(activity.start_at)}</Text>
       <View style={styles.row}>
         <Button title="Manage" disabled={busy} onPress={() => { void showDetails(activity); }} />
