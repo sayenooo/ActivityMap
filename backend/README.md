@@ -56,6 +56,21 @@ The Dockerfile includes a liveness health probe on `/health`. Full Android
 device, authentication, RLS and RFID verification are still required.
 See [demo acceptance runbook](../docs/DEMO_RUNBOOK.md).
 
+### Ready-to-review Render staging Blueprint
+
+The repository includes [`render.yaml`](../render.yaml), configured for a
+**free** Docker web-service instance in Singapore using the **feature branch**.
+It uses `backend/Dockerfile`, checks `/health`, and leaves future automatic
+deploys disabled. Applying the Blueprint is a separate action: the user must
+select/confirm the Render workspace and approve its planned resources.
+
+During approval, supply `SUPABASE_ANON_KEY` from the checked-in *public*
+`backend/.env.example`. Render stores this as an environment variable;
+it is intentionally not duplicated in `render.yaml`.
+The Supabase project URL is already configured in the Blueprint.
+After deployment, verify both `/health` and `/ready`. Do not report Android
+or RFID as integrated until their separate acceptance tests pass.
+
 ## API groups
 
 | Path under `/api/v1` | Purpose |
