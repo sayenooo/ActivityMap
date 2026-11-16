@@ -35,7 +35,7 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 - Registration/sign-in, in-memory token refresh, category-filtered map and details.
 - Three top-level screens: Explore, My Activities and Organize; text/category search and event cards in Explore.
 - Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
-- Participant text messages with a 'You' / 'Participant' indicator, read-only cancellation notice and preserved draft through token refresh.
+- Separate messenger-style group chat screen with left/right message bubbles, date separators, scroll-to-latest, keyboard-safe composer, read-only notice and drafts preserved through token refresh.
 - Two-second polling of the selected activity for attendance/chat updates.
 - Light interface, shared API client with a 20-second request-and-body timeout (75 seconds for the initial public map request to accommodate sleeping free-tier hosting) and explicit network-error feedback.
 - Organizer dashboard for publishing/editing and completing/cancelling events, placing map pins, selecting a station and viewing/manually confirming attendance.
@@ -46,7 +46,7 @@ Editing an existing activity preserves unchanged PostgreSQL microsecond-precisio
 
 The mobile unit tests use Node.js 22's TypeScript type stripping. The API test adapter imports `apiConfig.ts` explicitly (Node ESM requires file extensions), and `allowImportingTsExtensions` is enabled for no-emit typechecking. A passing unit test does not prove native Android rendering.
 
-The session is held in memory; the app rotates access/refresh tokens while it is running, but users sign in again after app restart. In-flight requests from an old account are discarded after logout or new sign-in. Foreground-only activity polling pauses automatically while the app is backgrounded. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`; profile editing and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Dates entered in the organizer use ISO 8601 with a timezone offset, such as `2026-11-20T15:00:00+09:00`. The backend enforces organizer ownership and check-in from 15 minutes before until 30 minutes after event start (or event end, if sooner). See [UI scope](../docs/UI.md).
+The session is held in memory; the app rotates access/refresh tokens while it is running, but users sign in again after app restart. In-flight requests from an old account are discarded after logout or new sign-in. Foreground-only activity polling pauses automatically while the app is backgrounded. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`; profile editing and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Organizer dates now use device-local `DD.MM.YYYY` and 24-hour `HH:mm` input (for example, `20.11.2026` and `15:00`), and API requests still use timezone-aware ISO 8601 internally. Changing unrelated event fields preserves original PostgreSQL microsecond timestamps. The backend enforces organizer ownership and check-in from 15 minutes before until 30 minutes after event start (or event end, if sooner). See [UI scope](../docs/UI.md).
 
 A typecheck or bundle export does not establish map rendering, Supabase integration, physical check-in or the five-second target. Run the [live demonstration protocol](../docs/VERIFICATION.md).
 
