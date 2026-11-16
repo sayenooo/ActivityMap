@@ -688,11 +688,15 @@ export default function App() {
           {authMode === 'signin' ? <View style={styles.buttons}>
             <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
               const identifier = email.trim();
+              const usingEmail = identifier.includes('@') && !identifier.startsWith('@');
+              // Preserve email login against the existing deployed backend
+              // until it is upgraded to accept "identifier" for @usernames.
               const result = await api<AuthSession>('/auth/login', undefined, 'POST',
-                { identifier, password });
-              if (!result.email) throw new Error('Server did not return your verified email.');
-              setEmail(result.email);
-              acceptSession(result, true, result.email); setPassword('');
+                usingEmail ? { email: identifier, password } : { identifier, password });
+              const verifiedEmail = result.email || (usingEmail ? identifier : undefined);
+              if (!verifiedEmail) throw new Error('Server did not return your verified email.');
+              setEmail(verifiedEmail);
+              acceptSession(result, true, verifiedEmail); setPassword('');
             })} />
             <Button title="Forgot password?" disabled={busy} onPress={() => void action(async () => {
               if (!email.includes('@') || email.trim().startsWith('@'))
