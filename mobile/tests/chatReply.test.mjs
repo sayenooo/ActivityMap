@@ -17,7 +17,11 @@ test('quoted replies have explicit selection, preview, cancel, and source-id dis
   assert.ok(chat.includes('Cancel reply'));
   assert.ok(chat.includes('messagesById.get(item.reply_to_id)'));
   assert.ok(chat.includes('onSend(replyTo?.id)'));
-  assert.ok(chat.includes('if (sent) { setReplyTo(null); setMediaPanel(null); }'));
+  // Whitespace and extra post-send UI actions must not break reply tests.
+  const sendAction = chat.slice(chat.indexOf('async function sendSelectedReply()'),
+    chat.indexOf('async function reactToMessage('));
+  assert.match(sendAction, /if \(sent\) \{\s*setReplyTo\(null\);\s*setMediaPanel\(null\);/,
+    'reply selection is cleared only after a confirmed send');
   assert.ok(chat.includes('Original message unavailable'));
 });
 
