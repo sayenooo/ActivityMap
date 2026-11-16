@@ -11,7 +11,7 @@
 | `npx expo install --check` in `mobile` | Expo dependency compatibility | Does not verify a device map |
 | `npx expo export --platform android` in `mobile` | Metro/Hermes bundle generation | Does not install or run an Android app |
 
-The API adapter must import `./apiConfig.ts` (not an extensionless path), otherwise Node 22's native test loader fails before running assertions. `mobile/tsconfig.json` enables `allowImportingTsExtensions` for its no-emit build.\n\nGitHub Actions is configured for API, database and mobile checks on pushes and pull requests, including mobile unit tests. As of 16 Nov 2026 jobs failed before runner allocation and no steps executed; see [CI blocker](https://github.com/sayenooo/ActivityMap/issues/3). This is not a passing test result.
+Offline staging URL-routing checks can run from repository root via `python -m unittest discover -s scripts/tests -v` and are included in the API CI job. The smoke test uses root-level `/health` and `/ready`; remaining endpoints use `/api/v1`.\n\nThe API adapter must import `./apiConfig.ts` (not an extensionless path), otherwise Node 22's native test loader fails before running assertions. `mobile/tsconfig.json` enables `allowImportingTsExtensions` for its no-emit build.\n\nGitHub Actions is configured for API, database and mobile checks on pushes and pull requests, including mobile unit tests. As of 16 Nov 2026 jobs failed before runner allocation and no steps executed; see [CI blocker](https://github.com/sayenooo/ActivityMap/issues/3). This is not a passing test result.
 
 ## Deployment readiness
 
@@ -30,8 +30,8 @@ Use **three test accounts, three linked compatible cards, one station and two ac
 | Publish/reschedule | Past starts and starts beyond 14 days are rejected; exactly 14 days is allowed |
 | Participation | Duplicate join/capacity rejection; joining during an open event works; leaving removes chat access and retains arrival history |
 | Enrollment | Authorized admin pairs each test card with the correct account, with participant present |
-| Valid tap | Correct event/user becomes CHECKED_IN; timestamp and method are visible |
-| Duplicate/invalid tap | Repeated tap adds no attendance; unknown card, nonmember and out-of-window scans fail |
+| Valid tap | Correct event/user becomes CHECKED_IN; timestamp and method are visible; earliest scan is event start minus 15 minutes, latest is strictly before start plus 30 minutes |
+| Duplicate/invalid tap | Repeated tap adds no attendance; unknown card, nonmember, scans before -15 minutes and scans at/after +30 minutes all fail |
 | Station reuse | First event ends, station is assigned/confirmed for the second; old assignment cannot receive new scans |
 | Connectivity failure | No new success feedback when offline; after connection returns, organizer can confirm manually within the window |
 | Access control | Participant cannot read another person's card link/full attendance list or use organizer/admin actions |
