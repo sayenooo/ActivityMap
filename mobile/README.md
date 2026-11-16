@@ -129,6 +129,33 @@ credentials and Apple Developer Program membership. Do not register push
 tokens in Expo Go or imply that push delivery is currently active.
 Documentation: https://docs.expo.dev/push-notifications/push-notifications-setup/
 
+## Group members and basic member profiles
+
+In any group chat (**Chats**, **My Events**, **Organize**, **Explore**),
+tap **Members** next to Search. This loads up to 100 currently active
+people from the authenticated `GET /activities/{id}/members` endpoint
+(including the organizer). The list shows only their public display
+nicknames, Organizer/Participant roles, an initial avatar, and **You**
+for the current account. Tapping a row opens a small in-chat member
+profile with name and role; no email, phone, external contacts,
+profile photo, follow actions or direct messages are available.
+Tap **Chat** to return to the same conversation and draft.
+
+The database must confirm the caller's ability to access this event
+chat, including its configured 20-hour closing deadline.
+`Members` makes a network request only when opened and can be retried
+if offline. A departing member is absent from the *current* member
+list on the next load. This is not a people directory across events.
+No one outside that chat should be able to retrieve its member names.
+
+**iPhone acceptance:** open two different group chats and inspect
+Members. Confirm organizer appears first, your account has **(You)**,
+names match the profile display names, and Chat returns to the same
+conversation without losing any drafted message. Tap a member to view
+only name and role; test expired/left activity permissions, and
+test a second account without membership gets a denied response.
+The list is capped at the first 100 members.
+
 ## Search inside group chats (loaded history only)
 
 The shared messenger screen now has a **Search** action in its header.
