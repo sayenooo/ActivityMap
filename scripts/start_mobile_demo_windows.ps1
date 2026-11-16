@@ -37,11 +37,45 @@ try {
         Write-Host 'Keeping existing mobile/.env. Check it points to the correct HTTPS API.'
     }
 
-    if (-not $SkipInstall) {
-        & npm ci
+    # An SDK upgrade changes package.json before a new lockfile can be
+    # generated on the developer's Windows machine. In that case npm ci
+    # would fail (stale lock) and -SkipInstall would retain SDK 57 in
+    # node_modules. Detect both cases and migrate with npm install.
+    $manifest = Get-Content 'package.json' -Raw | ConvertFrom-Json
+    if ($manifest.dependencies.expo -notmatch '^~58\\.') {
+        throw "Expected Expo SDK 58 in mobile/package.json; update the feature branch with git pull."
+    }
+    $lockMatches = $false
+    if (Test-Path 'package-lock.json') {
+        $lockData = Get-Content 'package-lock.json' -Raw | ConvertFrom-Json
+        $lockRootProperty = $lockData.packages.PSObject.Properties['']
+        if ($null -ne $lockRootProperty) {
+            $locked = $lockRootProperty.Value.dependencies
+            $lockMatches = (
+                $locked.expo -eq $manifest.dependencies.expo -and
+                $locked.react -eq $manifest.dependencies.react -and
+                $locked.'react-native' -eq $manifest.dependencies.'react-native' -and
+                $locked.'react-native-maps' -eq $manifest.dependencies.'react-native-maps'
+            )
+        }
+    }
+    $installedExpo = ''
+    if (Test-Path 'node_modules/expo/package.json') {
+        $installedExpo = (Get-Content 'node_modules/expo/package.json' -Raw | ConvertFrom-Json).version
+    }
+    $migrationNeeded = -not $lockMatches -or $installedExpo -notmatch '^58\\.'
+    if ($migrationNeeded) {
+        Write-Host 'Expo SDK 58 upgrade: synchronizing stale lockfile and dependencies...' -ForegroundColor Yellow
+        Write-Host 'Even with -SkipInstall, this one-time migration is required to open the app in iPhone Expo Go.'
+        & npm install --no-audit --no-fund
+        if ($LASTEXITCODE -ne 0) { throw 'Expo 58 npm install failed' }
+        & npx expo install --fix --npm
+        if ($LASTEXITCODE -ne 0) { throw 'Expo 58 dependency alignment failed' }
+    } elseif (-not $SkipInstall) {
+        & npm ci --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' }
-    } elseif (-not (Test-Path 'node_modules')) {
-        throw 'node_modules missing: rerun without -SkipInstall.'
+    } else {
+        Write-Host "SDK $installedExpo is already installed with a synchronized lockfile."
     }
 
     & npm run typecheck
