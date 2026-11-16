@@ -2,6 +2,33 @@
 
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
+## Secure session recovery follow-up — 16 November 2026
+
+- Last user-tested iPhone build saved to recovery branch
+  `backup/iphone-working-20261116-after-navigation` at commit
+  `97beb60beebfc81fbf5970ac2c62b60e4cf716f7`.
+- Added `expo-secure-store@~58.0.3`, the version documented for Expo SDK
+  58 and included in Expo Go. Only the account email and refresh token are
+  persisted in device-secure storage; access tokens remain in memory.
+- On launch the mobile app loads the saved refresh token, calls the existing
+  `/auth/refresh` API, and replaces it after rotation. A verified 401 clears
+  the saved token; a network error does not delete it. Sign out clears memory
+  and attempts to remove the secure stored credential.
+- Native dependency preflight now checks all manifest requirements and
+  installed `expo-secure-store`, so the Windows launcher installs missing
+  modules before showing the iPhone QR code, including with `-SkipInstall`.
+  Regenerated package-lock remains a local file until committed from an
+  internet-connected Windows machine.
+- New vault test suite: 6/6 passed independently on Node 22.16 with
+  `--experimental-strip-types`; newly added SDK and UI contract tests
+  have not yet been run together with the full Expo 58 installation.
+- Real-device acceptance pending: login → close/relaunch → auto-restore;
+  Sign out → close/relaunch → login required; no-internet launch; expired
+  session. Do not merge into `main` until these pass.
+- Remaining security hardening: server-side session revocation on logout,
+  protected keychain migration across standalone app identifiers and
+  threat model for shared devices.
+
 ## Navigation and profile follow-up — 16 November 2026
 
 - The user reported the previous chat and local time improvements work on iPhone.
