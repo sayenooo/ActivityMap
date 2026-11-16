@@ -35,7 +35,7 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 - Registration/sign-in, secure refresh-token recovery across Expo Go restarts (Expo SecureStore), category-filtered map and details.
 - Four bottom navigation tabs: Explore, My Events, Organize and a read-only Profile (signed-in email, currently joined events/check-ins, Sign out). The Explore map now has horizontal category chips alongside the existing text/category search and event cards.
 - Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
-- Separate messenger-style group chat screen with left/right message bubbles, date separators, scroll-to-latest, keyboard-safe composer, read-only notice and drafts preserved through token refresh.
+- Separate messenger-style group chat with sender display names for new messages (legacy messages remain 'Participant'), left/right bubbles, date separators, scroll-to-latest, keyboard-safe composer, read-only notice and drafts preserved through token refresh. Profile now displays your signup nickname returned by the verified `/me` endpoint.
 - Two-second polling of the selected activity for attendance/chat updates.
 - Light interface, shared API client with a 20-second request-and-body timeout (75 seconds for the initial public map request to accommodate sleeping free-tier hosting) and explicit network-error feedback.
 - Organizer dashboard for publishing/editing and completing/cancelling events, placing map pins, selecting a station and viewing/manually confirming attendance.
