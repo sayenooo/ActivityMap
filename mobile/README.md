@@ -1,3 +1,28 @@
+## Social 2.0 — profile photographs
+
+In **Profile**, choose **Choose photo** to pick a picture using the
+system photo library UI. iOS selection can use limited library
+permission. The server converts the image to a <=512px JPEG and
+removes EXIF/GPS metadata before saving it in a private Supabase
+Storage bucket. **Remove photo** deletes the saved avatar.
+
+The separate **Show photo to members of my activities** switch is
+off by default, independent of About me sharing. When enabled,
+authorized participants in a shared active group chat may see the
+photo in a member card opened from the sender name or Members.
+Photo bytes are fetched through the authenticated FastAPI endpoint
+using the current session token, not public image links. On opt-out,
+new requests are denied; already viewed imagery may remain in a
+viewer's temporary device cache. No followers, direct messages or
+globally searchable profiles were added.
+
+For Expo SDK 58 the new image picker is `expo-image-picker@~58.0.10`.
+The Windows launcher checks manifest/lockfile alignment and triggers
+the one-time `npm install` for a new native module even when launched
+with `-SkipInstall`. See `mobile/tests/avatarUI.test.mjs` and
+`backend/tests/test_avatar.py`; test on iPhone after TypeScript and
+Node tests complete.
+
 ## Social 1.0 — About me and activity-scoped sharing
 
 In **Profile**, tap **Edit** under About me to add a short introduction
