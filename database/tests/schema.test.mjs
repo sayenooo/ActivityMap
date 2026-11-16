@@ -101,6 +101,11 @@ test('proposal rules and database access', async t => {
       await as(alice); assert.equal((await call('chat_access',[event.id])).status,'READ_ONLY');
       await assert.rejects(call('send_message',[event.id,'Late message']));
       await as(null,'anon'); await assert.rejects(call('hardware_check_in',[event.id,key,card]));
+      await sudo(`update public.activities set cancelled_at=now()-interval '19 hours' where id='${event.id}'`);
+      await as(alice);
+      const stillReadable = await call('chat_access',[event.id]);
+      assert.equal(stillReadable.status,'READ_ONLY');
+      assert.ok(Date.parse(stillReadable.closes_at) > Date.now());
       await sudo(`update public.activities set cancelled_at=now()-interval '21 hours' where id='${event.id}'`);
       await as(alice); await assert.rejects(call('chat_access',[event.id]));
       assert.equal((await db.query('select * from public.messages')).rows.length,0);
@@ -115,6 +120,10 @@ test('proposal rules and database access', async t => {
       await as(owner); await call('set_activity_state',[second.id,'COMPLETED']);
       await as(alice); assert.equal((await call('chat_access',[second.id])).status,'ACTIVE');
       await call('send_message',[second.id,'Thanks!']);
+      await sudo(`update public.activities set end_at=now()-interval '19 hours',start_at=now()-interval '20 hours',
+        check_in_opens_at=now()-interval '21 hours',check_in_closes_at=now()-interval '19 hours' where id='${second.id}'`);
+      await as(alice);
+      assert.equal((await call('chat_access',[second.id])).status,'ACTIVE');
       await sudo(`update public.activities set end_at=now()-interval '21 hours',start_at=now()-interval '22 hours',
         check_in_opens_at=now()-interval '23 hours',check_in_closes_at=now()-interval '21 hours' where id='${second.id}'`);
       await as(alice); await assert.rejects(call('chat_access',[second.id]));
