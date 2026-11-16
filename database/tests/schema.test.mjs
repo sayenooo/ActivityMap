@@ -55,6 +55,28 @@ test('proposal rules and database access', async t => {
       const valid = await call('save_activity',[null,details({title:'Valid attendance window'})]);
       assert.ok(valid.id);
     });
+    await t.test('manual arrival is rejected before the -15 minute boundary and after +30 minutes', async () => {
+      await as(owner);
+      const early = await call('save_activity',[null,details({
+        title:'Before check-in opens', start_at:iso(60), end_at:iso(120),
+        check_in_opens_at:iso(45), check_in_closes_at:iso(90),
+      })]);
+      await assert.rejects(call('manual_check_in',[early.id,alice]),
+        /check-in window is closed/);
+
+      // Existing ACTIVE event with a finished check-in window, but end in
+      // the future; confirmation must still fail rather than use end_at.
+      const late = await call('save_activity',[null,details({title:'After check-in closes'})]);
+      await sudo(`update public.activities set
+        start_at=now()-interval '35 minutes',
+        end_at=now()+interval '40 minutes',
+        check_in_opens_at=now()-interval '45 minutes',
+        check_in_closes_at=now()-interval '5 minutes'
+        where id='${late.id}'`);
+      await as(owner);
+      await assert.rejects(call('manual_check_in',[late.id,alice]),
+        /check-in window is closed/);
+    });
     await t.test('join permits an event already in progress and blocks duplicates/capacity', async () => {
       await sudo(`update public.activities set start_at=now()-interval '10 minutes',
         check_in_opens_at=now()-interval '15 minutes', check_in_closes_at=now()+interval '15 minutes' where id='${event.id}'`);
