@@ -4,16 +4,22 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 
 type Props = {
   email: string;
   displayName?: string | null;
+  username?: string | null;
   userId?: string;
   activeEvents: number;
   checkedInEvents: number;
   onSignOut: () => void;
   onSwitchAccount: () => void;
   onSaveName: (displayName: string) => Promise<void>;
+  onSaveUsername: (username: string) => Promise<void>;
 };
 
-export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut, onSwitchAccount, onSaveName }: Props) {
+export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents, onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername }: Props) {
   const [editing, setEditing] = useState(false);
+  const [editingHandle, setEditingHandle] = useState(false);
+  const [handleDraft, setHandleDraft] = useState('');
+  const [handleError, setHandleError] = useState('');
+  const [savingHandle, setSavingHandle] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -39,6 +45,17 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       setError(reason instanceof Error ? reason.message : 'Unable to save display name.');
     } finally { setSaving(false); }
   }
+  async function saveHandle() {
+    const value = handleDraft.trim().toLowerCase().replace(/^@/, '');
+    if (!/^[a-z][a-z0-9_]{2,29}$/.test(value)) {
+      setHandleError('Use 3–30 letters, numbers or underscores. Start with a letter.');
+      return;
+    }
+    setSavingHandle(true); setHandleError('');
+    try { await onSaveUsername(value); setEditingHandle(false); }
+    catch (reason) { setHandleError(reason instanceof Error ? reason.message : 'Username unavailable.'); }
+    finally { setSavingHandle(false); }
+  }
   const initial = (preferredName || email).trim().charAt(0).toUpperCase() || '?';
   return <View style={styles.panel}>
     <Text style={styles.heading}>Your profile</Text>
@@ -47,6 +64,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <View style={styles.details}>
         <Text style={styles.identityLabel}>Signed in</Text>
         {!!preferredName && <Text style={styles.displayName} numberOfLines={2}>{preferredName}</Text>}
+        {!!username && <Text style={styles.handle}>@{username}</Text>}
         <Text style={styles.email} numberOfLines={2}>{email.trim() || 'Your ActivityMap account'}</Text>
         <Text style={styles.hint}>{userId ? 'Account connected' : 'Checking your account…'}</Text>
       </View>
@@ -72,6 +90,33 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       disabled={!userId} onPress={startEditing} style={styles.editButton}>
       <Text style={styles.editButtonText}>Edit display name</Text>
     </Pressable>}
+    <View style={styles.handleSection}>
+      <Text style={styles.inputLabel}>Unique username</Text>
+      <Text style={styles.hint}>{username ? '@' + username : 'Set a username to sign in without typing your email.'}</Text>
+      {editingHandle ? <View style={styles.editor}>
+        <TextInput style={styles.nameInput} placeholder="e.g. sayenooo"
+          accessibilityLabel="Unique username" value={handleDraft}
+          autoCapitalize="none" autoCorrect={false} maxLength={31}
+          onChangeText={setHandleDraft} />
+        {!!handleError && <Text style={styles.error}>{handleError}</Text>}
+        {savingHandle && <ActivityIndicator />}
+        <View style={styles.row}>
+          <Pressable accessibilityRole="button" disabled={savingHandle}
+            onPress={() => { setEditingHandle(false); setHandleError(''); }}
+            style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Save username"
+            disabled={savingHandle || !handleDraft.trim()} onPress={() => void saveHandle()}
+            style={[styles.save, (savingHandle || !handleDraft.trim()) && styles.disabled]}>
+            <Text style={styles.saveText}>Save username</Text>
+          </Pressable>
+        </View>
+      </View> : <Pressable accessibilityRole="button" accessibilityLabel="Edit username"
+        disabled={!userId} onPress={() => {
+          setHandleDraft(username ?? ''); setHandleError(''); setEditingHandle(true);
+        }} style={styles.editButton}>
+        <Text style={styles.editButtonText}>{username ? 'Change username' : 'Set username'}</Text>
+      </Pressable>}
+    </View>
     <View style={styles.stats}>
       <View style={styles.stat}>
         <Text style={styles.count}>{activeEvents}</Text>
@@ -107,6 +152,8 @@ const styles = StyleSheet.create({
   details: { flex: 1, gap: 3 },
   identityLabel: { fontSize: 12, color: '#56718c' },
   displayName: { fontSize: 18, fontWeight: '700', color: '#162b46' },
+  handle: { fontSize: 14, color: '#1769c2', fontWeight: '700' },
+  handleSection: { gap: 9, padding: 12, backgroundColor: '#f6f9fd', borderRadius: 12 },
   email: { fontSize: 14, fontWeight: '500', color: '#536b86' },
   hint: { color: '#6b7c8f', fontSize: 12, lineHeight: 17 },
   editor: { backgroundColor: '#f4f8fd', padding: 12, borderRadius: 12, gap: 9 },
