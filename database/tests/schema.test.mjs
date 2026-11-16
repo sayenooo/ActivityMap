@@ -35,13 +35,19 @@ test('proposal rules and database access', async t => {
   const as = async (id, role='authenticated') => {
     await db.exec(`reset role; set role ${role};`);
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id ?? '']);
+    await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({
+      user_metadata: { display_name: id === alice ? 'Alice' : id === bob ? 'Bob' : id === owner ? 'Organizer' : '' },
+    })]);
   };
   const call = async (name,args=[]) => (await db.query(`select public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) as value`,args)).rows[0].value;
   try {
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create table auth.users(id uuid primary key);
-      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-      grant usage on schema auth to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`);
+      create function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $;
+      create function auth.jwt() returns jsonb language sql stable as $
+        select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $;
+      grant usage on schema auth to anon,authenticated;
+      grant execute on function auth.uid(), auth.jwt() to anon,authenticated;`);
     await db.exec(await readFile(new URL('../schema.sql', import.meta.url),'utf8'));
     await db.exec(`insert into auth.users values ('${owner}'),('${alice}'),('${bob}'),('${admin}');
       insert into private.admins values ('${admin}');
