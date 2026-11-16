@@ -119,6 +119,11 @@ export default function ChatScreen({
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const pendingSequence = useRef(0);
+  const submitGuard = useRef<string | null>(null);
+  useEffect(() => {
+    // Unlock when React applies the cleared composer or the user types again.
+    submitGuard.current = null;
+  }, [draft]);
   const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
   const visibleMessages = useMemo<ChatViewMessage[]>(() =>
     visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
@@ -231,7 +236,8 @@ export default function ChatScreen({
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
   function sendSelectedReply() {
     const content = draft.trim();
-    if (busy || !writable || !userId || !content) return;
+    if (busy || !writable || !userId || !content || submitGuard.current === content) return;
+    submitGuard.current = content;
     const replyToId = replyTo?.id;
     const localId = `local-${++pendingSequence.current}`;
     // Optimistic UI: clear the composer and show the outgoing bubble BEFORE
