@@ -161,7 +161,9 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
     !!selected.check_in_opens_at && !!selected.check_in_closes_at &&
     clock >= Date.parse(selected.check_in_opens_at) &&
     clock < Date.parse(selected.check_in_closes_at) &&
-    clock < Date.parse(selected.end_at);
+    clock < Date.parse(selected.end_at) &&
+    clock >= Date.parse(selected.start_at) - 15 * 60 * 1000 &&
+    clock < Date.parse(selected.start_at) + 30 * 60 * 1000;
 
   return <View style={styles.section}>
     <Text style={styles.heading}>Organize activities</Text>
@@ -203,7 +205,7 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
         <TextInput style={[styles.input, styles.half]} placeholder="Longitude" keyboardType="numbers-and-punctuation"
           value={draft.longitude} onChangeText={value => change('longitude', value)} />
       </View>
-      <Text style={styles.hint}>Date/time must include an offset such as +09:00 or Z.</Text>
+      <Text style={styles.hint}>Date/time must include an offset such as +09:00 or Z. Check-in is allowed from 15 minutes before until 30 minutes after the event starts.</Text>
       <Text style={styles.label}>Starts (ISO 8601)</Text>
       <TextInput style={styles.input} value={draft.startAt} autoCapitalize="none"
         onChangeText={value => change('startAt', value)} />
