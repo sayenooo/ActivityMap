@@ -1,0 +1,70 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { memberAvatarInitial } from './memberProfile';
+import type { AuthorizedMember } from './memberProfile';
+
+type Props = {
+  member: AuthorizedMember;
+  isSelf: boolean;
+  activityTitle: string;
+  backLabel: string;
+  onBack: () => void;
+};
+
+/** Same-group member preview: no cross-event discovery or personal contacts. */
+export default function MemberProfileCard({
+  member, isSelf, activityTitle, backLabel, onBack,
+}: Props) {
+  return <View style={styles.profile}>
+    <Pressable accessibilityRole="button" accessibilityLabel={backLabel}
+      onPress={onBack} style={styles.backButton}>
+      <Text style={styles.backText}>‹ {backLabel}</Text>
+    </Pressable>
+    <View style={styles.hero}>
+      <Text style={styles.eyebrow}>ACTIVITY MEMBER</Text>
+      <View style={styles.avatar} accessibilityLabel="Member initials avatar">
+        <Text style={styles.avatarText}>{memberAvatarInitial(member.display_name)}</Text>
+      </View>
+      <Text accessibilityRole="header" style={styles.name} numberOfLines={2}>
+        {member.display_name}{isSelf ? ' (You)' : ''}
+      </Text>
+      <Text style={styles.role}>{member.role}</Text>
+    </View>
+    <View style={styles.information}>
+      <Text style={styles.informationTitle}>In this activity</Text>
+      <Text style={styles.activityName} numberOfLines={3}>{activityTitle}</Text>
+      <Text style={styles.explanation}>
+        This is a group member preview. Only the name and role shared
+        with people in this activity are visible.
+      </Text>
+    </View>
+    <View style={styles.privacy}>
+      <Text style={styles.privacyTitle}>Private by default</Text>
+      <Text style={styles.privacyBody}>
+        Email, phone, location history and personal contact details are not shared.
+      </Text>
+    </View>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  profile: { paddingVertical: 3, gap: 14 },
+  backButton: { alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 4 },
+  backText: { color: '#1769c2', fontSize: 14, fontWeight: '800' },
+  hero: { alignItems: 'center', padding: 22, borderRadius: 18, gap: 10, backgroundColor: '#eaf3ff' },
+  eyebrow: { color: '#3c72ac', letterSpacing: 1.5, fontSize: 10, fontWeight: '800' },
+  avatar: { height: 84, width: 84, borderRadius: 42, justifyContent: 'center',
+    alignItems: 'center', backgroundColor: '#1769c2' },
+  avatarText: { fontSize: 35, color: '#fff', fontWeight: '800' },
+  name: { fontSize: 23, color: '#1c304b', fontWeight: '800', textAlign: 'center' },
+  role: { fontSize: 12, fontWeight: '800', color: '#1769c2', backgroundColor: '#fff',
+    overflow: 'hidden', paddingHorizontal: 13, paddingVertical: 7, borderRadius: 14 },
+  information: { gap: 8, backgroundColor: '#fff', borderRadius: 15, padding: 17,
+    borderWidth: 1, borderColor: '#dae6f1' },
+  informationTitle: { color: '#60748a', fontSize: 12, fontWeight: '700' },
+  activityName: { color: '#203754', fontSize: 17, fontWeight: '800' },
+  explanation: { color: '#61758c', fontSize: 12, lineHeight: 19 },
+  privacy: { backgroundColor: '#f2f6fb', borderRadius: 13, padding: 14, gap: 6 },
+  privacyTitle: { color: '#314f6e', fontSize: 13, fontWeight: '800' },
+  privacyBody: { color: '#61758c', fontSize: 12, lineHeight: 18 },
+});
