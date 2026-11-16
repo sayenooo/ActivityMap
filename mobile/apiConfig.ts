@@ -30,5 +30,9 @@ export function resolveApiBaseUrl(value: string): string {
  * discovery request. Do not silently retry writes or hold chat sends this long.
  */
 export function apiTimeoutMs(path: string, method: string): number {
-  return method === 'GET' && path === '/activities' ? 75_000 : 20_000;
+  if (method === 'GET' && path === '/activities') return 75_000;
+  // A private JPEG upload may take longer over a mobile connection.
+  // Never retry an upload automatically on timeout.
+  if (method === 'POST' && path === '/me/avatar') return 60_000;
+  return 20_000;
 }
