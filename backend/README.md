@@ -10,6 +10,26 @@ The canonical API uses Supabase Auth and PostgreSQL. Request models are in `app/
 
 Login returns short-lived access and rotating refresh tokens with `Cache-Control: no-store`; `POST /api/v1/auth/refresh` accepts `{\"refresh_token\":\"...\"}` and returns the next pair. Never log, store in source, or commit refresh tokens. Client sessions are currently memory-only. `GET /api/v1/me` returns only the authenticated caller's UUID for client-side 'You' and organizer display; it does not expose other profiles.
 
+## Minimal group member directory
+
+`GET /api/v1/activities/{activity_id}/members` requires a verified
+Supabase session and invokes the
+`public.activity_members(p_activity_id)` RPC using the caller's JWT.
+The database checks current chat readability, including active
+participation/organizer status, hidden events and the 20-hour chat
+closure. Requests without access fail with 403. The endpoint returns
+only `user_id`, `display_name` (up to 80 characters) and
+`role` (`Organizer` or `Participant`), sets `Cache-Control: no-store`,
+and does not expose email addresses or phone numbers.
+The first 100 names are returned, organizer first. This is a limited
+in-chat member list, not a public user search service.
+
+The additive function has already been applied to staging as migration
+`activitymap_chat_members_20261116`; see
+[database notes](../database/README.md). Never use a service-role key
+in the API just to read member data. Membership permissions belong
+in the database RPC, not the caller's editable display name.
+
 ## Password recovery on iPhone (Expo Go compatible)
 
 An unauthenticated user can call `POST /api/v1/auth/forgot-password` with an
