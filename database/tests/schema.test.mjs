@@ -13,7 +13,10 @@ const admin = '00000000-0000-0000-0000-000000000004';
 const station = '00000000-0000-0000-0000-000000000005';
 const key = 'test-device-key-with-more-than-32-characters';
 const card = 'AB12CD34';
-const iso = offset => new Date(Date.now() + offset * 60_000).toISOString();
+// Use one clock instant: separate Date.now() calls can push a nominal +30m
+// check-in close a few milliseconds past PostgreSQL's strict boundary.
+const referenceNow = Date.now();
+const iso = offset => new Date(referenceNow + offset * 60_000).toISOString();
 const details = extra => ({ title:'Campus workshop', description:'Demo', category:'Workshop',
   latitude:37.5503, longitude:127.0731, location_name:'Campus', start_at:iso(10), end_at:iso(120),
   capacity:2, attendance_enabled:true, registration_open:true, check_in_opens_at:iso(-5), check_in_closes_at:iso(40), ...extra });
