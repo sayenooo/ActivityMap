@@ -1,0 +1,32 @@
+name: Mobile checks
+
+on:
+  pull_request:
+    paths:
+      - 'mobile/**'
+      - 'scripts/**'
+      - '.github/workflows/mobile-checks.yml'
+  workflow_dispatch:
+
+jobs:
+  typecheck-and-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Expo SDK 58 dependencies
+        # The repository lockfile still references SDK 57. Keep this
+        # temporarily on npm install until the regenerated SDK 58 lockfile
+        # can be committed and verified from the Windows pilot.
+        run: npm install --no-audit --no-fund
+      - name: Verify TypeScript (including JSX)
+        run: npm run typecheck
+      - name: Run all mobile tests
+        run: npm test
