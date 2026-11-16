@@ -21,6 +21,10 @@ class Login(Request):
     password: str
 
 
+class Refresh(Request):
+    refresh_token: str = Field(min_length=16, max_length=8192)
+
+
 class Identity(BaseModel):
     id: str
     token: str
