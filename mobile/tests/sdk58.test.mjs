@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const checker = new URL('../../scripts/check_mobile_sdk.cjs', import.meta.url);
@@ -32,7 +33,7 @@ function temporaryProject(action) {
 }
 
 function result(root) {
-  return spawnSync(process.execPath, [checker.pathname.replace(/^\/(?:[A-Za-z]:)/, v=>v.slice(1)), root], {
+  return spawnSync(process.execPath, [fileURLToPath(checker), root], {
     encoding:'utf8'
   });
 }
