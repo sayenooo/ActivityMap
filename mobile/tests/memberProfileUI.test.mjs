@@ -30,11 +30,11 @@ test('member directory and message shortcuts reach the same profile with clear b
 });
 
 test('sender profile access does not hijack message bubble reactions or swipe-to-reply',()=>{
-  assert.ok(chat.includes('onLongPress={() => setActionMessage(item)}'));
+  assert.ok(chat.includes("onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}"));
   assert.ok(chat.includes('dx > 65 && Math.abs(dy) < 45'));
   assert.ok(chat.includes('actionMessage?.id === item.id'));
-  assert.ok(chat.includes('onPress={() => void sendSelectedReply()}'));
-  assert.ok(chat.includes('onSubmitEditing={() => { void sendSelectedReply(); }}'));
+  assert.ok(chat.includes('onPress={sendSelectedReply}'));
+  assert.ok(chat.includes('submitBehavior="newline"'));
   assert.ok(chat.includes('!membersOpen && (writable'));
 });
 
