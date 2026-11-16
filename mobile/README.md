@@ -21,7 +21,7 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 
 ## Implemented source
 
-- Registration/sign-in, category-filtered map and details.
+- Registration/sign-in, in-memory token refresh, category-filtered map and details.
 - Three top-level screens: Explore, My Activities and Organize.
 - Join/Leave, My Activities and own arrival status.
 - Participant text messages with read-only cancellation notice.
@@ -29,6 +29,6 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 - Light interface and explicit network-error feedback.
 - Organizer dashboard for publishing/editing and completing/cancelling events, placing map pins, selecting a station and viewing/manually confirming attendance.
 
-The session is held in memory and users sign in again after expiry/restart. Admin card pairing still uses FastAPI `/docs`; profile editing, session refresh and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Dates entered in the organizer use ISO 8601 with a timezone offset, such as `2026-11-20T15:00:00+09:00`. The backend enforces organizer ownership and schedule/check-in limits. See [UI scope](../docs/UI.md).
+The session is held in memory; the app rotates access/refresh tokens while it is running, but users sign in again after app restart. Do not store tokens in plain text or AsyncStorage. Admin card pairing still uses FastAPI `/docs`; profile editing, session refresh and sender names remain UI work. Organizer actions require a signed-in user and a configured backend. Dates entered in the organizer use ISO 8601 with a timezone offset, such as `2026-11-20T15:00:00+09:00`. The backend enforces organizer ownership and schedule/check-in limits. See [UI scope](../docs/UI.md).
 
 A typecheck or bundle export does not establish map rendering, Supabase integration, physical check-in or the five-second target. Run the [live demonstration protocol](../docs/VERIFICATION.md).
