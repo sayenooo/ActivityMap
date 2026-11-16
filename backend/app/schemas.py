@@ -94,9 +94,11 @@ class ProfileUpdate(Request):
 
 
 class SocialProfileUpdate(Request):
-    # Strictly optional sharing. Users must explicitly opt in.
+    # The bio and avatar consent flags are independent; old callers can omit
+    # avatar_is_shared without changing their existing avatar privacy.
     bio: str = Field(max_length=160)
     is_shared: bool
+    avatar_is_shared: bool | None = None
 
     @field_validator('bio')
     @classmethod
@@ -105,6 +107,11 @@ class SocialProfileUpdate(Request):
         if any(unicodedata.category(ch).startswith('C') for ch in text):
             raise ValueError('Bio cannot contain control characters')
         return text
+
+
+class AvatarUpload(Request):
+    # Base64 JPEG from Expo image picker. Server always decodes and re-encodes.
+    base64: str = Field(min_length=32, max_length=3000000)
 
 
 class ActivityInput(Request):
