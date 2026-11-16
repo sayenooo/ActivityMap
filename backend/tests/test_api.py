@@ -213,3 +213,34 @@ def test_openapi_scopes_public_user_and_station_auth():
     assert routes['/api/v1/activities/{activity_id}/join']['post']['security'] == [{'BearerAuth': []}]
     assert routes['/api/v1/hardware/assignment']['get']['security'] == [{'DeviceKey': []}]
     assert routes['/api/v1/hardware/check-in']['post']['security'] == [{'DeviceKey': []}]
+
+
+def test_root_describes_service_without_secrets():
+    response = client.get('/')
+    assert response.status_code == 200
+    assert response.json() == {
+        'service': 'ActivityMap API',
+        'version': '0.2.0',
+        'docs': '/docs',
+        'health': '/health',
+        'readiness': '/ready',
+    }
+
+
+def test_startup_reports_successful_db_check_without_secrets(monkeypatch, caplog):
+    checks = []
+    monkeypatch.setattr(main, 'check_supabase_readiness', lambda: checks.append('called'))
+    with caplog.at_level('INFO', logger='activitymap'), TestClient(app) as live_client:
+        assert live_client.get('/health').status_code == 200
+    assert checks == ['called']
+    assert 'Supabase startup readiness: passed' in caplog.text
+
+
+def test_startup_failure_does_not_block_liveness_or_leak_details(monkeypatch, caplog):
+    def fail():
+        raise RuntimeError('sensitive database hostname and credentials')
+    monkeypatch.setattr(main, 'check_supabase_readiness', fail)
+    with caplog.at_level('WARNING', logger='activitymap'), TestClient(app) as live_client:
+        assert live_client.get('/health').status_code == 200
+    assert 'Supabase startup readiness: unavailable' in caplog.text
+    assert 'sensitive database' not in caplog.text
