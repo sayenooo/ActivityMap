@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  FlatList, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
+import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 
 export type ChatMessage = {
   id: string; sender_id: string; content: string; sent_at: string;
   sender_name?: string | null; reply_to_id?: string | null;
+  reactions?: { emoji: string; count: number; mine: boolean }[];
 };
 export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 export type ChatMember = {
@@ -25,6 +27,8 @@ type Props = {
   busy: boolean;
   onDraftChange: (value: string) => void;
   onSend: (replyToId?: string) => Promise<boolean> | boolean;
+  onReact?: (messageId: string, emoji: string) => Promise<boolean>;
+  onSendMedia?: (content: string) => Promise<boolean>;
   onBack: () => void;
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
@@ -39,7 +43,7 @@ function dayHeader(value: string) {
 }
 
 export default function ChatScreen({
-  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onBack,
+  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers,
 }: Props) {
   const list = useRef<FlatList<ChatMessage>>(null);
@@ -55,6 +59,11 @@ export default function ChatScreen({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
+  const [gifUrl, setGifUrl] = useState('');
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
   const [currentNames, setCurrentNames] = useState<Record<string, string>>({});
   const memberLoader = useRef(onLoadMembers);
   memberLoader.current = onLoadMembers;
@@ -146,7 +155,20 @@ export default function ChatScreen({
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
   async function sendSelectedReply() {
     const sent = await onSend(replyTo?.id);
-    if (sent) setReplyTo(null);
+    if (sent) { setReplyTo(null); setMediaPanel(null); }
+  }
+  async function reactToMessage(messageId: string, emoji: string) {
+    if (!onReact) return;
+    const success = await onReact(messageId, emoji);
+    if (success) setActionMessage(null);
+  }
+  async function sendMedia(content: string) {
+    if (!onSendMedia || mediaBusy || busy) return;
+    setMediaBusy(true);
+    try {
+      const success = await onSendMedia(content);
+      if (success) { setMediaPanel(null); setGifUrl(''); }
+    } finally { setMediaBusy(false); }
   }
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.header}>
@@ -154,7 +176,7 @@ export default function ChatScreen({
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
       <View style={styles.headerTitle}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        <Text style={styles.subtitle}>{writable ? 'Group chat' : 'Chat is read-only'}</Text>
+        <Text style={styles.subtitle}>{writable ? 'Swipe right to reply · hold for reactions' : 'Chat is read-only'}</Text>
       </View>
       {onLoadMembers && <Pressable accessibilityRole="button"
         accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
@@ -262,8 +284,25 @@ export default function ChatScreen({
         const previous = index ? dayHeader(messages[index - 1].sent_at) : '';
         return <View>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
-          <View style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
-            searchOpen && activeMatchId === item.id && styles.activeMatchBubble]}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
+            onLongPress={() => setActionMessage(item)}
+            onTouchStart={event => {
+              touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+            }}
+            onTouchEnd={event => {
+              const origin = touchStart.current;
+              touchStart.current = null;
+              if (!origin || !writable) return;
+              const last = event.nativeEvent.changedTouches?.[0];
+              if (!last) return;
+              const dx = last.pageX - origin.x;
+              const dy = last.pageY - origin.y;
+              if (dx > 65 && Math.abs(dy) < 45) {
+                setReplyTo(item); setActionMessage(null);
+              }
+            }}
+            style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
+              searchOpen && activeMatchId === item.id && styles.activeMatchBubble]}>
             {!mine && <Text style={styles.sender}>{getSenderName(item)}</Text>}
             {!!item.reply_to_id && <View style={[styles.replyQuote, mine && styles.ownReplyQuote]}>
               {messagesById.get(item.reply_to_id) ? <>
@@ -275,21 +314,44 @@ export default function ChatScreen({
                 </Text>
               </> : <Text style={[styles.replyQuoteBody, mine && styles.ownText]}>Original message unavailable</Text>}
             </View>}
-            <Text style={[styles.body, mine && styles.ownText]}>
-              {searchOpen && normalizedSearch(searchQuery)
-                ? highlightSegments(item.content, searchQuery).map((part, partIndex) =>
-                  <Text key={partIndex} style={part.match ? styles.searchHighlight : undefined}>{part.text}</Text>)
-                : item.content}
-            </Text>
+            {isSafeGifUrl(item.content) ?
+              <Image source={{ uri: item.content.trim() }} style={styles.gifImage}
+                accessibilityLabel="Shared animated GIF" resizeMode="contain" /> :
+              <Text style={[styles.body, mine && styles.ownText]}>
+                {searchOpen && normalizedSearch(searchQuery)
+                  ? highlightSegments(item.content, searchQuery).map((part, partIndex) =>
+                    <Text key={partIndex} style={part.match ? styles.searchHighlight : undefined}>{part.text}</Text>)
+                  : item.content}
+              </Text>}
             <View style={styles.bubbleFooter}>
-              {writable && <Pressable accessibilityRole="button"
-                accessibilityLabel={`Reply to message from ${getSenderName(item)}`}
-                onPress={() => setReplyTo(item)} hitSlop={8}>
-                <Text style={[styles.replyAction, mine && styles.ownTime]}>↩ Reply</Text>
-              </Pressable>}
               <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
             </View>
-          </View>
+          </Pressable>
+          {!!item.reactions?.length && <View style={[styles.reactionBadges, mine && styles.reactionBadgesMine]}>
+            {item.reactions.map(reaction => <Pressable key={reaction.emoji}
+              accessibilityRole="button"
+              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. Tap to react`}
+              onPress={() => void reactToMessage(item.id, reaction.emoji)}
+              disabled={!onReact}
+              style={[styles.reactionBadge, reaction.mine && styles.ownReactionBadge]}>
+              <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
+            </Pressable>)}
+          </View>}
+          {actionMessage?.id === item.id && <View style={[styles.actionMenu, mine && styles.ownActionMenu]}>
+            {writable && <Pressable onPress={() => { setReplyTo(item); setActionMessage(null); }}
+              accessibilityRole="button" accessibilityLabel="Reply to selected message"
+              style={styles.actionReply}>
+              <Text style={styles.actionReplyText}>↩ Reply</Text>
+            </Pressable>}
+            <View style={styles.reactionChoices}>
+              {REACTION_EMOJIS.map(emoji => <Pressable key={emoji}
+                onPress={() => void reactToMessage(item.id, emoji)} disabled={!onReact}
+                accessibilityRole="button" accessibilityLabel={`React ${emoji}`}
+                style={styles.reactionChoice}><Text style={styles.reactionChoiceText}>{emoji}</Text></Pressable>)}
+              <Pressable onPress={() => setActionMessage(null)} accessibilityRole="button"
+                accessibilityLabel="Close message menu"><Text style={styles.actionClose}>✕</Text></Pressable>
+            </View>
+          </View>}
         </View>;
       }}
     />}
@@ -310,7 +372,38 @@ export default function ChatScreen({
               <Text style={styles.cancelReplyText}>✕</Text>
             </Pressable>
           </View>}
+          {mediaPanel === 'stickers' && <View style={styles.stickerPanel}>
+            <Text style={styles.panelHeading}>Stickers</Text>
+            <View style={styles.stickerGrid}>{STICKER_PACK.map(sticker => <Pressable key={sticker}
+              onPress={() => void sendMedia(sticker)} disabled={mediaBusy || busy}
+              accessibilityRole="button" accessibilityLabel={`Send sticker ${sticker}`}
+              style={styles.stickerOption}><Text style={styles.stickerIcon}>{sticker}</Text></Pressable>)}</View>
+          </View>}
+          {mediaPanel === 'gif' && <View style={styles.gifPanel}>
+            <Text style={styles.panelHeading}>Share a direct GIF link (GIPHY or Tenor)</Text>
+            <View style={styles.gifInputRow}>
+              <TextInput value={gifUrl} onChangeText={setGifUrl}
+                placeholder="https://media.tenor.com/...gif" autoCapitalize="none"
+                autoCorrect={false} keyboardType="url" style={styles.gifInput}
+                accessibilityLabel="GIF URL" />
+              <Pressable accessibilityRole="button" accessibilityLabel="Send GIF"
+                disabled={!isSafeGifUrl(gifUrl) || mediaBusy || busy}
+                onPress={() => void sendMedia(gifUrl.trim())} style={styles.gifSend}>
+                <Text style={styles.gifSendText}>Send</Text>
+              </Pressable>
+            </View>
+            {!!gifUrl && !isSafeGifUrl(gifUrl) &&
+              <Text style={styles.mediaHint}>Use a direct HTTPS .gif URL from GIPHY or Tenor.</Text>}
+          </View>}
           <View style={styles.composer}>
+          {!!onSendMedia && <Pressable onPress={() => setMediaPanel(mediaPanel === 'stickers' ? null : 'stickers')}
+            accessibilityRole="button" accessibilityLabel="Choose stickers" style={styles.mediaToggle}>
+            <Text style={styles.mediaToggleText}>☺</Text>
+          </Pressable>}
+          {!!onSendMedia && <Pressable onPress={() => setMediaPanel(mediaPanel === 'gif' ? null : 'gif')}
+            accessibilityRole="button" accessibilityLabel="Share GIF" style={styles.mediaToggle}>
+            <Text style={styles.gifToggleText}>GIF</Text>
+          </Pressable>}
           <TextInput
             style={styles.messageInput}
             value={draft}
@@ -371,6 +464,37 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#e1e8f2' },
   sender: { fontWeight: '600', color: '#526784', fontSize: 12 },
   body: { fontSize: 15, lineHeight: 21, color: '#142437' },
+  gifImage: { width: 210, height: 155, borderRadius: 12 },
+  actionMenu: { alignSelf: 'flex-start', padding: 8, borderRadius: 13, backgroundColor: '#ffffff',
+    borderWidth: 1, borderColor: '#e2e8f0', gap: 4, maxWidth: '98%' },
+  ownActionMenu: { alignSelf: 'flex-end' },
+  actionReply: { paddingVertical: 5, paddingHorizontal: 8 },
+  actionReplyText: { color: '#1769c2', fontWeight: '700' },
+  actionClose: { color: '#6e8199', fontSize: 18, paddingHorizontal: 7 },
+  reactionChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, alignItems: 'center' },
+  reactionChoice: { paddingHorizontal: 4, paddingVertical: 6 },
+  reactionChoiceText: { fontSize: 22 },
+  reactionBadges: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'flex-start', gap: 4, marginTop: 2 },
+  reactionBadgesMine: { alignSelf: 'flex-end' },
+  reactionBadge: { backgroundColor: '#fff', paddingHorizontal: 8, paddingVertical: 4,
+    borderColor: '#dfe8f3', borderWidth: 1, borderRadius: 12 },
+  ownReactionBadge: { borderColor: '#1769c2', backgroundColor: '#e1f0ff' },
+  reactionBadgeText: { fontSize: 12, color: '#254666' },
+  panelHeading: { color: '#536579', fontWeight: '700', fontSize: 12, marginBottom: 8 },
+  stickerPanel: { paddingHorizontal: 12, paddingTop: 10 },
+  stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  stickerOption: { minWidth: 39, padding: 4, alignItems: 'center' },
+  stickerIcon: { fontSize: 30 },
+  gifPanel: { padding: 12 },
+  gifInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  gifInput: { flex: 1, minHeight: 39, borderWidth: 1, borderColor: '#d0ddec',
+    borderRadius: 9, paddingHorizontal: 9, color: '#142437' },
+  gifSend: { backgroundColor: '#1769c2', borderRadius: 9, paddingVertical: 10, paddingHorizontal: 12 },
+  gifSendText: { color: 'white', fontWeight: '700' },
+  mediaHint: { color: '#9f2d2d', fontSize: 11, marginTop: 5 },
+  mediaToggle: { paddingHorizontal: 4, paddingVertical: 9, alignSelf: 'center' },
+  mediaToggleText: { fontSize: 22, color: '#1769c2' },
+  gifToggleText: { fontSize: 11, color: '#1769c2', fontWeight: '800' },
   ownText: { color: 'white' },
   replyQuote: { borderLeftWidth: 3, borderLeftColor: '#8aafd8',
     backgroundColor: '#edf5ff', borderRadius: 5, paddingVertical: 5, paddingHorizontal: 8 },
