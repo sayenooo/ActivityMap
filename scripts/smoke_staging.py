@@ -55,12 +55,9 @@ def request(base: str, method: str, path: str, *, token: str | None = None, data
             payload = response.read()
             return json.loads(payload) if payload else None
     except urllib.error.HTTPError as exc:
-        try:
-            detail = json.loads(exc.read()).get("detail", "Request rejected")
-        except Exception:
-            detail = "Request rejected"
-        # Never log the full URL, response, Authorization header, or credentials.
-        raise ApiFailure(exc.code, str(detail)) from None
+        # Errors can contain submitted identifiers and other sensitive values.
+        # Never echo the body, URL, Authorization header, or credentials.
+        raise ApiFailure(exc.code, "Request rejected") from None
 
 
 def main() -> None:
