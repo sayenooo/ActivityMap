@@ -477,6 +477,11 @@ export default function App() {
               const result = await api<AuthSession>('/auth/login', undefined, 'POST', { email, password });
               acceptSession(result, true); setPassword('');
             })} />
+            <Button title="Forgot password?" disabled={busy} onPress={() => void action(async () => {
+              if (!email.trim()) throw new Error('Enter your account email above first.');
+              await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
+              Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
+            })} />
           </View>
         </View> : null}
         {busy && <ActivityIndicator />}
