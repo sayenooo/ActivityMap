@@ -66,3 +66,13 @@ test('incoming and newly composed messages stay visible as iOS resizes the chat 
   assert.ok(chat.includes('onScrollToIndexFailed={info =>'));
   assert.ok(chat.includes('keyboardDismissMode={Platform.OS === \'ios\' ? \'interactive\' : \'on-drag\'}'));
 });
+
+test('React Native View root ref is an instance, not the function component type',()=>{
+  assert.ok(chat.includes('useRef<React.ComponentRef<typeof View>>(null)'),
+    'RN 0.88 View.ref must target a native View instance');
+  assert.ok(!chat.includes('useRef<View>(null)'),
+    'using View as the ref type breaks measureInWindow and strict TypeScript');
+  assert.ok(chat.includes('ref={chatRootRef}'));
+  assert.ok(chat.includes('chatRootRef.current?.measureInWindow'),
+    'keyboard measurements must call the real native View instance');
+});
