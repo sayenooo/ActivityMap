@@ -169,10 +169,13 @@ export default function App() {
           {mine.map(p => p.activity && <Button key={p.activity_id} title={p.activity.title} onPress={() => setSelected(p.activity!)} />)}
         </View>}
         {token && screen === 'organize' && <OrganizerPanel token={token} request={api}
-          onSaved={async activity => {
-            await Promise.all([loadActivities(), loadMine()]);
-            setSelected(activity);
-            setScreen('explore');
+          onSaved={async (activity, openAfterSave = true) => {
+            const refreshes = await Promise.allSettled([loadActivities(), loadMine()]);
+            if (refreshes.some(result => result.status === 'rejected')) {
+              setConnection('Activity saved. Some lists could not refresh; try Refresh later.');
+            }
+            setSelected(previous => openAfterSave || previous?.id === activity.id ? activity : previous);
+            if (openAfterSave) setScreen('explore');
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
         {selected && (!token || screen !== 'organize') && <View style={styles.section}>
