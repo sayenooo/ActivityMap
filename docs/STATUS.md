@@ -29,7 +29,7 @@ Additional security review (16 November): outgoing credential-bearing mobile req
 
  On 16 November, pure organizer validation (6 scenarios) and shared API error handling (8 scenarios, including response-body timeout) passed independent JavaScript execution after removing TypeScript annotations. Full Node 22 tests, mobile TypeScript checks, FastAPI tests and PGlite checks remain pending because GitHub Actions runs fail before a runner starts (see issue #3). Added `GET /ready` checks database reachability without revealing errors. No live Supabase project or Android/ESP32 validation has been completed. The five-second hardware target is unmeasured.
 
-## Remaining delivery work
+Attendance policy review (16 November): the fresh SQL schema, FastAPI validation, organizer form and RFID/manual scanner gates now enforce -15/+30 minutes relative to event start. Corrected staging readiness routing and test fixture windows, added offline routing tests. Eight organizer validation unit cases passed an isolated JavaScript evaluation after TS type stripping; the PGlite/pytest suites still await an executable CI runner. Existing database installations need a separate reviewed migration; none was applied.\n\n## Remaining delivery work
 
 | Priority | Task | Proposed lead |
 |---|---|---|
