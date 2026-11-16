@@ -15,6 +15,26 @@ an updated QR code with a clean Metro cache. Use `-Tunnel` if necessary for a ph
 another network. The terminal running Expo must remain open. This still
 does not build an APK or verify authenticated end-to-end flows.
 
+### Old Metro server on port 8081
+
+When a phone still reports SDK 57 **after upgrading installed Expo to 58**,
+it may be opening an older running Metro server or a saved Expo Go history
+entry pointing at `exp://<IP>:8081`. Close the old CMD with Ctrl+C. Pull the
+latest feature branch and run the Windows launcher again: it now verifies
+SDK 58 and starts Metro on **port 8093** by default. Open a **new** QR code
+from that terminal (not the previous Expo Go "Recent" entry).
+The new LAN URL should end in `:8093`; if it still says `:8081`, you are
+viewing the old process. The port can be overridden with `-Port 8095`.
+If the phone cannot connect to the laptop due to campus Wi-Fi isolation,
+try the launcher with `-Tunnel`; a network error is distinct from an SDK
+compatibility error.
+
+```powershell
+# from C:\Users\sayen\Documents\ActivityMap-demo
+git pull
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_mobile_demo_windows.ps1 -SkipInstall -Port 8093
+```
+
 If your iPhone says **Project is incompatible with this version of Expo Go**
 (Expo Go SDK 58 vs. project SDK 57), close the old Expo terminal with Ctrl+C,
 `git pull` the current feature branch, and rerun
