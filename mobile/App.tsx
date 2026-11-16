@@ -6,6 +6,7 @@ import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import { api } from './api';
 import { SessionEpoch } from './sessionEpoch';
+import { filterDiscoverableActivities } from './discovery';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -44,6 +45,7 @@ export default function App() {
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<'explore' | 'joined' | 'organize'>('explore');
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
+  const [discoveryNow, setDiscoveryNow] = useState(Date.now());
 
   // Never poll a hidden app. Resume the selected activity on returning to it.
   useEffect(() => {
@@ -52,6 +54,15 @@ export default function App() {
     });
     return () => subscription.remove();
   }, []);
+
+  // Expired activities disappear even without another network request.
+  // Do not schedule a timer while the app is in the background.
+  useEffect(() => {
+    if (!isForeground) return;
+    setDiscoveryNow(Date.now());
+    const interval = setInterval(() => setDiscoveryNow(Date.now()), 30_000);
+    return () => clearInterval(interval);
+  }, [isForeground]);
 
   // A fresh login changes the account generation; routine token rotation does not.
   function acceptSession(session: AuthSession, freshLogin = false) {
@@ -184,6 +195,8 @@ export default function App() {
         ]);
         if (!active || !sessionEpoch.current.isCurrent(generation)) return;
         setMembership(p); setSelected(details); setConnection('');
+        // Keep the Explore list in sync with changes observed in a selected event.
+        setItems(previous => previous.map(item => item.id === details.id ? details : item));
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
@@ -213,11 +226,7 @@ export default function App() {
     setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
     setScreen('explore');
   }
-  const visible = items.filter(a =>
-    a.category.toLowerCase().includes(category.trim().toLowerCase()) &&
-    [a.title, a.description, a.category, a.location_name]
-      .join(' ').toLowerCase().includes(search.trim().toLowerCase())
-  );
+  const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
   const joined = membership !== null && membership.left_at === null;
   // The organizer callback must retain the account generation of this render,
   // not capture a newer generation after an old request eventually finishes.
