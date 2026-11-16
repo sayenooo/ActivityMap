@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Button, StyleSheet, Switch, Text, TextInput, 
 import MapView, { Marker, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
-import { blankDraft, draftFromActivity, validateActivityDraft } from './organizerValidation';
+import { blankDraft, draftFromActivity, validateActivityDraft, withDemoSchedule } from './organizerValidation';
 import type { Draft, ManagedActivity } from './organizerValidation';
 
 type Attendee = {
@@ -205,7 +205,9 @@ export default function OrganizerPanel({ token, isForeground, request, onSaved }
         <TextInput style={[styles.input, styles.half]} placeholder="Longitude" keyboardType="numbers-and-punctuation"
           value={draft.longitude} onChangeText={value => change('longitude', value)} />
       </View>
-      <Text style={styles.hint}>Date/time must include an offset such as +09:00 or Z. Check-in is allowed from 15 minutes before until 30 minutes after the event starts.</Text>
+      {!editing && <Button title="Quick test: event starts in 10 min" disabled={busy}
+        onPress={() => setDraft(previous => previous ? withDemoSchedule(previous) : previous)} />}
+      <Text style={styles.hint}>Date/time must include an offset such as +09:00 or Z. Check-in is allowed from 15 minutes before until 30 minutes after the event starts. Quick test enables check-in automatically.</Text>
       <Text style={styles.label}>Starts (ISO 8601)</Text>
       <TextInput style={styles.input} value={draft.startAt} autoCapitalize="none"
         onChangeText={value => change('startAt', value)} />
