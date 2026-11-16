@@ -16,7 +16,7 @@ npm start
 
 The checked-in package and lockfile use the Expo 57 blank TypeScript template's compatible versions plus `react-native-maps`. Do not create a second Expo project and copy files into it.
 
-Copy `.env.example` to `.env`. `http://10.0.2.2:8000` is for an Android emulator. A physical phone needs a backend address it can reach. The app rejects plain HTTP for remote hosts, including LAN addresses, and forbids URL-embedded credentials. Use a reachable **HTTPS** backend for the integrated demonstration. Restart Expo after changing the environment variable.
+Copy `.env.example` to `.env` (or update an existing `.env`): the example now points to the shared **HTTPS staging API** at `https://activitymap-api-staging.onrender.com`. `http://10.0.2.2:8000` remains an option for an Android emulator using a backend running on the development computer. A physical phone needs a backend address it can reach. The app rejects plain HTTP for remote hosts, including LAN addresses, and forbids URL-embedded credentials. Use a reachable **HTTPS** backend for the integrated demonstration. Restart Expo after changing the environment variable.
 
 Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](../database/README.md), then open the app in a compatible Expo Go or Android development build. Native builds using Google Maps require the corresponding Maps SDK/API-key configuration; follow the [official Expo map instructions](https://docs.expo.dev/versions/latest/sdk/map-view/).
 
@@ -27,7 +27,7 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 - Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
 - Participant text messages with a 'You' / 'Participant' indicator, read-only cancellation notice and preserved draft through token refresh.
 - Two-second polling of the selected activity for attendance/chat updates.
-- Light interface, shared API client with a 20-second request-and-body timeout and explicit network-error feedback.
+- Light interface, shared API client with a 20-second request-and-body timeout (75 seconds for the initial public map request to accommodate sleeping free-tier hosting) and explicit network-error feedback.
 - Organizer dashboard for publishing/editing and completing/cancelling events, placing map pins, selecting a station and viewing/manually confirming attendance.
 
 **Quick campus demonstration:** On **Organize → Create activity**, tap **Quick test: event starts in 10 min**. Enter a title and location, then publish. This sets a two-hour event, enables attendance, and sets its allowable check-in window from 15 minutes before to 30 minutes after the start. Because the event begins in 10 minutes, its check-in window is open immediately. A second signed-in account can Join, the organizer can manually confirm arrival, and the participant can see the updated status without waiting until tomorrow. This uses the real API/database rules; it does not simulate attendance. Do not use actual student accounts or cards for staging.
