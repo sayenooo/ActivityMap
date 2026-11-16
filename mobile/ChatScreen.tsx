@@ -1,8 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
+import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 
 export type ChatMessage = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null };
 export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
@@ -34,6 +35,34 @@ export default function ChatScreen({
 }: Props) {
   const list = useRef<FlatList<ChatMessage>>(null);
   const nearBottom = useRef(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const matches = useMemo(() => findMessageMatches(messages, searchQuery), [messages, searchQuery]);
+  const selectedPosition = matches.findIndex(item => item.id === selectedMatchId);
+  const activePosition = selectedPosition < 0 ? matches.length - 1 : selectedPosition;
+  const activeMatchId = matches[activePosition]?.id ?? null;
+
+  // scrollToIndex works for already laid-out rows; for a longer conversation,
+  // FlatList invokes onScrollToIndexFailed and falls back to an estimated
+  // offset. The list remains virtualized rather than rendering all messages.
+  useEffect(() => {
+    if (!searchOpen || !activeMatchId) return;
+    const index = messages.findIndex(item => item.id === activeMatchId);
+    if (index >= 0) list.current?.scrollToIndex({
+      index, animated: true, viewPosition: 0.45,
+    });
+  }, [searchOpen, searchQuery, activeMatchId]);
+
+  function navigateSearch(direction: -1 | 1) {
+    const index = navigateMatchIndex(activePosition, matches.length, direction);
+    if (index >= 0) setSelectedMatchId(matches[index].id);
+  }
+  function closeSearch() {
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSelectedMatchId(null);
+  }
   const writable = chat.status === 'ACTIVE';
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.header}>
@@ -43,7 +72,36 @@ export default function ChatScreen({
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         <Text style={styles.subtitle}>{writable ? 'Group chat' : 'Chat is read-only'}</Text>
       </View>
+      <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}
+        style={styles.searchToggle} onPress={() => {
+          if (searchOpen) closeSearch(); else setSearchOpen(true);
+        }}>
+        <Text style={styles.searchToggleText}>{searchOpen ? 'Close' : 'Search'}</Text>
+      </Pressable>
     </View>
+    {searchOpen && <View style={styles.searchPanel}>
+      <TextInput style={styles.searchInput} value={searchQuery}
+        onChangeText={value => { setSearchQuery(value); setSelectedMatchId(null); }}
+        maxLength={100} autoCapitalize="none" autoCorrect={false}
+        accessibilityLabel="Search chat messages" placeholder="Search recent messages…" />
+      <View style={styles.searchControls}>
+        <Text style={styles.searchCount} accessibilityLiveRegion="polite">
+          {normalizedSearch(searchQuery) ?
+            matches.length ? `${activePosition + 1} of ${matches.length} results` : 'No matching messages'
+            : 'Search the latest 100 messages'}
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous search result"
+          disabled={matches.length === 0} onPress={() => navigateSearch(-1)}
+          style={[styles.resultButton, !matches.length && styles.resultDisabled]}>
+          <Text style={styles.resultButtonText}>↑</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next search result"
+          disabled={matches.length === 0} onPress={() => navigateSearch(1)}
+          style={[styles.resultButton, !matches.length && styles.resultDisabled]}>
+          <Text style={styles.resultButtonText}>↓</Text>
+        </Pressable>
+      </View>
+    </View>}
     <View style={styles.notice}>
       <Text style={styles.noticeText}>Chat closes {displayEventTime(chat.closes_at)}</Text>
       {!!chat.notice && <Text style={styles.noticeText}>{chat.notice}</Text>}
@@ -62,7 +120,13 @@ export default function ChatScreen({
       }}
       scrollEventThrottle={200}
       onContentSizeChange={() => {
-        if (nearBottom.current) list.current?.scrollToEnd({ animated: true });
+        if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: true });
+      }}
+      onScrollToIndexFailed={info => {
+        list.current?.scrollToOffset({
+          offset: Math.max(0, info.averageItemLength * info.index),
+          animated: false,
+        });
       }}
       ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
       renderItem={({ item, index }) => {
@@ -71,9 +135,15 @@ export default function ChatScreen({
         const previous = index ? dayHeader(messages[index - 1].sent_at) : '';
         return <View>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
-          <View style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble]}>
+          <View style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
+            searchOpen && activeMatchId === item.id && styles.activeMatchBubble]}>
             {!mine && <Text style={styles.sender}>{item.sender_name?.trim() || 'Participant'}</Text>}
-            <Text style={[styles.body, mine && styles.ownText]}>{item.content}</Text>
+            <Text style={[styles.body, mine && styles.ownText]}>
+              {searchOpen && normalizedSearch(searchQuery)
+                ? highlightSegments(item.content, searchQuery).map((part, partIndex) =>
+                  <Text key={partIndex} style={part.match ? styles.searchHighlight : undefined}>{part.text}</Text>)
+                : item.content}
+            </Text>
             <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
           </View>
         </View>;
@@ -112,6 +182,19 @@ const styles = StyleSheet.create({
   backButton: { paddingVertical: 8, paddingHorizontal: 6 },
   backLabel: { fontSize: 16, color: '#1769c2', fontWeight: '600' },
   headerTitle: { flex: 1 }, title: { fontSize: 17, fontWeight: '700', color: '#172b4d' },
+  searchToggle: { paddingHorizontal: 8, paddingVertical: 9, backgroundColor: '#edf5ff', borderRadius: 9 },
+  searchToggleText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },
+  searchPanel: { paddingHorizontal: 12, paddingVertical: 9, gap: 8,
+    backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#e2e8f0' },
+  searchInput: { borderWidth: 1, borderColor: '#cad9e9', backgroundColor: '#f8fbff',
+    paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, color: '#152337',
+    fontSize: 14 },
+  searchControls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  searchCount: { flex: 1, color: '#536579', fontSize: 12 },
+  resultButton: { backgroundColor: '#edf5ff', paddingHorizontal: 14,
+    paddingVertical: 8, borderRadius: 8 },
+  resultDisabled: { opacity: 0.4 },
+  resultButtonText: { color: '#1769c2', fontWeight: '700', fontSize: 18 },
   subtitle: { fontSize: 12, color: '#63748b', marginTop: 2 },
   notice: { backgroundColor: '#eef4fb', paddingHorizontal: 16, paddingVertical: 7, gap: 3 },
   noticeText: { fontSize: 12, color: '#4c617d', textAlign: 'center' },
@@ -121,6 +204,8 @@ const styles = StyleSheet.create({
   dayHeader: { alignSelf: 'center', marginVertical: 10, color: '#6a7b91', fontSize: 12 },
   bubble: { maxWidth: '83%', borderRadius: 17, paddingHorizontal: 13, paddingVertical: 9, gap: 4 },
   ownBubble: { backgroundColor: '#1769c2', alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  activeMatchBubble: { borderWidth: 2, borderColor: '#e8a72d' },
+  searchHighlight: { backgroundColor: '#ffe59a', color: '#142437' },
   otherBubble: { backgroundColor: '#fff', alignSelf: 'flex-start', borderBottomLeftRadius: 4,
     borderWidth: 1, borderColor: '#e1e8f2' },
   sender: { fontWeight: '600', color: '#526784', fontSize: 12 },
