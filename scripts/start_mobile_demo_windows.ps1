@@ -84,10 +84,12 @@ try {
     Write-Host ''
     Write-Host 'Open Expo Go on Android or iPhone and scan the Expo QR code.' -ForegroundColor Green
     Write-Host 'This starts a dev preview; it does not build an APK or prove a full user flow.'
+    # A previous Metro server/cache may still advertise SDK 57.
+    # Clear Metro cache after the dependency migration.
     if ($Tunnel) {
-        & npx expo start --tunnel
+        & npx expo start --clear --tunnel
     } else {
-        & npx expo start
+        & npx expo start --clear
     }
     if ($LASTEXITCODE -ne 0) { throw 'Expo server exited with an error' }
 }
