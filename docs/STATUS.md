@@ -1,5 +1,37 @@
 # Implementation status
 
+## Dedicated Activity Details screen — 17 November 2026
+
+- The user confirmed the previous messenger release runs on iPhone; chat
+  styling and richer messaging can wait while core activity discovery improves.
+- Preserved the latest user-tested source at
+  `backup/iphone-working-20261117-before-activity-details`
+  (commit `964f38b1efe82b872356f837d4f2a012d4b02505`).
+- Activity markers and Explore list cards now open a dedicated full-screen
+  **Activity details** page. It shows category, registration status, title,
+  schedule, description, capacity, attendance expectation and a fixed map pin.
+- My Events → Event details opens the same page, while **Back** returns to
+  My Events; opening an event after organizing it returns to Organize. Back
+  from an Explore marker/list returns to Explore. Existing one-tap **Open chat**
+  from My Events is unchanged.
+- Participant action buttons retain the existing authenticated Join/Leave API
+  and the backend's capacity and registration rules; they stay disabled until
+  the selected event's current participation has actually been checked. Chat
+  access remains gated by server-authorized chat availability and membership.
+  Read-only cancellation and existing chat closure are unchanged.
+- Switching events now synchronously clears the previous event's membership,
+  messages, draft and chat access before rendering the next detail screen.
+  This prevents a transient wrong-account/wrong-activity Join/Leave state.
+- New source: `mobile/ActivityDetailsPanel.tsx`,
+  `mobile/activityDetails.ts`, and
+  `mobile/tests/activityDetails.test.mjs`. No new packages,
+  permissions, backend deployment or SQL migration.
+- **Still pending:** Windows TypeScript check and complete mobile test suite;
+  physical iPhone validation of marker/list → details → Join/Leave/chat →
+  Back from Explore/My Events/Organize. Do not claim this UI is device-tested
+  until the user verifies it.
+
+
 Repository baseline: **15 October 2026**. Feature branch updates: **16 November 2026**. This file separates source changes from live verification.
 
 ## Instagram-style username or email sign-in — 16 November 2026
