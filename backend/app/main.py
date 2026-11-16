@@ -164,3 +164,26 @@ def hardware_assignment(key: str = Depends(device_key)):
 def hardware_check_in(payload: HardwareCheckIn, key: str = Depends(device_key)):
     return rpc('hardware_check_in', {'p_activity_id': str(payload.activity_id),
                                    'p_device_key': key, 'p_card_uid': payload.card_uid})
+
+
+from fastapi.openapi.utils import get_openapi
+
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        routes=app.routes,
+    )
+    schema.setdefault("components", {}).setdefault("securitySchemes", {})[
+        "BearerAuth"
+    ] = {"type": "http", "scheme": "bearer", "bearerFormat": "JWT"}
+    schema["security"] = [{"BearerAuth": []}]
+    app.openapi_schema = schema
+    return schema
+
+
+app.openapi = custom_openapi
