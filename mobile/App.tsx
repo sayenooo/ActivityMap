@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Button, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import ChatScreen from './ChatScreen';
+import BottomTabs from './BottomTabs';
+import type { MainTab } from './BottomTabs';
+import ProfilePanel from './ProfilePanel';
 import { displayEventTime } from './timeUI';
 import { api } from './api';
 import { SessionEpoch } from './sessionEpoch';
@@ -46,7 +49,7 @@ export default function App() {
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
-  const [screen, setScreen] = useState<'explore' | 'joined' | 'organize'>('explore');
+  const [screen, setScreen] = useState<MainTab>('explore');
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
   const [discoveryNow, setDiscoveryNow] = useState(Date.now());
 
@@ -230,6 +233,12 @@ export default function App() {
     setScreen('explore');
   }
   const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
+  const availableCategories = Array.from(new Map(
+    filterDiscoverableActivities(items, '', '', discoveryNow)
+      .map(activity => activity.category.trim())
+      .filter(Boolean)
+      .map(name => [name.toLocaleLowerCase(), name] as const)
+  ).values()).sort((a, b) => a.localeCompare(b));
   const joined = membership !== null && membership.left_at === null;
   // The organizer callback must retain the account generation of this render,
   // not capture a newer generation after an old request eventually finishes.
@@ -257,7 +266,8 @@ export default function App() {
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onBack={() => setChatOpen(false)} />
-        : <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        : <>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
         <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
         {!token ? <View style={styles.section}>
@@ -275,13 +285,9 @@ export default function App() {
               acceptSession(result, true); setPassword('');
             })} />
           </View>
-        </View> : <Button title="Sign out" onPress={logout} />}
+        </View> : null}
         {busy && <ActivityIndicator />}
-        {token && <View style={styles.buttons}>
-          <Button title={screen === 'explore' ? '● Explore' : 'Explore'} onPress={() => setScreen('explore')} />
-          <Button title={screen === 'joined' ? '● My Activities' : 'My Activities'} onPress={() => setScreen('joined')} />
-          <Button title={screen === 'organize' ? '● Organize' : 'Organize'} onPress={() => setScreen('organize')} />
-        </View>}
+
         {(!token || screen === 'explore') && <View style={styles.section}>
           <View style={styles.buttons}>
             <Text style={styles.subtitle}>Explore</Text>
@@ -290,6 +296,21 @@ export default function App() {
           <TextInput style={styles.input} placeholder="Search activities or places" value={search}
             onChangeText={setSearch} autoCapitalize="none" />
           <TextInput style={styles.input} placeholder="Filter by category" value={category} onChangeText={setCategory} />
+          {availableCategories.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false}
+            style={styles.chips} contentContainerStyle={styles.chipContent}>
+            <Pressable accessibilityRole="button" accessibilityLabel="All categories"
+              onPress={() => setCategory('')} style={[styles.chip, !category && styles.activeChip]}>
+              <Text style={[styles.chipLabel, !category && styles.activeChipLabel]}>All</Text>
+            </Pressable>
+            {availableCategories.map(option => {
+              const selectedChip = option.toLocaleLowerCase() === category.trim().toLocaleLowerCase();
+              return <Pressable key={option} accessibilityRole="button"
+                accessibilityLabel={`Filter by ${option}`}
+                onPress={() => setCategory(option)} style={[styles.chip, selectedChip && styles.activeChip]}>
+                <Text style={[styles.chipLabel, selectedChip && styles.activeChipLabel]}>{option}</Text>
+              </Pressable>;
+            })}
+          </ScrollView>}
           <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined} style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
             {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
             {visible.map(a => <Marker key={a.id} coordinate={{ latitude: a.latitude, longitude: a.longitude }}
@@ -314,6 +335,10 @@ export default function App() {
             <Button title="Open activity" onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
           </View>)}
         </View>}
+        {token && screen === 'profile' && <ProfilePanel email={email} userId={userId}
+          activeEvents={mine.filter(event => event.left_at === null).length}
+          checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
+          onSignOut={logout} />}
         {token && screen === 'organize' && <OrganizerPanel token={token} isForeground={isForeground} request={api}
           onSaved={async (activity, openAfterSave = true) => {
             if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
@@ -327,7 +352,7 @@ export default function App() {
             if (openAfterSave) setScreen('explore');
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
-        {selected && (!token || screen !== 'organize') && <View style={styles.section}>
+        {selected && (!token || screen === 'explore') && <View style={styles.section}>
           <View style={styles.buttons}>
             <Text style={styles.subtitle}>{selected.title}</Text>
             <Button title="Close" onPress={() => setSelected(null)} />
@@ -367,13 +392,21 @@ export default function App() {
             <Button title="Open chat" onPress={() => setChatOpen(true)} />
           </View>}
         </View>}
-      </ScrollView>}
+      </ScrollView>
+      {token && <BottomTabs active={screen} onSelect={setScreen} />}
+      </>}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' }, content: { padding: 16, gap: 16 },
+  container: { flex: 1, backgroundColor: '#fff' }, scroll: { flex: 1 },
+  content: { padding: 16, gap: 16, paddingBottom: 28 },
+  chips: { flexGrow: 0 }, chipContent: { gap: 8, paddingRight: 8, paddingVertical: 2 },
+  chip: { backgroundColor: '#f2f6fb', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18 },
+  activeChip: { backgroundColor: '#1769c2' },
+  chipLabel: { fontSize: 12, fontWeight: '600', color: '#536b86' },
+  activeChipLabel: { color: '#fff' },
   heading: { fontWeight: '700', fontSize: 28 }, subtitle: { fontWeight: '600', fontSize: 18 },
   section: { gap: 10, padding: 12, borderWidth: 1, borderColor: '#dce4ed', borderRadius: 12 },
   input: { padding: 10, borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8 },
