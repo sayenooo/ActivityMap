@@ -56,7 +56,7 @@ npm start
 - Publish or reschedule only to a future start within 14 days.
 - Join before or during an event while registration is open and capacity remains.
 - Leave removes active membership and chat access; recorded arrival remains in history.
-- Normal chat closes 24 hours after the scheduled end. Cancellation immediately makes it read-only for 24 hours after cancellation.
+- Normal chat closes 20 hours after the scheduled end. Cancellation immediately makes it read-only for 20 hours after cancellation.
 - Check-in requires active membership, an enabled event and its check-in window; repeated taps are idempotent.
 - One station serves one active event at a time. QR, public reliability scores, automatic penalties and offline sync are deferred.
 
