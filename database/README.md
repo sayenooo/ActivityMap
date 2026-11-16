@@ -55,3 +55,26 @@ npm test
 Tests use PGlite's PostgreSQL engine with `auth.users`, `auth.uid()` and roles supplied as fixtures. Event timestamps are derived from a common clock instant to avoid flaky boundary cases at exactly +30 minutes. Negative tests also exercise manual scans before and after the allowed time window. They exercise actual SQL/RLS, not a mock rule implementation. Real Supabase Auth/PostgREST and concurrent-client checks are still required before deployment.
 
 References: [Supabase database functions](https://supabase.com/docs/guides/database/functions), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+## Sender display names (staging migration)
+
+The incremental migration
+[`20261116_chat_sender_names.sql`](migrations/20261116_chat_sender_names.sql)
+adds a non-null `messages.sender_name` text field defaulting to `Participant`.
+It preserves previous messages and snapshots new senders' self-selected
+`display_name` from the authenticated JWT at send time. This name is
+**presentation-only**: authorization continues to use `auth.uid()` and
+`private.chat_readable`; no access to the `auth.users` table is granted to
+the mobile client. A participant may change their nickname, so it must
+never be used to decide organizer privileges or identity.
+
+Applied to isolated staging Supabase project `czledzfecigynsfnufny` on
+16 November 2026. Verified the new column exists, authenticated users
+may execute `send_message`, and anonymous users cannot. Existing sender
+names are not backfilled from confidential user data. Backend deployment
+and a two-account iPhone UI test are still required.
+
+Security adviser notes: Supabase flags existing purpose-built
+`SECURITY DEFINER` station/device RPCs and RLS-protected private tables.
+These are inherited from the existing pilot architecture; review them
+before a public launch instead of removing device authentication casually.
