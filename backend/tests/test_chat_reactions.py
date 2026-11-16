@@ -46,3 +46,47 @@ def test_reaction_disallows_invalid_emoji_and_uuid(monkeypatch):
             assert response.status_code == 422
     finally:
         app.dependency_overrides.clear()
+
+
+def test_messages_aggregate_reactions_without_exposing_other_user_ids(monkeypatch):
+    from types import SimpleNamespace
+
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller')
+    monkeypatch.setattr(main, 'rpc', lambda name, params, token: {'chat_id': 'chat-1'})
+
+    class FakeQuery:
+        def __init__(self, table):
+            self.table = table
+        def select(self, *_):
+            return self
+        def eq(self, *_):
+            return self
+        def order(self, *_, **__):
+            return self
+        def limit(self, *_):
+            return self
+        def in_(self, field, values):
+            assert field == 'message_id' and values == [MESSAGE]
+            return self
+        def execute(self):
+            if self.table == 'messages':
+                return SimpleNamespace(data=[{
+                    'id': MESSAGE, 'chat_id': 'chat-1', 'sender_id': USER,
+                    'content': 'hello', 'sent_at': '2026-11-17T10:00:00Z',
+                }])
+            return SimpleNamespace(data=[
+                {'message_id': MESSAGE, 'user_id': USER, 'emoji': '❤️'},
+                {'message_id': MESSAGE, 'user_id': '00000000-0000-0000-0000-000000000004',
+                 'emoji': '❤️'},
+            ])
+
+    monkeypatch.setattr(main, 'new_client',
+                        lambda jwt: SimpleNamespace(table=lambda name: FakeQuery(name)))
+    try:
+        response = client.get(f'/api/v1/activities/{EVENT}/messages')
+        assert response.status_code == 200
+        row = response.json()[0]
+        assert row['reactions'] == [{'emoji': '❤️', 'count': 2, 'mine': True}]
+        assert '00000000-0000-0000-0000-000000000004' not in response.text
+    finally:
+        app.dependency_overrides.clear()
