@@ -1,0 +1,74 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { displayEventTime } from './timeUI';
+
+export type ExploreCardEvent = {
+  id: string; title: string; description: string; category: string;
+  location_name: string; start_at: string; end_at: string;
+  capacity: number | null; registration_open: boolean;
+  attendance_enabled: boolean;
+};
+
+type Props = { activity: ExploreCardEvent; onOpen: (activity: ExploreCardEvent) => void; compact?: boolean };
+
+function categoryEmoji(value: string): string {
+  const text = value.toLowerCase();
+  if (/sport|fit|yoga|basket|lacrosse|soccer|run|gym/.test(text)) return '🏃';
+  if (/study|learn|tech|cod|workshop|education/.test(text)) return '📚';
+  if (/art|museum|music|dance|paint|creative/.test(text)) return '🎨';
+  if (/hike|nature|walk|outdoor|travel/.test(text)) return '🌿';
+  if (/coffee|food|social|meet/.test(text)) return '☕';
+  return '✨';
+}
+
+/** A lightweight card: real activity data only, with no invented rating/image. */
+export default function ExploreActivityCard({ activity, onOpen, compact = false }: Props) {
+  const category = activity.category.trim() || 'Activity';
+  const description = activity.description?.trim();
+  return <Pressable accessibilityRole="button" accessibilityLabel={`View activity: ${activity.title}`}
+    onPress={() => onOpen(activity)} style={[styles.card, compact && styles.compact]}>
+    <View style={styles.topRow}>
+      <View style={styles.emojiCircle}><Text style={styles.emoji}>{categoryEmoji(category)}</Text></View>
+      <View style={styles.titleGroup}>
+        <Text style={styles.category}>{category}</Text>
+        <Text style={styles.title} numberOfLines={2}>{activity.title}</Text>
+      </View>
+      <Text style={styles.chevron}>›</Text>
+    </View>
+    {!compact && !!description && <Text style={styles.description} numberOfLines={2}>{description}</Text>}
+    <View style={styles.infoRow}>
+      <Text style={styles.info} numberOfLines={1}>📅 {displayEventTime(activity.start_at)}</Text>
+      <Text style={styles.info} numberOfLines={1}>📍 {activity.location_name}</Text>
+    </View>
+    <View style={styles.footer}>
+      <Text style={[styles.status, !activity.registration_open && styles.closed]}>
+        {activity.registration_open ? '● Open to join' : 'Registration closed'}
+      </Text>
+      <Text style={styles.capacity}>
+        {activity.capacity == null ? 'No limit' : `Capacity ${activity.capacity}`}
+      </Text>
+    </View>
+  </Pressable>;
+}
+
+const styles = StyleSheet.create({
+  card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1,
+    borderColor: '#e0e8f2', padding: 14, gap: 10 },
+  compact: { padding: 12, gap: 8 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  emojiCircle: { width: 48, height: 48, backgroundColor: '#eaf2fd',
+    borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  emoji: { fontSize: 24 },
+  titleGroup: { flex: 1, gap: 3 },
+  category: { color: '#4573ac', fontSize: 11, fontWeight: '700' },
+  title: { color: '#162b45', fontSize: 16, lineHeight: 22, fontWeight: '800' },
+  chevron: { color: '#6c85a6', fontSize: 29, fontWeight: '400' },
+  description: { color: '#4c6079', fontSize: 13, lineHeight: 20 },
+  infoRow: { gap: 5 },
+  info: { color: '#4f657e', fontSize: 12 },
+  footer: { borderTopWidth: 1, borderColor: '#edf1f6', paddingTop: 9,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  status: { color: '#176746', fontWeight: '700', fontSize: 11 },
+  closed: { color: '#a1632d' },
+  capacity: { color: '#718298', fontSize: 11 },
+});
