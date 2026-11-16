@@ -1,5 +1,9 @@
 """ActivityMap campus-pilot API. Live Supabase and device validation remain required."""
 import asyncio
+import base64
+import binascii
+from io import BytesIO
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
@@ -8,13 +12,14 @@ import re
 from pathlib import Path
 
 import httpx
+from PIL import Image as PILImage, ImageOps, UnidentifiedImageError
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -339,10 +344,14 @@ def my_social_profile(response: Response, user: Identity = Depends(authenticated
     """Only the signed-in owner can read their private bio/visibility settings."""
     response.headers['Cache-Control'] = 'no-store'
     rows = query_data(new_client(user.token).table('social_profiles')
-                      .select('bio,is_shared').eq('user_id', user.id).limit(1))
-    return {'bio': str(rows[0]['bio']), 'is_shared': bool(rows[0]['is_shared'])} if rows else {
-        'bio': '', 'is_shared': False
-    }
+                      .select('bio,is_shared,avatar_is_shared,avatar_version')
+                      .eq('user_id', user.id).limit(1))
+    return {
+        'bio': str(rows[0]['bio']), 'is_shared': bool(rows[0]['is_shared']),
+        'avatar_is_shared': bool(rows[0]['avatar_is_shared']),
+        'avatar_version': int(rows[0]['avatar_version']),
+    } if rows else {'bio': '', 'is_shared': False,
+                    'avatar_is_shared': False, 'avatar_version': 0}
 
 
 @app.put('/api/v1/me/social-profile')
@@ -350,15 +359,132 @@ def save_my_social_profile(payload: SocialProfileUpdate, response: Response,
                            user: Identity = Depends(authenticated_user)):
     """Upsert only caller's row; user UUID comes from verified JWT, not the request."""
     response.headers['Cache-Control'] = 'no-store'
+    previous = query_data(new_client(user.token).table('social_profiles')
+                          .select('avatar_version,avatar_is_shared')
+                          .eq('user_id', user.id).limit(1))
+    version = int(previous[0]['avatar_version']) if previous else 0
+    was_shared = bool(previous[0]['avatar_is_shared']) if previous else False
+    shared = was_shared if payload.avatar_is_shared is None else payload.avatar_is_shared
     rows = query_data(new_client(user.token).table('social_profiles').upsert({
-        'user_id': user.id,
-        'bio': payload.bio,
-        'is_shared': payload.is_shared,
+        'user_id': user.id, 'bio': payload.bio,
+        'is_shared': payload.is_shared, 'avatar_is_shared': shared,
+        'avatar_version': version,
         'updated_at': datetime.now(timezone.utc).isoformat(),
     }, on_conflict='user_id'))
     if not rows:
         raise HTTPException(503, 'Social profile could not be saved')
-    return {'bio': str(rows[0]['bio']), 'is_shared': bool(rows[0]['is_shared'])}
+    return {'bio': str(rows[0]['bio']), 'is_shared': bool(rows[0]['is_shared']),
+            'avatar_is_shared': bool(rows[0]['avatar_is_shared']),
+            'avatar_version': int(rows[0]['avatar_version'])}
+
+
+# Avatar objects never have public URLs. All reads and writes pass the
+# caller's verified Supabase JWT, so Storage RLS enforces ownership and
+# current activity membership independently of this API.
+AVATAR_BUCKET = 'activitymap-private-avatars'
+
+
+def _avatar_path(owner_id: str) -> str:
+    return f'{owner_id}/avatar.jpg'
+
+
+def _storage_object(method: str, owner_id: str, jwt: str, photo: bytes | None = None) -> bytes | None:
+    url, key = os.getenv('SUPABASE_URL'), os.getenv('SUPABASE_ANON_KEY')
+    if not url or not key:
+        raise HTTPException(503, 'Avatar storage is unavailable')
+    destination = url.rstrip('/') + '/storage/v1/object/' + AVATAR_BUCKET + '/' + _avatar_path(owner_id)
+    headers = {'apikey': key, 'Authorization': 'Bearer ' + jwt}
+    if photo is not None:
+        headers.update({'Content-Type': 'image/jpeg', 'x-upsert': 'true',
+                        'cache-control': 'no-store'})
+    try:
+        with httpx.Client(timeout=18, follow_redirects=False) as client:
+            result = client.request(method, destination, content=photo, headers=headers)
+    except httpx.HTTPError:
+        raise HTTPException(503, 'Avatar storage is temporarily unavailable') from None
+    if result.status_code == 404:
+        raise HTTPException(404, 'Avatar not available')
+    if result.status_code not in (200, 201, 204):
+        # Never relay Storage's internal details or service configuration.
+        raise HTTPException(403 if result.status_code in (401, 403) else 503,
+                            'Avatar action unavailable')
+    return result.content if method == 'GET' else None
+
+
+def _sanitize_avatar(encoded: str) -> bytes:
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(422, 'Invalid avatar data') from None
+    if not 128 <= len(raw) <= 1800000:
+        raise HTTPException(422, 'Choose an image smaller than 1.8 MB')
+    try:
+        with PILImage.open(BytesIO(raw)) as source:
+            if source.format not in ('JPEG', 'PNG', 'WEBP'):
+                raise ValueError('unsupported image format')
+            if source.width < 40 or source.height < 40 or source.width * source.height > 16000000:
+                raise ValueError('invalid image dimensions')
+            source.load()
+            cleaned = ImageOps.exif_transpose(source).convert('RGB')
+            cleaned.thumbnail((512, 512), PILImage.Resampling.LANCZOS)
+            out = BytesIO()
+            # Re-encoding to JPEG strips EXIF, orientation, GPS and source metadata.
+            cleaned.save(out, format='JPEG', quality=83, optimize=True)
+            result = out.getvalue()
+            if len(result) > 1000000:
+                raise ValueError('image too large after conversion')
+            return result
+    except (OSError, ValueError, UnidentifiedImageError, PILImage.DecompressionBombError):
+        raise HTTPException(422, 'Use a valid JPEG, PNG or WebP photo') from None
+
+
+@app.post('/api/v1/me/avatar')
+def upload_own_avatar(payload: AvatarUpload, response: Response,
+                      user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    cleaned = _sanitize_avatar(payload.base64)
+    _storage_object('POST', user.id, user.token, cleaned)
+    previous = query_data(new_client(user.token).table('social_profiles')
+                          .select('bio,is_shared,avatar_is_shared,avatar_version')
+                          .eq('user_id', user.id).limit(1))
+    existing = previous[0] if previous else {}
+    version = max(int(time.time() * 1000), int(existing.get('avatar_version', 0)) + 1)
+    updated = query_data(new_client(user.token).table('social_profiles').upsert({
+        'user_id': user.id, 'bio': existing.get('bio', ''),
+        'is_shared': bool(existing.get('is_shared', False)),
+        'avatar_is_shared': bool(existing.get('avatar_is_shared', False)),
+        'avatar_version': version,
+        'updated_at': datetime.now(timezone.utc).isoformat(),
+    }, on_conflict='user_id'))
+    if not updated:
+        raise HTTPException(503, 'Avatar metadata unavailable')
+    return {'avatar_version': version,
+            'avatar_is_shared': bool(updated[0]['avatar_is_shared'])}
+
+
+@app.delete('/api/v1/me/avatar')
+def delete_own_avatar(response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    previous = query_data(new_client(user.token).table('social_profiles')
+                          .select('bio,is_shared').eq('user_id', user.id).limit(1))
+    _storage_object('DELETE', user.id, user.token)
+    existing = previous[0] if previous else {}
+    updated = query_data(new_client(user.token).table('social_profiles').upsert({
+        'user_id': user.id, 'bio': existing.get('bio', ''),
+        'is_shared': bool(existing.get('is_shared', False)),
+        'avatar_is_shared': False, 'avatar_version': 0,
+        'updated_at': datetime.now(timezone.utc).isoformat(),
+    }, on_conflict='user_id'))
+    if not updated:
+        raise HTTPException(503, 'Avatar metadata unavailable')
+    return {'avatar_version': 0, 'avatar_is_shared': False}
+
+
+@app.get('/api/v1/me/avatar')
+def get_own_avatar(response: Response, user: Identity = Depends(authenticated_user)):
+    photo = _storage_object('GET', user.id, user.token)
+    return Response(content=photo, media_type='image/jpeg',
+                    headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
 
 
 @app.get('/api/v1/me/activities')
@@ -458,7 +584,24 @@ def member_social_profile(activity_id: UUID, member_id: UUID, response: Response
         'p_activity_id': str(activity_id), 'p_member_id': str(member_id)
     }, user.token)
     bio = public_bio.get('bio') if isinstance(public_bio, dict) else None
-    return {'bio': bio if isinstance(bio, str) else None}
+    avatar_version = public_bio.get('avatar_version') if isinstance(public_bio, dict) else None
+    return {'bio': bio if isinstance(bio, str) else None,
+            'avatar_version': avatar_version if isinstance(avatar_version, int) and avatar_version > 0 else None}
+
+
+@app.get('/api/v1/activities/{activity_id}/members/{member_id}/avatar')
+def get_member_avatar(activity_id: UUID, member_id: UUID,
+                      user: Identity = Depends(authenticated_user)):
+    # Validate the *specified* activity. RLS separately checks same-group
+    # sharing and file authorization using the caller JWT.
+    metadata = rpc('activity_member_social_profile', {
+        'p_activity_id': str(activity_id), 'p_member_id': str(member_id)
+    }, user.token)
+    if not isinstance(metadata, dict) or not isinstance(metadata.get('avatar_version'), int) or metadata['avatar_version'] <= 0:
+        raise HTTPException(404, 'Avatar not available')
+    photo = _storage_object('GET', str(member_id), user.token)
+    return Response(content=photo, media_type='image/jpeg',
+                    headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
 
 
 @app.get('/api/v1/activities/{activity_id}/messages')
