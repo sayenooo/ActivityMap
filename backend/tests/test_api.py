@@ -150,10 +150,14 @@ def test_login_and_refresh_return_rotating_tokens(monkeypatch):
     assert signed_in.status_code == 200
     assert signed_in.json()['refresh_token'] == 'refresh-token-rotation-1'
     assert signed_in.json()['expires_in'] == 3600
+    assert signed_in.headers['cache-control'] == 'no-store'
+    assert signed_in.headers['pragma'] == 'no-cache'
     refreshed = client.post('/api/v1/auth/refresh', json={'refresh_token': signed_in.json()['refresh_token']})
     assert refreshed.status_code == 200
     assert refreshed.json()['access_token'] == 'access-token-2'
     assert refreshed.json()['refresh_token'] == 'refresh-token-rotation-2'
+    assert refreshed.headers['cache-control'] == 'no-store'
+    assert refreshed.headers['pragma'] == 'no-cache'
 
 
 def test_refresh_rejects_invalid_tokens_without_leaking_secret(monkeypatch):
