@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateActivityDraft, draftFromActivity } from '../organizerValidation.ts';
+
+const now = Date.parse('2026-11-16T00:00:00Z');
+function form(changes = {}) {
+  return {
+    title: ' Campus workshop ', description: 'Study session', category: 'Education',
+    latitude: '37.5503', longitude: '127.0731', locationName: 'Sejong University',
+    startAt: '2026-11-20T15:00:00+09:00', endAt: '2026-11-20T17:00:00+09:00',
+    capacity: '12', registrationOpen: true, attendanceEnabled: false,
+    checkInOpensAt: '', checkInClosesAt: '', ...changes,
+  };
+}
+function payload(changes = {}, existing = null) {
+  return validateActivityDraft(form(changes), existing, now);
+}
+
+test('valid publication is normalized for the FastAPI contract', () => {
+  const result = payload();
+  assert.equal(result.title, 'Campus workshop');
+  assert.equal(result.start_at, '2026-11-20T06:00:00.000Z');
+  assert.equal(result.capacity, 12);
+  assert.equal(result.attendance_enabled, false);
+  assert.equal(result.check_in_opens_at, null);
+  assert.equal(result.check_in_closes_at, null);
+});
+
+test('activity publication validates required text and map coordinates', () => {
+  assert.throws(() => payload({ title: ' ' }), /Title/);
+  assert.throws(() => payload({ category: ' ' }), /Category/);
+  assert.throws(() => payload({ locationName: ' ' }), /Location/);
+  assert.throws(() => payload({ latitude: '91' }), /map location/);
+  assert.throws(() => payload({ longitude: '-181' }), /map location/);
+  assert.throws(() => payload({ latitude: 'bogus' }), /map location/);
+});
+
+test('dates require a timezone, an increasing interval, and a 14-day publication window', () => {
+  assert.throws(() => payload({ startAt: '2026-11-20T15:00:00' }), /timezone/);
+  assert.throws(() => payload({ endAt: '2026-11-20T14:00:00+09:00' }), /End must/);
+  assert.throws(() => payload({ startAt: '2026-11-15T15:00:00+09:00' }), /14 days/);
+  assert.throws(() => payload({
+    startAt: '2026-12-05T15:00:00+09:00',
+    endAt: '2026-12-05T17:00:00+09:00',
+  }), /14 days/);
+});
+
+test('PostgreSQL microsecond timestamps remain editable', () => {
+  const activity = {
+    id: 'test-id', title: 'Workshop', description: 'Demo', category: 'Campus',
+    latitude: 37.55, longitude: 127.07, location_name: 'Sejong',
+    start_at: '2026-11-20T15:00:00.123456+09:00',
+    end_at: '2026-11-20T17:00:00.123456+09:00',
+    capacity: null, status: 'ACTIVE', attendance_enabled: false, registration_open: true,
+    check_in_opens_at: null, check_in_closes_at: null,
+  };
+  const draft = draftFromActivity(activity);
+  assert.equal(validateActivityDraft(draft, activity, now).capacity, null);
+});
+
+test('capacity must be a positive integer if supplied', () => {
+  assert.throws(() => payload({ capacity: '1.5' }), /whole number/);
+  assert.throws(() => payload({ capacity: '-1' }), /whole number/);
+  assert.equal(payload({ capacity: '' }).capacity, null);
+});
+
+test('optional attendance requires an eligible check-in window', () => {
+  assert.throws(() => payload({ attendanceEnabled: true }), /timezone/);
+  assert.throws(() => payload({
+    attendanceEnabled: true,
+    checkInOpensAt: '2026-11-20T16:00:00+09:00',
+    checkInClosesAt: '2026-11-20T18:00:00+09:00',
+  }), /Check-in/);
+  const event = payload({
+    attendanceEnabled: true,
+    checkInOpensAt: '2026-11-20T14:45:00+09:00',
+    checkInClosesAt: '2026-11-20T17:00:00+09:00',
+  });
+  assert.equal(event.check_in_opens_at, '2026-11-20T05:45:00.000Z');
+});
