@@ -104,6 +104,27 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
   20 seconds. The selected **13 Node 22 mobile unit tests passed**; full
   Expo/Android build and physical checks are not yet verified.
 
+## Verified backend integration and test-gated deployment — 16 November 2026
+
+- Render deploy `dep-dbtelerncjis73a25560` reached **live**. Its application
+  startup logs include `Supabase startup readiness: passed`, demonstrating
+  that the **running FastAPI container** successfully executed a real
+  anonymous, read-only Supabase activities query. This still does **not**
+  confirm authenticated requests, chat, Android rendering or RFID.
+- Render observed a 200 response for `GET /` after a new non-secret service
+  index was added. The endpoint provides links to `/docs`, `/health`
+  and `/ready`; `/ready` remains the authoritative on-demand check.
+- The Dockerfile now has a required pytest build stage. After fixing the
+  `backend/.dockerignore` exclusion of `tests/`, the Render build of commit
+  `3a6cd18` completed **39/39 FastAPI pytest cases** successfully (one
+  Starlette TestClient deprecation warning), before creating the runtime image.
+- This is **real Python 3.12 execution inside the Render Docker build**,
+  independent of the GitHub Actions runner outage. The mobile and SQL suites
+  still require their separate verification.
+- The test-gated deployment was initially in `update_in_progress` when the
+  39/39 result was observed; check Render's final deploy state before claiming
+  the new container is live.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
