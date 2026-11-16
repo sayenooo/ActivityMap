@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
 import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
+import { ApiHttpError } from './api';
+import { legacyQuotedReplyContent } from './chatMedia';
 
 type ActivitySummary = { id: string; title: string };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -91,9 +93,24 @@ export default function JoinedChatPanel({
     sendInFlight.current = true;
     setBusy(true);
     try {
-      await request(`/activities/${activity.id}/messages`, token, 'POST',
-        replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+      let usedLegacyQuote = false;
+      try {
+        await request(`/activities/${activity.id}/messages`, token, 'POST',
+          replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+      } catch (reason) {
+        // Older API containers reject the new reply_to_id with HTTP 422.
+        // Retry ONLY a definitive validation rejection, never a timeout or 5xx,
+        // because those may have already saved the original message.
+        if (!(replyToId && reason instanceof ApiHttpError && reason.status === 422)) throw reason;
+        const original = messages.find(message => message.id === replyToId);
+        const quoted = legacyQuotedReplyContent(text, original);
+        if (!quoted) throw reason;
+        await request(`/activities/${activity.id}/messages`, token, 'POST', { content: quoted });
+        usedLegacyQuote = true;
+      }
       if (media === undefined) setDraft(previous => previous.trim() === text ? '' : previous);
+      if (usedLegacyQuote) Alert.alert('Reply sent as quote',
+        'This server still needs the reply update. Your message was sent with a text quote instead.');
       const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
       setMessages(rows);
       setError('');
