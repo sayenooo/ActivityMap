@@ -24,6 +24,13 @@ def health():
     return {'status': 'ok'}
 
 
+@app.get('/ready')
+def readiness():
+    # Read-only readiness probe. Never return credentials or SQL errors.
+    query_data(new_client().table('activities').select('id').limit(1))
+    return {'status': 'ready'}
+
+
 @app.post('/api/v1/auth/register')
 def register(payload: Register):
     try:
