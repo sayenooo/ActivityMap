@@ -42,6 +42,10 @@ try {
     try { Invoke-Checked 'FastAPI pytest' { & $python -m pytest -q } }
     finally { Pop-Location }
 
+    Invoke-Checked 'Offline staging and credential-safety tests' {
+        & $python -m unittest discover -s scripts/tests -v
+    }
+
     Push-Location (Join-Path $root 'database')
     try {
         if (-not $SkipInstall) { Invoke-Checked 'Install database test dependencies' { & npm ci } }
