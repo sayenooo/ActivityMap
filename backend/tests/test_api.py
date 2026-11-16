@@ -26,7 +26,7 @@ def clean_overrides():
 
 @pytest.mark.parametrize('method,path', [
     ('post', f'/activities/{EVENT}/join'), ('delete', f'/activities/{EVENT}/join'),
-    ('get', '/me/activities'), ('get', f'/activities/{EVENT}/chat-access'),
+    ('get', '/me'), ('get', '/me/activities'), ('get', f'/activities/{EVENT}/chat-access'),
     ('get', f'/activities/{EVENT}/messages'), ('get', f'/activities/{EVENT}/attendance'),
     ('post', f'/activities/{EVENT}/attendance/{USER}'), ('get', '/stations'),
     ('delete', f'/admin/activities/{EVENT}'),
@@ -169,3 +169,10 @@ def test_refresh_rejects_invalid_tokens_without_leaking_secret(monkeypatch):
     response = client.post('/api/v1/auth/refresh', json={'refresh_token': 'a' * 32})
     assert response.status_code == 401
     assert 'private-sensitive-value' not in response.text
+
+
+def test_me_returns_only_authenticated_own_id():
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
+    response = client.get('/api/v1/me')
+    assert response.status_code == 200
+    assert response.json() == {'id': USER}
