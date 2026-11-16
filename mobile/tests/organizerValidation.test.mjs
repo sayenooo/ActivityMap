@@ -133,3 +133,10 @@ test('an intentional schedule edit still serializes the new instant', () => {
   assert.equal(result.start_at, '2026-11-20T07:00:00.000Z');
   assert.equal(result.end_at, existing.end_at);
 });
+
+test('invalid calendar dates are rejected instead of rolling into another month', () => {
+  assert.throws(() => payload({ startAt: '2026-02-30T15:00:00+09:00' }), /Start: invalid date or time/);
+  assert.throws(() => payload({ endAt: '2026-04-31T17:00:00+09:00' }), /End: invalid date or time/);
+  assert.throws(() => payload({ startAt: '2025-02-29T15:00:00+09:00' }), /Start: invalid date or time/);
+  assert.throws(() => payload({ endAt: '2026-11-31T17:00:00+09:00' }), /End: invalid date or time/);
+});
