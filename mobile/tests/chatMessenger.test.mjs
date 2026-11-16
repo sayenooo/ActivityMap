@@ -53,7 +53,7 @@ test('sticker and GIF actions send through the same authenticated chat endpoint'
 
 test('legacy reply fallback quotes only a confirmed 422 and never truncates draft', () => {
   assert.equal(legacyQuotedReplyContent('okay', { content: 'Hello', sender_name: 'Mia' }),
-    '↪ Mia: Hello\\n\\nokay');
+    '↪ Mia: Hello\n\nokay');
   assert.equal(legacyQuotedReplyContent('x'.repeat(3000), { content: 'Hi' }), null);
   assert.equal(legacyQuotedReplyContent('Hi'), null);
   assert.ok(joined.includes('reason instanceof ApiHttpError && reason.status === 422'));
