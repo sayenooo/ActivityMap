@@ -186,7 +186,7 @@ export default function App() {
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
-    if (!token || !selected || screen === 'organize' || !isForeground) return;
+    if (!token || !selected || screen !== 'explore' || !isForeground) return;
     let active = true;
     let inFlight = false;
     const generation = sessionEpoch.current.snapshot();
