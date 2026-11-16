@@ -217,6 +217,25 @@ def my_activities(user: Identity = Depends(authenticated_user)):
                       .eq('user_id', user.id).is_('left_at', 'null').order('joined_at', desc=True))
 
 
+@app.get('/api/v1/me/chat-notifications')
+def chat_notifications(user: Identity = Depends(authenticated_user)):
+    """Small, content-free chat activity feed for foreground unread badges.
+
+    PostgREST applies the existing messages/chats RLS for this user's JWT.
+    It never reveals content, other users' emails, private chats or device keys.
+    The 500 newest incoming rows cap is intentional for the campus pilot.
+    """
+    rows = query_data(new_client(user.token).table('messages')
+                      .select('id,sent_at,chat:chats!inner(activity_id)')
+                      .neq('sender_id', user.id)
+                      .order('sent_at', desc=True).limit(500))
+    return [
+        {'id': str(row['id']), 'activity_id': str(row['chat']['activity_id']),
+         'sent_at': row['sent_at']}
+        for row in rows if isinstance(row.get('chat'), dict) and row['chat'].get('activity_id')
+    ]
+
+
 @app.get('/api/v1/me/organized')
 def organized(user: Identity = Depends(authenticated_user)):
     return query_data(new_client(user.token).table('activities').select('*').eq('organizer_id', user.id).order('start_at'))
