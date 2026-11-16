@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { profileInitial } from '../profileSummary.ts';
 
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const profile = readFileSync(new URL('../ProfilePanel.tsx', import.meta.url), 'utf8');
@@ -27,7 +28,9 @@ test('the profile uses account nickname from verified /me response', () => {
   assert.ok(app.includes("setDisplayName(profile.display_name?.trim() || null)"));
   assert.ok(app.includes('displayName={displayName}'));
   assert.ok(profile.includes('!!preferredName'));
-  assert.ok(profile.includes('(preferredName || email)'));
+  assert.ok(profile.includes('profileInitial(preferredName, email)'), 'avatar uses a shared initials helper');
+  assert.equal(profileInitial('Mia', 'mia@example.com'), 'M');
+  assert.equal(profileInitial('', 'mia@example.com'), 'M', 'empty nickname falls back to account email');
   assert.ok(app.includes('setDisplayName(null)'), 'logout/account change must clear prior nickname');
 });
 
