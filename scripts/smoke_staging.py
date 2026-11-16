@@ -33,8 +33,15 @@ def require(name: str) -> str:
     return value
 
 
+def endpoint_url(base: str, path: str) -> str:
+    """Health/readiness live at the API root; app actions live under /api/v1."""
+    if not path.startswith("/") or path.startswith("//"):
+        raise ValueError("Only absolute local API paths are supported")
+    return base + (path if path in ("/health", "/ready") else "/api/v1" + path)
+
+
 def request(base: str, method: str, path: str, *, token: str | None = None, data: dict | None = None):
-    url = base + (path if path in ("/health", "/ready") else "/api/v1" + path)
+    url = endpoint_url(base, path)
     headers = {"Accept": "application/json"}
     if token:
         headers["Authorization"] = "Bearer " + token
