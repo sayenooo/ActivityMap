@@ -26,11 +26,11 @@ The former Flutter/SQLAlchemy stack and separate migration prototype have been c
 
 Source covers authentication, discovery, Join/Leave, My Activities, participant text chat, attendance status, organizer APIs, card enrollment APIs and station assignment/check-in. The mobile client polls the selected activity every two seconds for updated attendance.
 
-**This is a prototype, not a completed campus deployment.** Mobile organizer/admin screens, profile editing, live Supabase validation and physical board testing remain open. Local checks do not establish the five-second hardware target. See the [status and remaining work](docs/STATUS.md) before reporting progress.
+**This is a prototype, not a completed campus deployment.** The mobile organizer create/edit/attendance screens now exist in the feature branch, but Android device acceptance, profile editing, live Supabase validation and physical board testing remain open. Local checks do not establish the five-second hardware target. See the [status and remaining work](docs/STATUS.md) before reporting progress.
 
 ## Start and verify
 
-Follow [backend setup](backend/README.md), [database setup](database/README.md) and [mobile setup](mobile/README.md). Use an isolated test Supabase project and the same reachable HTTPS API for the app and station.
+For a deadline-focused walkthrough, follow the [Android + RFID demo runbook](docs/DEMO_RUNBOOK.md). Detailed setup is in [backend](backend/README.md), [database](database/README.md) and [mobile](mobile/README.md). Use an isolated test Supabase project and the same reachable HTTPS API for the app and station.
 
 ```sh
 cd backend
