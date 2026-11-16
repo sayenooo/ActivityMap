@@ -70,6 +70,34 @@ created. To resolve:
 4. Only after Render reports the service live, verify `/health` and
    `/ready` at the supplied HTTPS origin.
 
+### Run the deployed API check (no test accounts needed)
+
+Render reports that `activitymap-api-staging` is **live** at
+`https://activitymap-api-staging.onrender.com`. A live service status is
+not a substitute for HTTP endpoint checks.
+
+From the repository root on Windows:
+
+```powershell
+python scripts\check_deployed_api.py
+```
+
+Or, after installing verification dependencies, run it alongside the full
+local checks:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify_windows.ps1 -SkipInstall -CheckRender
+```
+
+This makes **five read-only GET requests** with no user credentials:
+`/health` (200), `/ready` (200), `/api/v1/activities` (200),
+`/api/v1/me` (401 without a bearer token), and `/openapi.json` (200).
+It refuses redirects and reports only endpoint/status errors, never raw
+response bodies. It gives the first request up to 75 seconds to account for
+potential free-tier cold starts. There is **no** user registration, joining,
+chat or hardware check-in in this probe. A failed probe means the integration
+is not yet validated.
+
 ## C. Start API locally
 
 Open a PowerShell terminal, from the repository root:
