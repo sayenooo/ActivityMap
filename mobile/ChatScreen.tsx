@@ -5,7 +5,10 @@ import {
 import { displayEventTime, displayMessageTime } from './timeUI';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 
-export type ChatMessage = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null };
+export type ChatMessage = {
+  id: string; sender_id: string; content: string; sent_at: string;
+  sender_name?: string | null; reply_to_id?: string | null;
+};
 export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 export type ChatMember = {
   user_id: string;
@@ -21,7 +24,7 @@ type Props = {
   draft: string;
   busy: boolean;
   onDraftChange: (value: string) => void;
-  onSend: () => void;
+  onSend: (replyToId?: string) => Promise<boolean> | boolean;
   onBack: () => void;
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
@@ -51,6 +54,33 @@ export default function ChatScreen({
   const membersRequest = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [currentNames, setCurrentNames] = useState<Record<string, string>>({});
+  const memberLoader = useRef(onLoadMembers);
+  memberLoader.current = onLoadMembers;
+  // Refresh public nicknames independently from historical message snapshots.
+  // Only the authorized members API can supply these user_id -> name pairs.
+  useEffect(() => {
+    let active = true;
+    let loading = false;
+    async function refreshNames() {
+      if (!memberLoader.current || loading) return;
+      loading = true;
+      try {
+        const rows = await memberLoader.current();
+        if (!active) return;
+        const names: Record<string, string> = {};
+        rows.forEach(row => { if (row.user_id && row.display_name) names[row.user_id] = row.display_name; });
+        setCurrentNames(names);
+      } catch { /* Keep the message snapshot if the member directory is temporarily unavailable. */ }
+      finally { loading = false; }
+    }
+    void refreshNames();
+    const timer = setInterval(() => { void refreshNames(); }, 20_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [userId, chat.closes_at]);
+  const getSenderName = (message: ChatMessage) =>
+    currentNames[message.sender_id] || message.sender_name?.trim() || 'Participant';
   const matches = useMemo(() => findMessageMatches(messages, searchQuery), [messages, searchQuery]);
   const selectedPosition = matches.findIndex(item => item.id === selectedMatchId);
   const activePosition = selectedPosition < 0 ? matches.length - 1 : selectedPosition;
@@ -111,6 +141,12 @@ export default function ChatScreen({
   }
   const selectedMember = members.find(member => member.user_id === selectedMemberId);
   const writable = chat.status === 'ACTIVE';
+  // A referenced message can fall outside the last 100 fetched rows.
+  const messagesById = useMemo(() => new Map(messages.map(message => [message.id, message])), [messages]);
+  async function sendSelectedReply() {
+    const sent = await onSend(replyTo?.id);
+    if (sent) setReplyTo(null);
+  }
   return <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
     <View style={styles.header}>
       <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
@@ -227,14 +263,31 @@ export default function ChatScreen({
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
           <View style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
             searchOpen && activeMatchId === item.id && styles.activeMatchBubble]}>
-            {!mine && <Text style={styles.sender}>{item.sender_name?.trim() || 'Participant'}</Text>}
+            {!mine && <Text style={styles.sender}>{getSenderName(item)}</Text>}
+            {!!item.reply_to_id && <View style={[styles.replyQuote, mine && styles.ownReplyQuote]}>
+              {messagesById.get(item.reply_to_id) ? <>
+                <Text style={[styles.replyQuoteName, mine && styles.ownText]} numberOfLines={1}>
+                  {getSenderName(messagesById.get(item.reply_to_id)!)}
+                </Text>
+                <Text style={[styles.replyQuoteBody, mine && styles.ownText]} numberOfLines={2}>
+                  {messagesById.get(item.reply_to_id)!.content}
+                </Text>
+              </> : <Text style={[styles.replyQuoteBody, mine && styles.ownText]}>Original message unavailable</Text>}
+            </View>}
             <Text style={[styles.body, mine && styles.ownText]}>
               {searchOpen && normalizedSearch(searchQuery)
                 ? highlightSegments(item.content, searchQuery).map((part, partIndex) =>
                   <Text key={partIndex} style={part.match ? styles.searchHighlight : undefined}>{part.text}</Text>)
                 : item.content}
             </Text>
-            <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
+            <View style={styles.bubbleFooter}>
+              {writable && <Pressable accessibilityRole="button"
+                accessibilityLabel={`Reply to message from ${getSenderName(item)}`}
+                onPress={() => setReplyTo(item)} hitSlop={8}>
+                <Text style={[styles.replyAction, mine && styles.ownTime]}>↩ Reply</Text>
+              </Pressable>}
+              <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
+            </View>
           </View>
         </View>;
       }}
@@ -245,7 +298,18 @@ export default function ChatScreen({
       <Text style={styles.jumpText}>Latest messages ↓</Text>
     </Pressable>}
     {!membersOpen && (writable
-      ? <View style={styles.composer}>
+      ? <View style={styles.composerWrapper}>
+          {!!replyTo && <View style={styles.composerReply}>
+            <View style={styles.composerReplyText}>
+              <Text style={styles.composerReplyName} numberOfLines={1}>Reply to {getSenderName(replyTo)}</Text>
+              <Text style={styles.composerReplyBody} numberOfLines={1}>{replyTo.content}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply"
+              style={styles.cancelReply} onPress={() => setReplyTo(null)}>
+              <Text style={styles.cancelReplyText}>✕</Text>
+            </Pressable>
+          </View>}
+          <View style={styles.composer}>
           <TextInput
             style={styles.messageInput}
             value={draft}
@@ -260,11 +324,12 @@ export default function ChatScreen({
             accessibilityRole="button"
             accessibilityLabel="Send message"
             disabled={busy || !draft.trim()}
-            onPress={onSend}
+            onPress={() => void sendSelectedReply()}
             style={[styles.send, (busy || !draft.trim()) && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>{busy ? '…' : 'Send'}</Text>
           </Pressable>
+          </View>
         </View>
       : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
   </KeyboardAvoidingView>;
@@ -306,6 +371,20 @@ const styles = StyleSheet.create({
   sender: { fontWeight: '600', color: '#526784', fontSize: 12 },
   body: { fontSize: 15, lineHeight: 21, color: '#142437' },
   ownText: { color: 'white' },
+  replyQuote: { borderLeftWidth: 3, borderLeftColor: '#8aafd8',
+    backgroundColor: '#edf5ff', borderRadius: 5, paddingVertical: 5, paddingHorizontal: 8 },
+  ownReplyQuote: { backgroundColor: '#347cc5', borderLeftColor: '#d8ecff' },
+  replyQuoteName: { fontWeight: '700', fontSize: 11, color: '#2462a1' },
+  replyQuoteBody: { fontSize: 12, color: '#526784' },
+  bubbleFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 24 },
+  replyAction: { fontSize: 11, fontWeight: '600', color: '#507eaf', paddingVertical: 3 },
+  composerWrapper: { backgroundColor: '#fff', borderTopWidth: 1, borderColor: '#e2e8f0' },
+  composerReply: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16,
+    paddingTop: 9, paddingBottom: 3, gap: 12 },
+  composerReplyText: { flex: 1, borderLeftWidth: 3, borderLeftColor: '#1769c2', paddingLeft: 9 },
+  composerReplyName: { fontSize: 12, color: '#1769c2', fontWeight: '700' },
+  composerReplyBody: { fontSize: 12, color: '#687b93' },
+  cancelReply: { padding: 8 }, cancelReplyText: { fontSize: 16, color: '#687b93' },
   time: { alignSelf: 'flex-end', color: '#78899b', fontSize: 10 },
   ownTime: { color: '#e2efff' },
   jumpButton: { alignSelf: 'center', paddingHorizontal: 16, paddingVertical: 9,
