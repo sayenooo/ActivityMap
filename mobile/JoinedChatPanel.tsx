@@ -134,6 +134,7 @@ export default function JoinedChatPanel({
         onSendMedia={sendMedia} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}
+        activityId={activity.id} authToken={token}
         onLoadSocialProfile={memberId => request<SharedSocialProfile>(
           `/activities/${activity.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
     </View>;
