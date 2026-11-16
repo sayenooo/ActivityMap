@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
@@ -43,6 +43,15 @@ export default function App() {
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<'explore' | 'joined' | 'organize'>('explore');
+  const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
+
+  // Never poll a hidden app. Resume the selected activity on returning to it.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', next => {
+      setIsForeground(next === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
 
   // A fresh login changes the account generation; routine token rotation does not.
   function acceptSession(session: AuthSession, freshLogin = false) {
@@ -144,7 +153,7 @@ export default function App() {
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
-    if (!token || !selected || screen === 'organize') return;
+    if (!token || !selected || screen === 'organize' || !isForeground) return;
     let active = true;
     let inFlight = false;
     const generation = sessionEpoch.current.snapshot();
@@ -177,7 +186,7 @@ export default function App() {
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 2000);
     return () => { active = false; clearInterval(timer); };
-  }, [token, selected?.id, screen]);
+  }, [token, selected?.id, screen, isForeground]);
 
   function logout() {
     sessionEpoch.current.invalidate();
