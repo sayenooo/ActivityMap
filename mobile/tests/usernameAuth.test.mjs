@@ -11,7 +11,9 @@ test('sign-in accepts a single email/username field and keeps canonical email in
   assert.ok(app.includes("placeholder={authMode === 'signin' ? 'Email or username' : 'Email address'}"));
   assert.ok(app.includes("{ identifier, password }"));
   assert.ok(app.includes("if (!result.email) throw new Error"));
-  assert.ok(app.includes("acceptSession(result, true, result.email)"));
+  assert.ok(app.includes("acceptSession(result, true, verifiedEmail)"));
+  assert.ok(app.includes("usingEmail ? { email: identifier, password } : { identifier, password }"));
+  assert.ok(app.includes("const verifiedEmail = result.email || (usingEmail ? identifier : undefined)"));
   assert.ok(vault.includes('email: string; refreshToken: string'));
   assert.ok(!vault.includes('password: string'));
 });
