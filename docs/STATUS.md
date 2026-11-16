@@ -8,7 +8,7 @@ Repository baseline: **15 October 2026**. Feature branch updates: **16 November 
 - Authentication source now provides refresh-token rotation and an in-memory mobile renewal path (pending end-to-end validation).
 - Database rules for 14-day publication, in-progress Join, capacity, soft Leave, private attendance, cancellation/expiry and moderation.
 - Participant text messaging, My Activities and own arrival display in the mobile source.
-- Organizer mobile source now includes three-screen navigation, create/edit, map pin placement, lifecycle actions, attendance and station assignment (pending independent typecheck/live test).
+- Organizer mobile source now includes three-screen navigation, searchable event cards, create/edit, map pin placement, lifecycle actions, attendance and station assignment (pending independent typecheck/live test).
 - Chat read access and metadata now use a 20-hour window in the fresh schema; a reviewed migration script is provided for an existing canonical installation (not applied live).
 - Organizer APIs for publication/edit/state, manual arrival and station assignment.
 - Admin card-enrollment API; device assignment retrieval and RFID-only check-in.
