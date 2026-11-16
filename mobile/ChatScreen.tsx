@@ -4,6 +4,7 @@ import {
 } from 'react-native';
 import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
+import { ApiHttpError } from './api';
 import { chatKeyboardOverlap } from './chatKeyboardLayout';
 import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
@@ -30,7 +31,7 @@ type Props = {
   draft: string;
   busy: boolean;
   onDraftChange: (value: string) => void;
-  onSend: (replyToId?: string) => Promise<boolean> | boolean;
+  onSend: (content: string, replyToId?: string) => Promise<ChatMessage>;
   onReact?: (messageId: string, emoji: string) => Promise<boolean>;
   onSendMedia?: (content: string) => Promise<boolean>;
   onBack: () => void;
@@ -111,6 +112,23 @@ export default function ChatScreen({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const pendingSequence = useRef(0);
+  const [outbox, setOutbox] = useState<(ChatMessage & {
+    delivery: 'sending' | 'sent' | 'failed';
+    savedId?: string;
+    deliveryError?: string;
+  })[]>([]);
+  const visibleMessages = useMemo(() => {
+    const confirmedIds = new Set(messages.map(message => message.id));
+    return [...messages, ...outbox.filter(message =>
+      !message.savedId || !confirmedIds.has(message.savedId))];
+  }, [messages, outbox]);
+  useEffect(() => {
+    const confirmedIds = new Set(messages.map(message => message.id));
+    setOutbox(previous => previous.some(message => message.savedId && confirmedIds.has(message.savedId))
+      ? previous.filter(message => !message.savedId || !confirmedIds.has(message.savedId))
+      : previous);
+  }, [messages]);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
   const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
   const [gifUrl, setGifUrl] = useState('');
@@ -215,15 +233,36 @@ export default function ChatScreen({
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
-  async function sendSelectedReply() {
-    if (busy || !writable || !draft.trim()) return;
-    const sent = await onSend(replyTo?.id);
-    if (sent) {
-      setReplyTo(null);
-      setMediaPanel(null);
-      // Keep the composer focused: another message can be typed immediately.
-      // Keep the keyboard open instead of blurring the TextInput on success.
-    }
+  function sendSelectedReply() {
+    const content = draft.trim();
+    if (busy || !writable || !userId || !content) return;
+    const replyToId = replyTo?.id;
+    const localId = `local-${++pendingSequence.current}`;
+    // Optimistic UI: clear the composer and show the outgoing bubble BEFORE
+    // the network finishes; each tap carries a frozen text + reply target.
+    const localMessage: ChatMessage & { delivery: 'sending' } = {
+      id: localId, sender_id: userId, sender_name: 'You', content,
+      sent_at: new Date().toISOString(), reply_to_id: replyToId, delivery: 'sending',
+    };
+    nearBottom.current = true;
+    setOutbox(previous => [...previous, localMessage]);
+    onDraftChange('');
+    setReplyTo(null);
+    setMediaPanel(null);
+    void Promise.resolve().then(() => onSend(content, replyToId)).then(saved => {
+      if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
+      setOutbox(previous => previous.map(message => message.id === localId
+        ? { ...message, delivery: 'sent', savedId: saved.id } : message));
+    }).catch(reason => {
+      const unsupportedReply = !!replyToId && reason instanceof ApiHttpError && reason.status === 422;
+      const explanation = unsupportedReply
+        ? 'Reply not supported by the current API. No quote was sent.'
+        : 'Not confirmed. Check the chat before sending again.';
+      // Do not automatically retry an ambiguous network error: the server
+      // might have committed the message before the connection failed.
+      setOutbox(previous => previous.map(message => message.id === localId
+        ? { ...message, delivery: 'failed', deliveryError: explanation } : message));
+    });
   }
   async function reactToMessage(messageId: string, emoji: string) {
     if (!onReact) return;
@@ -342,7 +381,7 @@ export default function ChatScreen({
       ref={list}
       style={styles.list}
       contentContainerStyle={styles.listContent}
-      data={messages}
+      data={visibleMessages}
       keyExtractor={item => item.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -370,7 +409,7 @@ export default function ChatScreen({
       renderItem={({ item, index }) => {
         const mine = !!userId && item.sender_id === userId;
         const day = dayHeader(item.sent_at);
-        const previous = index ? dayHeader(messages[index - 1].sent_at) : '';
+        const previous = index ? dayHeader(visibleMessages[index - 1].sent_at) : '';
         return <View>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
           {!mine && (onLoadMembers
@@ -382,14 +421,14 @@ export default function ChatScreen({
               </Pressable>
             : <Text style={styles.senderLabel}>{getSenderName(item)}</Text>)}
           <Pressable accessibilityRole="button" accessibilityLabel={`Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
-            onLongPress={() => setActionMessage(item)}
+            onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}
             onTouchStart={event => {
               touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
             }}
             onTouchEnd={event => {
               const origin = touchStart.current;
               touchStart.current = null;
-              if (!origin || !writable) return;
+              if (!origin || !writable || item.id.startsWith('local-')) return;
               const last = event.nativeEvent.changedTouches?.[0];
               if (!last) return;
               const dx = last.pageX - origin.x;
@@ -421,8 +460,25 @@ export default function ChatScreen({
               </Text>}
             <View style={styles.bubbleFooter}>
               <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
+              {'delivery' in item && <Text style={[styles.time, mine && styles.ownTime]}>
+                {item.delivery === 'sending' ? 'Sending…' :
+                  item.delivery === 'sent' ? '✓' : 'Not confirmed'}
+              </Text>}
             </View>
           </Pressable>
+          {'delivery' in item && item.delivery === 'failed' && <Pressable
+            accessibilityRole="button" accessibilityLabel="Restore unsent message"
+            style={styles.failedMessageAction}
+            onPress={() => {
+              // Restore into an empty composer, never overwrite a newer draft.
+              if (!draft.trim()) {
+                onDraftChange(item.content);
+                setReplyTo(messagesById.get(item.reply_to_id || '') ?? null);
+                setOutbox(previous => previous.filter(message => message.id !== item.id));
+              }
+            }}>
+            <Text style={styles.failedMessageText}>{item.deliveryError} Tap to restore draft</Text>
+          </Pressable>}
           {!!item.reactions?.length && <View style={[styles.reactionBadges, mine && styles.reactionBadgesMine]}>
             {item.reactions.map(reaction => <Pressable key={reaction.emoji}
               accessibilityRole="button"
@@ -505,9 +561,8 @@ export default function ChatScreen({
             value={draft}
             onChangeText={onDraftChange}
             multiline
-            returnKeyType="send"
-            submitBehavior="submit"
-            onSubmitEditing={() => { void sendSelectedReply(); }}
+            returnKeyType="default"
+            submitBehavior="newline"
             maxLength={3000}
             placeholder="Message your group…"
             accessibilityLabel="Message your group"
@@ -517,7 +572,7 @@ export default function ChatScreen({
             accessibilityRole="button"
             accessibilityLabel="Send message"
             disabled={busy || !draft.trim()}
-            onPress={() => void sendSelectedReply()}
+            onPress={sendSelectedReply}
             style={[styles.send, (busy || !draft.trim()) && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>{busy ? '…' : 'Send'}</Text>
@@ -627,6 +682,9 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { backgroundColor: '#9cb2cc' },
   sendText: { color: 'white', fontWeight: '700', fontSize: 14 },
+  failedMessageAction: { alignSelf: 'flex-end', paddingHorizontal: 10, paddingVertical: 6,
+    backgroundColor: '#fff0ef', borderRadius: 10 },
+  failedMessageText: { color: '#ad3e3b', fontSize: 12, fontWeight: '700' },
   memberScroll: { flex: 1, backgroundColor: '#f7f9fc' },
   memberContent: { padding: 15, gap: 10, paddingBottom: 36 },
   memberHeading: { fontSize: 20, fontWeight: '700', color: '#172b4d' },
