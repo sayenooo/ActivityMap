@@ -142,7 +142,7 @@ export default function ChatScreen({
   const selectedMember = members.find(member => member.user_id === selectedMemberId);
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
-  const messagesById = useMemo(() => new Map(messages.map(message => [message.id, message])), [messages]);
+  const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
   async function sendSelectedReply() {
     const sent = await onSend(replyTo?.id);
     if (sent) setReplyTo(null);
