@@ -9,16 +9,28 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_mobile_demo_wi
 ```
 
 This copies the public staging API config only if `mobile/.env` does not exist,
-installs dependencies, runs TypeScript and unit checks, verifies Expo dependency
-versions and launches the QR code. Use `-Tunnel` if necessary for a phone on
+**detects and upgrades a stale SDK 57 npm lockfile and installed packages to SDK 58**,
+runs TypeScript and unit checks, verifies Expo dependency versions and launches
+an updated QR code with a clean Metro cache. Use `-Tunnel` if necessary for a phone on
 another network. The terminal running Expo must remain open. This still
 does not build an APK or verify authenticated end-to-end flows.
 
+If your iPhone says **Project is incompatible with this version of Expo Go**
+(Expo Go SDK 58 vs. project SDK 57), close the old Expo terminal with Ctrl+C,
+`git pull` the current feature branch, and rerun
+`scripts/start_mobile_demo_windows.ps1 -SkipInstall`. The script detects and
+replaces stale SDK 57 packages even though `-SkipInstall` is present.
+Re-scan the **new** QR code after Metro restarts.
+
+The previous committed `mobile/package-lock.json` predates the SDK 58
+upgrade and will be refreshed by the first online `npm install` on Windows.
+Until that lockfile is reconciled, do not use `npm ci` for a fresh install.
+
 ## Fastest device check: Expo Go (no APK required)
 
-The mobile project uses Expo SDK 57, React Native and `react-native-maps`.
-Expo SDK 57 includes this map library in **Expo Go**; this is the quickest
-way to test map markers on an Android device before creating a standalone app.
+The mobile project targets **Expo SDK 58** (compatible with the current
+Expo Go on iPhone), React Native 0.88 and `react-native-maps` 1.29.11.
+This map library is included in **Expo Go** on Android and iOS.
 
 From the **repository root** (Node.js 22 required):
 
@@ -28,11 +40,12 @@ git switch feat/mobile-organizer-workflow-20261116
 git pull
 cd mobile
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-npm ci
+npm install
+npx expo install --fix --npm
 npm run typecheck
 npm test
 npx expo install --check
-npx expo start
+npx expo start --clear
 ```
 
 Open the QR code with **Expo Go on Android**. Phone and computer must be
@@ -51,7 +64,8 @@ real student or production account credentials.
 ## Test with Expo Go on iPhone (no iOS build)
 
 For an iPhone, install **Expo Go** from the App Store, then run the same
-`npm ci` and `npx expo start` commands on the development computer.
+`npm install`, `npx expo install --fix --npm`, and `npx expo start --clear`
+commands on the development computer.
 Scan Expo's QR code from the iPhone Camera/Expo Go. The application now
 permits both Android and iOS *in Expo Go*, while EAS release configuration
 continues to target Android APK. On iOS, `react-native-maps` uses Apple
