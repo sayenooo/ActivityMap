@@ -17,6 +17,7 @@ import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
+import { profileActivitySummary } from './profileSummary';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { legacyQuotedReplyContent } from './chatMedia';
@@ -532,6 +533,7 @@ export default function App() {
   const unreadCounts = unreadByActivity(incomingEvents, readMarkers);
   const allUnread = unreadCount(unreadCounts);
   const inboxRows = buildChatInbox(mine, organizedChats, incomingEvents, unreadCounts, discoveryNow);
+  const profileSummary = profileActivitySummary(mine, discoveryNow);
   const joinedIds = new Set(mine.map(row => row.activity_id));
   const joinedUnread = Object.entries(unreadCounts)
     .filter(([id]) => joinedIds.has(id)).reduce((sum, [, count]) => sum + count, 0);
@@ -940,6 +942,15 @@ export default function App() {
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
+          upcomingEvents={profileSummary.upcoming} nextEvent={profileSummary.nextEvent}
+          onOpenMyEvents={() => {
+            mainScrollRef.current?.scrollTo({ y: 0, animated: false });
+            setScreen('joined');
+          }}
+          onExplore={() => {
+            mainScrollRef.current?.scrollTo({ y: 0, animated: false });
+            setScreen('explore');
+          }}
           onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username} onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
