@@ -7,6 +7,9 @@ import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import ChatScreen from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
+import ChatInboxPanel from './ChatInboxPanel';
+import { buildChatInbox } from './chatInbox';
+import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
@@ -42,6 +45,10 @@ export default function App() {
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
   const [items, setItems] = useState<Activity[]>([]);
   const [mine, setMine] = useState<Participation[]>([]);
+  const [organizedChats, setOrganizedChats] = useState<Activity[]>([]);
+  const [inboxLoading, setInboxLoading] = useState(false);
+  const [inboxError, setInboxError] = useState('');
+  const [inboxRefreshTick, setInboxRefreshTick] = useState(0);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<Activity | null>(null);
@@ -51,6 +58,7 @@ export default function App() {
   const [draft, setDraft] = useState('');
   const [chatOpen, setChatOpen] = useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
+  const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
@@ -129,6 +137,8 @@ export default function App() {
       setUserId(undefined); setDisplayName(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
       setJoinedChatActivity(null);
+      setJoinedChatOrigin('joined');
+      setOrganizedChats([]); setInboxError('');
     }
     setRefreshToken(session.refresh_token);
     setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
@@ -211,6 +221,42 @@ export default function App() {
       .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to load joined activities. Tap Refresh.'); });
     return () => { active = false; };
   }, [token]);
+
+  // Chat inbox includes both joined activities and the caller's own organized
+  // events. Fetch only on its tab while foregrounded; do not enumerate other
+  // users' events or download message bodies for the inbox.
+  useEffect(() => {
+    if (!token || !userId || !isForeground || screen !== 'chats') return;
+    let active = true;
+    let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
+    async function refreshInbox() {
+      if (inFlight) return;
+      inFlight = true;
+      setInboxLoading(true);
+      try {
+        const [organized, joinedRows] = await Promise.all([
+          api<Activity[]>('/me/organized', token),
+          api<Participation[]>('/me/activities', token),
+        ]);
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setOrganizedChats(organized);
+          setMine(joinedRows);
+          setInboxError('');
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setInboxError('Unable to refresh the chat list. Showing the last loaded chats.');
+        }
+      } finally {
+        if (active) setInboxLoading(false);
+        inFlight = false;
+      }
+    }
+    void refreshInbox();
+    const timer = setInterval(() => { void refreshInbox(); }, 30_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, userId, screen, isForeground, inboxRefreshTick]);
 
   // Read watermarks are device-local, scoped to this verified account and
   // stored separately from authentication credentials.
@@ -368,6 +414,7 @@ export default function App() {
     setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setJoinedChatActivity(null);
+    setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
     setScreen('explore');
   }
   const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
@@ -380,6 +427,7 @@ export default function App() {
   const joined = membership !== null && membership.left_at === null;
   const unreadCounts = unreadByActivity(incomingEvents, readMarkers);
   const allUnread = unreadCount(unreadCounts);
+  const inboxRows = buildChatInbox(mine, organizedChats, incomingEvents, unreadCounts, discoveryNow);
   const joinedIds = new Set(mine.map(row => row.activity_id));
   const joinedUnread = Object.entries(unreadCounts)
     .filter(([id]) => joinedIds.has(id)).reduce((sum, [, count]) => sum + count, 0);
@@ -424,6 +472,14 @@ export default function App() {
     }
   }
 
+  function openChatFromInbox(row: InboxRow) {
+    const activity = organizedChats.find(item => item.id === row.activity.id) ??
+      mine.find(item => item.activity_id === row.activity.id)?.activity;
+    if (!activity) return;
+    setJoinedChatOrigin('chats');
+    setJoinedChatActivity(activity);
+  }
+
   function markJoinedChatRead(activityId: string, newestIncomingAt: string) {
     if (!userId) return;
     const generation = sessionEpoch.current.snapshot();
@@ -461,6 +517,8 @@ export default function App() {
             activity={joinedChatActivity} token={token} userId={userId}
             isForeground={isForeground} request={api}
             onIncomingRead={markJoinedChatRead}
+            backAccessibilityLabel={joinedChatOrigin === 'chats' ? 'Back to Chats' :
+              joinedChatOrigin === 'organize' ? 'Back to Organize' : 'Back to My Events'}
             onBack={() => setJoinedChatActivity(null)} />
         : chatOpen && selected && chat && token
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
@@ -560,19 +618,25 @@ export default function App() {
             <Text style={styles.muted}>{displayEventTime(p.activity.start_at)} · {p.attendance_status}</Text>
             <View style={styles.buttons}>
               {p.left_at === null && <Button title="Open chat" disabled={!userId || busy}
-                onPress={() => setJoinedChatActivity(p.activity!)} />}
+                onPress={() => { setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity!); }} />}
               <Button title="Event details"
                 onPress={() => { setSelected(p.activity!); setScreen('explore'); }} />
             </View>
           </View>)}
         </View>}
+        {token && screen === 'chats' && <ChatInboxPanel rows={inboxRows}
+          loading={inboxLoading} error={inboxError}
+          onRefresh={() => setInboxRefreshTick(value => value + 1)}
+          onOpen={openChatFromInbox} />}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
           onSaveName={saveProfileName} onSignOut={logout} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
-          onOpenMessages={activity => { setSelected(activity); setScreen('explore'); }}
+          onOpenMessages={activity => {
+            setJoinedChatOrigin('organize'); setJoinedChatActivity(activity);
+          }}
           onSaved={async (activity, openAfterSave = true) => {
             if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
             const generation = renderedGeneration;
@@ -627,7 +691,7 @@ export default function App() {
         </View>}
       </ScrollView>
       {token && <BottomTabs active={screen} onSelect={setScreen}
-        joinedUnread={joinedUnread} organizerUnread={organizerUnread} />}
+        joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={allUnread} />}
       </>}
     </SafeAreaView>
   );
