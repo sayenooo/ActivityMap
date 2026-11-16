@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { Marker, UrlTile } from 'react-native-maps';
+import { Platform } from 'react-native';
+import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 
 type Activity = {
@@ -165,10 +167,12 @@ export default function App() {
             <Button title="Refresh" disabled={busy} onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })} />
           </View>
           <TextInput style={styles.input} placeholder="Filter by category" value={category} onChangeText={setCategory} />
-          <MapView style={styles.map} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
+          <MapView style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
+            {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
             {visible.map(a => <Marker key={a.id} coordinate={{ latitude: a.latitude, longitude: a.longitude }}
               title={a.title} description={a.location_name} onPress={() => setSelected(a)} />)}
           </MapView>
+          {TILE_URL && <Text style={styles.muted}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
           {!visible.length && <Text>No matching activities.</Text>}
         </View>
         {token && screen === 'joined' && <View style={styles.section}>
