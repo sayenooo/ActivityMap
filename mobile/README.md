@@ -15,10 +15,11 @@ ambiguous timeout, which could create duplicates.
 
 Reply transmits an actual `reply_to_id` and renders a linked preview
 in the message bubble. It is never silently converted into a textual
-quote if an older API rejects the request; a real Reply requires a
-staging API deploy after the Supabase reply migration. The database
-migration is already present in the connected ActivityMap Supabase
-project. Tests: `chatOutbox.test.mjs`, plus updated
+quote if an older API rejects the request. The ActivityMap Supabase
+reply migration was verified in the connected project, and the
+`activitymap-api-staging` service was successfully deployed (Render
+reports live). A physical-device authenticated Reply test is still
+required to verify the complete end-to-end flow. Tests: `chatOutbox.test.mjs`, plus updated
 `chatReply.test.mjs`, `chatKeyboard.test.mjs`,
 `chatComposerUX.test.mjs`, `chatMessenger.test.mjs` and
 `memberProfileUI.test.mjs`.
