@@ -51,6 +51,9 @@ test('discoverable categories are selectable without removing free-text filterin
   assert.ok(app.includes("filterDiscoverableActivities(items, '', '', discoveryNow)"));
   assert.ok(app.includes("onPress={() => setCategory('')}"));
   assert.ok(app.includes('onPress={() => setCategory(option)}'));
-  assert.ok(app.includes('Filter by category'));
+  assert.ok(app.includes('accessibilityLabel={`Filter by ${option}`}'),
+    'category chips stay accessible without a redundant category text field');
+  assert.ok(app.includes('onChangeText={value => { setSearch(value); setVisibleLimit(20); }}'),
+    'search remains available with the new Explore presentation');
   assert.ok(app.includes('horizontal showsHorizontalScrollIndicator={false}'));
 });
