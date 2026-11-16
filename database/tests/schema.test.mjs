@@ -96,12 +96,12 @@ test('proposal rules and database access', async t => {
       await as(owner); assert.equal((await call('manual_check_in',[event.id,bob])).method,'MANUAL');
       assert.equal((await call('activity_attendance',[event.id])).length,2);
     });
-    await t.test('cancelled chat is read-only for 24 hours; cancellation closes check-in', async () => {
+    await t.test('cancelled chat is read-only for 20 hours; cancellation closes check-in', async () => {
       await as(owner); await call('set_activity_state',[event.id,'CANCELLED']);
       await as(alice); assert.equal((await call('chat_access',[event.id])).status,'READ_ONLY');
       await assert.rejects(call('send_message',[event.id,'Late message']));
       await as(null,'anon'); await assert.rejects(call('hardware_check_in',[event.id,key,card]));
-      await sudo(`update public.activities set cancelled_at=now()-interval '25 hours' where id='${event.id}'`);
+      await sudo(`update public.activities set cancelled_at=now()-interval '21 hours' where id='${event.id}'`);
       await as(alice); await assert.rejects(call('chat_access',[event.id]));
       assert.equal((await db.query('select * from public.messages')).rows.length,0);
     });
@@ -111,12 +111,12 @@ test('proposal rules and database access', async t => {
       await as(null,'anon'); await assert.rejects(call('hardware_check_in',[event.id,key,card]));
       assert.equal((await call('hardware_check_in',[second.id,key,card])).checked_in,true);
     });
-    await t.test('early completion keeps chat until scheduled end plus 24 hours', async () => {
+    await t.test('early completion keeps chat until scheduled end plus 20 hours', async () => {
       await as(owner); await call('set_activity_state',[second.id,'COMPLETED']);
       await as(alice); assert.equal((await call('chat_access',[second.id])).status,'ACTIVE');
       await call('send_message',[second.id,'Thanks!']);
-      await sudo(`update public.activities set end_at=now()-interval '25 hours',start_at=now()-interval '26 hours',
-        check_in_opens_at=now()-interval '27 hours',check_in_closes_at=now()-interval '25 hours' where id='${second.id}'`);
+      await sudo(`update public.activities set end_at=now()-interval '21 hours',start_at=now()-interval '22 hours',
+        check_in_opens_at=now()-interval '23 hours',check_in_closes_at=now()-interval '21 hours' where id='${second.id}'`);
       await as(alice); await assert.rejects(call('chat_access',[second.id]));
     });
     await t.test('moderation requires admin and hides discovery', async () => {
