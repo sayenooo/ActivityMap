@@ -44,3 +44,13 @@ test('organizer and My Events retain existing distinct routes',()=>{
   assert.ok(app.includes('onOpenMessages={activity =>'));
   assert.ok(app.includes('setJoinedChatActivity(activity)'));
 });
+
+test('unread notification banner opens chat directly instead of Explore',()=>{
+  const start = app.indexOf('accessibilityLabel="View new group messages"');
+  const end = app.indexOf('</Pressable>', start);
+  assert.ok(start >= 0 && end > start);
+  const banner = app.slice(start,end);
+  assert.ok(banner.includes("setJoinedChatOrigin('chats')"));
+  assert.ok(banner.includes("setJoinedChatActivity(activity)"));
+  assert.ok(!banner.includes("setScreen('explore')"));
+});
