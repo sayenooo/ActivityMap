@@ -1,0 +1,64 @@
+/** Participant-owned My Events view. Only render memberships supplied by /me/activities. */
+export type MyEventActivity = {
+  id: string;
+  title: string;
+  category: string;
+  location_name: string;
+  start_at: string;
+  end_at: string;
+  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  attendance_enabled: boolean;
+};
+export type MyEventParticipation = {
+  activity_id: string;
+  left_at: string | null;
+  attendance_status: 'JOINED' | 'CHECKED_IN';
+  checked_in_at: string | null;
+  check_in_method: 'RFID' | 'MANUAL' | null;
+  activity?: MyEventActivity | null;
+};
+export type MyEventRow<T extends MyEventParticipation = MyEventParticipation> = T & { activity: MyEventActivity };
+export type MyEventsFilter = 'upcoming' | 'past';
+
+export function groupMyEvents<T extends MyEventParticipation>(
+  participations: T[], now = Date.now(),
+): { upcoming: MyEventRow<T>[]; past: MyEventRow<T>[] } {
+  const upcoming: MyEventRow<T>[] = [];
+  const past: MyEventRow<T>[] = [];
+  const seen = new Set<string>();
+  for (const participation of participations) {
+    const activity = participation.activity;
+    if (!activity || participation.left_at !== null || seen.has(participation.activity_id)) continue;
+    seen.add(participation.activity_id);
+    const row = participation as MyEventRow<T>;
+    const end = Date.parse(activity.end_at);
+    if (activity.status === 'ACTIVE' && Number.isFinite(end) && end > now) upcoming.push(row);
+    else past.push(row);
+  }
+  const getStart = (row: MyEventRow<T>) => {
+    const start = Date.parse(row.activity.start_at);
+    return Number.isFinite(start) ? start : Number.POSITIVE_INFINITY;
+  };
+  upcoming.sort((a, b) => getStart(a) - getStart(b) ||
+    a.activity_id.localeCompare(b.activity_id));
+  past.sort((a, b) => getStart(b) - getStart(a) ||
+    a.activity_id.localeCompare(b.activity_id));
+  return { upcoming, past };
+}
+
+export function myEventStatus(event: MyEventActivity, now = Date.now()): string {
+  if (event.status === 'CANCELLED') return 'Cancelled';
+  if (event.status === 'COMPLETED') return 'Completed';
+  const end = Date.parse(event.end_at);
+  if (!Number.isFinite(end)) return 'Schedule unavailable';
+  if (end <= now) return 'Ended';
+  const start = Date.parse(event.start_at);
+  return Number.isFinite(start) && start <= now ? 'Happening now' : 'Upcoming';
+}
+
+/** Time-window UI hint only. Actual access must still come from chat-access API. */
+export function canOpenMyEventChat(row: MyEventParticipation, now = Date.now()): boolean {
+  if (row.left_at !== null || !row.activity) return false;
+  const endsAt = Date.parse(row.activity.end_at);
+  return Number.isFinite(endsAt) && endsAt + 20 * 60 * 60_000 > now;
+}
