@@ -31,6 +31,16 @@ Additional security review (16 November): outgoing credential-bearing mobile req
 
 Verification hardening (16 November): fixed millisecond clock drift in PostgreSQL test fixtures and added negative SQL scenarios for arrivals before the -15-minute opening and after the +30-minute closing. The staging smoke client now refuses HTTP redirects and redacts error response bodies, with offline unit tests. These new PGlite/Python cases are committed but have **not** been executed on the blocked CI runner.\n\nAttendance policy review (16 November): the fresh SQL schema, FastAPI validation, organizer form and RFID/manual scanner gates now enforce -15/+30 minutes relative to event start. Corrected staging readiness routing and test fixture windows, added offline routing tests. Eight organizer validation unit cases passed an isolated JavaScript evaluation after TS type stripping; the PGlite/pytest suites still await an executable CI runner. Existing database installations need a separate reviewed migration; none was applied.\n\nLatest fixes (16 November): staging now validates an HTTPS-only backend origin (except loopback) before sending test credentials; it refuses URLs with embedded passwords, query fragments, or paths. Windows local verification now includes the staging URL/security unit tests. Event editing now preserves the exact PostgreSQL microsecond timestamps when the schedule is untouched so in-progress events can update their titles/descriptions without being mistaken for rescheduled events. **Ten organizer validation cases passed an isolated JavaScript execution after removing TypeScript annotations**; a full Expo build and database integration remain unverified.
 
+## Rapid integration fixes — 16 November 2026
+
+- **Organizer input:** reject impossible calendar dates (e.g. 30 February). An isolated JS execution of the checked-in TypeScript-stripped validation suite passed **12/12** scenarios, including the new demo preset; full Node/Expo tests remain outstanding.
+- **Fast demo path:** Organize → Create activity → **Quick test: event starts in 10 min** fills a check-in-ready two-hour event while respecting the database's -15/+30-minute attendance bounds. It does not bypass actual API or database checks.
+- **App freshness:** discovery refreshes on foreground after returning from background, dropping responses from obsolete foreground cycles; Android behavior has not been device-tested.
+- **ESP32 TLS:** firmware waits up to eight seconds for plausible SNTP time before certificate-verified HTTPS; it refuses a scan if time sync fails. The sketch has **not** yet been compiled on a physical ESP32.
+- **Windows verification:** local script now accepts Python 3.12 or 3.13, including python-on-PATH fallback. Still requires Node.js 22, packages, and local execution.
+
+GitHub Actions remains blocked before runner allocation. These code fixes are committed only to PR #2; they do not establish a completed Android/Supabase/RFID integration.
+
 ## Remaining delivery work
 
 | Priority | Task | Proposed lead |
