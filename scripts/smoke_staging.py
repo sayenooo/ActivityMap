@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Staging-only ActivityMap integration smoke test; does not test physical RFID.
+
+Required environment:
+  ACTIVITYMAP_TEST_ONLY=YES
+  ACTIVITYMAP_API_BASE_URL=https://staging-api.example
+  ACTIVITYMAP_ORGANIZER_EMAIL=...
+  ACTIVITYMAP_ORGANIZER_PASSWORD=...
+  ACTIVITYMAP_PARTICIPANT_EMAIL=...
+  ACTIVITYMAP_PARTICIPANT_PASSWORD=...
+
+Runs only against a separate TEST Supabase/Auth installation. Creates and
+cancels its own activity. No secrets or participant details are printed.
+"""
+import json
+import os
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timedelta, timezone
+
+
+class ApiFailure(RuntimeError):
+    def __init__(self, status: int, detail: str):
+        super().__init__(f"HTTP {status}: {detail}")
+        self.status = status
+
+
+def require(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError(f"Missing required environment variable: {name}")
+    return value
+
+
+def request(base: str, method: str, path: str, *, token: str | None = None, data: dict | None = None):
+    url = base + (path if path == "/health" else "/api/v1" + path)
+    headers = {"Accept": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    body = None
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+        body = json.dumps(data).encode("utf-8")
+    req = urllib.request.Request(url, data=body, method=method, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=15) as response:
+            payload = response.read()
+            return json.loads(payload) if payload else None
+    except urllib.error.HTTPError as exc:
+        try:
+            detail = json.loads(exc.read()).get("detail", "Request rejected")
+        except Exception:
+            detail = "Request rejected"
+        # Never log the full URL, response, Authorization header, or credentials.
+        raise ApiFailure(exc.code, str(detail)) from None
+
+
+def main() -> None:
+    if os.getenv("ACTIVITYMAP_TEST_ONLY") != "YES":
+        raise RuntimeError("Refusing to create data without ACTIVITYMAP_TEST_ONLY=YES")
+    base = require("ACTIVITYMAP_API_BASE_URL").rstrip("/")
+    if not (base.startswith("https://") or base.startswith("http://127.0.0.1:") or
+            base.startswith("http://localhost:")):
+        raise RuntimeError("Staging API must be HTTPS (localhost is allowed)")
+    organizer = require("ACTIVITYMAP_ORGANIZER_EMAIL")
+    organizer_pw = require("ACTIVITYMAP_ORGANIZER_PASSWORD")
+    participant = require("ACTIVITYMAP_PARTICIPANT_EMAIL")
+    participant_pw = require("ACTIVITYMAP_PARTICIPANT_PASSWORD")
+    if organizer == participant:
+        raise RuntimeError("Provide two separate staging test accounts")
+
+    assert request(base, "GET", "/health")["status"] == "ok"
+    organizer_session = request(base, "POST", "/auth/login",
+                                data={"email": organizer, "password": organizer_pw})
+    rotated = request(base, "POST", "/auth/refresh",
+                      data={"refresh_token": organizer_session["refresh_token"]})
+    owner_token = rotated["access_token"]
+    participant_token = request(base, "POST", "/auth/login",
+                                data={"email": participant, "password": participant_pw})["access_token"]
+    now = datetime.now(timezone.utc)
+    start = now + timedelta(minutes=20)
+    end = now + timedelta(hours=1)
+    activity_id = None
+    try:
+        activity = request(base, "POST", "/activities", token=owner_token, data={
+            "title": "ActivityMap integration smoke test " + now.strftime("%Y%m%dT%H%M%SZ"),
+            "description": "Temporary event for automated staging verification.",
+            "category": "Testing", "latitude": 37.5503, "longitude": 127.0731,
+            "location_name": "Test campus location", "start_at": start.isoformat(),
+            "end_at": end.isoformat(), "capacity": 2, "registration_open": True,
+            "attendance_enabled": True,
+            "check_in_opens_at": (now - timedelta(minutes=1)).isoformat(),
+            "check_in_closes_at": end.isoformat(),
+        })
+        activity_id = activity["id"]
+        discovered = request(base, "GET", "/activities")
+        assert any(x["id"] == activity_id for x in discovered), "Activity not discoverable"
+        request(base, "POST", f"/activities/{activity_id}/join", token=participant_token)
+        participation = request(base, "GET", f"/activities/{activity_id}/participation",
+                                token=participant_token)
+        assert participation["attendance_status"] == "JOINED"
+        joined = request(base, "GET", "/me/activities", token=participant_token)
+        assert any(row["activity_id"] == activity_id for row in joined)
+        request(base, "POST", f"/activities/{activity_id}/messages",
+                token=participant_token, data={"content": "Staging chat message"})
+        messages = request(base, "GET", f"/activities/{activity_id}/messages",
+                           token=participant_token)
+        assert any(m["content"] == "Staging chat message" for m in messages)
+        attendees = request(base, "GET", f"/activities/{activity_id}/attendance",
+                            token=owner_token)
+        user_id = next(row["user_id"] for row in attendees if row["left_at"] is None)
+        request(base, "POST", f"/activities/{activity_id}/attendance/{user_id}",
+                token=owner_token)
+        checked = request(base, "GET", f"/activities/{activity_id}/participation",
+                          token=participant_token)
+        assert checked["attendance_status"] == "CHECKED_IN"
+        assert checked["check_in_method"] == "MANUAL"
+        request(base, "DELETE", f"/activities/{activity_id}/join", token=participant_token)
+        try:
+            request(base, "GET", f"/activities/{activity_id}/chat-access", token=participant_token)
+        except ApiFailure as exc:
+            assert exc.status == 403, f"Expected 403 after leave, got {exc.status}"
+        else:
+            raise AssertionError("Former participant can still access chat")
+        print("PASS: auth refresh, discovery, join/leave, chat access, manual check-in")
+    finally:
+        if activity_id:
+            try:
+                request(base, "PATCH", f"/activities/{activity_id}/state",
+                        token=owner_token, data={"status": "CANCELLED"})
+                access = request(base, "GET", f"/activities/{activity_id}/chat-access",
+                                 token=owner_token)
+                assert access["status"] == "READ_ONLY"
+                remaining = datetime.fromisoformat(access["closes_at"].replace("Z", "+00:00")) - datetime.now(timezone.utc)
+                assert 19 * 3600 < remaining.total_seconds() <= 20 * 3600 + 60
+                print("PASS: cancellation is read-only with a 20-hour chat window")
+            except Exception:
+                print("WARNING: cleanup could not be confirmed; inspect test project activities.", file=sys.stderr)
+                raise
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(f"Smoke test failed: {exc}", file=sys.stderr)
+        raise SystemExit(1) from None
