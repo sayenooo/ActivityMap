@@ -40,6 +40,11 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
   const detailsRequestId = useRef(0);
+  const [clock, setClock] = useState(Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setClock(Date.now()), 10000);
+    return () => clearInterval(interval);
+  }, []);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
   const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
@@ -77,16 +82,17 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
     const requestId = ++detailsRequestId.current;
     setSelectedId(activity.id); setAttendance([]); setStations([]); setLoadingDetails(true); setError('');
     try {
-      const [attendeeRows, stationRows] = await Promise.all([
+      // Station availability and participant attendance are separate features:
+      // failure of one endpoint must not hide successful data from the other.
+      const [attendeeResult, stationResult] = await Promise.allSettled([
         request<Attendee[]>('/activities/' + activity.id + '/attendance', token),
         request<Station[]>('/stations', token),
       ]);
-      if (detailsRequestId.current === requestId) {
-        setAttendance(attendeeRows); setStations(stationRows);
-      }
-    } catch (reason) {
-      if (detailsRequestId.current === requestId) {
-        setError(reason instanceof Error ? reason.message : 'Could not load attendance/stations.');
+      if (detailsRequestId.current !== requestId) return;
+      setAttendance(attendeeResult.status === 'fulfilled' ? attendeeResult.value : []);
+      setStations(stationResult.status === 'fulfilled' ? stationResult.value : []);
+      if (attendeeResult.status === 'rejected' || stationResult.status === 'rejected') {
+        setError('Some event details could not load. Refresh attendance / stations to retry.');
       }
     } finally { if (detailsRequestId.current === requestId) setLoadingDetails(false); }
   }
@@ -115,8 +121,9 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
       [{ text: 'Keep activity', style: 'cancel' }, { text: 'Confirm', style: 'destructive', onPress: () => {
         void run(async () => {
           await request('/activities/' + selected.id + '/state', token, 'PATCH', { status });
-          // State RPC returns only { status }; fetch the full row for the UI.
-          const changed = await request<ManagedActivity>('/activities/' + selected.id, token);
+          // A successful state RPC is authoritative. Avoid a second GET that
+          // could fail and falsely suggest the cancellation/completion failed.
+          const changed: ManagedActivity = { ...selected, status, registration_open: false };
           setOrganized(previous => previous.map(item => item.id === changed.id ? changed : item));
           await onSaved(changed, false);
           await showDetails(changed);
@@ -146,9 +153,9 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
 
   const canCheckIn = !!selected && selected.attendance_enabled && selected.status === 'ACTIVE' &&
     !!selected.check_in_opens_at && !!selected.check_in_closes_at &&
-    Date.now() >= Date.parse(selected.check_in_opens_at) &&
-    Date.now() < Date.parse(selected.check_in_closes_at) &&
-    Date.now() < Date.parse(selected.end_at);
+    clock >= Date.parse(selected.check_in_opens_at) &&
+    clock < Date.parse(selected.check_in_closes_at) &&
+    clock < Date.parse(selected.end_at);
 
   return <View style={styles.section}>
     <Text style={styles.heading}>Organize activities</Text>
