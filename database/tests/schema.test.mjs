@@ -21,6 +21,14 @@ const details = extra => ({ title:'Campus workshop', description:'Demo', categor
   latitude:37.5503, longitude:127.0731, location_name:'Campus', start_at:iso(10), end_at:iso(120),
   capacity:2, attendance_enabled:true, registration_open:true, check_in_opens_at:iso(-5), check_in_closes_at:iso(40), ...extra });
 
+test('attendance fixture uses exact 15-before and 30-after timestamps', () => {
+  const event = details();
+  const start = Date.parse(event.start_at);
+  assert.equal(start - Date.parse(event.check_in_opens_at), 15 * 60_000);
+  assert.equal(Date.parse(event.check_in_closes_at) - start, 30 * 60_000);
+  assert.ok(Date.parse(event.end_at) > Date.parse(event.check_in_closes_at));
+});
+
 test('proposal rules and database access', async t => {
   const db = new PGlite({extensions:{pgcrypto}});
   const sudo = async sql => { await db.exec('reset role'); return db.exec(sql); };
