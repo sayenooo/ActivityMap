@@ -35,6 +35,14 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 - Registration/sign-in, secure refresh-token recovery across Expo Go restarts (Expo SecureStore), category-filtered map and details.
 - Four bottom navigation tabs: Explore, My Events, Organize and a read-only Profile (signed-in email, currently joined events/check-ins, Sign out). The Explore map now has horizontal category chips alongside the existing text/category search and event cards.
 - Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
+- **One-tap group chat from My Events:** each currently joined event shows an
+  **Open chat** button next to **Event details**. Open chat goes straight to
+  a dedicated messenger screen — no navigation to Explore or scrolling to
+  a selected activity at the bottom of discovery. Back returns to My Events.
+  The separate chat checks backend membership / 20-hour closure rules, polls
+  while the app is foregrounded, and marks displayed incoming messages as
+  read using the existing secure read tracker. Event details still opens
+  the Explore screen when explicitly requested.
 - Separate messenger-style group chat with sender display names for new messages (legacy messages remain 'Participant'), left/right bubbles, date separators, scroll-to-latest, keyboard-safe composer, read-only notice and drafts preserved through token refresh. Profile now displays your signup nickname returned by the verified `/me` endpoint.
 - Two-second polling of the selected activity for attendance/chat updates.
 - In-app unread group messages: foreground-only 15-second polling of an
@@ -120,6 +128,22 @@ development build, opt-in push will require an Expo EAS project, APNs
 credentials and Apple Developer Program membership. Do not register push
 tokens in Expo Go or imply that push delivery is currently active.
 Documentation: https://docs.expo.dev/push-notifications/push-notifications-setup/
+
+## Direct My Events chat navigation test
+
+1. Sign in and tap **My Events**. For each joined event, verify **Open chat**
+   and **Event details** are separate options.
+2. Tap **Open chat**. It should load that event's group messages directly,
+   without switching to Explore or scrolling through the discovery list.
+3. Send a message; confirm the conversation refreshes as another test account
+   replies. The unread badge should clear when incoming messages are shown.
+4. Tap Back. It must return to **My Events**. Repeat with another joined event
+   to ensure the old chat/draft is not displayed for the new event.
+5. Tap **Event details** separately to confirm the old Explore route is
+   available. Sign out while in My Events and confirm protected chat state
+   is not exposed to the next signed-in account.
+6. Test read-only and inaccessible chats. Opening a chat must not bypass
+   membership or closure restrictions: API permissions still decide access.
 
 ## In-app unread notification test
 
