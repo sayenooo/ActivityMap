@@ -54,7 +54,9 @@ test('draft cannot be discarded by an accidental tap, and preview is before publ
 });
 
 test('wizard transitions scroll to top of Organize and preserve event management controls', () => {
-  assert.ok(app.includes('const mainScrollRef = useRef<ScrollView>(null)'));
+  assert.ok(app.includes("import type { ScrollViewInstance } from 'react-native'"));
+  assert.ok(app.includes('const mainScrollRef = useRef<ScrollViewInstance>(null)'));
+  assert.ok(!app.includes('useRef<ScrollView>(null)'), 'RN 0.88 ScrollView is a function component, not an instance type');
   assert.ok(app.includes('ref={mainScrollRef} style={styles.scroll}'));
   assert.ok(app.includes('onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}'));
   assert.ok(organize.includes('onEditorStepChange?.()'));
