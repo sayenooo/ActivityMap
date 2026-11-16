@@ -20,6 +20,12 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 
+class RefuseRedirect(urllib.request.HTTPRedirectHandler):
+    """Do not forward bearer tokens or credentials to a redirected host."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class ApiFailure(RuntimeError):
     def __init__(self, status: int, detail: str):
         super().__init__(f"HTTP {status}: {detail}")
@@ -51,7 +57,9 @@ def request(base: str, method: str, path: str, *, token: str | None = None, data
         body = json.dumps(data).encode("utf-8")
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=15) as response:
+        # Standard urlopen follows redirects (possibly to another host).
+        # Disable that behavior for all credential-bearing smoke-test calls.
+        with urllib.request.build_opener(RefuseRedirect()).open(req, timeout=15) as response:
             payload = response.read()
             return json.loads(payload) if payload else None
     except urllib.error.HTTPError as exc:
