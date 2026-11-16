@@ -432,6 +432,14 @@ def messages(activity_id: UUID, user: Identity = Depends(authenticated_user)):
 
 @app.post('/api/v1/activities/{activity_id}/messages', status_code=201)
 def send_message(activity_id: UUID, payload: MessageInput, user: Identity = Depends(authenticated_user)):
+    # Existing messages continue using the original RPC; a reply uses a
+    # dedicated validated RPC that checks chat ownership of the target.
+    if payload.reply_to_id is not None:
+        return rpc('send_message_reply', {
+            'p_activity_id': str(activity_id),
+            'p_content': payload.content,
+            'p_reply_to_id': str(payload.reply_to_id),
+        }, user.token)
     return rpc('send_message', {'p_activity_id': str(activity_id), 'p_content': payload.content}, user.token)
 
 
