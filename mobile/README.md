@@ -16,7 +16,7 @@ npm start
 
 The checked-in package and lockfile use the Expo 57 blank TypeScript template's compatible versions plus `react-native-maps`. Do not create a second Expo project and copy files into it.
 
-Copy `.env.example` to `.env`. `http://10.0.2.2:8000` is for an Android emulator. A physical phone needs a backend address it can reach; use the same HTTPS backend as the station for the integrated demonstration. Restart Expo after changing the environment variable.
+Copy `.env.example` to `.env`. `http://10.0.2.2:8000` is for an Android emulator. A physical phone needs a backend address it can reach. The app rejects plain HTTP for remote hosts, including LAN addresses, and forbids URL-embedded credentials. Use a reachable **HTTPS** backend for the integrated demonstration. Restart Expo after changing the environment variable.
 
 Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](../database/README.md), then open the app in a compatible Expo Go or Android development build. Native builds using Google Maps require the corresponding Maps SDK/API-key configuration; follow the [official Expo map instructions](https://docs.expo.dev/versions/latest/sdk/map-view/).
 
@@ -24,8 +24,8 @@ Run the [FastAPI backend](../backend/README.md) with the [test Supabase schema](
 
 - Registration/sign-in, in-memory token refresh, category-filtered map and details.
 - Three top-level screens: Explore, My Activities and Organize; text/category search and event cards in Explore.
-- Join/Leave, My Activities and own arrival status.
-- Participant text messages with read-only cancellation notice.
+- Join/Leave, My Activities and own arrival status; the organizer sees an ownership note instead of a redundant Join button.
+- Participant text messages with a 'You' / 'Participant' indicator, read-only cancellation notice and preserved draft through token refresh.
 - Two-second polling of the selected activity for attendance/chat updates.
 - Light interface, shared API client with a 20-second request-and-body timeout and explicit network-error feedback.
 - Organizer dashboard for publishing/editing and completing/cancelling events, placing map pins, selecting a station and viewing/manually confirming attendance.
