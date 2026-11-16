@@ -26,7 +26,15 @@ def authenticated_user(authorization: str | None = Header(default=None)) -> Iden
         result = new_client().auth.get_user(token)
         if not result.user:
             raise ValueError('Missing user')
-        return Identity(id=str(result.user.id), token=token)
+        metadata = getattr(result.user, 'user_metadata', None)
+        nickname = metadata.get('display_name') if isinstance(metadata, dict) else None
+        if isinstance(nickname, str):
+            nickname = nickname.strip()[:80] or None
+        else:
+            nickname = None
+        # A nickname is presentation-only. Authorization still uses a
+        # server-verified user UUID and bearer token, never user metadata.
+        return Identity(id=str(result.user.id), token=token, display_name=nickname)
     except HTTPException:
         raise
     except Exception:
