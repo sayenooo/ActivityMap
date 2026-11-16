@@ -26,6 +26,15 @@ class Refresh(Request):
     refresh_token: str = Field(min_length=16, max_length=8192)
 
 
+class ForgotPassword(Request):
+    email: EmailStr
+
+
+class CompletePasswordReset(Request):
+    access_token: str = Field(min_length=20, max_length=8192)
+    password: str = Field(min_length=8, max_length=128)
+
+
 class Identity(BaseModel):
     id: str
     token: str
