@@ -142,7 +142,12 @@ test('proposal rules and database access', async t => {
       assert.equal(repeat.duplicate,true); assert.equal(repeat.checked_in_at,first.checked_in_at);
     });
     await t.test('leaving removes chat access while preserving recorded attendance', async () => {
-      await as(alice); await call('send_message',[event.id,'See you there']);
+      await as(alice);
+      const sent = await call('send_message',[event.id,'See you there']);
+      assert.equal(sent.sender_name,'Alice', 'sender nickname must be snapshotted from JWT user metadata');
+      await as(bob);
+      await assert.rejects(call('send_message',[event.id,'Not a member']));
+      await as(alice);
       const chat = await call('chat_access',[event.id]); assert.equal(chat.status,'ACTIVE');
       await call('leave_activity',[event.id]);
       await assert.rejects(call('chat_access',[event.id]));
