@@ -28,6 +28,7 @@ class Refresh(Request):
 class Identity(BaseModel):
     id: str
     token: str
+    display_name: str | None = None
 
 
 class ActivityInput(Request):
