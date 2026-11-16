@@ -52,6 +52,24 @@ check proves the public Data API can be read from **that computer**, not that
 FastAPI Auth, real user sessions or Android work. Omit `-SkipInstall` on the
 first verification run; use it only after dependencies were installed.
 
+### Render GitHub access blocker
+
+Render workspace **My Workspace** was selected for staging. The attempt to
+create the free `activitymap-api-staging` service was rejected because Render
+could not fetch the private GitHub repository URL. No Render service was
+created. To resolve:
+
+1. In the Render Dashboard, open **Account Settings → Git Providers** (or
+   the Git provider connection flow presented by Render).
+2. Connect GitHub and grant Render access specifically to the private
+   `sayenooo/ActivityMap` repository; GitHub organization approvals may
+   be required. Do **not** make the repository public.
+3. Re-try staging deployment with root Docker context `backend`, Dockerfile
+   `backend/Dockerfile`, Singapore region and the free plan. Use the
+   `feat/mobile-organizer-workflow-20261116` branch; leave auto-deploy off.
+4. Only after Render reports the service live, verify `/health` and
+   `/ready` at the supplied HTTPS origin.
+
 ## C. Start API locally
 
 Open a PowerShell terminal, from the repository root:
