@@ -151,6 +151,14 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.hint}>{userId ? 'Account connected' : 'Checking your account…'}</Text>
         </View>
       </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Add or change profile photo"
+        disabled={!userId || photoBusy}
+        onPress={() => void chooseProfilePhoto()}
+        style={[styles.heroPhotoAction, (!userId || photoBusy) && styles.disabled]}>
+        <Text style={styles.heroPhotoActionText}>
+          {hasAvatar(socialProfile?.avatar_version) ? '✎ Change profile photo' : '+ Add profile photo'}
+        </Text>
+      </Pressable>
       <View style={styles.stats}>
         <View style={styles.stat}>
           <Text style={styles.count}>{activeEvents}</Text>
@@ -343,7 +351,6 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       </Pressable>}
     </View>
     <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
-    <Text style={styles.hint}>Profile photos are planned for a later version.</Text>
     </View>}
     <View style={styles.sessionSection}>
       <Text style={styles.sectionTitle}>Account & security</Text>
@@ -377,6 +384,10 @@ const styles = StyleSheet.create({
   shareStatusActive: { color: '#1c7958' },
   heroEyebrow: { color: '#1769c2', fontWeight: '800', fontSize: 10, letterSpacing: 1.8 },
   heroFootnote: { color: '#657b94', fontSize: 11, lineHeight: 15 },
+  heroPhotoAction: { alignSelf: 'flex-start', backgroundColor: '#fff',
+    paddingVertical: 10, paddingHorizontal: 15, borderRadius: 11,
+    borderWidth: 1, borderColor: '#bfd8f5' },
+  heroPhotoActionText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
   heading: { fontSize: 25, fontWeight: '800', color: '#162b46' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 75, height: 75, backgroundColor: '#1769c2', borderRadius: 38,
