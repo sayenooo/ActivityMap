@@ -6,6 +6,7 @@ import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import ChatScreen from './ChatScreen';
+import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import ChatInboxPanel from './ChatInboxPanel';
 import { buildChatInbox } from './chatInbox';
@@ -523,7 +524,8 @@ export default function App() {
         : chatOpen && selected && chat && token
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
-            onSend={sendChatMessage} onBack={() => setChatOpen(false)} />
+            onSend={sendChatMessage} onBack={() => setChatOpen(false)}
+            onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)} />
         : <>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
