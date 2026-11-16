@@ -1,3 +1,23 @@
+## Profile 2.0 — personal dashboard
+
+The authenticated Profile tab now has an initials avatar, name,
+`@username`, account status, and three figures derived from the current
+account's verified participations: Joined now, Check-ins, Upcoming.
+The card for the nearest ongoing/upcoming activity uses actual title,
+start and location; if none is available, an empty state links to Explore.
+Quick actions open My Events and Explore directly.
+
+Tap **Edit profile & account** to expand the existing authenticated display
+name and username editors. Switching accounts and signing out keep their
+previous encrypted-token rules. Profile photos, followers, social links
+and ratings are **not** implemented or fabricated. These need separate
+consented and authenticated functionality in a future phase.
+
+No new database, backend or native dependencies. New tests:
+`mobile/tests/profileSummary.test.mjs` and
+`mobile/tests/profileUI.test.mjs`. The standard Windows launcher runs
+TypeScript and all Node tests before Expo Go.
+
 ## Chat: keyboard Send on iPhone
 
 The shared full-screen chat composer now exposes a **Send** return key
