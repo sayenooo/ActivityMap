@@ -29,3 +29,8 @@ test('counts and banners surface on events and organizer tabs',()=>{
   assert.ok(organizer.includes('View messages'));
   assert.ok(tabs.includes('unreadBadge'));
 });
+
+test('organizer unread JSX conditional closes before the next sibling', () => {
+  assert.match(organizer, /unread group messages\s*<\/Text>\}/,
+    'conditional unread badge must end with </Text>} before event details');
+});
