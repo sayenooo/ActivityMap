@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from postgrest.exceptions import APIError
 
-from app import db
+from app import db, main
 from app.main import app
 from app.schemas import ActivityInput, Identity
 
@@ -109,3 +109,32 @@ def test_invalid_event_times_are_rejected(fields):
     with pytest.raises(ValueError):
         ActivityInput.model_validate(dict(title='Workshop',category='Campus',latitude=37,longitude=127,
             location_name='Campus',start_at='2026-10-15T09:00:00Z',end_at='2026-10-15T11:00:00Z') | fields)
+
+
+def test_login_and_refresh_return_rotating_tokens(monkeypatch):
+    session = SimpleNamespace(access_token='access-token', refresh_token='refresh-token-rotation-1',
+                              expires_in=3600)
+    auth = SimpleNamespace(sign_in_with_password=lambda credentials: SimpleNamespace(session=session),
+                           refresh_session=lambda token: SimpleNamespace(session=SimpleNamespace(
+                               access_token='access-token-2', refresh_token='refresh-token-rotation-2',
+                               expires_in=3600)) if token == 'refresh-token-rotation-1' else None)
+    monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(auth=auth))
+    signed_in = client.post('/api/v1/auth/login', json={'email': 'student@example.com', 'password': 'password123'})
+    assert signed_in.status_code == 200
+    assert signed_in.json()['refresh_token'] == 'refresh-token-rotation-1'
+    assert signed_in.json()['expires_in'] == 3600
+    refreshed = client.post('/api/v1/auth/refresh', json={'refresh_token': signed_in.json()['refresh_token']})
+    assert refreshed.status_code == 200
+    assert refreshed.json()['access_token'] == 'access-token-2'
+    assert refreshed.json()['refresh_token'] == 'refresh-token-rotation-2'
+
+
+def test_refresh_rejects_invalid_tokens_without_leaking_secret(monkeypatch):
+    def reject(_):
+        raise ValueError('invalid token private-sensitive-value')
+    monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(
+        auth=SimpleNamespace(refresh_session=reject)))
+    assert client.post('/api/v1/auth/refresh', json={'refresh_token': 'short'}).status_code == 422
+    response = client.post('/api/v1/auth/refresh', json={'refresh_token': 'a' * 32})
+    assert response.status_code == 401
+    assert 'private-sensitive-value' not in response.text
