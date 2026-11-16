@@ -40,6 +40,7 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
   const detailsRequestId = useRef(0);
+  const actionInFlight = useRef(false);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
     const interval = setInterval(() => setClock(Date.now()), 10000);
@@ -67,11 +68,13 @@ export default function OrganizerPanel({ token, request, onSaved }: Props) {
   }
 
   async function run(work: () => Promise<void>) {
-    if (busy) return;
+    // Prevent duplicate publishes and lifecycle requests before a rerender.
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
     setBusy(true); setError('');
     try { await work(); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Request failed. Please retry.'); }
-    finally { setBusy(false); }
+    finally { actionInFlight.current = false; setBusy(false); }
   }
 
   async function refreshOrganized() {
