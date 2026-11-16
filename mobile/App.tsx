@@ -948,6 +948,8 @@ export default function App() {
             setScreen('joined');
           }}
           onExplore={() => {
+            // Explore always opens discovery, never an old selected detail.
+            setSelected(null);
             mainScrollRef.current?.scrollTo({ y: 0, animated: false });
             setScreen('explore');
           }}
