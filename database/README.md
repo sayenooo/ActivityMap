@@ -52,6 +52,6 @@ npm ci
 npm test
 ```
 
-Tests use PGlite's PostgreSQL engine with `auth.users`, `auth.uid()` and roles supplied as fixtures. They exercise actual SQL/RLS, not a mock rule implementation. Real Supabase Auth/PostgREST and concurrent-client checks are still required before deployment.
+Tests use PGlite's PostgreSQL engine with `auth.users`, `auth.uid()` and roles supplied as fixtures. Event timestamps are derived from a common clock instant to avoid flaky boundary cases at exactly +30 minutes. Negative tests also exercise manual scans before and after the allowed time window. They exercise actual SQL/RLS, not a mock rule implementation. Real Supabase Auth/PostgREST and concurrent-client checks are still required before deployment.
 
 References: [Supabase database functions](https://supabase.com/docs/guides/database/functions), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
