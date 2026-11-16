@@ -41,6 +41,8 @@ To revoke a station, disable its row or rotate its hash and update the physical 
 
 ## Existing installations
 
+For an installation already using this canonical schema, review and apply the narrow, non-destructive [20-hour chat-window migration](migrations/20261116_chat_window_20h.sql) using the Supabase SQL editor after taking a backup. It replaces only two existing chat functions; it does not reset any tables. This migration has not been run against a live project.
+
 Do not run this baseline against an existing prototype as an upgrade. Export/back up its data and design a reviewed migration for the changed table/field/function names. The old schema remains in [Git history](../docs/CHANGELOG.md).
 
 ## Local rule checks
