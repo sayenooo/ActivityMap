@@ -129,6 +129,47 @@ credentials and Apple Developer Program membership. Do not register push
 tokens in Expo Go or imply that push delivery is currently active.
 Documentation: https://docs.expo.dev/push-notifications/push-notifications-setup/
 
+## Quick sign-in for repeated iPhone tests
+
+ActivityMap automatically restores its *current* account using a rotated
+refresh token stored in **Expo SecureStore** when the app restarts. The
+sign-in screen now also supports **Saved test accounts** (up to three),
+which lets the tester switch between multiple signed-in pilot accounts
+without typing a password each time.
+
+How to test with two accounts:
+
+1. Sign in to account A with email/password once. ActivityMap saves only
+   the email and refresh token in device-secure storage.
+2. Open **Profile → Switch account**. This clears the active bearer token,
+   selected event, chat messages, unread state and active session, but
+   deliberately retains the secure account slots for quick switching.
+3. Sign in to account B normally, once. Repeat Profile → Switch account;
+   both A and B should appear in **Saved test accounts**.
+4. Tap an email to restore that account through the existing authenticated
+   `POST /auth/refresh` endpoint. It rotates the token and loads that
+   account's own events/chats, not the previous account's private state.
+5. Try force-closing Expo Go and reopening. The most recent active
+   account should be restored automatically; after Switch account, the
+   device should display the saved account list.
+6. **Profile → Sign out · Forget saved accounts** clears all stored
+   quick sign-in credentials from this device. Use it before sharing,
+   returning or disposing of the phone. A revoked/expired saved login
+   is removed from the picker and requires a normal password sign-in.
+
+The standard sign-in page no longer requires the registration display
+name; **Create account** reveals that field only for registration.
+The email/password inputs use iOS AutoFill. No passwords or access
+tokens are kept in the multi-account vault, and switching requires a
+manual tap. Token storage is per-device and does not sync with other phones.
+
+**Pilot security note:** saving multiple account sessions on one personal
+device grants convenient access to those accounts while the device is
+unlocked. This is designed for testing, not public kiosks or shared
+devices. Full Sign out removes local stored credentials but cannot revoke
+remote sessions already issued to other devices. A production release
+should offer explicit account management and session revocation.
+
 ## Group members and basic member profiles
 
 In any group chat (**Chats**, **My Events**, **Organize**, **Explore**),
