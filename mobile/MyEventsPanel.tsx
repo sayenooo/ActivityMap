@@ -29,7 +29,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
     <View style={styles.header}>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" style={styles.heading}>My Events</Text>
-        <Text style={styles.subtitle}>All the activities you joined, in one place.</Text>
+        <Text style={styles.subtitle}>Activities you’re currently a member of.</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh my events"
         onPress={onRefresh} disabled={busy} style={[styles.refresh, busy && styles.disabled]}>
@@ -57,7 +57,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       <Text style={styles.emptyDescription}>
         {filter === 'upcoming'
           ? 'Explore events nearby and join something that interests you.'
-          : 'Activities you attend will appear here after they end.'}
+          : 'Ended or cancelled events you still belong to appear here.'}
       </Text>
       {filter === 'upcoming' && <Pressable accessibilityRole="button" accessibilityLabel="Explore activities"
         style={styles.browseButton} onPress={onBrowse}>
