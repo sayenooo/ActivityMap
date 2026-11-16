@@ -67,10 +67,25 @@ export function draftFromActivity(activity: ManagedActivity): Draft {
 }
 
 function timestamp(value: string, field: string): number {
-  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?(?:Z|[+-]\d\d:\d\d)$/.test(value.trim())) {
+  const input = value.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/.exec(input);
+  if (!match) {
     throw new Error(field + ': enter ISO date/time with timezone, e.g. 2026-11-20T15:00:00+09:00');
   }
-  const parsed = Date.parse(value.trim());
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6] ?? 0);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  // Date.parse() silently rolls e.g. 30 February into March on some JS engines.
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1] ||
+      hour > 23 || minute > 59 || second > 59) {
+    throw new Error(field + ': invalid date or time');
+  }
+  const parsed = Date.parse(input);
   if (!Number.isFinite(parsed)) throw new Error(field + ': invalid date or time');
   return parsed;
 }
