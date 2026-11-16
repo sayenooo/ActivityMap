@@ -1,3 +1,29 @@
+## Social 1.0 — About me and activity-scoped sharing
+
+In **Profile**, tap **Edit** under About me to add a short introduction
+(up to 160 characters). The **Show to members in my activities** switch
+is **off by default**; press Save to persist the choice.
+
+When sharing is on, members who can access the same activity group chat
+may view the introduction from **Members → member profile** or by
+tapping the sender name in chat. For non-shared or empty introductions
+the card displays **No shared introduction yet**. Email, phone numbers,
+auth metadata, location history and other personal details are never
+shown. Turning the switch off prevents new authorized bio reads; the
+app does not cache another member's bio permanently.
+
+The corresponding ActivityMap Supabase migration was applied:
+`database/updates/20261117_social_profiles.sql`.
+All owner edits go through the authenticated API and row-level security.
+The other-member lookup is additionally protected by current
+chat-read authorization and active group membership.
+
+This is **not** a global searchable profile, photo hosting or a friend
+system yet. No new Expo packages. Tests:
+`socialProfile.test.mjs`, `socialProfileUI.test.mjs`,
+`backend/tests/test_social_profile.py`. Run the standard Windows
+launcher and verify on a real iPhone.
+
 ## Chat 3.0 — true Telegram-style sending and Reply
 
 The chat now has **one blue Send button**. The software keyboard's
