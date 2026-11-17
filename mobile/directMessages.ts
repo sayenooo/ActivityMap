@@ -37,3 +37,20 @@ export function mergeDirectMessages(old: DirectMessage[], next: DirectMessage[])
   return [...merged.values()].sort((a,b)=>
     Date.parse(a.sent_at)-Date.parse(b.sent_at) || a.id.localeCompare(b.id)).slice(-100);
 }
+
+/** Server-provided unread DM counts. Never infer unread from message previews. */
+export function directUnreadTotal(rows: DirectInboxRow[]): number {
+  return rows.reduce((sum, row) =>
+    sum + (validDirectInbox(row) ? Math.min(999, row.unread_count) : 0), 0);
+}
+
+/** Local-only search: does not send private names or text in a search request. */
+export function filterDirectInbox(
+  rows: DirectInboxRow[], search: string, unreadOnly: boolean,
+): DirectInboxRow[] {
+  const query = search.trim().toLocaleLowerCase();
+  return rows.filter(row =>
+    validDirectInbox(row) && (!unreadOnly || row.unread_count > 0)
+    && (!query || row.display_name.toLocaleLowerCase().includes(query)
+      || row.last_message.toLocaleLowerCase().includes(query)));
+}
