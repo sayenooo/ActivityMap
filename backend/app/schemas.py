@@ -201,6 +201,16 @@ class MessageInput(Request):
     reply_to_id: UUID | None = None
 
 
+class ChatPinUpdate(Request):
+    message_id: UUID | None = None
+
+
+class GroupSettingsUpdate(Request):
+    allow_photos: bool
+    allow_videos: bool
+    review_media: bool
+
+
 class ReactionInput(Request):
     message_id: UUID
     emoji: Literal['❤️', '😂', '👍', '🔥', '😮', '😢']

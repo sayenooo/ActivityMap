@@ -13,13 +13,13 @@ from pathlib import Path
 
 import httpx
 from PIL import Image as PILImage, ImageOps, UnidentifiedImageError
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (MemberReport, BlockAction, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (ChatPinUpdate, GroupSettingsUpdate, MemberReport, BlockAction, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -763,6 +763,181 @@ def get_member_avatar(activity_id: UUID, member_id: UUID,
                     headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
 
 
+
+# Private group photo/video storage. Clients never see object paths, bucket
+# credentials or a public URL. Storage and SQL use the SAME caller JWT.
+GROUP_MEDIA_BUCKET = 'activitymap-chat-media'
+GROUP_PHOTO_LIMIT = 3000000
+GROUP_VIDEO_LIMIT = 15000000
+
+
+def _media_storage(method: str, object_path: str, jwt: str, content: bytes | None = None,
+                   mime: str = '', seconds: int = 18) -> bytes | dict | None:
+    base, key = os.getenv('SUPABASE_URL'), os.getenv('SUPABASE_ANON_KEY')
+    if not base or not key:
+        raise HTTPException(503, 'Private media storage unavailable')
+    endpoint = base.rstrip('/') + '/storage/v1/object/'
+    if method == 'SIGN':
+        url = base.rstrip('/') + '/storage/v1/object/sign/' + GROUP_MEDIA_BUCKET + '/' + object_path
+        data = {'expiresIn': 60}
+        mode = 'POST'
+    else:
+        url = endpoint + GROUP_MEDIA_BUCKET + '/' + object_path
+        data = None
+        mode = method
+    headers = {'apikey': key, 'Authorization': 'Bearer ' + jwt}
+    if content is not None:
+        headers['Content-Type'] = mime
+        headers['cache-control'] = 'no-store'
+    try:
+        with httpx.Client(timeout=seconds, follow_redirects=False) as client:
+            response = client.request(mode, url, content=content, json=data, headers=headers)
+    except httpx.HTTPError:
+        raise HTTPException(503, 'Media storage temporarily unavailable') from None
+    if response.status_code == 404:
+        raise HTTPException(404, 'Media not available')
+    if response.status_code not in (200, 201, 204):
+        raise HTTPException(403 if response.status_code in (401, 403) else 503,
+                            'Media storage action unavailable')
+    if method == 'SIGN':
+        try:
+            signed = response.json().get('signedURL', '')
+        except ValueError:
+            signed = ''
+        if not isinstance(signed, str) or not signed.startswith('/object/sign/'):
+            raise HTTPException(503, 'Video link unavailable')
+        return {'url': base.rstrip('/') + '/storage/v1' + signed}
+    return response.content if method == 'GET' else None
+
+
+def _clean_group_photo(raw: bytes) -> bytes:
+    if not 128 <= len(raw) <= GROUP_PHOTO_LIMIT:
+        raise HTTPException(413, 'Photo must be smaller than 3 MB')
+    try:
+        with PILImage.open(BytesIO(raw)) as source:
+            if source.format not in ('JPEG', 'PNG', 'WEBP'):
+                raise ValueError('unsupported')
+            if source.width < 32 or source.height < 32 or source.width * source.height > 20000000:
+                raise ValueError('bad dimensions')
+            source.load()
+            image = ImageOps.exif_transpose(source).convert('RGB')
+            image.thumbnail((1600,1600), PILImage.Resampling.LANCZOS)
+            buffer = BytesIO()
+            image.save(buffer, format='JPEG', quality=82, optimize=True)
+            result = buffer.getvalue()
+            if len(result) > GROUP_PHOTO_LIMIT:
+                raise ValueError('too large')
+            return result
+    except (OSError, ValueError, UnidentifiedImageError, PILImage.DecompressionBombError):
+        raise HTTPException(422, 'Select a valid JPEG, PNG or WebP photo') from None
+
+
+@app.get('/api/v1/activities/{activity_id}/group-settings')
+def get_group_settings(activity_id: UUID, response: Response,
+                       user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    return rpc('group_chat_settings', {'p_activity_id': str(activity_id)}, user.token)
+
+
+@app.put('/api/v1/activities/{activity_id}/group-settings')
+def set_group_settings(activity_id: UUID, payload: GroupSettingsUpdate,
+                       user: Identity = Depends(authenticated_user)):
+    return rpc('group_chat_settings', {
+        'p_activity_id': str(activity_id), 'p_photos': payload.allow_photos,
+        'p_videos': payload.allow_videos, 'p_review': payload.review_media,
+        'p_update': True,
+    }, user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/pinned')
+def pin_group_message(activity_id: UUID, payload: ChatPinUpdate,
+                      user: Identity = Depends(authenticated_user)):
+    return rpc('chat_pin_message', {
+        'p_activity_id': str(activity_id),
+        'p_message_id': str(payload.message_id) if payload.message_id else None,
+    }, user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/media', status_code=201)
+async def send_group_media(activity_id: UUID, upload: UploadFile = File(...),
+                           user: Identity = Depends(authenticated_user)):
+    settings = rpc('group_chat_settings', {'p_activity_id': str(activity_id)}, user.token)
+    # Whitelist image/video bytes and MIME; never accept arbitrary files or URLs.
+    raw = await upload.read(GROUP_VIDEO_LIMIT + 1)
+    await upload.close()
+    if not 128 <= len(raw) <= GROUP_VIDEO_LIMIT:
+        raise HTTPException(413, 'Video must be smaller than 15 MB')
+    if upload.content_type in ('image/jpeg', 'image/png', 'image/webp'):
+        if not settings.get('allow_photos'):
+            raise HTTPException(403, 'Photos are disabled in this group')
+        body = _clean_group_photo(raw)
+        kind, mime, extension = 'photo', 'image/jpeg', 'jpg'
+    elif upload.content_type == 'video/mp4':
+        if not settings.get('allow_videos'):
+            raise HTTPException(403, 'Videos are disabled in this group')
+        # Reject arbitrary masquerading HTML/text. This checks an MP4 container
+        # signature, not codec safety; playback happens in the system viewer.
+        if len(raw) < 24 or raw[4:8] != b'ftyp':
+            raise HTTPException(422, 'Select an MP4 video')
+        body = raw
+        kind, mime, extension = 'video', 'video/mp4', 'mp4'
+    else:
+        raise HTTPException(422, 'Use a photo or an MP4 video')
+    object_path = f'{activity_id}/{user.id}/{uuid4()}.{extension}'
+    _media_storage('POST', object_path, user.token, body, mime, 45)
+    # The SQL RPC verifies actual object metadata under caller auth.uid(),
+    # group membership, media policy, and creates the message atomically.
+    return rpc('group_media_publish', {
+        'p_activity_id': str(activity_id), 'p_path': object_path,
+        'p_kind': kind, 'p_size': len(body),
+    }, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/media/{message_id}')
+def get_group_media(activity_id: UUID, message_id: UUID,
+                    user: Identity = Depends(authenticated_user)):
+    item = rpc('group_media_fetch', {
+        'p_activity_id': str(activity_id), 'p_message_id': str(message_id),
+    }, user.token)
+    if not isinstance(item, dict) or item.get('kind') != 'photo':
+        raise HTTPException(404, 'Photo unavailable')
+    data = _media_storage('GET', item['path'], user.token, seconds=25)
+    return Response(content=data, media_type='image/jpeg',
+                    headers={'Cache-Control': 'private, no-store',
+                             'X-Content-Type-Options': 'nosniff'})
+
+
+@app.post('/api/v1/activities/{activity_id}/media/{message_id}/video-link')
+def get_group_video_link(activity_id: UUID, message_id: UUID,
+                         user: Identity = Depends(authenticated_user)):
+    item = rpc('group_media_fetch', {
+        'p_activity_id': str(activity_id), 'p_message_id': str(message_id),
+    }, user.token)
+    if not isinstance(item, dict) or item.get('kind') != 'video':
+        raise HTTPException(404, 'Video unavailable')
+    return _media_storage('SIGN', item['path'], user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/media/{message_id}/moderate')
+def moderate_group_media(activity_id: UUID, message_id: UUID, action: str,
+                         user: Identity = Depends(authenticated_user)):
+    if action not in ('approve','remove'):
+        raise HTTPException(422, 'Invalid moderation action')
+    result = rpc('group_media_moderate', {
+        'p_activity_id': str(activity_id), 'p_message_id': str(message_id),
+        'p_action': action,
+    }, user.token)
+    if action == 'remove' and isinstance(result, dict) and result.get('path'):
+        try:
+            _media_storage('DELETE', result['path'], user.token)
+        except HTTPException:
+            # Database authorization is revoked immediately, even if remote
+            # storage deletion fails. The object remains inaccessible through RLS.
+            logger.warning('Private group media cleanup deferred')
+    return {'status': result.get('status') if isinstance(result, dict) else 'unavailable'}
+
+
+
 @app.get('/api/v1/activities/{activity_id}/messages')
 def messages(activity_id: UUID, user: Identity = Depends(authenticated_user)):
     chat = rpc('chat_access', {'p_activity_id': str(activity_id)}, user.token)
@@ -771,6 +946,11 @@ def messages(activity_id: UUID, user: Identity = Depends(authenticated_user)):
     rows = list(reversed(rows))
     if not rows:
         return rows
+    media = rpc('group_media_list', {'p_activity_id': str(activity_id)}, user.token)
+    media_by_message = {str(item['message_id']): {
+        'kind': item['kind'], 'status': item['status']
+    } for item in media if isinstance(item, dict) and
+       all(key in item for key in ('message_id', 'kind', 'status'))} if isinstance(media, list) else {}
     # RLS on message_reactions limits visibility to this chat's members.
     # The public response includes only an emoji summary and the caller's
     # own selection; never expose the reacting members' UUIDs.
@@ -791,7 +971,8 @@ def messages(activity_id: UUID, user: Identity = Depends(authenticated_user)):
         group['count'] += 1
         if str(reaction.get('user_id')) == user.id:
             group['mine'] = True
-    return [{**row, 'reactions': list(summary[str(row['id'])].values())} for row in rows]
+    return [{**row, 'reactions': list(summary[str(row['id'])].values()),
+             **({'media': media_by_message[str(row['id'])]} if str(row['id']) in media_by_message else {})} for row in rows]
 
 
 @app.post('/api/v1/activities/{activity_id}/messages/reactions', status_code=200)
