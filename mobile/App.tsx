@@ -42,6 +42,7 @@ import { filterDiscoverableActivities } from './discovery';
 import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
 import { filterExploreTime, sortExploreActivities, rankExploreSearch, filterExploreJoinable, sortExploreResults } from './exploreFilters';
 import type { ExploreTimeFilter, ExploreSortMode } from './exploreFilters';
+import { summarizeExploreFilters } from './compactExploreFilters';
 import ExploreActivityCard from './ExploreActivityCard';
 import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, regionForActivity, viewportForVisibleActivities } from './mapNavigation';
 
@@ -91,6 +92,7 @@ export default function App() {
   const [timeFilter, setTimeFilter] = useState<ExploreTimeFilter>('all');
   const [registrationOpenOnly, setRegistrationOpenOnly] = useState(false);
   const [exploreSortMode, setExploreSortMode] = useState<ExploreSortMode>('relevance');
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(20);
   const [favoritesOnly,setFavoritesOnly]=useState(false);
   const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
@@ -733,6 +735,8 @@ export default function App() {
     filterDiscoverableActivities(items, category, search, discoveryNow),
     favoriteReady?favoriteIds:[],favoritesOnly);
   // Search v20.0 and Explore Filters v24.0 use the same authorized, time-valid list.
+  // Compact Filters v25.0 keeps selected filters visible even when controls are folded.
+  const compactFilterSummary = summarizeExploreFilters(timeFilter, registrationOpenOnly, exploreSortMode);
   const chronologicalResults = sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow));
   const exploreResults = sortExploreResults(
     rankExploreSearch(
@@ -1210,7 +1214,7 @@ export default function App() {
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
               <Text style={styles.exploreHeading}>Explore activities</Text>
-              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0</Text>
+              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1291,49 +1295,75 @@ export default function App() {
             })}
           </ScrollView>}
 
-          <View style={styles.timeFilterRow}>
-            {([
-              ['all', 'Any time'], ['today', 'Today'], ['week', 'Next 7 days'],
-            ] as const).map(([value, label]) => (
-              <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Show ${label.toLowerCase()} activities`}
-                accessibilityState={{ selected: timeFilter === value }}
-                onPress={() => { setTimeFilter(value); setVisibleLimit(20); }}
-                style={[styles.timeFilter, timeFilter === value && styles.timeFilterActive]}>
-                <Text style={[styles.timeFilterText, timeFilter === value && styles.timeFilterTextActive]}>{label}</Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <View style={styles.refineControls}>
-            <Pressable accessibilityRole="switch" accessibilityLabel="Registration open only"
-              accessibilityState={{ checked: registrationOpenOnly }}
-              onPress={() => { setRegistrationOpenOnly(current => !current); setVisibleLimit(20); }}
-              style={[styles.registrationToggle,
-                registrationOpenOnly && styles.registrationToggleActive]}>
-              <Text style={[styles.registrationToggleText,
-                registrationOpenOnly && styles.registrationToggleTextActive]}>
-                {registrationOpenOnly ? '✓ ' : '○ '}Registration open only
-              </Text>
+          <View style={styles.compactFiltersHeader}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Filters and sort"
+              accessibilityHint="Expand or collapse date, registration and sorting options"
+              accessibilityState={{ expanded: filtersExpanded }}
+              onPress={() => setFiltersExpanded(expanded => !expanded)}
+              style={styles.compactFiltersToggle}>
+              <View style={styles.compactFiltersCopy}>
+                <Text style={styles.compactFiltersTitle}>
+                  ⚙ Filters & sort{compactFilterSummary.activeCount > 0 ? ` · ${compactFilterSummary.activeCount} active` : ''}
+                </Text>
+                <Text numberOfLines={1} style={styles.compactFiltersSummary}>
+                  {compactFilterSummary.text}
+                </Text>
+              </View>
+              <Text style={styles.compactFiltersChevron}>{filtersExpanded ? '⌃' : '⌄'}</Text>
             </Pressable>
-            <Text style={styles.registrationHint}>Open sign-ups; available places are not guaranteed.</Text>
+            {compactFilterSummary.activeCount > 0 &&
+              <Pressable accessibilityRole="button" accessibilityLabel="Reset date, registration and sorting"
+                onPress={() => { setTimeFilter('all'); setRegistrationOpenOnly(false);
+                  setExploreSortMode('relevance'); setVisibleLimit(20); }}
+                style={styles.compactFiltersClear}>
+                <Text style={styles.compactFiltersClearText}>Reset</Text>
+              </Pressable>}
           </View>
-          <View style={styles.sortControls}>
-            <Text style={styles.sortLabel}>Sort</Text>
-            {([
-              ['relevance', 'Best match'],
-              ['soonest', 'Soonest'],
-              ['title', 'A–Z'],
-            ] as const).map(([mode, label]) => (
-              <Pressable key={mode} accessibilityRole="button"
-                accessibilityLabel={`Sort activities by ${label}`}
-                accessibilityState={{ selected: exploreSortMode === mode }}
-                onPress={() => { setExploreSortMode(mode); setVisibleLimit(20); }}
-                style={[styles.sortChip, exploreSortMode === mode && styles.sortChipActive]}>
-                <Text style={[styles.sortChipText,
-                  exploreSortMode === mode && styles.sortChipTextActive]}>{label}</Text>
+          {filtersExpanded && <View style={styles.compactFiltersPanel}>
+            <View style={styles.timeFilterRow}>
+              {([
+                ['all', 'Any time'], ['today', 'Today'], ['week', 'Next 7 days'],
+              ] as const).map(([value, label]) => (
+                <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Show ${label.toLowerCase()} activities`}
+                  accessibilityState={{ selected: timeFilter === value }}
+                  onPress={() => { setTimeFilter(value); setVisibleLimit(20); }}
+                  style={[styles.timeFilter, timeFilter === value && styles.timeFilterActive]}>
+                  <Text style={[styles.timeFilterText, timeFilter === value && styles.timeFilterTextActive]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+  
+            <View style={styles.refineControls}>
+              <Pressable accessibilityRole="switch" accessibilityLabel="Registration open only"
+                accessibilityState={{ checked: registrationOpenOnly }}
+                onPress={() => { setRegistrationOpenOnly(current => !current); setVisibleLimit(20); }}
+                style={[styles.registrationToggle,
+                  registrationOpenOnly && styles.registrationToggleActive]}>
+                <Text style={[styles.registrationToggleText,
+                  registrationOpenOnly && styles.registrationToggleTextActive]}>
+                  {registrationOpenOnly ? '✓ ' : '○ '}Registration open only
+                </Text>
               </Pressable>
-            ))}
-          </View>
+              <Text style={styles.registrationHint}>Open sign-ups; available places are not guaranteed.</Text>
+            </View>
+            <View style={styles.sortControls}>
+              <Text style={styles.sortLabel}>Sort</Text>
+              {([
+                ['relevance', 'Best match'],
+                ['soonest', 'Soonest'],
+                ['title', 'A–Z'],
+              ] as const).map(([mode, label]) => (
+                <Pressable key={mode} accessibilityRole="button"
+                  accessibilityLabel={`Sort activities by ${label}`}
+                  accessibilityState={{ selected: exploreSortMode === mode }}
+                  onPress={() => { setExploreSortMode(mode); setVisibleLimit(20); }}
+                  style={[styles.sortChip, exploreSortMode === mode && styles.sortChipActive]}>
+                  <Text style={[styles.sortChipText,
+                    exploreSortMode === mode && styles.sortChipTextActive]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>}
 
           <View style={styles.resultsHeader}>
             <Text style={styles.resultsLabel}>{exploreResults.length} {exploreResults.length === 1 ? 'activity' : 'activities'} found</Text>
@@ -1547,6 +1577,19 @@ const styles = StyleSheet.create({
   quickMatchTitle: { color: '#203850', fontWeight: '700', fontSize: 13 },
   quickMatchLocation: { color: '#677e96', fontSize: 11 },
   quickMatchArrow: { color: '#487cb2', fontSize: 22 },
+  compactFiltersHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  compactFiltersToggle: { flex: 1, minHeight: 58, borderRadius: 13,
+    backgroundColor: '#f1f6fe', borderColor: '#dbe8f7', borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  compactFiltersCopy: { flex: 1, gap: 2 },
+  compactFiltersTitle: { color: '#1e426c', fontSize: 13, fontWeight: '800' },
+  compactFiltersSummary: { color: '#607895', fontSize: 11 },
+  compactFiltersChevron: { color: '#427dbb', fontSize: 23, paddingLeft: 8 },
+  compactFiltersClear: { minHeight: 44, paddingHorizontal: 11,
+    borderRadius: 11, backgroundColor: '#eef3fa', justifyContent: 'center' },
+  compactFiltersClearText: { color: '#356da8', fontSize: 12, fontWeight: '800' },
+  compactFiltersPanel: { backgroundColor: '#f9fbff', borderColor: '#e2ebf7',
+    borderWidth: 1, borderRadius: 13, padding: 11, gap: 12 },
   timeFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   timeFilter: { paddingHorizontal: 12, paddingVertical: 8,
     backgroundColor: '#f3f6fb', borderRadius: 11, borderWidth: 1, borderColor: '#e7edf5' },
