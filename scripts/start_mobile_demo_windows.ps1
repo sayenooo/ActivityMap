@@ -29,6 +29,7 @@ $expectedRefineMarker = 'Filters v24.0'
 $expectedCompactMarker = 'Compact Filters v25.0'
 $expectedDetailsMarker = 'Activity Details v19.0'
 $expectedDirectionsMarker = 'Directions v26.0'
+$expectedCalendarMarker = 'Calendar v27.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }
@@ -69,6 +70,9 @@ if (-not $detailsSource.Contains($expectedDetailsMarker)) {
 if (-not $detailsSource.Contains($expectedDirectionsMarker)) {
     throw "STALE ACTIVITYMAP DIRECTIONS: v26.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
+if (-not $detailsSource.Contains($expectedCalendarMarker)) {
+    throw "STALE ACTIVITYMAP CALENDAR: v27.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
+}
 if (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
@@ -79,7 +83,7 @@ if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
