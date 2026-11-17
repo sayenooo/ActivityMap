@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import ChatScreen from './ChatScreen';
 import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
 import type { SharedSocialProfile } from './socialProfile';
+import type { FriendAction, Friendship } from './friends';
 
 type ActivitySummary = { id: string; title: string };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -135,6 +136,11 @@ export default function JoinedChatPanel({
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}
         activityId={activity.id} authToken={token}
+        onLoadFriendStatus={memberId => request<Friendship>(
+          `/me/friends/${encodeURIComponent(memberId)}`, token)}
+        onFriendAction={(memberId: string, action: FriendAction) => request<Friendship>(
+          '/me/friends/action', token, 'POST',
+          { target_id: memberId, action, activity_id: activity.id })}
         onLoadSocialProfile={memberId => request<SharedSocialProfile>(
           `/activities/${activity.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
     </View>;
