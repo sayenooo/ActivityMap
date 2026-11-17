@@ -1,3 +1,30 @@
+### Chat 15.0 — Mute / Unmute in-app chat alerts (2026-11-17)
+
+Open **Chats**, long-press a group or private conversation and choose
+**Mute in-app alerts**. A small 🔕 appears next to the name. Repeat the
+long-press and choose **Unmute alerts** to resume banners. Works for normal
+and archived conversations (mute does not remove archive).
+
+**What changes:** foreground blue unread-message banners above the main
+tabs only show messages from unmuted group/private conversations. Counts
+in those banners exclude muted chats, and the banner opens an unmuted
+chat, not a different one by accident. **What does not change:** the Chats
+tab unread badge, individual chat unread badges, My Events badges,
+normal message delivery, read receipts, active polling and server access.
+This build does **not** include iOS/Android system push notifications, so
+muting is not a control over device notifications.
+
+These preferences use Expo SecureStore locally, with only validated opaque
+conversation keys (never text or contacts). They are scoped separately to
+each authenticated account, capped at 32 muted chats, and not synchronized
+between phones. A new login cannot display the previous account's mute
+preferences while the new account's preferences load. Load failures leave
+banners active after the failed load but show a warning in Chats.
+
+Chats shows **v15.0** while group and DM message headers remain v13.0.
+The Windows launcher validates the latest Chats version before displaying
+an Expo QR. No backend, database, or gallery-upload changes.
+
 ### Chat 14.0 — Archive Chats (2026-11-17)
 
 In **Chats**, long-press a group or private conversation (or tap ⋮ at the

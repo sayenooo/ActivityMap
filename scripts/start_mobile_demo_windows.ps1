@@ -18,7 +18,7 @@ $mobile = Join-Path $root 'mobile'
 # Check before launching npm or showing a QR; old branches must not silently pass.
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
 $expectedMarker = 'v13.0'
-$expectedInboxMarker = 'v14.0'
+$expectedInboxMarker = 'v15.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }

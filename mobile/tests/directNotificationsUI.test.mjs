@@ -35,7 +35,9 @@ test('Chats bottom tab counts direct and group messages but preserves group-only
 
 test('the direct-message banner opens the actual friend without disclosing message text',()=>{
  assert.ok(app.includes("accessibilityLabel=\"View new private messages\""));
- assert.ok(app.includes("const newDirectMessage = directInboxRows.find(row => row.unread_count > 0);"));
+ assert.ok(app.includes("const newDirectMessage = muteReady ? firstUnmutedPrivate(directInboxRows,mutedKeys) : undefined;"));
+ assert.ok(app.includes('const bannerDirectUnread = muteReady ? unmutedPrivateCount(directInboxRows,mutedKeys) : 0;'));
+ assert.ok(app.includes('const combinedUnread = allUnread + directUnread;'));
  const start=app.indexOf('accessibilityLabel="View new private messages"');
  const end=app.indexOf('</Pressable>',start);
  const banner=app.slice(start,end);

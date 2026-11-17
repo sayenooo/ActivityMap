@@ -155,7 +155,7 @@ test('Expo launcher rejects the wrong git branch or stale ChatScreen before QR',
  assert.ok(script.includes("WRONG ACTIVITYMAP BRANCH"));
  assert.ok(script.includes("STALE ACTIVITYMAP FILES"));
  assert.ok(script.includes("v13.0"));
- assert.ok(script.includes("v14.0"));
+ assert.ok(script.includes("v15.0"));
  assert.ok(script.includes('STALE ACTIVITYMAP CHATS'));
  assert.ok(script.includes('UnifiedChatsPanel.tsx'));
  assert.ok(script.indexOf('STALE ACTIVITYMAP FILES') < script.indexOf('npm run typecheck'));

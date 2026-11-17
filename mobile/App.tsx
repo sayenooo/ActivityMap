@@ -101,6 +101,7 @@ export default function App() {
   const [savedOpen,setSavedOpen]=useState(false);
   const [mutedKeys,setMutedKeys]=useState<string[]>([]);
   const [muteLoaded,setMuteLoaded]=useState(false);
+  const [muteForAccount,setMuteForAccount]=useState<string|null>(null);
   const [muteError,setMuteError]=useState('');
   const muteRef=useRef<string[]>([]);
   const muteStore=useRef(new MutedChatStore(SecureStore));
@@ -127,19 +128,19 @@ export default function App() {
   // authenticated unread counters, group access and chat polling stay intact.
   useEffect(()=>{
     let active=true;
-    setMuteLoaded(false);setMuteError('');muteRef.current=[];setMutedKeys([]);
+    setMuteLoaded(false);setMuteForAccount(null);setMuteError('');muteRef.current=[];setMutedKeys([]);
     if(!userId)return()=>{active=false;};
     void muteStore.current.load(userId).then(values=>{
       if(!active)return;
-      muteRef.current=values;setMutedKeys(values);
+      muteRef.current=values;setMutedKeys(values);setMuteForAccount(userId);
     }).catch(()=>{
-      if(active)setMuteError('Mute preferences are unavailable on this device.');
+      if(active){setMuteForAccount(userId);setMuteError('Mute preferences are unavailable on this device.');}
     }).finally(()=>{if(active)setMuteLoaded(true);});
     return()=>{active=false;};
   },[userId]);
 
   function toggleChatMute(key:string){
-    if(!userId||!muteLoaded)return;
+    if(!userId||!muteLoaded||muteForAccount!==userId)return;
     const previous=muteRef.current;
     const next=toggleMuted(previous,key);
     if(!previous.includes(key)&&next.length===previous.length){
@@ -656,10 +657,11 @@ export default function App() {
   const joinedUnread = Object.entries(unreadCounts)
     .filter(([id]) => joinedIds.has(id)).reduce((sum, [, count]) => sum + count, 0);
   const organizerUnread = allUnread - joinedUnread;
-  const newMessageActivity = muteLoaded ? firstUnmutedGroup(unreadCounts,mutedKeys) : undefined;
-  const newDirectMessage = muteLoaded ? firstUnmutedPrivate(directInboxRows,mutedKeys) : undefined;
-  const bannerGroupUnread = muteLoaded ? unmutedGroupCount(unreadCounts,mutedKeys) : 0;
-  const bannerDirectUnread = muteLoaded ? unmutedPrivateCount(directInboxRows,mutedKeys) : 0;
+  const muteReady=muteLoaded&&muteForAccount===userId;
+  const newMessageActivity = muteReady ? firstUnmutedGroup(unreadCounts,mutedKeys) : undefined;
+  const newDirectMessage = muteReady ? firstUnmutedPrivate(directInboxRows,mutedKeys) : undefined;
+  const bannerGroupUnread = muteReady ? unmutedGroupCount(unreadCounts,mutedKeys) : 0;
+  const bannerDirectUnread = muteReady ? unmutedPrivateCount(directInboxRows,mutedKeys) : 0;
   // The organizer callback must retain the account generation of this render,
   // not capture a newer generation after an old request eventually finishes.
   const renderedGeneration = sessionEpoch.current.snapshot();
@@ -1195,7 +1197,7 @@ export default function App() {
           onOpenGroup={openChatFromInbox}
           onOpenPrivate={peer => setDirectPeer(peer)}
           onOpenSaved={()=>setSavedOpen(true)}
-          mutedKeys={mutedKeys} mutedLoaded={muteLoaded}
+          mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}
           muteError={muteError} onToggleMute={toggleChatMute} />}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}

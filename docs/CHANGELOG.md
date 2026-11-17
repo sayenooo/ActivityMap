@@ -1,3 +1,4 @@
+- 2026-11-17 — Chats 15.0: per-chat Mute/Unmute of foreground in-app banners, validated per-account preferences, badge-preserving filtering, visible muted indicator, regression tests; no OS push notification changes.
 - 2026-11-17 — Chats 14.0: per-account local Archive/Unarchive for group and friend chats, Archived folder, durable SecureStore preferences, no deletion or muting, account-safe validation and tests.
 - 2026-11-17 — Chat 13.0: cloud-synced private Saved Messages, authorized text snapshots from groups and DMs, searchable Saved panel, copy/remove, strict owner isolation and 200-item guard.
 - 2026-11-17 — Chat 12.0: copy and explicit one-at-a-time text forwarding between active group and existing friend conversations, authenticated recipient checks, Expo clipboard and regression tests; no changes to deferred media uploads.
