@@ -1,3 +1,45 @@
+## Group chats 10.0 — pins, group settings and private media (2026-11-17)
+
+**Block → Unblock → Friend request:** unblocking never restores an old friendship;
+both users must consent again. A new request from the same authorized activity
+can now be sent immediately when the old relationship was REMOVED, while
+DECLINED/CANCELLED requests still honor the 24-hour anti-spam cooldown.
+A block by either party still prevents all new friendship and direct-message access.
+
+**Pinned messages:** long-press a sent group message → Pin message. Only the
+activity organizer can pin or unpin; a small pinned-message banner appears above
+the chat and jumps to the message when tapped. Pins follow the group, not device.
+
+**Group settings:** open the ⚙ control in the group chat. The organizer can
+individually allow photos, allow videos, or enable **Review media before everyone
+sees it**. With review ON, new images and clips remain hidden from other
+participants until organizer approves; organizer and uploader can view pending
+attachments. Organizer can approve or remove via long-press, uploader can remove
+their own attachments. **This is human review, not automatic AI detection of
+nudity or offensive content.** Until a proven classifier is integrated, no
+automatic detection/deletion is promised.
+
+**Media:** Tap ＋ in group composer → choose an image or video. Images may be
+JPEG/PNG/WebP (reencoded to JPEG with EXIF removed); video may be MP4/MOV
+(native iPhone QuickTime). Maximum upload 3 MB for photo and 15 MB for video.
+Group thumbnails are served by the authenticated API, without a public bucket;
+tapping video opens a short-lived authorized link in the phone's system viewer.
+The backend validates chat access, object size and types, retains owner-only
+and organizer moderation controls, and deletes removed content from Storage.
+We do not offer video transcoding or AI image classifiers at this stage.
+
+Security: `storage.objects` has three protected JWT/RLS policies; the media
+bucket is private and the group_media table has RLS with no direct caller
+permissions. Public execute on privileged RPCs is revoked. Media removal
+revokes read authorization immediately; a previously issued temporary signed
+video link can remain usable briefly until its expiration/CDN invalidation.
+
+Test: with two accounts in an activity, block/unblock then send a new
+friend request, pin/unpin a message as organizer, toggle media uploads,
+switch on review, upload photo/video and confirm organizer approval and
+removal. Check that other members cannot see pending content. Do not upload
+sensitive images in this staging demo.
+
 ## Unified Chats 9.0 — Telegram-style inbox and saved drafts (2026-11-17)
 
 The **Chats** tab now has one chronological list for both friends' private
