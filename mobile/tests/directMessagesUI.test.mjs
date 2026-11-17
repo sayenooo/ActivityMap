@@ -62,7 +62,9 @@ test('read receipts and network failures do not silently resend drafts',()=>{
  assert.ok(direct.includes("if(rows.some(row=>row.sender_id!==userId&&!row.read_at))"));
  assert.ok(direct.includes('onContentSizeChange'));
  assert.ok(inbox.includes('row.unread_count>0'));
- assert.ok(inbox.includes('validDirectInbox'));
+ assert.ok(app.includes('result.filter(validDirectInbox)'));
+ assert.ok(inbox.includes('filterDirectInbox(rows,search,unreadOnly)'));
+ assert.ok(inbox.includes('directUnreadTotal(rows)'));
  assert.ok(inbox.includes('isForeground'));
 });
 
