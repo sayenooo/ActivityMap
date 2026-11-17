@@ -29,7 +29,7 @@ test('a chat member must come from verified group directory before friend status
  assert.ok(chat.includes('const verifiedId = membersOpen ? selectedMember?.user_id : null;'));
  assert.ok(chat.includes('verifiedId !== userId && friendStatusLoader.current'));
  assert.ok(chat.includes('friendStatusLoader.current(verifiedId)'));
- assert.ok(chat.includes('friendship={friendship} friendshipLoading={friendshipLoading}'));
+ assert.ok(chat.includes('friendship={friendForId === selectedMember.user_id ? friendship : null}'));
  assert.ok(card.includes("friendActions(friendship.status).map(action"));
  assert.ok(card.includes("!isSelf && onFriendAction"));
  assert.ok(card.includes('friendStatusCopy(friendship.status)'));
