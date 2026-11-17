@@ -1,3 +1,41 @@
+### Map Quick Actions 41.0 — Browse and save without leaving Explore (2026-11-17)
+
+The **Explore → Map** toolbar now has an accessible **Browse ›** button
+next to **Show all pins**. Starting from no selected event, Browse
+selects the first valid event in the current search/filter/sort order.
+Pressing it again advances to the next event with wraparound; the
+existing Previous/Next controls and map camera remain the same.
+It is disabled for an empty or invalid-coordinate map result set.
+No pin or device location tap is required, particularly useful on
+small iPhones or when events overlap at the same location.
+
+The selected pin's preview now has two independent actions:
+**Details ›** (opens the existing verified Join and chat journey)
+and **☆ Save / ★ Saved** (only for authenticated accounts).
+Saved status comes only from the existing account-owned Favorites API,
+not from a guessed local default; while loading, the button is disabled.
+If that load fails, the preview offers **Retry saved** and refreshes
+the existing private list; it does not pretend the activity is saved.
+The favorite mutation reuses the existing authorized
+`POST /me/favorite-activities/{id}/toggle` endpoint, session-epoch
+protection, response validation and serial mutation lock.
+There is no new endpoint, dependency, device permission, or exposure
+of another account's saved activities.
+
+**iPhone acceptance:** Sign in, open Explore → Map and tap **Browse ›**
+without selecting any marker. Verify the first result preview appears
+and subsequent taps navigate through valid pins, respecting active
+category/search/date/Favorites filters. Confirm **Show all pins** clears
+the selection. On a preview, select **☆ Save** and verify **★ Saved**
+appears only after a confirmed server response. Navigate to Favorites
+and ensure the saved activity is present. Remove it from a map preview
+and confirm Favorites updates. Sign out/switch account and verify a
+prior account's saved badge never appears. Test a network failure to
+confirm **Retry saved** appears instead of a permanent loading label.
+Ensure Details, group chat, Join/Leave, map navigation, and directions
+still operate as before. Run all Node tests, TypeScript and Expo
+compatibility checks before scanning the QR.
+
 ### Pin Browser 40.0 — Explore map previews with previous/next navigation (2026-11-17)
 
 **Explore → Map** now supports a more useful two-step interaction:
