@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, FlatList, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Alert, FlatList, Image, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
@@ -17,8 +17,6 @@ import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 import * as ImagePicker from 'expo-image-picker';
-import {Linking} from 'react-native';
-import {api,BASE_URL} from './api';
 import {isValidGroupMedia} from './groupMediaValidation';
 import type {GroupSettings} from './groupMediaValidation';
 
