@@ -46,8 +46,8 @@ test('organizer unread label closes safely before compact card actions', () => {
     'conditional unread Text must close before the actions View');
   assert.match(cards, /<\/Text>\}\s*<View style=\{styles\.organizedCardActions\}>/,
     'unread Text and conditional must close before the next sibling');
-  assert.ok(cards.includes('!!unreadLabel && onOpenMessages &&'),
-    'Messages shortcut should only show with actual unread messages and a handler');
+  assert.ok(cards.includes('onOpenMessages && canOpenOrganizerChat(activity, clock) &&'),
+    'Messages shortcut should appear during the eligible chat window even with zero unread, if a handler exists');
   assert.ok(cards.includes('onPress={() => onOpenMessages(activity)}'),
     'Messages shortcut must open the selected activity, not a fabricated event');
 });
