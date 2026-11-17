@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { displayEventTime } from './timeUI';
+import { activityTimeBadge } from './activityCardPresentation';
 
 export type ExploreCardEvent = {
   id: string; title: string; description: string; category: string;
@@ -13,6 +14,8 @@ type Props = {
   activity: ExploreCardEvent;
   onOpen: (activity: ExploreCardEvent) => void;
   compact?: boolean;
+  /** Caller clock is shared with Explore's 30-second freshness tick. */
+  now?: number;
   onShowOnMap?: (activity: ExploreCardEvent) => void;
 };
 
@@ -27,16 +30,26 @@ function categoryEmoji(value: string): string {
 }
 
 /** A lightweight card: real activity data only, with no invented rating/image. */
-export default function ExploreActivityCard({ activity, onOpen, compact = false, onShowOnMap }: Props) {
+export default function ExploreActivityCard({ activity, onOpen, compact = false, now = Date.now(), onShowOnMap }: Props) {
   const category = activity.category.trim() || 'Activity';
   const description = activity.description?.trim();
+  // Activity Card v23.0: schedule labels are based on event instants, not guesses about open spots.
+  const schedule = activityTimeBadge(activity, now);
   return <View style={[styles.card, compact && styles.compact]}>
     <Pressable accessibilityRole="button" accessibilityLabel={`View activity: ${activity.title}`}
       onPress={() => onOpen(activity)} style={styles.cardBody}>
     <View style={styles.topRow}>
       <View style={styles.emojiCircle}><Text style={styles.emoji}>{categoryEmoji(category)}</Text></View>
       <View style={styles.titleGroup}>
-        <Text style={styles.category}>{category}</Text>
+        <View style={styles.badgeRow}>
+          <Text style={styles.category}>{category}</Text>
+          <Text accessibilityLabel={`Activity schedule: ${schedule.label}`}
+            style={[styles.scheduleBadge,
+              schedule.tone === 'live' && styles.scheduleLive,
+              schedule.tone === 'soon' && styles.scheduleSoon]}>
+            {schedule.label}
+          </Text>
+        </View>
         <Text style={styles.title} numberOfLines={2}>{activity.title}</Text>
       </View>
       <Text style={styles.chevron}>›</Text>
@@ -77,8 +90,14 @@ const styles = StyleSheet.create({
   emojiCircle: { width: 48, height: 48, backgroundColor: '#eaf2fd',
     borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
   emoji: { fontSize: 24 },
-  titleGroup: { flex: 1, gap: 3 },
+  titleGroup: { flex: 1, gap: 5 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   category: { color: '#4573ac', fontSize: 11, fontWeight: '700' },
+  scheduleBadge: { color: '#596f88', fontSize: 11, fontWeight: '700',
+    backgroundColor: '#eef2f6', borderRadius: 8, overflow: 'hidden',
+    paddingHorizontal: 8, paddingVertical: 4 },
+  scheduleLive: { color: '#176944', backgroundColor: '#e1f6e9' },
+  scheduleSoon: { color: '#a45a14', backgroundColor: '#fff1db' },
   title: { color: '#162b45', fontSize: 16, lineHeight: 22, fontWeight: '800' },
   chevron: { color: '#6c85a6', fontSize: 29, fontWeight: '400' },
   description: { color: '#4c6079', fontSize: 13, lineHeight: 20 },
