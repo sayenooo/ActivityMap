@@ -83,7 +83,7 @@ test('switching accounts clears mute state until owner-specific SecureStore load
  assert.ok(app.includes('mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}'));
  assert.ok(app.includes('muteStore.current.save(account,next)'));
  assert.ok(app.includes('if(muteAccountRef.current===account)'));
- assert.ok(app.includes('muteAccountRef.current=userId'));
+ assert.ok(app.includes('muteAccountRef.current=userId??null'));
  assert.ok(!app.includes('/me/mute-chats'));
 });
 test('Windows launcher validates Chats 15.0 before showing a QR code',()=>{

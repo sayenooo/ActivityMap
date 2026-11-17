@@ -129,7 +129,7 @@ export default function App() {
   // authenticated unread counters, group access and chat polling stay intact.
   useEffect(()=>{
     let active=true;
-    muteAccountRef.current=userId;
+    muteAccountRef.current=userId??null;
     setMuteLoaded(false);setMuteForAccount(null);setMuteError('');muteRef.current=[];setMutedKeys([]);
     if(!userId)return()=>{active=false;};
     void muteStore.current.load(userId).then(values=>{
