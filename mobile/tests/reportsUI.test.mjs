@@ -25,6 +25,10 @@ test('report is available only from membership-verified profile',()=>{
  assert.ok(chat.includes('target_id: verifiedId, activity_id: activityId, reason, details'));
  assert.ok(chat.includes('onReportMember={authToken && activityId ? submitMemberReport : undefined}'));
  assert.ok(card.includes('!isSelf && onReportMember'));
+ assert.ok(chat.includes('key={`${activityId ?? \'\'}:${selectedMember.user_id}`}'),
+   'switching members or activities resets report form state');
+ assert.ok(!card.includes('member.user_id'),
+   'profile card must not reference internal member IDs');
  assert.ok(panel.includes('REPORT_REASONS.map'));
  assert.ok(panel.includes('Submit report'));
  assert.ok(panel.includes('Report recorded privately'));

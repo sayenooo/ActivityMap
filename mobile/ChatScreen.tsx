@@ -434,7 +434,7 @@ export default function ChatScreen({
         {membersLoading && <ActivityIndicator size="small" />}
         {!!membersError && <Text style={styles.memberError}>{membersError}</Text>}
         {!membersLoading && !membersError && selectedMember ?
-          <MemberProfileCard member={selectedMember}
+          <MemberProfileCard member={selectedMember} key={`${activityId ?? ''}:${selectedMember.user_id}`}
             isSelf={selectedMember.user_id === userId}
             activityTitle={title} socialProfile={sharedSocial} loadingBio={sharedBioLoading}
             friendship={friendForId === selectedMember.user_id ? friendship : null}

@@ -112,8 +112,7 @@ export default function MemberProfileCard({
           </Pressable>)}
       </View>}
     </View>}
-    {!isSelf && onReportMember && <MemberReportPanel key={member.user_id}
-      onSubmit={onReportMember} />}
+    {!isSelf && onReportMember && <MemberReportPanel onSubmit={onReportMember} />}
     <View style={styles.privacy}>
       <Text style={styles.privacyTitle}>Private by default</Text>
       <Text style={styles.privacyBody}>
