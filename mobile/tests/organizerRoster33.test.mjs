@@ -100,7 +100,7 @@ test('new helpers never bypass check-in authorization or fetch identity data', (
   assert.ok(!helper.includes('expo-location'));
   assert.ok(attendance.includes("person.left_at !== null"));
   assert.ok(panel.includes('const canCheckIn = organizerCheckInOpen(selected, clock)'));
-  assert.ok(panel.includes("request('/activities/' + selected.id + '/attendance/' + person.user_id, token, 'POST')"));
+  assert.ok(panel.includes("request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST')"));
   assert.ok(launcher.includes("$expectedRosterMarker = 'Organizer Roster v33.0'"));
   assert.ok(launcher.includes('STALE ACTIVITYMAP ORGANIZER ROSTER'));
 });
