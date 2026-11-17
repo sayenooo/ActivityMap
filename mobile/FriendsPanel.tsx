@@ -3,11 +3,12 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import { api } from './api';
 import { friendActionLabel, friendGroups, isFriendEntry } from './friends';
 import type { FriendAction, FriendEntry, Friendship } from './friends';
+import type { DirectPeer } from './directMessages';
 import { memberAvatarInitial } from './memberProfile';
 
-type Props = { token: string; userId?: string };
+type Props = { token: string; userId?: string; onMessage: (peer: DirectPeer) => void };
 
-export default function FriendsPanel({ token, userId }: Props) {
+export default function FriendsPanel({ token, userId, onMessage }: Props) {
   const [rows, setRows] = useState<FriendEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
@@ -75,6 +76,13 @@ export default function FriendsPanel({ token, userId }: Props) {
                 : entry.status === 'incoming' ? 'Wants to connect' : 'Waiting for response'}</Text>
             </View>
             <View style={styles.actions}>
+              {entry.status === 'friends' && <Pressable accessibilityRole="button"
+                accessibilityLabel={`Message ${entry.display_name}`}
+                disabled={!!workingId}
+                onPress={() => onMessage({user_id:entry.user_id,display_name:entry.display_name})}
+                style={[styles.action,styles.primary,!!workingId&&styles.disabled]}>
+                <Text style={styles.primaryText}>Message</Text>
+              </Pressable>}
               {actions.map(action => <Pressable key={action} accessibilityRole="button"
                 accessibilityLabel={`${friendActionLabel(action)}: ${entry.display_name}`}
                 disabled={!!workingId} onPress={() => confirmAction(entry.user_id, action)}
