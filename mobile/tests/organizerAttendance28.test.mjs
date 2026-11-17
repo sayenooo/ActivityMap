@@ -52,7 +52,7 @@ test('all five roster views keep consistent rows and never mutate server data', 
 test('Organizer Dashboard 28.0 keeps manage/confirm-arrival flows and readable filters', () => {
   assert.ok(organizer.includes('Organizer Dashboard v28.0'));
   assert.ok(organizer.includes('summarizeOrganizerAttendance(attendance)'));
-  assert.ok(organizer.includes('filterOrganizerAttendance(attendance, attendanceView)'));
+  assert.ok(organizer.includes('searchOrganizerRoster(attendance, attendanceView, rosterQuery)'));
   assert.ok(organizer.includes("useState<AttendanceView>('active')"));
   assert.ok(organizer.includes('setAttendanceView(view)'));
   assert.ok(organizer.includes("['active', 'Active']"));
@@ -81,6 +81,7 @@ test('attendance summary is client-only and cannot view private roster from anot
   assert.ok(!helper.includes('SecureStore'));
   assert.ok(organizer.includes("request<Attendee[]>('/activities/' + activity.id + '/attendance', token)"));
   assert.ok(organizer.includes('detailsRequestId.current !== requestId'));
-  assert.match(organizer, /if \(selectedId !== activity\.id\) \{\s*setAttendanceView\('active'\);/,
-    'switching to another managed event must reset the attendee filter');
+  assert.ok(organizer.includes("if (selectedId !== activity.id) {"));
+  assert.ok(organizer.includes("setAttendanceView(checkInOpen ? 'awaiting' : 'active')"),
+    'switching events should prioritize arrivals only during valid check-in');
 });
