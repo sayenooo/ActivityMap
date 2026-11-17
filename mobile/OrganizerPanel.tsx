@@ -9,6 +9,8 @@ import { dateTimeParts, displayEventTime, resolveLocalTime } from './timeUI';
 import { ORGANIZER_STEPS, organizerStepError, remainingCharacters } from './organizerWizard';
 import type { OrganizerStep } from './organizerWizard';
 import type { LocalTimeParts } from './timeUI';
+import { filterOrganizerAttendance, summarizeOrganizerAttendance } from './organizerAttendance';
+import type { AttendanceView } from './organizerAttendance';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -54,7 +56,10 @@ export default function OrganizerPanel({
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<Attendee[]>([]);
+  const [attendanceLoaded, setAttendanceLoaded] = useState(false);
+  const [attendanceView, setAttendanceView] = useState<AttendanceView>('active');
   const [stations, setStations] = useState<Station[]>([]);
+  const [stationsLoaded, setStationsLoaded] = useState(false);
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [timeInputs, setTimeInputs] = useState<TimeInputs | null>(null);
@@ -75,6 +80,9 @@ export default function OrganizerPanel({
   }, [isForeground]);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
+  // Organizer Dashboard v28.0: never count a participant who left as checked in.
+  const attendanceSummary = summarizeOrganizerAttendance(attendance);
+  const visibleAttendance = filterOrganizerAttendance(attendance, attendanceView);
   const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
   const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
     Number.isFinite(coordinate.longitude) && Math.abs(coordinate.latitude) <= 90 && Math.abs(coordinate.longitude) <= 180;
@@ -229,7 +237,10 @@ export default function OrganizerPanel({
 
   async function showDetails(activity: ManagedActivity) {
     const requestId = ++detailsRequestId.current;
-    setSelectedId(activity.id); setAttendance([]); setStations([]); setLoadingDetails(true); setError('');
+    if (selectedId !== activity.id) setAttendanceView('active');
+    setSelectedId(activity.id);
+    setAttendance([]); setStations([]); setAttendanceLoaded(false); setStationsLoaded(false);
+    setLoadingDetails(true); setError('');
     try {
       // Station availability and participant attendance are separate features:
       // failure of one endpoint must not hide successful data from the other.
@@ -238,9 +249,13 @@ export default function OrganizerPanel({
         request<Station[]>('/stations', token),
       ]);
       if (detailsRequestId.current !== requestId) return;
-      setAttendance(attendeeResult.status === 'fulfilled' ? attendeeResult.value : []);
-      setStations(stationResult.status === 'fulfilled' ? stationResult.value : []);
-      if (attendeeResult.status === 'rejected' || stationResult.status === 'rejected') {
+      const attendanceOk = attendeeResult.status === 'fulfilled' && Array.isArray(attendeeResult.value);
+      const stationsOk = stationResult.status === 'fulfilled' && Array.isArray(stationResult.value);
+      setAttendance(attendanceOk ? attendeeResult.value : []);
+      setAttendanceLoaded(attendanceOk);
+      setStations(stationsOk ? stationResult.value : []);
+      setStationsLoaded(stationsOk);
+      if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
       }
     } finally { if (detailsRequestId.current === requestId) setLoadingDetails(false); }
@@ -523,22 +538,67 @@ export default function OrganizerPanel({
         <Button title="Cancel" color="#aa3333" disabled={busy} onPress={() => changeState('CANCELLED')} />
       </View>}
       {loadingDetails && <ActivityIndicator />}
-      <Text style={styles.label}>Attendance ({attendance.filter(row => row.left_at === null).length} active)</Text>
-      {!attendance.length && <Text style={styles.hint}>No participant records or not loaded yet.</Text>}
-      {attendance.map(person => <View key={person.user_id} style={styles.item}>
-        <Text>Participant: {person.user_id.slice(0, 8)}…</Text>
-        <Text style={styles.hint}>{person.left_at ? 'Left activity' :
-          person.attendance_status === 'CHECKED_IN' ? 'Checked in via ' + person.check_in_method : 'Joined · not confirmed'}</Text>
-        {person.checked_in_at && <Text style={styles.hint}>Arrival: {displayEventTime(person.checked_in_at)}</Text>}
-        {person.left_at === null && person.attendance_status === 'JOINED' && canCheckIn &&
-          <Button title="Manually confirm arrival" disabled={busy}
-            onPress={() => confirmArrival(person)} />}
-      </View>)}
+      <Text style={styles.label}>Attendance</Text>
+      {attendanceLoaded && <>
+        <View style={styles.attendanceSummary}>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.active}</Text>
+            <Text style={styles.attendanceMetricLabel}>Active</Text>
+          </View>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.awaiting}</Text>
+            <Text style={styles.attendanceMetricLabel}>Awaiting</Text>
+          </View>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.checkedIn}</Text>
+            <Text style={styles.attendanceMetricLabel}>Checked in</Text>
+          </View>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.left}</Text>
+            <Text style={styles.attendanceMetricLabel}>Left</Text>
+          </View>
+        </View>
+        <Text style={styles.hint}>Counts show registration records, not free spaces or capacity.</Text>
+        <View style={styles.attendanceFilters}>
+          {([
+            ['active', 'Active'],
+            ['awaiting', 'Awaiting'],
+            ['checked_in', 'Checked in'],
+            ['left', 'Left'],
+            ['all', 'All'],
+          ] as const).map(([view, label]) => (
+            <Pressable key={view} accessibilityRole="button"
+              accessibilityLabel={`Show ${label.toLowerCase()} participants`}
+              accessibilityState={{ selected: attendanceView === view }}
+              onPress={() => setAttendanceView(view)}
+              style={[styles.attendanceFilter, attendanceView === view && styles.attendanceFilterActive]}>
+              <Text style={[styles.attendanceFilterText,
+                attendanceView === view && styles.attendanceFilterTextActive]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {visibleAttendance.length === 0 &&
+          <Text style={styles.hint}>No participants in this view.</Text>}
+        {visibleAttendance.map(person => <View key={person.user_id} style={styles.item}>
+          <Text>Participant: {person.user_id.slice(0, 8)}…</Text>
+          <Text style={styles.hint}>{person.left_at ? 'Left activity' :
+            person.attendance_status === 'CHECKED_IN' ? 'Checked in via ' + person.check_in_method : 'Joined · not confirmed'}</Text>
+          {person.checked_in_at && <Text style={styles.hint}>Arrival: {displayEventTime(person.checked_in_at)}</Text>}
+          {person.left_at === null && person.attendance_status === 'JOINED' && canCheckIn &&
+            <Button title="Manually confirm arrival" disabled={busy}
+              onPress={() => confirmArrival(person)} />}
+        </View>)}
+      </>}
+      {!loadingDetails && !attendanceLoaded &&
+        <Text style={styles.hint}>Attendance unavailable. Refresh attendance / stations to retry.</Text>}
       <Button title="Refresh attendance / stations" disabled={busy}
         onPress={() => { void showDetails(selected); }} />
       {selected.attendance_enabled && <View style={styles.editor}>
         <Text style={styles.label}>RFID stations</Text>
-        {stations.length === 0 && <Text style={styles.hint}>No enabled stations are configured.</Text>}
+        {!loadingDetails && !stationsLoaded &&
+          <Text style={styles.hint}>Station status unavailable. Refresh to retry.</Text>}
+        {stationsLoaded && stations.length === 0 &&
+          <Text style={styles.hint}>No enabled stations are configured.</Text>}
         {stations.map(station => <View key={station.id} style={styles.item}>
           <Text>{station.label}</Text>
           <Text style={styles.hint}>{station.activity_id === selected.id ? 'Assigned to this event' :
@@ -550,7 +610,8 @@ export default function OrganizerPanel({
       </View>}
       <Button title="Close management" onPress={() => {
         detailsRequestId.current += 1;
-        setSelectedId(null); setAttendance([]); setStations([]); setLoadingDetails(false);
+        setSelectedId(null); setAttendance([]); setStations([]); setAttendanceLoaded(false);
+        setStationsLoaded(false); setLoadingDetails(false); setAttendanceView('active');
       }} />
     </View>}
   </View>;
@@ -564,6 +625,19 @@ const styles = StyleSheet.create({
   label: { fontWeight: '600', fontSize: 14 },
   hint: { color: '#536579', fontSize: 12 },
   unreadNote: { color: '#ba3151', fontSize: 12, fontWeight: '700' },
+  attendanceSummary: { flexDirection: 'row', gap: 7, flexWrap: 'wrap' },
+  attendanceMetric: { flexGrow: 1, flexBasis: '20%', minWidth: 67,
+    alignItems: 'center', paddingVertical: 11, paddingHorizontal: 6,
+    backgroundColor: '#eef5ff', borderRadius: 12, gap: 4 },
+  attendanceMetricValue: { color: '#1b578c', fontWeight: '800', fontSize: 21 },
+  attendanceMetricLabel: { color: '#526982', fontSize: 10, fontWeight: '700' },
+  attendanceFilters: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  attendanceFilter: { minHeight: 40, paddingHorizontal: 11,
+    paddingVertical: 9, backgroundColor: '#eff3f8', borderRadius: 11,
+    justifyContent: 'center' },
+  attendanceFilterActive: { backgroundColor: '#dfeeff', borderColor: '#95c2f1', borderWidth: 1 },
+  attendanceFilterText: { color: '#5b7088', fontSize: 12, fontWeight: '700' },
+  attendanceFilterTextActive: { color: '#1769c2', fontWeight: '800' },
   error: { color: '#9f2d2d' },
   input: { borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8, padding: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
