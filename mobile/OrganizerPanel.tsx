@@ -11,6 +11,8 @@ import type { OrganizerStep } from './organizerWizard';
 import type { LocalTimeParts } from './timeUI';
 import { filterOrganizerAttendance, summarizeOrganizerAttendance } from './organizerAttendance';
 import type { AttendanceView } from './organizerAttendance';
+import { filterOrganizedEvents } from './organizerEventList';
+import type { OrganizedEventFilter } from './organizerEventList';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -56,6 +58,9 @@ export default function OrganizerPanel({
   onManagementOpen,
 }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
+  const [organizedQuery, setOrganizedQuery] = useState('');
+  const [organizedFilter, setOrganizedFilter] = useState<OrganizedEventFilter>('all');
+  const [organizedLimit, setOrganizedLimit] = useState(20);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<Attendee[]>([]);
   const [attendanceLoaded, setAttendanceLoaded] = useState(false);
@@ -82,6 +87,9 @@ export default function OrganizerPanel({
   }, [isForeground]);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
+  // Organizer List v30.0 only refines /me/organized; it never asks for other users' events.
+  const matchingOrganized = filterOrganizedEvents(organized, organizedQuery, organizedFilter, clock);
+  const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
   // Organizer Dashboard v28.0: never count a participant who left as checked in.
   const attendanceSummary = summarizeOrganizerAttendance(attendance);
   const visibleAttendance = filterOrganizerAttendance(attendance, attendanceView);
@@ -613,8 +621,48 @@ export default function OrganizerPanel({
       <Text style={styles.hint}>Draft changes stay on this screen until saved or discarded.</Text>
     </View>}
     <Text style={styles.heading}>My organized events</Text>
-    {organized.length === 0 && <Text style={styles.hint}>No events yet. Create one above.</Text>}
-    {organized.map(activity => <View key={activity.id} style={styles.item}>
+    {organized.length === 0 ? <Text style={styles.hint}>No events yet. Create one above.</Text> :
+      <View style={styles.organizedListControls}>
+        <View style={styles.organizedSearchRow}>
+          <Text style={styles.organizedSearchIcon}>⌕</Text>
+          <TextInput accessibilityLabel="Search my organized events"
+            placeholder="Search by name, category or place"
+            style={styles.organizedSearchInput} value={organizedQuery} maxLength={120}
+            autoCapitalize="none" autoCorrect={false} returnKeyType="search"
+            onChangeText={value => { setOrganizedQuery(value); setOrganizedLimit(20); }} />
+          {!!organizedQuery && <Pressable accessibilityRole="button" accessibilityLabel="Clear organized event search"
+            onPress={() => { setOrganizedQuery(''); setOrganizedLimit(20); }}
+            style={styles.organizedClearSearch}>
+            <Text style={styles.organizedClearSearchText}>✕</Text>
+          </Pressable>}
+        </View>
+        <View style={styles.organizedFilterRow}>
+          {([
+            ['all', 'All'], ['active', 'Active'], ['history', 'Past / cancelled'],
+          ] as const).map(([filter, label]) => <Pressable key={filter}
+            accessibilityRole="button" accessibilityLabel={`Show ${label.toLowerCase()} organized events`}
+            accessibilityState={{ selected: organizedFilter === filter }}
+            onPress={() => { setOrganizedFilter(filter); setOrganizedLimit(20); }}
+            style={[styles.organizedFilterChip, organizedFilter === filter && styles.organizedFilterChipActive]}>
+            <Text style={[styles.organizedFilterText,
+              organizedFilter === filter && styles.organizedFilterTextActive]}>{label}</Text>
+          </Pressable>)}
+        </View>
+        <Text style={styles.organizedCount}>
+          Showing {displayedOrganized.length} of {matchingOrganized.length} matching
+          {matchingOrganized.length === 1 ? ' event' : ' events'} · {organized.length} total
+        </Text>
+        {matchingOrganized.length === 0 &&
+          <View style={styles.organizedEmpty}>
+            <Text style={styles.hint}>No matching events. Try another search or filter.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Reset organized event filters"
+              onPress={() => { setOrganizedQuery(''); setOrganizedFilter('all'); setOrganizedLimit(20); }}
+              style={styles.organizedReset}>
+              <Text style={styles.organizedResetText}>Clear filters</Text>
+            </Pressable>
+          </View>}
+      </View>}
+    {displayedOrganized.map(activity => <View key={activity.id} style={styles.item}>
       <Text style={styles.label}>{activity.title}</Text>
       {!!unreadByActivity[activity.id] && <Text style={styles.unreadNote}>
         {unreadByActivity[activity.id] > 99 ? '99+' : unreadByActivity[activity.id]} unread group messages
@@ -628,6 +676,12 @@ export default function OrganizerPanel({
           onPress={() => startEditingActivity(activity)} />}
       </View>
     </View>)}
+    {displayedOrganized.length < matchingOrganized.length &&
+      <Pressable accessibilityRole="button" accessibilityLabel="Show more organized events"
+        onPress={() => setOrganizedLimit(current => current + 20)}
+        style={styles.organizedLoadMore}>
+        <Text style={styles.organizedLoadMoreText}>Show more events</Text>
+      </Pressable>}
   </View>;
 }
 
@@ -640,6 +694,29 @@ const styles = StyleSheet.create({
     borderRadius: 11, backgroundColor: '#eef3fa' },
   managementCloseText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
+  organizedListControls: { gap: 9 },
+  organizedSearchRow: { minHeight: 47, backgroundColor: '#f2f6fc',
+    borderRadius: 12, borderWidth: 1, borderColor: '#dce8f6',
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, gap: 7 },
+  organizedSearchIcon: { fontSize: 23, color: '#7590ad' },
+  organizedSearchInput: { flex: 1, fontSize: 14, color: '#1b314c', paddingVertical: 10 },
+  organizedClearSearch: { minHeight: 40, justifyContent: 'center', paddingHorizontal: 7 },
+  organizedClearSearchText: { fontSize: 14, color: '#617b96' },
+  organizedFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  organizedFilterChip: { borderRadius: 11, minHeight: 42, paddingHorizontal: 12,
+    backgroundColor: '#eef3f9', justifyContent: 'center', borderWidth: 1,
+    borderColor: '#e1eaf4' },
+  organizedFilterChipActive: { backgroundColor: '#e1efff', borderColor: '#9ac3f1' },
+  organizedFilterText: { color: '#60758c', fontSize: 12, fontWeight: '700' },
+  organizedFilterTextActive: { color: '#1769c2', fontWeight: '800' },
+  organizedCount: { fontSize: 12, color: '#60748b' },
+  organizedEmpty: { backgroundColor: '#f5f8fc', borderRadius: 12, padding: 13, gap: 10 },
+  organizedReset: { alignSelf: 'flex-start', paddingHorizontal: 14,
+    minHeight: 41, borderRadius: 11, backgroundColor: '#e8f1ff', justifyContent: 'center' },
+  organizedResetText: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
+  organizedLoadMore: { minHeight: 46, backgroundColor: '#eaf3ff',
+    borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  organizedLoadMoreText: { color: '#1769c2', fontWeight: '800', fontSize: 13 },
   heading: { fontWeight: '700', fontSize: 18 },
   label: { fontWeight: '600', fontSize: 14 },
   hint: { color: '#536579', fontSize: 12 },
