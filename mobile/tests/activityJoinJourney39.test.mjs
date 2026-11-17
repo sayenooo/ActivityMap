@@ -101,13 +101,15 @@ test('existing share, maps, favorites, check-in and original chat permissions re
   for(const text of [
     'Share activity invitation','Add activity to Google Calendar',
     'Get directions to activity', 'Remove activity from favorites',
-    'Save activity to favorites', 'Arrival confirmed', 'You organize',
+    'Save activity to favorites', 'Arrival confirmed',
     'Open group chat', 'unreadCount > 0', 'onOpenChat', 'onJoinLeave',
   ]) assert.ok(panel.includes(text),text);
   assert.ok(panel.includes('canShowChat(joined, organizer, chat !== null)'));
   assert.ok(!panel.includes('axios'));
   assert.ok(!panel.includes('createChat('));
   const helper = read('../activityJoinJourney39.ts');
+  assert.ok(helper.includes("title: 'You organize this event'"),
+    'organizer messaging now comes from the shared journey helper');
   assert.ok(!helper.includes('fetch('));
   assert.ok(!helper.includes('expo-location'));
   assert.ok(!helper.includes('SecureStore'));
