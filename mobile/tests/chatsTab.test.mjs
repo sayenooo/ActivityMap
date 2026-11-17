@@ -11,7 +11,9 @@ const myEvents=readFileSync(new URL('../MyEventsPanel.tsx',import.meta.url),'utf
 test('five tabs expose a proper Chats inbox with total unread',()=>{
   assert.ok(tabs.includes("key: 'chats', title: 'Chats'"));
   assert.ok(tabs.includes("tab.key === 'chats' ? totalUnread"));
-  assert.ok(app.includes('totalUnread={allUnread}'));
+  assert.ok(app.includes('totalUnread={combinedUnread}'));
+  assert.ok(app.includes('const combinedUnread = allUnread + directUnread;'));
+  assert.ok(app.includes('onRead={() => setDirectInboxRefreshTick(value => value + 1)}'));
   assert.ok(app.includes("screen === 'chats' && userId && <>") && app.includes("<ChatInboxPanel rows={inboxRows}") && app.includes("<DirectInboxPanel key={userId}"));
 });
 test('inbox has search, unread filter and card buttons',()=>{
