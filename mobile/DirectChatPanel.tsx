@@ -1,0 +1,142 @@
+import React,{useEffect,useRef,useState} from 'react';
+import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,
+  ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {api} from './api';
+import {mergeDirectMessages,validDirectMessage} from './directMessages';
+import type {DirectMessage,DirectPeer} from './directMessages';
+
+type Props={
+  token:string;userId:string;peer:DirectPeer;isForeground:boolean;onBack:()=>void;
+};
+
+export default function DirectChatPanel({token,userId,peer,isForeground,onBack}:Props) {
+  const [messages,setMessages]=useState<DirectMessage[]>([]);
+  const [draft,setDraft]=useState('');
+  const [loading,setLoading]=useState(true);
+  const [sending,setSending]=useState(false);
+  const [error,setError]=useState('');
+  const [refresh,setRefresh]=useState(0);
+  const scroll=useRef<ScrollView>(null);
+  const instance=useRef(0);
+  const sendLock=useRef(false);
+  const peerId=peer.user_id;
+  useEffect(()=>{
+    const current=++instance.current;
+    setMessages([]);setDraft('');setError('');setLoading(true);
+    if(!isForeground) {setLoading(false);return ()=>{instance.current++};}
+    let busy=false;
+    async function load(){
+      if(busy)return;
+      busy=true;
+      try{
+        const data=await api<unknown>(`/me/direct-messages/${encodeURIComponent(peerId)}`,token);
+        if(instance.current!==current)return;
+        const rows=Array.isArray(data)?data.filter(validDirectMessage):[];
+        setMessages(before=>mergeDirectMessages(before,rows));
+        setError('');
+        if(rows.some(row=>row.sender_id!==userId&&!row.read_at)){
+          // Recipient marks only the peer's messages as read.
+          await api<{updated:number}>(`/me/direct-messages/${encodeURIComponent(peerId)}/read`,
+            token,'POST');
+        }
+      }catch(reason) {
+        if(instance.current===current)
+          setError(reason instanceof Error?reason.message:'Cannot load private messages');
+      }finally{busy=false;if(instance.current===current)setLoading(false);}
+    }
+    void load();
+    const timer=setInterval(()=>{void load()},5000);
+    return ()=>{instance.current++;clearInterval(timer)};
+  },[token,userId,peerId,isForeground,refresh]);
+  async function send(){
+    const content=draft.trim();
+    if(!content||content.length>2000||sendLock.current||!isForeground)return;
+    sendLock.current=true;setSending(true);setError('');
+    const current=instance.current;
+    try{
+      const saved=await api<DirectMessage>(
+        `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',{content});
+      if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
+      if(current!==instance.current)return;
+      setMessages(old=>mergeDirectMessages(old,[saved]));
+      setDraft('');
+    }catch(reason){
+      if(current===instance.current)
+        setError(reason instanceof Error?reason.message:'Message failed. Try again.');
+    }finally{sendLock.current=false;if(current===instance.current)setSending(false);}
+  }
+  return <KeyboardAvoidingView style={styles.root}
+    behavior={Platform.OS==='ios'?'padding':undefined} keyboardVerticalOffset={0}>
+    <View style={styles.header}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to conversations"
+        onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
+      <View style={styles.headerText}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
+        <Text style={styles.subtitle}>Private chat · friends only</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh private chat"
+        onPress={()=>setRefresh(n=>n+1)} style={styles.refresh}>
+        <Text style={styles.refreshText}>↻</Text>
+      </Pressable>
+    </View>
+    {!!error&&<Text style={styles.error}>{error}</Text>}
+    {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
+    <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
+      keyboardShouldPersistTaps="handled"
+      onContentSizeChange={()=>scroll.current?.scrollToEnd({animated:false})}>
+      {messages.length===0&&!loading&&<Text style={styles.empty}>
+        Say hello! Only you and your friend can read this conversation.
+      </Text>}
+      {messages.map(message=>{
+        const mine=message.sender_id===userId;
+        return <View key={message.id} style={[styles.bubble,mine?styles.mine:styles.theirs]}>
+          <Text style={mine?styles.myText:styles.theirText}>{message.content}</Text>
+          <Text style={mine?styles.myTime:styles.theirTime}>
+            {Number.isFinite(Date.parse(message.sent_at))
+              ?new Date(message.sent_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
+            {mine&&message.read_at?' · Read':''}
+          </Text>
+        </View>;
+      })}
+    </ScrollView>
+    <View style={styles.composer}>
+      <TextInput style={styles.input} value={draft} onChangeText={setDraft}
+        accessibilityLabel="Private message" placeholder="Message a friend…"
+        multiline maxLength={2000} submitBehavior="newline"/>
+      <Pressable style={[styles.send,(!draft.trim()||sending)&&styles.disabled]}
+        accessibilityRole="button" accessibilityLabel="Send private message"
+        disabled={!draft.trim()||sending} onPress={()=>void send()}>
+        <Text style={styles.sendText}>{sending?'…':'Send'}</Text>
+      </Pressable>
+    </View>
+  </KeyboardAvoidingView>;
+}
+
+const styles=StyleSheet.create({
+  root:{flex:1,backgroundColor:'#fff'},
+  header:{padding:14,borderBottomWidth:1,borderBottomColor:'#e2eaf4',flexDirection:'row',
+    alignItems:'center',gap:12},
+  headerText:{flex:1,gap:3},
+  back:{padding:8},backText:{fontSize:15,fontWeight:'700',color:'#1769c2'},
+  title:{fontSize:18,fontWeight:'800',color:'#1b3250'},
+  subtitle:{fontSize:11,color:'#75869a'},
+  refresh:{padding:9},refreshText:{fontSize:21,color:'#1769c2'},
+  error:{color:'#a23c45',paddingHorizontal:14,fontSize:12},
+  list:{flex:1},
+  listContent:{padding:14,gap:10,flexGrow:1,justifyContent:'flex-end'},
+  empty:{alignSelf:'center',marginVertical:35,color:'#7c8b9a',fontSize:13,textAlign:'center'},
+  bubble:{maxWidth:'86%',paddingVertical:10,paddingHorizontal:13,borderRadius:16,gap:5},
+  mine:{alignSelf:'flex-end',backgroundColor:'#1769c2',borderBottomRightRadius:4},
+  theirs:{alignSelf:'flex-start',backgroundColor:'#edf3fa',borderBottomLeftRadius:4},
+  myText:{color:'#fff',fontSize:14,lineHeight:20},
+  theirText:{color:'#1c344e',fontSize:14,lineHeight:20},
+  myTime:{color:'#d2e6fa',fontSize:10,alignSelf:'flex-end'},
+  theirTime:{color:'#74869b',fontSize:10,alignSelf:'flex-end'},
+  composer:{borderTopWidth:1,borderTopColor:'#e2eaf4',padding:12,
+    flexDirection:'row',alignItems:'flex-end',gap:10},
+  input:{flex:1,borderWidth:1,borderColor:'#c6d8e9',backgroundColor:'#f7fafe',
+    borderRadius:15,paddingHorizontal:12,paddingVertical:10,minHeight:44,maxHeight:120,fontSize:14},
+  send:{backgroundColor:'#1769c2',borderRadius:12,paddingHorizontal:16,
+    paddingVertical:13,justifyContent:'center'},sendText:{color:'#fff',fontWeight:'800'},
+  disabled:{opacity:0.5},
+});
