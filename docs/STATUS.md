@@ -1,5 +1,41 @@
 # Implementation status
 
+## Social 4.0 — private friend DMs (17 November 2026)
+
+- Backed up iPhone-confirmed Social 3.0 as
+  `backup/iphone-working-20261117-social-3`.
+- Independent `public.direct_messages` table and SQL migration
+  `database/updates/20261117_direct_messages.sql` applied to Supabase.
+  Group chats and their 20-hour auto-close remain unchanged.
+- Direct table access revoked from all unauthenticated/authenticated
+  clients; RLS enabled; signed-in users access only through DB functions
+  `dm_send`, `dm_thread`, `dm_mark_read`, `dm_inbox`.
+  Every operation checks an ACCEPTED friendship, and read receipts only
+  mark the peer's messages as read. Send rate limited to one per second
+  per pair and 30 per minute per sender. No arbitrary sender IDs.
+- FastAPI endpoints `GET /me/direct-messages` (inbox),
+  `GET /me/direct-messages/{peer_id}` (last 100 messages),
+  `POST /me/direct-messages/{peer_id}` (send) and
+  `POST /me/direct-messages/{peer_id}/read` (recipient read receipt).
+  JWT passed to RPC; explicitly whitelisted fields; no-store responses.
+- Mobile: `DirectInboxPanel` on Chats above preserved group inbox,
+  `DirectChatPanel` with unread markers, read receipts and keyboard
+  composer, Message button beside accepted friend in Friends & requests
+  and on the verified member's group profile. Switching accounts
+  invalidates open personal chat state. No group chat schema changes.
+- Tests in `backend/tests/test_direct_messages.py`,
+  `mobile/tests/directMessages.test.mjs`, and
+  `mobile/tests/directMessagesUI.test.mjs`.
+- No real-time socket yet: active DM polls every 5s and inbox every 8s.
+  No attachments, encryption beyond standard TLS/database controls, or
+  unrestricted person search. For now read/send access stops when
+  friendship is removed (old rows remain stored privately).
+- Pending physical-device pilot: two friend accounts exchange DMs,
+  check unread/read status, switch accounts, remove friendship and
+  verify protected reads/sends fail. Manual tests do not replace
+  cross-user penetration tests, and the app is not yet production rated.
+
+
 ## Social 3.0 — mutual friendship requests (17 November 2026)
 
 - iPhone-tested Social 2.0 backed up as `backup/iphone-working-20261117-social-2`.
