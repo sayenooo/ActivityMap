@@ -49,7 +49,10 @@ test('chat shortcut requires access eligibility and an actual authorized chat', 
 
 test('activity details opens directly from Explore markers, list cards and My Events', () => {
   assert.ok(app.includes("import ActivityDetailsPanel from './ActivityDetailsPanel'"));
-  assert.ok(app.includes("openActivityDetails(a, 'explore')"));
+  assert.ok(app.includes('onPress={() => setMapFocusId(a.id)}'),
+    'map pins focus a preview instead of navigating away immediately');
+  assert.ok(app.includes("onPress={() => openActivityDetails(focusedMapActivity, 'explore')}"),
+    'the selected pin preview still opens the original activity details');
   assert.ok(app.includes("openActivityDetails(activity, 'explore')"));
   // My Events now delegates to a dedicated panel, but preserves its origin.
   assert.ok(app.includes("screen === 'joined' && <MyEventsPanel"));
