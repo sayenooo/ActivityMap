@@ -53,6 +53,16 @@ test('pin tap previews a real filtered activity instead of navigating away', () 
   assert.ok(app.includes('accessibilityLabel="Open focused activity details"'));
 });
 
+test('map JSX closes cleanly after attribution with no orphan closing brace', () => {
+  const endMap = app.indexOf('            </MapView>', app.indexOf('<MapView ref={exploreMapRef}'));
+  const endContainer = app.indexOf('          </View>}', endMap);
+  assert.ok(endMap > 0 && endContainer > endMap);
+  const between = app.slice(endMap, endContainer);
+  assert.ok(between.includes('© OpenStreetMap contributors'));
+  assert.ok(!/\\n\\s*}\\s*\\n/.test(between),
+    'stray standalone closing brace after map JSX would break TypeScript');
+});
+
 test('selected card shows actual time, venue, registration and visible position above map', () => {
   const preview=app.indexOf('    {focusedMapActivity && <View style={styles.mapFocusBanner}>');
   const nativeMap=app.indexOf('            <MapView ref={exploreMapRef}');
