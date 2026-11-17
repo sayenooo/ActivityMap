@@ -27,6 +27,6 @@ export function searchOrganizerRoster<T extends OrganizerAttendee>(
 export function rosterPage<T>(
   matches: readonly T[], limit: number,
 ): T[] {
-  const count = Number.isSafeInteger(limit) ? Math.max(0, Math.min(limit, 1000)) : 0;
+  const count = Number.isSafeInteger(limit) ? Math.max(0, limit) : 0;
   return matches.slice(0, count);
 }
