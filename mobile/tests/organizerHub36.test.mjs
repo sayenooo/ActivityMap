@@ -74,7 +74,10 @@ test('organizer chat shortcut respects the server chat closing window', () => {
 test('organizer hub is shown only after /me/organized resolves; no fake pending counts', () => {
   assert.ok(panel.includes('Organizer Hub v36.0'));
   assert.ok(panel.includes('const [organizedLoaded, setOrganizedLoaded] = useState(false)'));
-  assert.ok(panel.includes('setOrganized([]); setOrganizedLoaded(false)'));
+  assert.ok(panel.includes('setOrganized([]); setOrganizedLoaded(false); setOrganizedLoadFailed(false)'));
+  assert.ok(panel.includes('setOrganizedLoadFailed(true)'),
+    'a network error cannot be mistaken for zero organized events');
+  assert.ok(panel.includes('Organized events unavailable. Tap Refresh to retry.'));
   assert.ok(panel.includes('setOrganizedLoaded(true)'));
   assert.ok(panel.includes('summarizeOrganizerHub(organized, clock)'));
   assert.ok(panel.includes('const primaryOrganized = hubSummary.nextEvent'));
