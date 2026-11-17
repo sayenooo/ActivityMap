@@ -24,7 +24,13 @@ test('direct inbox is separate from existing expiring activity group chats',()=>
  assert.ok(app.includes("setDirectInboxRefreshTick(value => value + 1); }}"),
    'Back must refresh unread counts after returning to the inbox');
  // Switching accounts must close the DM AND discard any pending forward.
- assert.ok(app.includes("setDirectPeer(null);setForwardText(null); }, [userId]"));
+ // Switching accounts clears DM, pending Forward and Saved Messages together.
+ // Validate the cleanup behavior, not a brittle exact source line.
+ const accountCleanup=app.match(/useEffect\(\(\) => \{([^}]*)\}, \[userId\]\);/);
+ assert.ok(accountCleanup,'account switch must run a userId-scoped cleanup');
+ assert.ok(accountCleanup[1].includes('setDirectPeer(null)'));
+ assert.ok(accountCleanup[1].includes('setForwardText(null)'));
+ assert.ok(accountCleanup[1].includes('setSavedOpen(false)'));
  assert.ok(app.includes("const [forwardText,setForwardText]=useState<string|null>(null)"));
  assert.ok(joined.includes('backAccessibilityLabel={backAccessibilityLabel}'));
  assert.ok(!sql.includes('activity_id'));
