@@ -154,7 +154,7 @@ test('Expo launcher rejects the wrong git branch or stale ChatScreen before QR',
  const script = readFileSync(new URL('../../scripts/start_mobile_demo_windows.ps1',import.meta.url),'utf8');
  assert.ok(script.includes("WRONG ACTIVITYMAP BRANCH"));
  assert.ok(script.includes("STALE ACTIVITYMAP FILES"));
- assert.ok(script.includes("v11.4"));
+ assert.ok(script.includes("v12.0"));
  assert.ok(script.indexOf('STALE ACTIVITYMAP FILES') < script.indexOf('npm run typecheck'));
 });
 

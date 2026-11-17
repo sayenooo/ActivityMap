@@ -95,7 +95,7 @@ test('tapping your own group text starts editing immediately with a focused inpu
  assert.ok(group.includes('onPress={()=>beginGroupEdit(item)}'));
  assert.ok(group.includes('style={styles.editInput} multiline autoFocus'));
  assert.ok(group.includes('Your group message. Tap to edit. Hold for more options'));
- assert.ok(group.includes('v11.4 · tap a message to edit'));
+ assert.ok(group.includes('v12.0 · tap to edit · hold for actions'));
  assert.ok(!group.includes('ownEditShortcut'));
  assert.ok(!group.includes('Message options: Edit or Delete'));
 });
@@ -106,7 +106,7 @@ test('single-tap edits private text directly while long-press offers deletion',(
  assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
  assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(dm.includes('multiline autoFocus maxLength={2000}'));
- assert.ok(dm.includes('v11.4 · tap a message to edit'));
+ assert.ok(dm.includes('v12.0 · tap to edit · hold for actions'));
  assert.ok(!dm.includes('dmOptionsShortcut'));
  assert.ok(!dm.includes('Private message options: Edit or Delete'));
 });
