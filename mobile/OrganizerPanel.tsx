@@ -401,7 +401,9 @@ export default function OrganizerPanel({
     const clearPrompt = () => {
       if (pendingArrivalRef.current === confirmation) pendingArrivalRef.current = null;
     };
-    const label = rosterDisplayName(person.user_id, rosterNames) ??
+    // Include the short ID even with a display name to distinguish namesakes.
+    const name = rosterDisplayName(person.user_id, rosterNames);
+    const label = name ? `${name} (${person.user_id.slice(0, 8)}…)` :
       `participant ${person.user_id.slice(0, 8)}…`;
     Alert.alert('Confirm arrival?', `Is ${label} physically present? This action is recorded.`,
       [{ text: 'Not yet', style: 'cancel', onPress: clearPrompt },
@@ -524,6 +526,7 @@ export default function OrganizerPanel({
       {!!checkInNotice && <Text accessibilityLiveRegion="polite" style={styles.quickSuccess}>
         ✓ {checkInNotice}
       </Text>}
+      {!!error && attendanceLoaded && <Text style={styles.error}>{error}</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Toggle participant list"
         accessibilityState={{ expanded: showRoster }}
         onPress={() => setShowRoster(previous => !previous)} style={styles.managementDisclosure}>
