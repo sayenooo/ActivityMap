@@ -109,6 +109,18 @@ class SocialProfileUpdate(Request):
         return text
 
 
+class DirectMessageInput(Request):
+    content: str = Field(min_length=1, max_length=2000)
+
+    @field_validator('content')
+    @classmethod
+    def validate_content(cls, value: str) -> str:
+        content = value.strip()
+        if not content or any(ch == '\x00' for ch in content):
+            raise ValueError('Enter a message between 1 and 2000 characters')
+        return content
+
+
 class FriendAction(Request):
     target_id: UUID
     action: Literal['send', 'accept', 'decline', 'cancel', 'remove']
