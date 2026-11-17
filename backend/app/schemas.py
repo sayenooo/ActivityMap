@@ -109,6 +109,12 @@ class SocialProfileUpdate(Request):
         return text
 
 
+class FriendAction(Request):
+    target_id: UUID
+    action: Literal['send', 'accept', 'decline', 'cancel', 'remove']
+    activity_id: UUID | None = None
+
+
 class AvatarUpload(Request):
     # Base64 JPEG from Expo image picker. Server always decodes and re-encodes.
     base64: str = Field(min_length=32, max_length=3000000)
