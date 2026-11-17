@@ -1,3 +1,39 @@
+### Organizer Cards 31.0 — Compact consistent event cards (2026-11-17)
+
+The **Organize → My organized events** results now use compact card
+layouts instead of platform-default mixed button rows. Each card shows
+the title (at most two lines), a concise **Upcoming**, **Happening now**,
+**Ended**, **Completed**, **Cancelled** or **Date unavailable** status,
+plus one-line location and event start time. This status is derived
+from the event's existing server status and schedule; an ACTIVE event
+that ended is **not** falsely described as upcoming.
+
+**Manage** is the primary, prominent action, with smaller consistent
+**Edit** and **Messages · N new** secondary actions. The last appears
+only when the existing authorized unread counter is positive and the
+messages action is available; it never invents unread messages.
+Controls are accessible native Pressables with minimum 43-point tap
+heights and explicit per-event labels, plus disabled styling during
+existing organizer operations. Manage still scrolls to the top via
+Organizer Navigation v29.0; Edit and Messages keep their existing
+navigation and authorization behavior.
+
+The v30.0 event search, status filters and Show more pagination are
+unchanged, as are the create/edit wizard, the v28.0 authorized roster,
+arrival confirmation, RFID station management and lifecycle actions.
+This change makes no network requests, app permissions, dependencies,
+database migrations or backend schema changes. The demo launcher
+checks **Organizer Cards v31.0** before starting Expo.
+
+**iPhone acceptance:** Open Organize → My organized events. Confirm
+event titles do not overflow, status labels reflect the real
+schedule and Completed/Cancelled event states, and tapping Manage,
+Edit and Messages still opens the expected feature. Check that
+unread labels disappear after messages are read. Filter the list,
+open Manage for a lower event and verify it appears at the top.
+Verify a busy organizer action disables other buttons. Run the
+Windows TypeScript and Node tests before release acceptance.
+
 ### Organizer List 30.0 — Search, status filters and paging (2026-11-17)
 
 The **Organize → My organized events** list now includes a compact text
