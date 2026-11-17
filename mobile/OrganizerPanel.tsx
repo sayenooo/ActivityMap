@@ -48,10 +48,12 @@ type Props = {
   unreadByActivity?: Record<string, number>;
   onOpenMessages?: (activity: ManagedActivity) => void;
   onEditorStepChange?: () => void;
+  onManagementOpen?: () => void;
 };
 
 export default function OrganizerPanel({
   token, isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages, onEditorStepChange,
+  onManagementOpen,
 }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -261,6 +263,15 @@ export default function OrganizerPanel({
     } finally { if (detailsRequestId.current === requestId) setLoadingDetails(false); }
   }
 
+  // Organizer Navigation v29.0: one close path also invalidates in-flight roster requests.
+  function closeManagement() {
+    detailsRequestId.current += 1;
+    setSelectedId(null);
+    setAttendance([]); setStations([]);
+    setAttendanceLoaded(false); setStationsLoaded(false);
+    setLoadingDetails(false); setAttendanceView('active');
+  }
+
   async function save() {
     if (!draft) return;
     await run(async () => {
@@ -360,6 +371,93 @@ export default function OrganizerPanel({
     </View>
     {!!error && <Text style={styles.error}>{error}</Text>}
     {busy && <ActivityIndicator />}
+    {selected && <View style={styles.editor}>
+      <View style={styles.managementHeader}>
+        <Text accessibilityRole="header" style={[styles.heading, styles.managementTitle]}>
+          Manage: {selected.title}
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close management"
+          onPress={closeManagement} style={styles.managementClose}>
+          <Text style={styles.managementCloseText}>✕ Close</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.hint}>Status: {selected.status}</Text>
+      {selected.status === 'ACTIVE' && <View style={styles.row}>
+        <Button title="Complete" disabled={busy} onPress={() => changeState('COMPLETED')} />
+        <Button title="Cancel" color="#aa3333" disabled={busy} onPress={() => changeState('CANCELLED')} />
+      </View>}
+      {loadingDetails && <ActivityIndicator />}
+      <Text style={styles.label}>Attendance</Text>
+      {attendanceLoaded && <>
+        <View style={styles.attendanceSummary}>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.active}</Text>
+            <Text style={styles.attendanceMetricLabel}>Active</Text>
+          </View>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.awaiting}</Text>
+            <Text style={styles.attendanceMetricLabel}>Awaiting</Text>
+          </View>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.checkedIn}</Text>
+            <Text style={styles.attendanceMetricLabel}>Checked in</Text>
+          </View>
+          <View style={styles.attendanceMetric}>
+            <Text style={styles.attendanceMetricValue}>{attendanceSummary.left}</Text>
+            <Text style={styles.attendanceMetricLabel}>Left</Text>
+          </View>
+        </View>
+        <Text style={styles.hint}>Counts show registration records, not free spaces or capacity.</Text>
+        <View style={styles.attendanceFilters}>
+          {([
+            ['active', 'Active'],
+            ['awaiting', 'Awaiting'],
+            ['checked_in', 'Checked in'],
+            ['left', 'Left'],
+            ['all', 'All'],
+          ] as const).map(([view, label]) => (
+            <Pressable key={view} accessibilityRole="button"
+              accessibilityLabel={`Show ${label.toLowerCase()} participants`}
+              accessibilityState={{ selected: attendanceView === view }}
+              onPress={() => setAttendanceView(view)}
+              style={[styles.attendanceFilter, attendanceView === view && styles.attendanceFilterActive]}>
+              <Text style={[styles.attendanceFilterText,
+                attendanceView === view && styles.attendanceFilterTextActive]}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+        {visibleAttendance.length === 0 &&
+          <Text style={styles.hint}>No participants in this view.</Text>}
+        {visibleAttendance.map(person => <View key={person.user_id} style={styles.item}>
+          <Text>Participant: {person.user_id.slice(0, 8)}…</Text>
+          <Text style={styles.hint}>{person.left_at ? 'Left activity' :
+            person.attendance_status === 'CHECKED_IN' ? 'Checked in via ' + person.check_in_method : 'Joined · not confirmed'}</Text>
+          {person.checked_in_at && <Text style={styles.hint}>Arrival: {displayEventTime(person.checked_in_at)}</Text>}
+          {person.left_at === null && person.attendance_status === 'JOINED' && canCheckIn &&
+            <Button title="Manually confirm arrival" disabled={busy}
+              onPress={() => confirmArrival(person)} />}
+        </View>)}
+      </>}
+      {!loadingDetails && !attendanceLoaded &&
+        <Text style={styles.hint}>Attendance unavailable. Refresh attendance / stations to retry.</Text>}
+      <Button title="Refresh attendance / stations" disabled={busy}
+        onPress={() => { void showDetails(selected); }} />
+      {selected.attendance_enabled && <View style={styles.editor}>
+        <Text style={styles.label}>RFID stations</Text>
+        {!loadingDetails && !stationsLoaded &&
+          <Text style={styles.hint}>Station status unavailable. Refresh to retry.</Text>}
+        {stationsLoaded && stations.length === 0 &&
+          <Text style={styles.hint}>No enabled stations are configured.</Text>}
+        {stations.map(station => <View key={station.id} style={styles.item}>
+          <Text>{station.label}</Text>
+          <Text style={styles.hint}>{station.activity_id === selected.id ? 'Assigned to this event' :
+            station.available ? 'Available' : 'In use by another activity'}</Text>
+          {selected.status === 'ACTIVE' && (station.available || station.activity_id === selected.id) &&
+            <Button title={station.activity_id === selected.id ? 'Reconfirm assignment' : 'Assign station'}
+              disabled={busy} onPress={() => void assignStation(station)} />}
+        </View>)}
+      </View>}
+    </View>}
     {draft && <View style={styles.editor}>
       <View style={styles.editorTop}>
         <Text style={styles.heading}>{editing ? 'Edit activity' : 'Create new activity'}</Text>
@@ -523,103 +621,24 @@ export default function OrganizerPanel({
       </Text>}
       <Text style={styles.hint}>{activity.status} · {displayEventTime(activity.start_at)}</Text>
       <View style={styles.row}>
-        <Button title="Manage" disabled={busy} onPress={() => { void showDetails(activity); }} />
+        <Button title="Manage" disabled={busy} onPress={() => { onManagementOpen?.(); void showDetails(activity); }} />
         {!!unreadByActivity[activity.id] && onOpenMessages &&
           <Button title="View messages" disabled={busy} onPress={() => onOpenMessages(activity)} />}
         {activity.status === 'ACTIVE' && <Button title="Edit" disabled={busy}
           onPress={() => startEditingActivity(activity)} />}
       </View>
     </View>)}
-    {selected && <View style={styles.editor}>
-      <Text style={styles.heading}>Manage: {selected.title}</Text>
-      <Text style={styles.hint}>Status: {selected.status}</Text>
-      {selected.status === 'ACTIVE' && <View style={styles.row}>
-        <Button title="Complete" disabled={busy} onPress={() => changeState('COMPLETED')} />
-        <Button title="Cancel" color="#aa3333" disabled={busy} onPress={() => changeState('CANCELLED')} />
-      </View>}
-      {loadingDetails && <ActivityIndicator />}
-      <Text style={styles.label}>Attendance</Text>
-      {attendanceLoaded && <>
-        <View style={styles.attendanceSummary}>
-          <View style={styles.attendanceMetric}>
-            <Text style={styles.attendanceMetricValue}>{attendanceSummary.active}</Text>
-            <Text style={styles.attendanceMetricLabel}>Active</Text>
-          </View>
-          <View style={styles.attendanceMetric}>
-            <Text style={styles.attendanceMetricValue}>{attendanceSummary.awaiting}</Text>
-            <Text style={styles.attendanceMetricLabel}>Awaiting</Text>
-          </View>
-          <View style={styles.attendanceMetric}>
-            <Text style={styles.attendanceMetricValue}>{attendanceSummary.checkedIn}</Text>
-            <Text style={styles.attendanceMetricLabel}>Checked in</Text>
-          </View>
-          <View style={styles.attendanceMetric}>
-            <Text style={styles.attendanceMetricValue}>{attendanceSummary.left}</Text>
-            <Text style={styles.attendanceMetricLabel}>Left</Text>
-          </View>
-        </View>
-        <Text style={styles.hint}>Counts show registration records, not free spaces or capacity.</Text>
-        <View style={styles.attendanceFilters}>
-          {([
-            ['active', 'Active'],
-            ['awaiting', 'Awaiting'],
-            ['checked_in', 'Checked in'],
-            ['left', 'Left'],
-            ['all', 'All'],
-          ] as const).map(([view, label]) => (
-            <Pressable key={view} accessibilityRole="button"
-              accessibilityLabel={`Show ${label.toLowerCase()} participants`}
-              accessibilityState={{ selected: attendanceView === view }}
-              onPress={() => setAttendanceView(view)}
-              style={[styles.attendanceFilter, attendanceView === view && styles.attendanceFilterActive]}>
-              <Text style={[styles.attendanceFilterText,
-                attendanceView === view && styles.attendanceFilterTextActive]}>{label}</Text>
-            </Pressable>
-          ))}
-        </View>
-        {visibleAttendance.length === 0 &&
-          <Text style={styles.hint}>No participants in this view.</Text>}
-        {visibleAttendance.map(person => <View key={person.user_id} style={styles.item}>
-          <Text>Participant: {person.user_id.slice(0, 8)}…</Text>
-          <Text style={styles.hint}>{person.left_at ? 'Left activity' :
-            person.attendance_status === 'CHECKED_IN' ? 'Checked in via ' + person.check_in_method : 'Joined · not confirmed'}</Text>
-          {person.checked_in_at && <Text style={styles.hint}>Arrival: {displayEventTime(person.checked_in_at)}</Text>}
-          {person.left_at === null && person.attendance_status === 'JOINED' && canCheckIn &&
-            <Button title="Manually confirm arrival" disabled={busy}
-              onPress={() => confirmArrival(person)} />}
-        </View>)}
-      </>}
-      {!loadingDetails && !attendanceLoaded &&
-        <Text style={styles.hint}>Attendance unavailable. Refresh attendance / stations to retry.</Text>}
-      <Button title="Refresh attendance / stations" disabled={busy}
-        onPress={() => { void showDetails(selected); }} />
-      {selected.attendance_enabled && <View style={styles.editor}>
-        <Text style={styles.label}>RFID stations</Text>
-        {!loadingDetails && !stationsLoaded &&
-          <Text style={styles.hint}>Station status unavailable. Refresh to retry.</Text>}
-        {stationsLoaded && stations.length === 0 &&
-          <Text style={styles.hint}>No enabled stations are configured.</Text>}
-        {stations.map(station => <View key={station.id} style={styles.item}>
-          <Text>{station.label}</Text>
-          <Text style={styles.hint}>{station.activity_id === selected.id ? 'Assigned to this event' :
-            station.available ? 'Available' : 'In use by another activity'}</Text>
-          {selected.status === 'ACTIVE' && (station.available || station.activity_id === selected.id) &&
-            <Button title={station.activity_id === selected.id ? 'Reconfirm assignment' : 'Assign station'}
-              disabled={busy} onPress={() => void assignStation(station)} />}
-        </View>)}
-      </View>}
-      <Button title="Close management" onPress={() => {
-        detailsRequestId.current += 1;
-        setSelectedId(null); setAttendance([]); setStations([]); setAttendanceLoaded(false);
-        setStationsLoaded(false); setLoadingDetails(false); setAttendanceView('active');
-      }} />
-    </View>}
   </View>;
 }
 
 const styles = StyleSheet.create({
   section: { padding: 12, borderWidth: 1, borderColor: '#dce4ed', borderRadius: 12, gap: 10 },
   editor: { padding: 12, borderRadius: 10, borderColor: '#e2e8f0', borderWidth: 1, gap: 10 },
+  managementHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  managementTitle: { flex: 1, color: '#1d3b5f' },
+  managementClose: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13,
+    borderRadius: 11, backgroundColor: '#eef3fa' },
+  managementCloseText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
   heading: { fontWeight: '700', fontSize: 18 },
   label: { fontWeight: '600', fontSize: 14 },
