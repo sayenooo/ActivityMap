@@ -5,6 +5,7 @@ import { TILE_URL } from './mapTiles';
 import { displayEventTime } from './timeUI';
 import { buildActivityInvitation, canShareActivity } from './activityShare';
 import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import { activityJoinJourney } from './activityJoinJourney39';
 import { directionsUrlForActivity } from './activityDirections';
 import { calendarDraftUrlForActivity } from './activityCalendar';
 import type { ActivityDetailData, ParticipationDetailData } from './activityDetails';
@@ -39,6 +40,9 @@ export default function ActivityDetailsPanel({
   const organizer = !!userId && activity.organizer_id === userId;
   const canJoin = canJoinActivity(activity, Date.now());
   const chatAvailable = canShowChat(joined, organizer, chat !== null);
+  // Joining Journey v39.0: only verified membership can claim attendance.
+  const journey = activityJoinJourney(activity, membership, membershipReady,
+    !!token, organizer, Date.now());
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
@@ -69,6 +73,22 @@ export default function ActivityDetailsPanel({
     } catch {
       Alert.alert('Could not open calendar', 'Please try again in your browser.');
     }
+  }
+
+  function joinOrConfirmLeave() {
+    if (busy || !token || !userId || !membershipReady || organizer) return;
+    if (!joined) {
+      if (!canJoinActivity(activity, Date.now())) {
+        Alert.alert('Registration unavailable', 'This event is no longer accepting participants.');
+        return;
+      }
+      onJoinLeave();
+      return;
+    }
+    Alert.alert('Leave this activity?',
+      'You will leave the participant list and lose member-only access. Rejoining depends on registration availability.',
+      [{ text: 'Stay joined', style: 'cancel' },
+        { text: 'Leave activity', style: 'destructive', onPress: onJoinLeave }]);
   }
 
   async function shareInvitation() {
@@ -176,38 +196,55 @@ export default function ActivityDetailsPanel({
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Your participation</Text>
-        {!token ? <Text style={styles.secondary}>Sign in to join this activity.</Text>
-          : !userId || !membershipReady ? <View style={styles.loadingRow}>
+        <View style={[styles.joinJourneyCard,
+          journey.status === 'joined' && styles.joinJourneyConfirmed]}>
+          <Text style={[styles.joinJourneyTitle,
+            journey.status === 'joined' && styles.statusGood]}>
+            {journey.status === 'joined' ? '✓ ' : ''}{journey.title}
+          </Text>
+          <Text style={styles.secondary}>{journey.explanation}</Text>
+          {!token && <Text style={styles.secondary}>Sign in to join this activity.</Text>}
+          {!!token && (!userId || !membershipReady) &&
+            <View style={styles.loadingRow}>
               <ActivityIndicator size="small" />
               <Text style={styles.secondary}>Checking your participation…</Text>
-            </View>
-          : organizer ? <Text style={styles.statusGood}>You organize this activity.</Text>
-          : joined ? <>
-              <Text style={styles.statusGood}>You're attending this activity.</Text>
-              {membership?.attendance_status === 'CHECKED_IN' && membership.checked_in_at ?
-                <Text style={styles.secondary}>Arrival confirmed · {membership.check_in_method ?? 'MANUAL'} · {displayEventTime(membership.checked_in_at)}</Text>
-                : activity.attendance_enabled ? <Text style={styles.secondary}>Arrival not yet confirmed.</Text> : null}
-            </>
-          : <Text style={styles.secondary}>
-              {canJoin ? 'Join to meet the group and access its chat.' : 'Joining is not available for this activity.'}
-            </Text>}
+            </View>}
+          {journey.status === 'available' && <View style={styles.joinSteps}>
+            <Text style={styles.joinStep}>1 · Review the activity details and meeting place</Text>
+            <Text style={styles.joinStep}>2 · Join — the server confirms registration</Text>
+            <Text style={styles.joinStep}>3 · Open the group chat after membership is verified</Text>
+          </View>}
+          {journey.status === 'joined' && <>
+            <Text style={styles.joinChatStatus}>
+              {chatAvailable ? '✓ Group chat available — open below' :
+                'Group chat access is being checked. It may take a moment.'}
+            </Text>
+            {membership?.attendance_status === 'CHECKED_IN' && membership.checked_in_at ?
+              <Text style={styles.secondary}>Arrival confirmed · {membership.check_in_method ?? 'MANUAL'} · {displayEventTime(membership.checked_in_at)}</Text>
+              : activity.attendance_enabled ? <Text style={styles.secondary}>Arrival not yet confirmed.</Text> : null}
+          </>}
+        </View>
+        <Text style={styles.joinDisclosure}>Open registration does not guarantee available capacity.</Text>
       </View>
 
       {!!connectionError && <Text style={styles.error}>{connectionError}</Text>}
     </ScrollView>
 
     <View style={styles.actions}>
-      {!!token && !!userId && membershipReady && !organizer &&
-        <Pressable accessibilityRole="button" accessibilityLabel={joined ? 'Leave activity' : 'Join activity'}
-          onPress={onJoinLeave} disabled={busy || (!joined && !canJoin)}
-          style={[styles.primaryButton, (busy || (!joined && !canJoin)) && styles.disabledButton]}>
-          <Text style={styles.primaryText}>{busy ? 'Working…' : joined ? 'Leave activity' : 'Join activity'}</Text>
-        </Pressable>}
       {!!token && !!userId && chatAvailable &&
         <Pressable accessibilityRole="button" accessibilityLabel="Open activity chat"
           onPress={onOpenChat} disabled={busy} style={[styles.chatButton, busy && styles.disabledButton]}>
           <Text style={styles.chatText}>Open group chat{unreadCount > 0 ? ` · ${unreadCount} new` : ''}</Text>
           <Text style={styles.chatHint}>{chat?.status === 'READ_ONLY' ? 'Read only' : '›'}</Text>
+        </Pressable>}
+      {!!token && !!userId && membershipReady && !organizer &&
+        <Pressable accessibilityRole="button" accessibilityLabel={joined ? 'Leave activity' : 'Join activity'}
+          onPress={joinOrConfirmLeave} disabled={busy || (!joined && !canJoin)}
+          style={[styles.primaryButton, joined && styles.leaveSecondaryButton,
+            (busy || (!joined && !canJoin)) && styles.disabledButton]}>
+          <Text style={[styles.primaryText, joined && styles.leaveSecondaryText]}>
+            {busy ? 'Working…' : joined ? 'Leave activity' : 'Join activity'}
+          </Text>
         </Pressable>}
       {!token && <Text style={styles.signInHint}>Return to Explore to sign in.</Text>}
     </View>
@@ -252,6 +289,14 @@ const styles = StyleSheet.create({
   description: { fontSize: 14, lineHeight: 22, color: '#32465e' },
   secondary: { color: '#5c718a', fontSize: 13, lineHeight: 20 },
   statusGood: { color: '#176944', fontSize: 14, fontWeight: '700' },
+  joinJourneyCard: { padding: 14, borderRadius: 12, backgroundColor: '#f4f8ff',
+    borderColor: '#e0eafd', borderWidth: 1, gap: 9 },
+  joinJourneyConfirmed: { backgroundColor: '#edf9f2', borderColor: '#c5e9d2' },
+  joinJourneyTitle: { color: '#253c59', fontSize: 16, fontWeight: '800' },
+  joinSteps: { gap: 6, paddingTop: 3 },
+  joinStep: { color: '#496683', fontSize: 12, lineHeight: 18 },
+  joinChatStatus: { color: '#226749', fontSize: 12, fontWeight: '700', lineHeight: 18 },
+  joinDisclosure: { color: '#64768c', fontSize: 11, lineHeight: 16 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   map: { height: 185, width: '100%', borderRadius: 12, marginTop: 4 },
   attribution: { fontSize: 10, color: '#64758a' },
@@ -268,6 +313,9 @@ const styles = StyleSheet.create({
     borderRadius: 13, backgroundColor: '#1769c2', padding: 12 },
   primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
   disabledButton: { opacity: 0.45 },
+  leaveSecondaryButton: { backgroundColor: '#f1f4f8', borderWidth: 1,
+    borderColor: '#d7e1eb', minHeight: 46 },
+  leaveSecondaryText: { color: '#52647d' },
   chatButton: { minHeight: 48, backgroundColor: '#eef5ff', borderRadius: 13, paddingHorizontal: 14,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   chatText: { color: '#1769c2', fontWeight: '700', fontSize: 14, flex: 1 },
