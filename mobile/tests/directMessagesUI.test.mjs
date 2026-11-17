@@ -19,7 +19,10 @@ test('direct inbox is separate from existing expiring activity group chats',()=>
  assert.ok(app.includes("<DirectInboxPanel key={userId}"));
  assert.ok(app.includes("<ChatInboxPanel rows={inboxRows}"));
  assert.ok(app.includes("<DirectChatPanel key={userId + ':' + directPeer.user_id}"));
- assert.ok(app.includes("onBack={() => { setDirectPeer(null); setScreen('chats'); }}"));
+ assert.ok(app.includes("onBack={() => { setDirectPeer(null); setScreen('chats');"),
+   'Back must close the DM screen and return to Chats');
+ assert.ok(app.includes("setDirectInboxRefreshTick(value => value + 1); }}"),
+   'Back must refresh unread counts after returning to the inbox');
  assert.ok(app.includes("setDirectPeer(null); }, [userId]"));
  assert.ok(joined.includes('backAccessibilityLabel={backAccessibilityLabel}'));
  assert.ok(!sql.includes('activity_id'));
