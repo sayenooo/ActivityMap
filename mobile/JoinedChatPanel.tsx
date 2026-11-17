@@ -4,6 +4,7 @@ import ChatScreen from './ChatScreen';
 import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
 import type { SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
+import type { DirectPeer } from './directMessages';
 
 type ActivitySummary = { id: string; title: string };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -15,6 +16,7 @@ type Props = {
   isForeground: boolean;
   request: Request;
   onBack: () => void;
+  onOpenDirectMessage: (peer: DirectPeer) => void;
   backAccessibilityLabel?: string;
   onIncomingRead: (activityId: string, newestIncomingAt: string) => void;
 };
@@ -25,7 +27,7 @@ type Props = {
  * RPC controls membership, read-only status and the 20-hour closing rule.
  */
 export default function JoinedChatPanel({
-  activity, token, userId, isForeground, request, onBack,
+  activity, token, userId, isForeground, request, onBack, onOpenDirectMessage,
   backAccessibilityLabel = 'Back to My Events', onIncomingRead,
 }: Props) {
   const [chat, setChat] = useState<ChatAccess | null>(null);
@@ -136,6 +138,7 @@ export default function JoinedChatPanel({
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}
         activityId={activity.id} authToken={token}
+        onOpenDirectMessage={onOpenDirectMessage}
         onLoadFriendStatus={memberId => request<Friendship>(
           `/me/friends/${encodeURIComponent(memberId)}`, token)}
         onFriendAction={(memberId: string, action: FriendAction) => request<Friendship>(
