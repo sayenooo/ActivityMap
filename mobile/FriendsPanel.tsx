@@ -16,6 +16,8 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
   const [rows, setRows] = useState<FriendEntry[]>([]);
   const [blocked, setBlocked] = useState<BlockedMember[]>([]);
   const [blockedLoaded, setBlockedLoaded] = useState(false);
+  const [friendsLoadFailed, setFriendsLoadFailed] = useState(false);
+  const [blockedLoadFailed, setBlockedLoadFailed] = useState(false);
   const [friendSearch, setFriendSearch] = useState('');
   const [connectionView, setConnectionView] = useState<ConnectionView>('all');
   const [showBlocked, setShowBlocked] = useState(false);
@@ -28,11 +30,18 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
   useEffect(() => {
     const current = ++generation.current;
     setRows([]); setBlocked([]); setBlockedLoaded(false); setLoading(true); setError('');
+    setFriendsLoadFailed(false); setBlockedLoadFailed(false);
     void api<unknown>('/me/friends', token).then(result => {
       if (generation.current !== current) return;
-      setRows(Array.isArray(result) ? result.filter(isFriendEntry) : []);
+      if (!Array.isArray(result)) {
+        setFriendsLoadFailed(true);
+        setError('Friends list unavailable. Refresh to retry.');
+        return;
+      }
+      setRows(result.filter(isFriendEntry));
     }).catch(reason => {
       if (generation.current === current) {
+        setFriendsLoadFailed(true);
         setError(reason instanceof Error ? reason.message : 'Unable to load friends.');
       }
     }).finally(() => {
@@ -40,9 +49,15 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
     });
     void api<unknown>('/me/blocks', token).then(result => {
       if (generation.current !== current) return;
-      setBlocked(Array.isArray(result) ? result.filter(isBlockedMember) : []);
+      if (!Array.isArray(result)) {
+        setBlockedLoadFailed(true);
+        setError(previous => previous || 'Blocked members unavailable. Refresh to retry.');
+        return;
+      }
+      setBlocked(result.filter(isBlockedMember));
     }).catch(() => {
       if (generation.current === current) {
+        setBlockedLoadFailed(true);
         setError(previous => previous || 'Unable to load blocked members.');
       }
     }).finally(() => {
@@ -167,7 +182,7 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
     </View>
     {loading && <ActivityIndicator size="small" />}
     {!!error && <Text style={styles.error}>{error}</Text>}
-    {!loading && <>
+    {!loading && !friendsLoadFailed && <>
       <View style={styles.connectionMetrics}>
         <View style={styles.connectionMetric}>
           <Text style={styles.connectionNumber}>{counts.friends}</Text>
@@ -218,11 +233,12 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
       <Pressable accessibilityRole="button" accessibilityLabel="Toggle blocked users"
         accessibilityState={{ expanded: showBlocked }} style={styles.blockedToggle}
         onPress={() => setShowBlocked(open => !open)}>
-        <Text style={styles.groupTitle}>Blocked users {blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
+        <Text style={styles.groupTitle}>Blocked users {blockedLoadFailed ? '(unavailable)' : blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
         <Text style={styles.toggleArrow}>{showBlocked ? '⌃' : '⌄'}</Text>
       </Pressable>
       {showBlocked && !blockedLoaded && <ActivityIndicator size="small" />}
-      {showBlocked && blockedLoaded && (blocked.length === 0
+      {showBlocked && blockedLoadFailed && <Text style={styles.empty}>Blocked members unavailable. Refresh to retry.</Text>}
+      {showBlocked && blockedLoaded && !blockedLoadFailed && (blocked.length === 0
         ? <Text style={styles.empty}>No blocked users.</Text>
         : blocked.map(member => <View key={member.user_id} style={styles.person}>
           <View style={styles.avatar}>
