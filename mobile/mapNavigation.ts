@@ -46,3 +46,33 @@ export function regionForActivity(activity: ActivityWithCoordinates): MapRegion 
     longitudeDelta: 0.012,
   };
 }
+
+/** A camera instruction built strictly from already-filtered, valid map pins. */
+export type VisibleMapViewport =
+  | { kind: 'empty' }
+  | { kind: 'single'; region: MapRegion }
+  | { kind: 'multiple'; coordinates: Array<{ latitude: number; longitude: number }> };
+
+/**
+ * Fit a single pin with a comfortable zoom, or fit all distinct pin locations.
+ * Identical coordinates must not create a degenerate map bounding box.
+ */
+export function viewportForVisibleActivities(
+  activities: ActivityWithCoordinates[],
+): VisibleMapViewport {
+  const valid = activities.filter(hasValidActivityCoordinates);
+  if (!valid.length) return { kind: 'empty' };
+  const first = valid[0];
+  const samePosition = valid.every(activity =>
+    activity.latitude === first.latitude && activity.longitude === first.longitude);
+  if (samePosition) {
+    const region = regionForActivity(first);
+    return region ? { kind: 'single', region } : { kind: 'empty' };
+  }
+  return {
+    kind: 'multiple',
+    coordinates: valid.map(activity => ({
+      latitude: activity.latitude, longitude: activity.longitude,
+    })),
+  };
+}
