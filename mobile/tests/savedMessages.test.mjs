@@ -55,7 +55,7 @@ test('Saved is reachable from Chats and modal is account-scoped',()=>{
 });
 test('removing a Saved item never deletes the original chat message',()=>{
  assert.ok(view.includes('accessibilityLabel="Remove saved message"'));
- assert.ok(view.includes("'/me/saved-messages/"));
+ assert.ok(view.includes(`/me/saved-messages/${encodeURIComponent(item.id)}`));
  assert.ok(view.includes("token,'DELETE'"));
  assert.ok(view.includes('original message will not be deleted'));
  assert.ok(!view.includes('/activities/'));
