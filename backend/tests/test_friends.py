@@ -41,9 +41,8 @@ def test_relationship_state_has_no_public_profile_details(monkeypatch):
     response=client.get(f'/api/v1/me/friends/{PEER}')
     assert response.status_code==200
     # Only an explicit state from this caller's relationship is returned.
-    assert response.json()=={'status':'incoming'} or response.json()=={
-        'status':'incoming','email':'hidden@example.com'
-    }
+    assert response.json()=={'status':'incoming'}
+    assert 'hidden@example.com' not in response.text
     assert response.headers['cache-control']=='no-store'
     assert calls==[('friend_status',{'p_peer':PEER},'caller-jwt')]
 
