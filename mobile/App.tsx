@@ -1205,7 +1205,7 @@ export default function App() {
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
               <Text style={styles.exploreHeading}>Explore activities</Text>
-              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0</Text>
+              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1378,7 +1378,7 @@ export default function App() {
             {exploreMode === 'map' && <Text style={styles.previewLabel}>{search.trim() ? 'Best matches' : 'Coming up soon'}</Text>}
             {(exploreMode === 'map' ? exploreResults.slice(0, 3) : exploreResults.slice(0, visibleLimit))
               .map(activity => <ExploreActivityCard key={activity.id}
-                activity={activity} compact={exploreMode === 'map'}
+                activity={activity} compact={exploreMode === 'map'} now={discoveryNow}
                 onOpen={() => openActivityDetails(activity, 'explore')}
                 onShowOnMap={exploreMode === 'list' && hasValidActivityCoordinates(activity)
                   ? () => showActivityOnMap(activity) : undefined} />)}
