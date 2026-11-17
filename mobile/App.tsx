@@ -12,7 +12,8 @@ import JoinedChatPanel from './JoinedChatPanel';
 import ChatInboxPanel from './ChatInboxPanel';
 import DirectInboxPanel from './DirectInboxPanel';
 import DirectChatPanel from './DirectChatPanel';
-import type { DirectPeer } from './directMessages';
+import { directUnreadTotal, validDirectInbox } from './directMessages';
+import type { DirectInboxRow, DirectPeer } from './directMessages';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
 import MyEventsPanel from './MyEventsPanel';
 import { buildChatInbox } from './chatInbox';
@@ -68,6 +69,10 @@ export default function App() {
   const [inboxLoading, setInboxLoading] = useState(false);
   const [inboxError, setInboxError] = useState('');
   const [inboxRefreshTick, setInboxRefreshTick] = useState(0);
+  const [directInboxRows, setDirectInboxRows] = useState<DirectInboxRow[]>([]);
+  const [directInboxLoading, setDirectInboxLoading] = useState(true);
+  const [directInboxError, setDirectInboxError] = useState('');
+  const [directInboxRefreshTick, setDirectInboxRefreshTick] = useState(0);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
@@ -179,6 +184,7 @@ export default function App() {
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
       setJoinedChatActivity(null);
+      setDirectPeer(null); setDirectInboxRows([]); setDirectInboxError('');
       setJoinedChatOrigin('joined');
       setOrganizedChats([]); setInboxError('');
     }
@@ -323,6 +329,44 @@ export default function App() {
     const timer = setInterval(() => { void refreshInbox(); }, 30_000);
     return () => { active = false; clearInterval(timer); };
   }, [token, userId, screen, isForeground, inboxRefreshTick]);
+
+  // One authenticated inbox feed powers the Chats tab and in-app DM badges.
+  // No background polling, persistent plaintext storage or cross-account cache.
+  useEffect(() => {
+    setDirectInboxRows([]);
+    setDirectInboxError('');
+    setDirectInboxLoading(true);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!token || !userId || !isForeground) return;
+    let active = true;
+    let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
+    async function refreshDirectInbox() {
+      if (inFlight) return;
+      inFlight = true;
+      setDirectInboxLoading(true);
+      try {
+        const result = await api<unknown>('/me/direct-messages', token);
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setDirectInboxRows(Array.isArray(result) ? result.filter(validDirectInbox) : []);
+          setDirectInboxError('');
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          // Network errors must not falsely claim messages were read.
+          setDirectInboxError('Unable to refresh private chats. Showing last known conversations.');
+        }
+      } finally {
+        inFlight = false;
+        if (active && sessionEpoch.current.isCurrent(generation)) setDirectInboxLoading(false);
+      }
+    }
+    void refreshDirectInbox();
+    const timer = setInterval(() => { void refreshDirectInbox(); }, 12000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, userId, isForeground, directInboxRefreshTick]);
 
   // Read watermarks are device-local, scoped to this verified account and
   // stored separately from authentication credentials.
@@ -476,6 +520,7 @@ export default function App() {
     setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setJoinedChatActivity(null);
+    setDirectPeer(null); setDirectInboxRows([]); setDirectInboxError('');
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
     setAuthMode('signin');
     setScreen('explore');
@@ -555,6 +600,8 @@ export default function App() {
   ).values()).sort((a, b) => a.localeCompare(b));
   const unreadCounts = unreadByActivity(incomingEvents, readMarkers);
   const allUnread = unreadCount(unreadCounts);
+  const directUnread = directUnreadTotal(directInboxRows);
+  const combinedUnread = allUnread + directUnread;
   const inboxRows = buildChatInbox(mine, organizedChats, incomingEvents, unreadCounts, discoveryNow);
   const profileSummary = profileActivitySummary(mine, discoveryNow);
   const joinedIds = new Set(mine.map(row => row.activity_id));
@@ -562,6 +609,7 @@ export default function App() {
     .filter(([id]) => joinedIds.has(id)).reduce((sum, [, count]) => sum + count, 0);
   const organizerUnread = allUnread - joinedUnread;
   const newMessageActivity = Object.entries(unreadCounts).find(([, count]) => count > 0)?.[0];
+  const newDirectMessage = directInboxRows.find(row => row.unread_count > 0);
   // The organizer callback must retain the account generation of this render,
   // not capture a newer generation after an old request eventually finishes.
   const renderedGeneration = sessionEpoch.current.snapshot();
@@ -753,7 +801,9 @@ export default function App() {
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
             isForeground={isForeground}
-            onBack={() => { setDirectPeer(null); setScreen('chats'); }} />
+            onBack={() => { setDirectPeer(null); setScreen('chats');
+              setDirectInboxRefreshTick(value => value + 1); }}
+            onRead={() => setDirectInboxRefreshTick(value => value + 1)} />
         : joinedChatActivity && token && userId
         ? <JoinedChatPanel key={userId + ':' + joinedChatActivity.id}
             activity={joinedChatActivity} token={token} userId={userId}
@@ -797,6 +847,19 @@ export default function App() {
         <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
         <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
+        {token && userId && newDirectMessage && screen !== 'chats' &&
+          <Pressable accessibilityRole="button"
+            accessibilityLabel="View new private messages" style={styles.unreadBanner}
+            onPress={() => {
+              setDirectPeer({user_id: newDirectMessage.user_id,
+                display_name: newDirectMessage.display_name});
+              setScreen('chats');
+            }}>
+            <Text style={styles.unreadBannerText}>
+              🔔 {directUnread > 99 ? '99+' : directUnread} new private messages ·
+              {' '}{newDirectMessage.display_name} · Open
+            </Text>
+          </Pressable>}
         {token && newMessageActivity && <Pressable accessibilityRole="button"
           accessibilityLabel="View new group messages" style={styles.unreadBanner}
           onPress={() => void action(async () => {
@@ -1012,8 +1075,11 @@ export default function App() {
             openActivityDetails(p.activity, 'joined'); setScreen('explore');
           }} />}
         {token && screen === 'chats' && userId && <>
-          <DirectInboxPanel key={userId} token={token} userId={userId}
-            isForeground={isForeground} onOpen={peer => setDirectPeer(peer)} />
+          <DirectInboxPanel key={userId} rows={directInboxRows}
+            loading={directInboxLoading} error={directInboxError}
+            isForeground={isForeground}
+            onRefresh={() => setDirectInboxRefreshTick(value => value + 1)}
+            onOpen={peer => setDirectPeer(peer)} />
           <ChatInboxPanel rows={inboxRows}
             loading={inboxLoading} error={inboxError}
             onRefresh={() => setInboxRefreshTick(value => value + 1)}
@@ -1062,7 +1128,7 @@ export default function App() {
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
       {token && <BottomTabs active={screen} onSelect={setScreen}
-        joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={allUnread} />}
+        joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread} />}
       </>}
     </SafeAreaView>
   );
