@@ -10,6 +10,9 @@ import ChatScreen from './ChatScreen';
 import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import ChatInboxPanel from './ChatInboxPanel';
+import DirectInboxPanel from './DirectInboxPanel';
+import DirectChatPanel from './DirectChatPanel';
+import type { DirectPeer } from './directMessages';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
 import MyEventsPanel from './MyEventsPanel';
 import { buildChatInbox } from './chatInbox';
@@ -80,7 +83,9 @@ export default function App() {
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
+  const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
+  useEffect(() => { setDirectPeer(null); }, [userId]);
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
@@ -744,7 +749,12 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.container}>
-      {joinedChatActivity && token && userId
+      {directPeer && token && userId
+        ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
+            token={token} userId={userId} peer={directPeer}
+            isForeground={isForeground}
+            onBack={() => { setDirectPeer(null); setScreen('chats'); }} />
+        : joinedChatActivity && token && userId
         ? <JoinedChatPanel key={userId + ':' + joinedChatActivity.id}
             activity={joinedChatActivity} token={token} userId={userId}
             isForeground={isForeground} request={api}
@@ -995,10 +1005,14 @@ export default function App() {
           onOpenDetails={p => {
             openActivityDetails(p.activity, 'joined'); setScreen('explore');
           }} />}
-        {token && screen === 'chats' && <ChatInboxPanel rows={inboxRows}
-          loading={inboxLoading} error={inboxError}
-          onRefresh={() => setInboxRefreshTick(value => value + 1)}
-          onOpen={openChatFromInbox} />}
+        {token && screen === 'chats' && userId && <>
+          <DirectInboxPanel key={userId} token={token} userId={userId}
+            isForeground={isForeground} onOpen={peer => setDirectPeer(peer)} />
+          <ChatInboxPanel rows={inboxRows}
+            loading={inboxLoading} error={inboxError}
+            onRefresh={() => setInboxRefreshTick(value => value + 1)}
+            onOpen={openChatFromInbox} />
+        </>}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
@@ -1015,7 +1029,9 @@ export default function App() {
           }}
           onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username}
           socialProfile={socialProfile} onSaveSocial={saveSocialProfile} authToken={token}
-          onUploadAvatar={uploadProfilePhoto} onDeleteAvatar={deleteProfilePhoto} onSignOut={logout}
+          onUploadAvatar={uploadProfilePhoto} onDeleteAvatar={deleteProfilePhoto}
+          onOpenDirectMessage={peer => {setDirectPeer(peer);setScreen('chats');}}
+          onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && screen === 'organize' && <OrganizerPanel token={token}
           onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
