@@ -40,8 +40,8 @@ import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
 import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
-import { filterExploreTime, sortExploreActivities, rankExploreSearch } from './exploreFilters';
-import type { ExploreTimeFilter } from './exploreFilters';
+import { filterExploreTime, sortExploreActivities, rankExploreSearch, filterExploreJoinable, sortExploreResults } from './exploreFilters';
+import type { ExploreTimeFilter, ExploreSortMode } from './exploreFilters';
 import ExploreActivityCard from './ExploreActivityCard';
 import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, regionForActivity, viewportForVisibleActivities } from './mapNavigation';
 
@@ -89,6 +89,8 @@ export default function App() {
   const [mapFocusId, setMapFocusId] = useState<string | null>(null);
   const [mapIsReady, setMapIsReady] = useState(false);
   const [timeFilter, setTimeFilter] = useState<ExploreTimeFilter>('all');
+  const [registrationOpenOnly, setRegistrationOpenOnly] = useState(false);
+  const [exploreSortMode, setExploreSortMode] = useState<ExploreSortMode>('relevance');
   const [visibleLimit, setVisibleLimit] = useState(20);
   const [favoritesOnly,setFavoritesOnly]=useState(false);
   const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
@@ -730,9 +732,12 @@ export default function App() {
   const visible = filterFavoriteActivities(
     filterDiscoverableActivities(items, category, search, discoveryNow),
     favoriteReady?favoriteIds:[],favoritesOnly);
-  // Search v20.0: rank real, already-visible events; do not bypass server policies.
-  const exploreResults = rankExploreSearch(
-    sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow)), search);
+  // Search v20.0 and Explore Filters v24.0 use the same authorized, time-valid list.
+  const chronologicalResults = sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow));
+  const exploreResults = sortExploreResults(
+    rankExploreSearch(
+      filterExploreJoinable(chronologicalResults, registrationOpenOnly, discoveryNow), search),
+    exploreSortMode);
   const quickMatches = search.trim().length >= 2 ? exploreResults.slice(0, 3) : [];
   // Map v21.0: never focus a hidden/expired/filtered event or invalid coordinates.
   const focusedMapActivity = findVisibleMapFocus(exploreResults, mapFocusId);
@@ -1205,7 +1210,7 @@ export default function App() {
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
               <Text style={styles.exploreHeading}>Explore activities</Text>
-              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0</Text>
+              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1217,13 +1222,13 @@ export default function App() {
           {token&&userId&&<View style={styles.favoriteTabs} accessibilityRole="tablist">
             <Pressable accessibilityRole="tab" accessibilityLabel="All explore activities"
               accessibilityState={{selected:!favoritesOnly}}
-              onPress={()=>{setFavoritesOnly(false);setCategory('');setSearch('');setTimeFilter('all');setVisibleLimit(20);}}
+              onPress={()=>{setFavoritesOnly(false);setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);}}
               style={[styles.favoriteTab,!favoritesOnly&&styles.favoriteTabActive]}>
               <Text style={[styles.favoriteTabText,!favoritesOnly&&styles.favoriteTabTextActive]}>All activities</Text>
             </Pressable>
             <Pressable accessibilityRole="tab" accessibilityLabel="Favorite activities"
               accessibilityState={{selected:favoritesOnly}}
-              onPress={()=>{setFavoritesOnly(true);setExploreMode('list');setCategory('');setSearch('');setTimeFilter('all');setVisibleLimit(20);}}
+              onPress={()=>{setFavoritesOnly(true);setExploreMode('list');setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);}}
               style={[styles.favoriteTab,favoritesOnly&&styles.favoriteTabActive]}>
               <Text style={[styles.favoriteTabText,favoritesOnly&&styles.favoriteTabTextActive]}>⭐ Favorites {favoriteReady?favoriteIds.length:''}</Text>
             </Pressable>
@@ -1299,6 +1304,37 @@ export default function App() {
             ))}
           </View>
 
+          <View style={styles.refineControls}>
+            <Pressable accessibilityRole="switch" accessibilityLabel="Registration open only"
+              accessibilityState={{ checked: registrationOpenOnly }}
+              onPress={() => { setRegistrationOpenOnly(current => !current); setVisibleLimit(20); }}
+              style={[styles.registrationToggle,
+                registrationOpenOnly && styles.registrationToggleActive]}>
+              <Text style={[styles.registrationToggleText,
+                registrationOpenOnly && styles.registrationToggleTextActive]}>
+                {registrationOpenOnly ? '✓ ' : '○ '}Registration open only
+              </Text>
+            </Pressable>
+            <Text style={styles.registrationHint}>Open sign-ups; available places are not guaranteed.</Text>
+          </View>
+          <View style={styles.sortControls}>
+            <Text style={styles.sortLabel}>Sort</Text>
+            {([
+              ['relevance', 'Best match'],
+              ['soonest', 'Soonest'],
+              ['title', 'A–Z'],
+            ] as const).map(([mode, label]) => (
+              <Pressable key={mode} accessibilityRole="button"
+                accessibilityLabel={`Sort activities by ${label}`}
+                accessibilityState={{ selected: exploreSortMode === mode }}
+                onPress={() => { setExploreSortMode(mode); setVisibleLimit(20); }}
+                style={[styles.sortChip, exploreSortMode === mode && styles.sortChipActive]}>
+                <Text style={[styles.sortChipText,
+                  exploreSortMode === mode && styles.sortChipTextActive]}>{label}</Text>
+              </Pressable>
+            ))}
+          </View>
+
           <View style={styles.resultsHeader}>
             <Text style={styles.resultsLabel}>{exploreResults.length} {exploreResults.length === 1 ? 'activity' : 'activities'} found</Text>
             <View style={styles.modeToggle} accessibilityRole="tablist">
@@ -1370,7 +1406,7 @@ export default function App() {
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
               :'Try a different category, date or search phrase.'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
-              onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setVisibleLimit(20); }}
+              onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setRegistrationOpenOnly(false); setExploreSortMode('relevance'); setVisibleLimit(20); }}
               style={styles.resetFilters}>
               <Text style={styles.resetFiltersText}>Clear filters</Text>
             </Pressable>
@@ -1517,6 +1553,21 @@ const styles = StyleSheet.create({
   timeFilterActive: { backgroundColor: '#e9f2ff', borderColor: '#c0d8fa' },
   timeFilterText: { color: '#637890', fontWeight: '600', fontSize: 12 },
   timeFilterTextActive: { color: '#1769c2', fontWeight: '800' },
+  refineControls: { gap: 4 },
+  registrationToggle: { alignSelf: 'flex-start', minHeight: 43, justifyContent: 'center',
+    backgroundColor: '#f1f5fb', borderRadius: 12, borderWidth: 1,
+    borderColor: '#dce5f1', paddingVertical: 10, paddingHorizontal: 13 },
+  registrationToggleActive: { backgroundColor: '#e7f5ed', borderColor: '#a4dcc0' },
+  registrationToggleText: { color: '#526982', fontSize: 13, fontWeight: '700' },
+  registrationToggleTextActive: { color: '#17734b' },
+  registrationHint: { color: '#65768b', fontSize: 11 },
+  sortControls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
+  sortLabel: { fontSize: 12, color: '#657991', fontWeight: '700', marginRight: 3 },
+  sortChip: { backgroundColor: '#f1f5fb', borderRadius: 11,
+    paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: '#e3eaf4' },
+  sortChipActive: { backgroundColor: '#e6f1ff', borderColor: '#a9cbf2' },
+  sortChipText: { fontSize: 12, color: '#5b7087', fontWeight: '700' },
+  sortChipTextActive: { color: '#1769c2', fontWeight: '800' },
   resultsHeader: { flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', gap: 10 },
   resultsLabel: { color: '#233950', fontSize: 13, fontWeight: '700', flex: 1 },
