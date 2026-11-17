@@ -38,7 +38,10 @@ test('DM long-press edit and delete provide confirmations and preserve history o
  // A long press reveals actions; releasing it must not trigger the tap-to-edit handler.
  assert.ok(dm.includes('onLongPress={()=>{'));
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
- assert.ok(dm.includes('if(mine&&!message.deleted_at)setSelectedMessage(message);'));
+ assert.ok(dm.includes('if(!message.deleted_at)setSelectedMessage(message);'));
+ assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
+ assert.ok(dm.includes('accessibilityLabel="Forward private message"'));
+ assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
  assert.ok(dm.includes('if(dmLongPressHandled.current){dmLongPressHandled.current=false;return;}'));
  assert.ok(dm.includes('accessibilityLabel="Edit own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));

@@ -32,6 +32,10 @@ try {
   try { installedImageManipulator = read('node_modules/expo-image-manipulator/package.json').version; }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 
+  let installedClipboard = '';
+  try { installedClipboard = read('node_modules/expo-clipboard/package.json').version; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+
   // Compare ALL direct manifest requirements, not only Expo itself.
   // This makes -SkipInstall safe when a new native Expo Go module is added.
   const lockedDeps = lock?.packages?.['']?.dependencies;
@@ -42,7 +46,8 @@ try {
   const installedMatches = /^58\./.test(installedExpo) &&
     (!manifest.dependencies?.['expo-secure-store'] || /^58\./.test(installedSecureStore)) &&
     (!manifest.dependencies?.['expo-file-system'] || /^58\./.test(installedFileSystem)) &&
-    (!manifest.dependencies?.['expo-image-manipulator'] || /^58\./.test(installedImageManipulator));
+    (!manifest.dependencies?.['expo-image-manipulator'] || /^58\./.test(installedImageManipulator)) &&
+    (!manifest.dependencies?.['expo-clipboard'] || /^58\./.test(installedClipboard));
   process.stdout.write(lockMatches && installedMatches ? 'READY' : 'UPGRADE');
 } catch (error) {
   console.error('SDK check failed: ' + error.message);
