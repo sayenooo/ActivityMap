@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (BlockAction, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -547,6 +547,39 @@ def direct_message_mark_read(peer_id: UUID, response: Response,
             isinstance(result, dict) and type(result.get('updated')) is int else 0}
 
 
+@app.get('/api/v1/me/blocks')
+def blocked_members(response: Response, user: Identity = Depends(authenticated_user)):
+    """Only blocks created by the signed-in user; no reciprocal block lookup."""
+    response.headers['Cache-Control'] = 'no-store'
+    rows = rpc('block_overview', {}, user.token)
+    if not isinstance(rows, list):
+        return []
+    return [{
+        'user_id': row['user_id'],
+        'display_name': row['display_name'],
+        'blocked_at': row['blocked_at']
+    } for row in rows[:100] if isinstance(row, dict)
+      and all(isinstance(row.get(key), str)
+              for key in ('user_id', 'display_name', 'blocked_at'))]
+
+
+@app.post('/api/v1/me/blocks/action')
+def blocked_member_action(payload: BlockAction, response: Response,
+                          user: Identity = Depends(authenticated_user)):
+    """All ownership, relationship and shared-chat checks happen inside RPC."""
+    response.headers['Cache-Control'] = 'no-store'
+    if str(payload.target_id) == user.id:
+        raise HTTPException(422, 'Choose another member')
+    result = rpc('block_command', {
+        'p_action': payload.action,
+        'p_peer': str(payload.target_id),
+        'p_activity_id': str(payload.activity_id) if payload.activity_id else None
+    }, user.token)
+    if not isinstance(result, dict) or result.get('status') not in ('blocked', 'none'):
+        raise HTTPException(503, 'Block status unavailable')
+    return {'status': result['status']}
+
+
 @app.get('/api/v1/me/friends')
 def my_friends(response: Response, user: Identity = Depends(authenticated_user)):
     """Only caller's accepted friendships and pending requests, no global directory."""
@@ -573,7 +606,7 @@ def friendship_with(peer_id: UUID, response: Response,
     response.headers['Cache-Control'] = 'no-store'
     result = rpc('friend_status', {'p_peer': str(peer_id)}, user.token)
     status = result.get('status') if isinstance(result, dict) else None
-    return {'status': status if status in ('none', 'incoming', 'outgoing', 'friends') else 'none'}
+    return {'status': status if status in ('none', 'incoming', 'outgoing', 'friends', 'blocked') else 'none'}
 
 
 @app.post('/api/v1/me/friends/action')
