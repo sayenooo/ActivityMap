@@ -1521,6 +1521,9 @@ export default function App() {
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           incomingRequests={incomingFriendRequests}
           onFriendsChanged={() => setFriendRequestsRefreshTick(current => current + 1)}
+          onScrollToRequests={sectionY => mainScrollRef.current?.scrollTo({
+            y: Math.max(0, sectionY - 8), animated: true,
+          })}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
           upcomingEvents={profileSummary.upcoming} nextEvent={profileSummary.nextEvent}
