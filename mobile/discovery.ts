@@ -15,7 +15,9 @@ export type DiscoverableActivity = {
 export function normalizeExploreText(text: string): string {
   if (typeof text !== 'string') return '';
   return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+    .toLocaleLowerCase().replace(/["'“”‘’]/g, '')
+    .replace(/[\u2010-\u2015\/_,.;:!?()[\]{}]+/g, ' ')
+    .replace(/\s+/g, ' ').trim();
 }
 
 export function exploreSearchTerms(search: string): string[] {
