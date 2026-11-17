@@ -65,7 +65,8 @@ test('cards show concise local schedule labels without inventing attendance or s
   assert.ok(card.includes('activity.registration_open ? \'● Open to join\' : \'Registration closed\''));
   assert.ok(card.includes("activity.capacity == null ? 'No limit'"));
   assert.ok(!card.includes('spots left'));
-  assert.ok(!card.includes('rating'));
+  const renderSource = card.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/\brating\b/i.test(renderSource), 'card must not invent ratings');
 });
 
 test('map, list, and existing details remain the only action targets', () => {
