@@ -10,16 +10,20 @@ import type { ConnectionView } from './friendConnections37';
 import { isBlockedMember } from './blocks';
 import type { BlockedMember } from './blocks';
 
-type Props = { token: string; userId?: string; onMessage: (peer: DirectPeer) => void };
+type Props = { token: string; userId?: string; onMessage: (peer: DirectPeer) => void;
+  initialView?: ConnectionView; focusRequestsTick?: number; onChanged?: () => void };
 
-export default function FriendsPanel({ token, userId, onMessage }: Props) {
+export default function FriendsPanel({ token, userId, onMessage,
+  initialView = 'all', focusRequestsTick = 0, onChanged }: Props) {
   const [rows, setRows] = useState<FriendEntry[]>([]);
   const [blocked, setBlocked] = useState<BlockedMember[]>([]);
   const [blockedLoaded, setBlockedLoaded] = useState(false);
   const [friendsLoadFailed, setFriendsLoadFailed] = useState(false);
   const [blockedLoadFailed, setBlockedLoadFailed] = useState(false);
   const [friendSearch, setFriendSearch] = useState('');
-  const [connectionView, setConnectionView] = useState<ConnectionView>('all');
+  const [connectionView, setConnectionView] = useState<ConnectionView>(initialView);
+  // Social Requests v38.0: a deliberate Profile shortcut focuses pending requests.
+  useEffect(() => { if (focusRequestsTick > 0) setConnectionView('requests'); }, [focusRequestsTick]);
   const [showBlocked, setShowBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
@@ -74,7 +78,10 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
       await api<Friendship>('/me/friends/action', token, 'POST', {
         target_id: peerId, action,
       });
-      if (current === generation.current) setRefresh(value => value + 1);
+      if (current === generation.current) {
+        setRefresh(value => value + 1);
+        onChanged?.();
+      }
     } catch (reason) {
       if (current === generation.current) {
         setError(reason instanceof Error ? reason.message : 'Could not update friendship.');
@@ -92,7 +99,10 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
       await api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST', {
         target_id: peerId, action,
       });
-      if (current === generation.current) setRefresh(value => value + 1);
+      if (current === generation.current) {
+        setRefresh(value => value + 1);
+        onChanged?.();
+      }
     } catch (reason) {
       if (current === generation.current)
         setError(reason instanceof Error ? reason.message : 'Unable to update block.');
