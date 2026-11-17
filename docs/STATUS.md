@@ -1,5 +1,46 @@
 # Implementation status
 
+## Social 3.0 — mutual friendship requests (17 November 2026)
+
+- iPhone-tested Social 2.0 backed up as `backup/iphone-working-20261117-social-2`.
+- Added a private `public.friend_connections` table with an unordered
+  unique user pair, the requesting user, explicit pending/accepted/declined/
+  cancelled/removed states, and timestamps. RLS is enabled; direct table
+  SELECT/INSERT/UPDATE/DELETE is revoked from `anon` and `authenticated`.
+- New authenticated Supabase RPCs:
+  `friend_command(action,peer,activity)`, `friend_status(peer)`,
+  `friend_overview()`. All bind identity to `auth.uid()`, no client-supplied
+  actor ID. New requests only for active members/organizers in a group chat
+  that the requester can currently read; request acceptance/decline only by
+  recipient; cancellation only by requester; removal by either friend.
+  A 24-hour cooldown prevents immediate re-requests after declined/
+  cancelled/removed connections. Requests never auto-accept.
+- Migration `database/updates/20261117_friend_connections.sql` applied
+  to connected ActivityMap Supabase; verified zero initial rows, RLS on,
+  no direct anonymous or authenticated table reads/writes, no anonymous
+  RPC execution, and authenticated-only friendship functions.
+  Supabase advisor reports no-policy informational lint (intentional
+  total direct-access denial) and authenticated SECURITY DEFINER lint for
+  the three explicitly authorized RPCs. No service-role keys in mobile.
+- API: `GET /api/v1/me/friends`, `GET /api/v1/me/friends/{peer_id}`,
+  `POST /api/v1/me/friends/action`; no-store responses and strict
+  field allow-lists prevent exposure of personal contact fields.
+- Mobile: `FriendsPanel` on Profile lists friends, incoming/outgoing
+  requests and supports accept/decline/cancel/remove. Activity member
+  profile cards show Add friend / Cancel / Accept / Decline / Remove
+  according to the authenticated relation state, only after the target
+  was verified from the current group directory. Both organizer and
+  participant chat routes use the shared UI. No global username/email
+  directory, unsolicited DMs, or automatic photo/bio exposure.
+- Tests: `backend/tests/test_friends.py`,
+  `mobile/tests/friends.test.mjs`,
+  `mobile/tests/friendsUI.test.mjs`.
+- Pending device check: two separate test accounts in the same activity:
+  sender requests, recipient accepts, friend list refresh, removal, and
+  declining a subsequent request. Must also confirm no regression in
+  chat/photo workflows. Android and iPhone build remain preview only.
+
+
 ## Social 2.0 — private profile photos (17 November 2026)
 
 - User confirmed Social 1.0 works on iPhone and asked to continue.
