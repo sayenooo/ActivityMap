@@ -544,6 +544,23 @@ def direct_message_inbox(response: Response, user: Identity = Depends(authentica
       and type(row.get('unread_count')) is int]
 
 
+_DM_REACTIONS = frozenset(('❤️','😂','👍','🔥','😮','😢'))
+
+
+def _private_reaction_summary(value):
+    """Only return grouped counts and caller's own flag, never reactor IDs."""
+    if not isinstance(value, list):
+        return []
+    result = []
+    for row in value[:6]:
+        if not isinstance(row, dict):
+            continue
+        emoji, count, mine = row.get('emoji'), row.get('count'), row.get('mine')
+        if emoji in _DM_REACTIONS and type(count) is int and 1 <= count <= 2 and type(mine) is bool:
+            result.append({'emoji': emoji, 'count': count, 'mine': mine})
+    return result
+
+
 @app.get('/api/v1/me/direct-messages/{peer_id}')
 def direct_message_thread(peer_id: UUID, response: Response,
                           user: Identity = Depends(authenticated_user)):
@@ -555,6 +572,8 @@ def direct_message_thread(peer_id: UUID, response: Response,
         'id': row['id'], 'sender_id': row['sender_id'],
         'content': row['content'], 'sent_at': row['sent_at'],
         'read_at': row.get('read_at'),
+        **({'reactions': _private_reaction_summary(row['reactions'])}
+           if 'reactions' in row else {}),
         **({'reply_to_id': row['reply_to_id']} if isinstance(row.get('reply_to_id'), str) else {}),
         **({'edited_at': row.get('edited_at')} if row.get('edited_at') else {}),
         **({'deleted_at': row.get('deleted_at')} if row.get('deleted_at') else {}),
@@ -584,6 +603,23 @@ def direct_message_send(peer_id: UUID, payload: DirectMessageInput,
             **({'reply_to_id': saved['reply_to_id']}
                if isinstance(saved.get('reply_to_id'), str) else {})}
 
+
+
+@app.post('/api/v1/me/direct-messages/{peer_id}/reactions')
+def toggle_direct_reaction(peer_id: UUID, payload: ReactionInput,
+                           response: Response,
+                           user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control']='private, no-store'
+    result=rpc('dm_toggle_reaction',{
+        'p_peer':str(peer_id),'p_message_id':str(payload.message_id),
+        'p_emoji':payload.emoji,
+    },user.token)
+    if (not isinstance(result,dict) or
+        str(result.get('message_id'))!=str(payload.message_id) or
+        not isinstance(result.get('reactions'),list)):
+        raise HTTPException(503,'Reaction was not confirmed')
+    return {'message_id':str(payload.message_id),
+            'reactions':_private_reaction_summary(result['reactions'])}
 
 
 @app.patch('/api/v1/me/direct-messages/{peer_id}/{message_id}')
