@@ -68,6 +68,8 @@ test('both actual conversation screens persist user drafts and clear on real sen
  assert.ok(joined.includes("useChatDraft(userId, 'group', activity.id)"));
  assert.ok(direct.includes("setDraft('');"),'only a confirmed direct send clears the composer');
  assert.ok(joined.includes('onDraftChange={setDraft}'));
+ assert.ok(read('../App.tsx').includes("useChatDraft(userId ?? '', 'group', selected?.id ?? '')"),
+   'Explore activity chat uses the same account-scoped saved group composer');
  assert.ok(hook.includes('if(active&&!touched.current)setLocalDraft(value)'));
  assert.ok(hook.includes("drafts.save(accountId,kind,threadId,value)"));
  assert.ok(hook.includes('expo-secure-store'));

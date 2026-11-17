@@ -13,6 +13,8 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     let active=true;
     touched.current=false;
     setLocalDraft('');
+    // Root navigation is mounted even before sign-in or activity selection.
+    if(!accountId||!threadId)return ()=>{active=false;};
     void drafts.load(accountId,kind,threadId).then(value=>{
       // A late read may never replace characters typed during the fetch.
       if(active&&!touched.current)setLocalDraft(value);

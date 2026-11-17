@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import ChatScreen from './ChatScreen';
+import {useChatDraft} from './useChatDraft';
 import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import UnifiedChatsPanel from './UnifiedChatsPanel';
@@ -83,7 +84,7 @@ export default function App() {
   const [membership, setMembership] = useState<Participation | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useChatDraft(userId ?? '', 'group', selected?.id ?? '');
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
@@ -181,7 +182,7 @@ export default function App() {
       actionInFlight.current = false;
       setBusy(false);
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
-      setMembership(null); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
+      setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
       setJoinedChatActivity(null);
       setDirectPeer(null); setDirectInboxRows([]); setDirectInboxError('');
       setJoinedChatOrigin('joined');
@@ -466,7 +467,7 @@ export default function App() {
   // chat message through refresh and temporary navigation to Organize.
   // Clear per-activity state only when the selected event changes.
   useEffect(() => {
-    setMembership(null); setMembershipReady(false); setChat(null); setMessages([]); setDraft(''); setChatOpen(false);
+    setMembership(null); setMembershipReady(false); setChat(null); setMessages([]); setChatOpen(false);
   }, [selected?.id]);
 
   selectedEventId.current = selected?.id ?? null;
@@ -768,7 +769,7 @@ export default function App() {
     // Switching directly from event A to B must not briefly display A's
     // membership or chat access, even before React's cleanup effects run.
     setMembership(null); setMembershipReady(false); setChat(null);
-    setMessages([]); setDraft(''); setChatOpen(false);
+    setMessages([]); setChatOpen(false);
     setDetailsOrigin(origin);
     setSelected(activity);
   }

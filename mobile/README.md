@@ -13,7 +13,7 @@ automatic closure 20 hours after its event ends. The inbox preserves existing
 Back navigation and opens the exact same authorized chat screens.
 
 Unsent composer text now persists in encrypted device SecureStore per
-account and per conversation. Switch chats or return later and your private
+account and per conversation, including group chats opened from Explore or My Events. Switch chats or return later and your private
 or group draft is restored; a confirmed send clears its stored copy.
 Drafts never go to an API before you press Send. Device encryption and
 per-account isolation are necessary because drafts may contain private text.
