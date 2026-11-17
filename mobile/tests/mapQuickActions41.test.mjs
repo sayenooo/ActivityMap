@@ -22,7 +22,8 @@ test('accessible Browse appears in Map toolbar even with no focused pin', () => 
   const toolbar = app.slice(app.indexOf("{exploreMode === 'map' && <View style={styles.mapToolbar}>"),
     app.indexOf("{exploreMode === 'map' && <View style={styles.mapContainer}"));
   assert.ok(toolbar.includes('accessibilityLabel="Browse visible map activities"'));
-  assert.ok(toolbar.includes('disabled={visiblePinCount === 0}'));
+  assert.ok(toolbar.includes('disabled={!mapIsReady || visiblePinCount === 0}'),
+    'do not animate the map before native readiness or browse empty results');
   assert.ok(toolbar.includes('onPress={() => browseMapPin(1)}'));
   assert.ok(toolbar.includes('accessibilityLabel="Show all visible map pins"'));
   assert.ok(toolbar.includes('onPress={showAllVisiblePins}'));
