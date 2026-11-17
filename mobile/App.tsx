@@ -1471,16 +1471,24 @@ export default function App() {
                   <Text style={styles.mapFocusOpenText}>Details ›</Text>
                 </Pressable>
                 {!!token && !!userId && <Pressable accessibilityRole="button"
-                  accessibilityLabel={favoriteReady
-                    ? (favoriteIds.includes(focusedMapActivity.id) ? 'Remove focused activity from favorites' : 'Save focused activity to favorites')
-                    : 'Favorites unavailable while loading'}
-                  accessibilityState={{ disabled: favoriteBusy || !favoriteReady }}
-                  disabled={favoriteBusy || !favoriteReady}
-                  onPress={() => { void toggleFavorite(focusedMapActivity.id); }}
+                  accessibilityLabel={!favoriteReady
+                    ? (favoriteError ? 'Retry loading saved activities' : 'Loading saved activities')
+                    : (favoriteIds.includes(focusedMapActivity.id)
+                      ? 'Remove focused activity from favorites' : 'Save focused activity to favorites')}
+                  accessibilityState={{ disabled: favoriteBusy || (!favoriteReady && !favoriteError) }}
+                  disabled={favoriteBusy || (!favoriteReady && !favoriteError)}
+                  onPress={() => {
+                    if (!favoriteReady) {
+                      if (favoriteError) setFavoriteRefresh(value => value + 1);
+                      return;
+                    }
+                    void toggleFavorite(focusedMapActivity.id);
+                  }}
                   style={[styles.mapFocusSave,
-                    (favoriteBusy || !favoriteReady) && styles.mapShowAllDisabled]}>
+                    (favoriteBusy || (!favoriteReady && !favoriteError)) && styles.mapShowAllDisabled]}>
                   <Text style={styles.mapFocusSaveText}>
-                    {!favoriteReady ? 'Loading saves…' : favoriteBusy ? 'Saving…' :
+                    {!favoriteReady ? (favoriteError ? 'Retry saved' : 'Loading saves…') :
+                      favoriteBusy ? 'Saving…' :
                       favoriteIds.includes(focusedMapActivity.id) ? '★ Saved' : '☆ Save'}
                   </Text>
                 </Pressable>}
