@@ -1,3 +1,48 @@
+### Social Requests 38.0 — Pending friend requests visible from Profile tab (2026-11-17)
+
+The bottom **Profile** tab now shows a small **incoming-request badge**
+when the signed-in account has pending incoming friend requests. This
+badge is calculated from the current user's existing authenticated
+`GET /me/friends` response; the app holds **only the count**, not
+friend names/contact information, in the global tab state. Missing or
+invalid API results and network errors yield an **unknown** count
+with **no badge**, never a fabricated zero. Duplicate user IDs
+cannot inflate the count. Badges above 99 are displayed as **99+**.
+Group and private chat unread counters remain independent.
+
+The count is fetched when a user session is verified and the app is
+foregrounded, then refreshed at most once every **60 seconds** while
+foregrounded, with a guard against overlapping fetches and a
+session-epoch check to ignore late responses for a signed-out or
+switched account. Closing the app background stops this timer.
+No push notifications, background service or new native permissions
+are requested. After accepting, declining or otherwise changing a
+friend relationship or block, the same authorized endpoint is
+refreshed promptly. Only the server may approve/reject friend
+requests or reveal the resulting relationship.
+
+The Profile screen has a clear **Review incoming friend requests**
+shortcut when the count is positive. It selects **Requests** inside
+the existing Friends & requests view and scrolls toward it.
+The existing Friends & requests panel is placed directly after
+the account hero and before the activity, bio, photo and settings
+sections, keeping accepted friends, direct messages and blocked users
+just as accessible. Profile starts with **Requests** selected when
+the authenticated count is already available. The shortcut does not
+automatically accept any request or search for new people.
+
+**iPhone acceptance:** Sign in as test account A with a pending
+request. From another tab check the real Profile count; open Profile,
+then Review incoming friend requests and confirm the Requests filter.
+Accept/decline only a deliberate test request; verify the badge
+updates after server response, without affecting Chats badges.
+Check Profile with no pending requests and with airplane mode to
+ensure no fabricated request count appears. Switch to a different
+test account and confirm no badge from account A appears. Check
+Friends, All, Blocked users, private messages, sign out and profile
+privacy controls. Run complete mobile TypeScript, Node and Expo
+dependency checks before viewing the QR.
+
 ### Social Connections 37.0 — Friend search, requests and safer profile navigation (2026-11-17)
 
 **Profile → Friends & requests** now appears **above About me, profile
