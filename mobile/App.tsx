@@ -19,6 +19,7 @@ import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
 import type { SocialProfile, SocialProfileUpdate, SharedSocialProfile } from './socialProfile';
+import type { FriendAction, Friendship } from './friends';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
@@ -759,6 +760,11 @@ export default function App() {
             onBack={() => setChatOpen(false)}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
             activityId={selected.id} authToken={token}
+            onLoadFriendStatus={memberId => api<Friendship>(
+              `/me/friends/${encodeURIComponent(memberId)}`, token)}
+            onFriendAction={(memberId: string, action: FriendAction) => api<Friendship>(
+              '/me/friends/action', token, 'POST',
+              { target_id: memberId, action, activity_id: selected.id })}
             onLoadSocialProfile={memberId => api<SharedSocialProfile>(
               `/activities/${selected.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
         : selected && (!token || screen === 'explore')
