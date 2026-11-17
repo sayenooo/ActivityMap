@@ -14,6 +14,16 @@ export function isFriendStatus(status: unknown): status is FriendStatus {
     status === 'incoming' || status === 'friends';
 }
 
+/** Validate API rows at runtime before displaying names or actions. */
+export function isFriendEntry(value: unknown): value is FriendEntry {
+  if (!value || typeof value !== 'object') return false;
+  const row = value as Record<string, unknown>;
+  return typeof row.user_id === 'string' && row.user_id.length > 0
+    && typeof row.display_name === 'string'
+    && typeof row.updated_at === 'string'
+    && (row.status === 'friends' || row.status === 'incoming' || row.status === 'outgoing');
+}
+
 export function friendStatusCopy(status: FriendStatus): string {
   switch (status) {
     case 'friends': return 'You are friends';
