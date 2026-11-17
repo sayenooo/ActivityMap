@@ -180,40 +180,6 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.heroFootnote}>Counts reflect your current memberships, not lifetime achievements.</Text>
     </View>
 
-    <View style={styles.photoCard}>
-      <Text style={styles.sectionTitle}>Profile photo</Text>
-      <Text style={styles.hint}>A private photo you control. Sharing with activity members is off by default.</Text>
-      <View style={styles.photoActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Choose profile photo"
-          disabled={!userId || photoBusy} onPress={() => void chooseProfilePhoto()}
-          style={[styles.photoPrimary, photoBusy && styles.disabled]}>
-          <Text style={styles.primaryQuickText}>Choose photo</Text>
-        </Pressable>
-        {hasAvatar(socialProfile?.avatar_version) && <Pressable accessibilityRole="button"
-          accessibilityLabel="Remove profile photo" disabled={photoBusy}
-          onPress={() => void removeProfilePhoto()} style={styles.photoRemove}>
-          <Text style={styles.photoRemoveText}>Remove photo</Text>
-        </Pressable>}
-      </View>
-      {photoBusy && <ActivityIndicator size="small" />}
-      {!!photoError && <Text style={styles.error}>{photoError}</Text>}
-      {hasAvatar(socialProfile?.avatar_version) && socialProfile && <View style={styles.shareRow}>
-        <View style={styles.shareText}>
-          <Text style={styles.shareTitle}>Show photo to members of my activities</Text>
-          <Text style={styles.hint}>Only members with access to the same group chat. Saving is separate from About me visibility.</Text>
-        </View>
-        <Switch accessibilityLabel="Share profile photo with activity members"
-          value={socialProfile.avatar_is_shared} disabled={photoBusy || savingBio}
-          onValueChange={value => {
-            void onSaveSocial({
-              bio: socialProfile.bio, is_shared: socialProfile.is_shared,
-              avatar_is_shared: value,
-            }).catch(reason => setPhotoError(
-              reason instanceof Error ? reason.message : 'Could not update photo privacy.'));
-          }} />
-      </View>}
-    </View>
-
     <View style={styles.actionsSection}>
       <Text style={styles.sectionTitle}>Your activities</Text>
       {nextEvent ? <Pressable accessibilityRole="button"
@@ -295,8 +261,43 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         </>}
     </View>
 
+    {/* Social Connections v37.0: reach friend requests before long profile settings. */}
     {authToken && userId && <FriendsPanel key={userId} token={authToken} userId={userId}
       onMessage={onOpenDirectMessage} />}
+
+    <View style={styles.photoCard}>
+      <Text style={styles.sectionTitle}>Profile photo</Text>
+      <Text style={styles.hint}>A private photo you control. Sharing with activity members is off by default.</Text>
+      <View style={styles.photoActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Choose profile photo"
+          disabled={!userId || photoBusy} onPress={() => void chooseProfilePhoto()}
+          style={[styles.photoPrimary, photoBusy && styles.disabled]}>
+          <Text style={styles.primaryQuickText}>Choose photo</Text>
+        </Pressable>
+        {hasAvatar(socialProfile?.avatar_version) && <Pressable accessibilityRole="button"
+          accessibilityLabel="Remove profile photo" disabled={photoBusy}
+          onPress={() => void removeProfilePhoto()} style={styles.photoRemove}>
+          <Text style={styles.photoRemoveText}>Remove photo</Text>
+        </Pressable>}
+      </View>
+      {photoBusy && <ActivityIndicator size="small" />}
+      {!!photoError && <Text style={styles.error}>{photoError}</Text>}
+      {hasAvatar(socialProfile?.avatar_version) && socialProfile && <View style={styles.shareRow}>
+        <View style={styles.shareText}>
+          <Text style={styles.shareTitle}>Show photo to members of my activities</Text>
+          <Text style={styles.hint}>Only members with access to the same group chat. Saving is separate from About me visibility.</Text>
+        </View>
+        <Switch accessibilityLabel="Share profile photo with activity members"
+          value={socialProfile.avatar_is_shared} disabled={photoBusy || savingBio}
+          onValueChange={value => {
+            void onSaveSocial({
+              bio: socialProfile.bio, is_shared: socialProfile.is_shared,
+              avatar_is_shared: value,
+            }).catch(reason => setPhotoError(
+              reason instanceof Error ? reason.message : 'Could not update photo privacy.'));
+          }} />
+      </View>}
+    </View>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
       accessibilityState={{ expanded: accountSettingsOpen }}
