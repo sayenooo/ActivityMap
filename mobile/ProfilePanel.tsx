@@ -207,6 +207,10 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       </View>
     </View>
 
+    {/* Social Connections v37.0: reach friend requests before long profile settings. */}
+    {authToken && userId && <FriendsPanel key={userId} token={authToken} userId={userId}
+      onMessage={onOpenDirectMessage} />}
+
     <View style={styles.aboutCard}>
       <View style={styles.aboutHeader}>
         <View style={styles.aboutHeading}>
@@ -260,10 +264,6 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           </Text>
         </>}
     </View>
-
-    {/* Social Connections v37.0: reach friend requests before long profile settings. */}
-    {authToken && userId && <FriendsPanel key={userId} token={authToken} userId={userId}
-      onMessage={onOpenDirectMessage} />}
 
     <View style={styles.photoCard}>
       <Text style={styles.sectionTitle}>Profile photo</Text>
