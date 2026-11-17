@@ -1,9 +1,10 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,validDirectMessage} from './directMessages';
+import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
 import type {DirectMessage,DirectPeer} from './directMessages';
 
 type Props={
@@ -18,13 +19,32 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [sending,setSending]=useState(false);
   const [error,setError]=useState('');
   const [refresh,setRefresh]=useState(0);
+  const [searchOpen,setSearchOpen]=useState(false);
+  const [searchText,setSearchText]=useState('');
+  const [activeMatchId,setActiveMatchId]=useState<string|null>(null);
+  const bubbleOffset=useRef<Record<string,number>>({});
+  const followLatest=useRef(true);
   const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
   const peerId=peer.user_id;
-  useEffect(()=>{setDraft('');},[peerId,userId]);
+  const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
+  const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
+  const currentMatch=activeMatchIndex>=0?searchMatches[activeMatchIndex]:null;
+  function navigateSearch(direction:-1|1) {
+    if(searchMatches.length===0)return;
+    const next=navigateMatchIndex(activeMatchIndex,searchMatches.length,direction);
+    const selected=searchMatches[next];
+    setActiveMatchId(selected.id);
+    const y=bubbleOffset.current[selected.id];
+    if(typeof y==='number')scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+  }
+  useEffect(()=>{
+    bubbleOffset.current={};setSearchOpen(false);setSearchText('');
+    setActiveMatchId(null);setDraft('');followLatest.current=true;
+  },[peerId,userId]);
   useEffect(()=>{
     const current=++instance.current;
     setMessages([]);setError('');setLoading(true);
@@ -80,23 +100,68 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
         <Text style={styles.subtitle}>Private chat · friends only</Text>
       </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
+        accessibilityState={{expanded:searchOpen}}
+        onPress={()=>{
+          setSearchOpen(value=>!value);setSearchText('');setActiveMatchId(null);
+        }} style={styles.refresh}>
+        <Text style={styles.refreshText}>{searchOpen?'×':'⌕'}</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh private chat"
         onPress={()=>setRefresh(n=>n+1)} style={styles.refresh}>
         <Text style={styles.refreshText}>↻</Text>
       </Pressable>
     </View>
+    {searchOpen&&<View style={styles.searchCard}>
+      <TextInput accessibilityLabel="Search loaded private messages"
+        placeholder="Find a message…" autoCapitalize="none" autoCorrect={false}
+        value={searchText} onChangeText={value=>{
+          setSearchText(value.slice(0,100));setActiveMatchId(null);
+        }} style={styles.searchInput} />
+      <View style={styles.searchFooter}>
+        <Text style={styles.searchCount}>
+          {searchText.trim()?searchMatches.length===0?'No matches':`${activeMatchIndex>=0?activeMatchIndex+1:0} / ${searchMatches.length} matches`
+            :'Search only the latest 100 loaded messages'}
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous private message match"
+          disabled={searchMatches.length===0} onPress={()=>navigateSearch(-1)} style={styles.searchAction}>
+          <Text style={styles.searchActionText}>↑</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next private message match"
+          disabled={searchMatches.length===0} onPress={()=>navigateSearch(1)} style={styles.searchAction}>
+          <Text style={styles.searchActionText}>↓</Text>
+        </Pressable>
+      </View>
+    </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
-      keyboardShouldPersistTaps="handled"
-      onContentSizeChange={()=>scroll.current?.scrollToEnd({animated:false})}>
+      keyboardShouldPersistTaps="handled" scrollEventThrottle={80}
+      onScroll={event=>{
+        const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;
+        followLatest.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-90;
+      }}
+      onContentSizeChange={()=>{
+        if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
+      }}>
       {messages.length===0&&!loading&&<Text style={styles.empty}>
         Say hello! Only you and your friend can read this conversation.
       </Text>}
       {messages.map(message=>{
         const mine=message.sender_id===userId;
-        return <View key={message.id} style={[styles.bubble,mine?styles.mine:styles.theirs]}>
-          <Text style={mine?styles.myText:styles.theirText}>{message.content}</Text>
+        return <View key={message.id}
+          onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
+          style={[styles.bubble,mine?styles.mine:styles.theirs,
+            currentMatch?.id===message.id&&styles.activeMatch]}>
+          <Text style={mine?styles.myText:styles.theirText}>
+            {searchOpen&&searchText.trim()
+              ?highlightSegments(message.content,searchText).map((segment,index)=>
+                <Text key={index}
+                  style={segment.match?[styles.highlight,mine&&styles.myHighlight]:undefined}>
+                  {segment.text}
+                </Text>)
+              :message.content}
+          </Text>
           <Text style={mine?styles.myTime:styles.theirTime}>
             {Number.isFinite(Date.parse(message.sent_at))
               ?new Date(message.sent_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
@@ -106,13 +171,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       })}
     </ScrollView>
     <View style={styles.composer}>
-      <TextInput style={styles.input} value={draft} onChangeText={setDraft}
+      <TextInput style={styles.input} value={draft} onChangeText={setDraft} editable={!sending}
         accessibilityLabel="Private message" placeholder="Message a friend…"
         multiline maxLength={2000} submitBehavior="newline"/>
       <Pressable style={[styles.send,(!draft.trim()||sending)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
         disabled={!draft.trim()||sending} onPress={()=>void send()}>
-        <Text style={styles.sendText}>{sending?'…':'Send'}</Text>
+        <Text style={styles.sendText}>{sending?'Sending…':'Send'}</Text>
       </Pressable>
     </View>
   </KeyboardAvoidingView>;
@@ -128,6 +193,17 @@ const styles=StyleSheet.create({
   subtitle:{fontSize:11,color:'#75869a'},
   refresh:{padding:9},refreshText:{fontSize:21,color:'#1769c2'},
   error:{color:'#a23c45',paddingHorizontal:14,fontSize:12},
+  searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,
+    borderBottomColor:'#e1e9f3',borderBottomWidth:1},
+  searchInput:{borderWidth:1,borderColor:'#ccdbea',backgroundColor:'#f7fafe',
+    paddingHorizontal:12,paddingVertical:9,borderRadius:10,color:'#1b3450',fontSize:13},
+  searchFooter:{flexDirection:'row',alignItems:'center',gap:8},
+  searchCount:{fontSize:11,color:'#71859a',flex:1},
+  searchAction:{backgroundColor:'#e8f2ff',borderRadius:8,minWidth:34,alignItems:'center',padding:7},
+  searchActionText:{color:'#1769c2',fontSize:17,fontWeight:'800'},
+  activeMatch:{borderWidth:2,borderColor:'#f59c1b'},
+  highlight:{backgroundColor:'#ffe08a',color:'#223c59',fontWeight:'800'},
+  myHighlight:{color:'#1d3f69'},
   list:{flex:1},
   listContent:{padding:14,gap:10,flexGrow:1,justifyContent:'flex-end'},
   empty:{alignSelf:'center',marginVertical:35,color:'#7c8b9a',fontSize:13,textAlign:'center'},
