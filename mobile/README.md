@@ -1,3 +1,33 @@
+### Activity Details 19.0 — Invite Friends (2026-11-17)
+
+Open any active, not-yet-ended activity from Explore, My Events or Organize
+and tap **↗ Invite friends** below the title. The operating system opens
+its native share sheet for Messages, WhatsApp, Telegram or other installed
+apps. It includes the event title, starting time in the phone's local time,
+venue and instructions to find the event in ActivityMap Explore. Sharing
+works for signed-out visitors as well as signed-in participants.
+
+The invitation contains **no authentication token, email address, organizer
+account ID, group chat link, private messages or made-up deep link**.
+There is no public app URL in the prototype, so the recipient must open
+ActivityMap manually and search Explore; moderated or hidden events may not
+appear there. Availability and capacity are checked inside the app before
+joining. A closed registration is clearly described as closed. Cancelled,
+completed, expired or time-invalid events cannot trigger a fresh invitation.
+
+The share sheet can be cancelled, and ActivityMap never claims that the
+message was delivered. Share failures show a retry hint. This is a
+client-only change: **no database migration, service deployment or new
+permissions needed**. It has not yet been validated on a physical phone.
+A Windows-launcher guard checks `Activity Details v19.0` source before
+offering a fresh Expo Go QR. Explore Favorites remains v18.0.
+
+**iPhone acceptance:** Open a future event and tap Invite friends; choose
+Messages or Telegram and verify title/time/place, or dismiss the sheet.
+Test a registration-closed event, then an ended/cancelled one to confirm
+the invitation is not offered. Joining, saving, and group chats must still
+work independently. Never assume Share makes an event publicly discoverable.
+
 ### Explore 18.0 — Cloud Favorites for Activities (2026-11-17)
 
 Open any activity from Explore and tap **☆ Save** in Activity Details.
