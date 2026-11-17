@@ -1,3 +1,5 @@
+import { exploreSearchTerms, normalizeExploreText } from './discovery.ts';
+
 /** Explore-only local presentation filters. Server visibility stays authoritative. */
 export type ExploreTimeFilter = 'all' | 'today' | 'week';
 
@@ -33,4 +35,32 @@ export function sortExploreActivities<T extends ScheduledEvent>(events: T[]): T[
     const bTime = Number.isFinite(bStart) ? bStart : Number.POSITIVE_INFINITY;
     return aTime - bTime || a.id.localeCompare(b.id);
   });
+}
+
+type SearchableEvent = ScheduledEvent & {
+  title: string; description: string; category: string; location_name: string;
+};
+
+/** Reorder already filtered events by relevance; ties retain chronological order. */
+export function rankExploreSearch<T extends SearchableEvent>(events: T[], search: string): T[] {
+  const query = normalizeExploreText(search);
+  const terms = exploreSearchTerms(search);
+  if (!terms.length) return events;
+  const score = (event: T): number => {
+    const title = normalizeExploreText(event.title);
+    if (title === query) return 0;
+    if (title.startsWith(query)) return 1;
+    if (title.includes(query)) return 2;
+    const location = normalizeExploreText(event.location_name);
+    const category = normalizeExploreText(event.category);
+    const description = normalizeExploreText(event.description);
+    const matches = (text: string) => terms.filter(term => text.includes(term)).length;
+    return 10 + (terms.length - matches(title)) * 10 +
+      (terms.length - matches(location)) * 3 +
+      (terms.length - matches(category)) * 2 +
+      (terms.length - matches(description));
+  };
+  return events.map((event, index) => ({ event, index, relevance: score(event) }))
+    .sort((a, b) => a.relevance - b.relevance || a.index - b.index)
+    .map(entry => entry.event);
 }
