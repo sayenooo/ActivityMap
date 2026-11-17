@@ -1,0 +1,63 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { findMessageMatches, highlightSegments, navigateMatchIndex } from '../messageSearch.ts';
+
+const chat=readFileSync(new URL('../DirectChatPanel.tsx', import.meta.url), 'utf8');
+const backend=readFileSync(new URL('../../backend/app/main.py', import.meta.url), 'utf8');
+
+test('DM search only uses the last 100 authenticated messages already in memory',()=>{
+ assert.ok(chat.includes('findMessageMatches(messages,searchText)'));
+ assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+ assert.ok(chat.includes("setSearchText(value.slice(0,100))"));
+ assert.ok(chat.includes('Search only the latest 100 loaded messages'));
+ assert.ok(chat.includes('accessibilityLabel="Search loaded private messages"'));
+ assert.ok(!backend.includes("'/api/v1/me/direct-messages/search'"));
+ assert.ok(!chat.includes('api<unknown>(`/me/direct-messages/search'));
+ assert.ok(!chat.includes('AsyncStorage'));
+});
+
+test('DM search has accessible previous/next navigation and jumps to selected bubble',()=>{
+ assert.ok(chat.includes('accessibilityLabel="Search private messages"'));
+ assert.ok(chat.includes('accessibilityLabel="Previous private message match"'));
+ assert.ok(chat.includes('accessibilityLabel="Next private message match"'));
+ assert.ok(chat.includes('navigateMatchIndex(activeMatchIndex,searchMatches.length,direction)'));
+ assert.ok(chat.includes("scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true})"));
+ assert.ok(chat.includes('bubbleOffset.current[message.id]=event.nativeEvent.layout.y'));
+ assert.ok(chat.includes('currentMatch?.id===message.id&&styles.activeMatch'));
+ assert.ok(chat.includes('styles.highlight'));
+});
+
+test('search does not force a jump to the bottom during search or after manual scroll',()=>{
+ assert.ok(chat.includes('scrollEventThrottle={80}'));
+ assert.ok(chat.includes('followLatest.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-90'));
+ assert.ok(chat.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd'));
+ assert.ok(chat.includes('setActiveMatchId(null);setDraft'));
+ assert.ok(chat.includes("setSearchOpen(value=>!value)"));
+});
+
+test('all results are message content matches with stable wraparound and original text',()=>{
+ const rows=[
+  {id:'a',content:'Meet me in the library'},
+  {id:'b',content:'Coffee?'},
+  {id:'c',content:'Library maps are on floor two'},
+ ];
+ assert.deepEqual(findMessageMatches(rows,'LiBrArY').map(x=>x.id),['a','c']);
+ assert.equal(navigateMatchIndex(0,2,1),1);
+ assert.equal(navigateMatchIndex(1,2,1),0);
+ const sample='library LIBRARY Library';
+ const pieces=highlightSegments(sample,'library');
+ assert.equal(pieces.map(p=>p.text).join(''),sample);
+ assert.equal(pieces.filter(p=>p.match).length,3);
+ assert.equal(findMessageMatches(rows,'private-email@example.com').length,0);
+});
+
+test('existing protected send flow retains drafts on errors and avoids duplicates',()=>{
+ assert.ok(chat.includes('sendLock.current=true'));
+ assert.ok(chat.includes("if(!validDirectMessage(saved))"));
+ assert.ok(chat.includes('setMessages(old=>mergeDirectMessages(old,[saved]))'));
+ assert.ok(chat.includes("editable={!sending}"));
+ assert.ok(chat.includes("Sending…"));
+ assert.ok(chat.includes("setDraft('');"));
+ assert.ok(!chat.includes('setInterval(()=>{void send()'));
+});
