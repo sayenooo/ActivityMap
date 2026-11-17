@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isFriendStatus, friendActions, friendGroups, friendActionLabel, friendStatusCopy } from '../friends.ts';
+import { isFriendStatus, isFriendEntry, friendActions, friendGroups, friendActionLabel, friendStatusCopy } from '../friends.ts';
 
 test('friend statuses reject arbitrary server values',()=>{
  for(const status of ['none','incoming','outgoing','friends']) assert.equal(isFriendStatus(status),true);
@@ -30,4 +30,17 @@ test('friends, incoming and outgoing are distinct and never guessed',()=>{
  assert.deepEqual(data.incoming.map(r=>r.user_id),['2']);
  assert.deepEqual(data.outgoing.map(r=>r.user_id),['3']);
  assert.deepEqual(friendGroups([]),{friends:[],incoming:[],outgoing:[]});
+});
+
+test('friend list accepts only valid relationship rows from the network',()=>{
+ const good={user_id:'peer-id',display_name:'Alex',status:'friends',
+   updated_at:'2026-11-17T00:00:00Z'};
+ assert.equal(isFriendEntry(good),true);
+ assert.equal(isFriendEntry({...good,status:'incoming'}),true);
+ assert.equal(isFriendEntry({...good,status:'outgoing'}),true);
+ for(const bad of [null,undefined,'friend',{},[],{...good,status:'none'},
+   {...good,status:'blocked'},{...good,user_id:null},
+   {...good,display_name:23},{...good,updated_at:null}]) {
+   assert.equal(isFriendEntry(bad),false);
+ }
 });
