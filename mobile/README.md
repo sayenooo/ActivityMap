@@ -1,3 +1,47 @@
+### Organizer Hub 36.0 — One-screen organizer overview and direct chat (2026-11-17)
+
+The **Organize** tab now includes an **Organizer Hub** above
+**My organized events**, so organizers can quickly understand what's
+happening without scrolling a long event list. The overview shows
+**Happening now**, **Upcoming** and **Past / closed** totals calculated
+*locally* from the signed-in organizer's existing
+`GET /me/organized` response; it does **not** represent event
+attendance or all events on ActivityMap. Invalid or reversed schedules
+are omitted rather than making false claims, and a loading state avoids
+showing zero counts before server data arrives. Switching sessions
+clears the previous account's list before loading new results.
+
+The hub highlights a running event first or the nearest upcoming
+event if none is currently running, with the actual event title,
+place and local start time. **Manage event** opens the existing
+protected management/arrival interface and scrolls to its top.
+**Chat** uses the exact same existing group chat flow as the regular
+Organizer list. Within each eligible organized-event card, **Messages**
+now remains visible even when there are **zero unread messages**.
+Unread counts still appear only when backed by the authenticated
+notification metadata. In an open **Manage** screen, organizers can
+also tap **Open group chat** without returning to the event list.
+
+All three chat shortcuts respect the known chat lifespan:
+**20 hours after the scheduled end**, exclusive at its boundary.
+This is only a display hint; the existing server-side
+`chat-access` API remains authoritative and can deny access
+independently. No new chat thread, role, backend endpoint, native
+permission, database migration or activity registration is created.
+The hub works even when attendance statistics are unavailable because
+it uses organizer events, *not* guessed participant data.
+
+**iPhone acceptance:** In Organize, check that event counts match
+the user's actual organized activities, that an ongoing event takes
+priority over a future one, and that Manage from the highlighted card
+opens the existing management panel. Open Chat from the hub or
+**Messages** on an event with *zero unread*; verify the existing group
+chat opens and Back returns to Organize. Open Manage and use
+**Open group chat**. For an event ended more than 20 hours ago,
+the chat shortcut must be absent. Verify event search/filter, edit,
+attendance, RFID and Quick Check-in still work. Run mobile tests,
+TypeScript validation and the Expo compatibility checker before QR.
+
 ### Organizer Quick Check-in 35.0 — Safe arrival confirmation on iPhone (2026-11-17)
 
 In **Organize → My organized events → Manage**, organizers now see a
