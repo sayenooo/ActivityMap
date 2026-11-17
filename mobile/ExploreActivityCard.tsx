@@ -9,7 +9,12 @@ export type ExploreCardEvent = {
   attendance_enabled: boolean;
 };
 
-type Props = { activity: ExploreCardEvent; onOpen: (activity: ExploreCardEvent) => void; compact?: boolean };
+type Props = {
+  activity: ExploreCardEvent;
+  onOpen: (activity: ExploreCardEvent) => void;
+  compact?: boolean;
+  onShowOnMap?: (activity: ExploreCardEvent) => void;
+};
 
 function categoryEmoji(value: string): string {
   const text = value.toLowerCase();
@@ -22,11 +27,12 @@ function categoryEmoji(value: string): string {
 }
 
 /** A lightweight card: real activity data only, with no invented rating/image. */
-export default function ExploreActivityCard({ activity, onOpen, compact = false }: Props) {
+export default function ExploreActivityCard({ activity, onOpen, compact = false, onShowOnMap }: Props) {
   const category = activity.category.trim() || 'Activity';
   const description = activity.description?.trim();
-  return <Pressable accessibilityRole="button" accessibilityLabel={`View activity: ${activity.title}`}
-    onPress={() => onOpen(activity)} style={[styles.card, compact && styles.compact]}>
+  return <View style={[styles.card, compact && styles.compact]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`View activity: ${activity.title}`}
+      onPress={() => onOpen(activity)} style={styles.cardBody}>
     <View style={styles.topRow}>
       <View style={styles.emojiCircle}><Text style={styles.emoji}>{categoryEmoji(category)}</Text></View>
       <View style={styles.titleGroup}>
@@ -48,13 +54,25 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false 
         {activity.capacity == null ? 'No limit' : `Capacity ${activity.capacity}`}
       </Text>
     </View>
-  </Pressable>;
+    </Pressable>
+    {!compact && onShowOnMap && <Pressable accessibilityRole="button"
+      accessibilityLabel={`Show ${activity.title} on map`}
+      onPress={() => onShowOnMap(activity)} style={styles.showOnMapButton}>
+      <Text style={styles.showOnMapText}>⌖ Show on map</Text>
+      <Text style={styles.showOnMapArrow}>›</Text>
+    </Pressable>}
+  </View>;
 }
 
 const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1,
     borderColor: '#e0e8f2', padding: 14, gap: 10 },
   compact: { padding: 12, gap: 8 },
+  cardBody: { gap: 10 },
+  showOnMapButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    minHeight: 43, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#eef5ff' },
+  showOnMapText: { color: '#1769c2', fontSize: 13, fontWeight: '700' },
+  showOnMapArrow: { color: '#1769c2', fontSize: 23 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
   emojiCircle: { width: 48, height: 48, backgroundColor: '#eaf2fd',
     borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
