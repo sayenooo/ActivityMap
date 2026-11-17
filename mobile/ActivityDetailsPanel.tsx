@@ -6,6 +6,7 @@ import { displayEventTime } from './timeUI';
 import { buildActivityInvitation, canShareActivity } from './activityShare';
 import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
 import { directionsUrlForActivity } from './activityDirections';
+import { calendarDraftUrlForActivity } from './activityCalendar';
 import type { ActivityDetailData, ParticipationDetailData } from './activityDetails';
 
 type ChatPreview = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string };
@@ -40,6 +41,7 @@ export default function ActivityDetailsPanel({
   const chatAvailable = canShowChat(joined, organizer, chat !== null);
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
+  const calendarUrl = calendarDraftUrlForActivity(activity);
 
   // Directions v26.0: open a third-party maps destination only after a deliberate tap.
   async function openDirections() {
@@ -52,6 +54,20 @@ export default function ActivityDetailsPanel({
       await Linking.openURL(url);
     } catch {
       Alert.alert('Could not open maps', 'Please try again or use another maps app.');
+    }
+  }
+
+  // Calendar v27.0: opens a prefilled external form; saving requires user review.
+  async function openCalendarDraft() {
+    const url = calendarDraftUrlForActivity(activity, Date.now());
+    if (!url) {
+      Alert.alert('Calendar unavailable', 'This activity has no valid future calendar time.');
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Could not open calendar', 'Please try again in your browser.');
     }
   }
 
@@ -113,6 +129,16 @@ export default function ActivityDetailsPanel({
         <View style={styles.separator} />
         <Text style={styles.label}>Ends</Text>
         <Text style={styles.value}>{displayEventTime(activity.end_at)}</Text>
+        {calendarUrl && <Pressable accessibilityRole="button"
+          accessibilityLabel="Add activity to Google Calendar"
+          accessibilityHint="Opens a Google Calendar draft for review; it does not save automatically"
+          onPress={() => void openCalendarDraft()} style={styles.calendarButton}>
+          <Text style={styles.calendarText}>▦ Add to Google Calendar</Text>
+          <Text style={styles.calendarChevron}>›</Text>
+        </Pressable>}
+        {calendarUrl && <Text style={styles.calendarHint}>
+          Opens Google Calendar · review and save there
+        </Text>}
       </View>
 
       <View style={styles.card}>
@@ -212,6 +238,12 @@ const styles = StyleSheet.create({
   inviteText: { color: '#1769c2', fontWeight: '800', fontSize: 15 },
   inviteHint: { color: '#516c8f', fontSize: 12 },
   inviteChevron: { color: '#1769c2', fontSize: 26 },
+  calendarButton: { marginTop: 8, minHeight: 46, paddingHorizontal: 13,
+    borderRadius: 11, backgroundColor: '#eef5ff',
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  calendarText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
+  calendarChevron: { color: '#1769c2', fontSize: 23 },
+  calendarHint: { color: '#617893', fontSize: 11 },
   card: { backgroundColor: '#fff', borderRadius: 15, padding: 17, gap: 9 },
   cardTitle: { color: '#233853', fontSize: 16, fontWeight: '700', marginBottom: 3 },
   label: { fontSize: 11, color: '#7a8ba0', fontWeight: '600' },
