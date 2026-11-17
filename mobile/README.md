@@ -1,3 +1,35 @@
+### Activity Directions 26.0 — One-tap route to the event (2026-11-17)
+
+The **Where** section of Activity Details has a new **↗ Get directions**
+button under the existing event map pin. It opens the universal Google Maps
+Directions HTTPS destination page using only the event's validated latitude
+and longitude. The external Maps app or browser chooses the route, the
+origin, travel mode and navigation permissions after the user opens it.
+This app **does not request phone geolocation, calculate a travel time,
+claim route availability, or pass the user's GPS position**.
+
+The button is available for valid event coordinates only. It is hidden
+along with the map when latitude/longitude are absent, NaN, infinite,
+or out of the legal ranges. The destination URL contains coordinates
+only—never event title, participant names, organizer IDs, saved
+credentials or private location text. Navigation requires a deliberate
+button tap; errors from opening an external app display a retryable alert.
+
+This is a **mobile-only** change with no database migration, backend
+deployment, extra native dependency or Expo permission. The familiar
+Join/Leave, Save, Invite friends, Open group chat and Back actions remain
+unchanged. The Windows launcher now validates **Directions v26.0**
+before showing the Expo QR code.
+
+**iPhone acceptance:** Open any event from Explore, My Events or Organize;
+open Activity Details and scroll to **Where**. Tap **Get directions**.
+A real maps service should open with the event destination. Return to
+ActivityMap and confirm Details, Join/Leave and Chat still work. Test
+an event far from Sejong to ensure the destination uses event coordinates
+rather than the original campus map center. For an invalid-coordinate
+event, no route button should appear. Run the launcher TypeScript and
+complete unit suite before acceptance.
+
 ### Explore Compact Filters 25.0 — Phone-friendly folded panel (2026-11-17)
 
 The three rows of Explore date, registration and sorting controls now
