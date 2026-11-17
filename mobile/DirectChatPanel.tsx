@@ -2,6 +2,8 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
+import * as Clipboard from 'expo-clipboard';
+import {forwardableMessage} from './messageForward';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,validDirectMessage} from './directMessages';
@@ -11,9 +13,10 @@ import type {DirectMessage,DirectPeer} from './directMessages';
 type Props={
   token:string;userId:string;peer:DirectPeer;isForeground:boolean;onBack:()=>void;
   onRead?:()=>void;
+  onForwardText?: (text:string)=>void;
 };
 
-export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead}:Props) {
+export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   const [draft,setDraft]=useChatDraft(userId,'private',peer.user_id);
   const [loading,setLoading]=useState(true);
@@ -119,6 +122,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
     finally{if(current===instance.current)setMutating(false);}
   }
+  async function copyDirectMessage(message:DirectMessage){
+    if(!forwardableMessage(message))return;
+    try{
+      await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
+      setSelectedMessage(null);
+    }catch{Alert.alert('Copy message','Unable to copy the message.');}
+  }
   function beginDirectEdit(message:DirectMessage):boolean{
     if(message.sender_id!==userId||message.deleted_at||mutating||
        !Number.isFinite(Date.parse(message.sent_at))||
@@ -219,7 +229,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           }}
           onLongPress={()=>{
             dmLongPressHandled.current=true;
-            if(mine&&!message.deleted_at)setSelectedMessage(message);
+            if(!message.deleted_at)setSelectedMessage(message);
           }}
           onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
@@ -243,19 +253,29 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Pressable>;
       })}
     </ScrollView>
-    {!!selectedMessage&&!selectedMessage.deleted_at&&selectedMessage.sender_id===userId&&
+    {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
+        {forwardableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
+          accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
+          style={styles.actionButton}><Text style={styles.actionLabel}>Copy text</Text>
+        </Pressable>}
+        {forwardableMessage(selectedMessage)&&onForwardText&&<Pressable accessibilityRole="button"
+          accessibilityLabel="Forward private message"
+          onPress={()=>{onForwardText(selectedMessage.content);setSelectedMessage(null);}}
+          style={styles.actionButton}><Text style={styles.actionLabel}>↗ Forward</Text>
+        </Pressable>}
         <Text style={styles.actionTitle}>Message actions</Text>
-        {Number.isFinite(Date.parse(selectedMessage.sent_at))&&
+        {selectedMessage.sender_id===userId&&Number.isFinite(Date.parse(selectedMessage.sent_at))&&
           Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000&&
           <Pressable accessibilityRole="button" accessibilityLabel="Edit own private message"
             onPress={()=>beginDirectEdit(selectedMessage)} style={styles.actionButton}>
             <Text style={styles.actionLabel}>✎ Edit</Text>
           </Pressable>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Delete own private message"
+        {selectedMessage.sender_id===userId&&<Pressable accessibilityRole="button"
+          accessibilityLabel="Delete own private message"
           onPress={()=>deleteOwnMessage(selectedMessage)} style={styles.actionButton}>
           <Text style={styles.actionLabel}>Delete for everyone</Text>
-        </Pressable>
+        </Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message actions"
           onPress={()=>setSelectedMessage(null)} style={styles.actionButton}>
           <Text style={styles.actionLabel}>Cancel</Text>

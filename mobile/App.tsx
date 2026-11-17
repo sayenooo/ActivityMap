@@ -14,6 +14,9 @@ import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import UnifiedChatsPanel from './UnifiedChatsPanel';
 import DirectChatPanel from './DirectChatPanel';
+import ForwardMessagePicker from './ForwardMessagePicker';
+import type {ForwardTarget} from './messageForward';
+import {validForwardTarget} from './messageForward';
 import { directUnreadTotal, validDirectInbox } from './directMessages';
 import type { DirectInboxRow, DirectPeer } from './directMessages';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
@@ -92,8 +95,9 @@ export default function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
+  const [forwardText,setForwardText]=useState<string|null>(null);
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
-  useEffect(() => { setDirectPeer(null); }, [userId]);
+  useEffect(() => { setDirectPeer(null);setForwardText(null); }, [userId]);
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
@@ -799,6 +803,30 @@ export default function App() {
     return saved;
   }
 
+  async function sendForwardText(target:ForwardTarget,content:string):Promise<void>{
+    if(!token||!userId||!isForeground||!validForwardTarget(target))throw Error('Cannot forward while signed out.');
+    const verified=userId,session=sessionEpoch.current.snapshot();
+    if(target.kind==='group'){
+      const eligible=inboxRows.some(row=>row.activity.id===target.id&&row.activity.status==='ACTIVE');
+      if(!eligible)throw Error('This activity chat is no longer available.');
+      const saved=await api<Message>(
+        `/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content});
+      if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
+        throw Error('Forward status is unknown. Check the destination chat first.');
+      if(selectedEventId.current===target.id&&chatOpen)
+        setMessages(rows=>rows.some(row=>row.id===saved.id)?rows:[...rows,saved]);
+      setInboxRefreshTick(value=>value+1);
+    }else{
+      const eligible=directInboxRows.some(row=>row.user_id===target.id&&validDirectInbox(row));
+      if(!eligible)throw Error('This friend conversation is no longer available.');
+      const saved=await api<DirectMessage>(
+        `/me/direct-messages/${encodeURIComponent(target.id)}`,token,'POST',{content});
+      if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
+        throw Error('Forward status is unknown. Check the destination chat first.');
+      setDirectInboxRefreshTick(value=>value+1);
+    }
+  }
+
   function openActivityDetails(activity: Activity, origin: MainTab) {
     // Switching directly from event A to B must not briefly display A's
     // membership or chat access, even before React's cleanup effects run.
@@ -836,6 +864,7 @@ export default function App() {
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
             isForeground={isForeground}
+            onForwardText={setForwardText}
             onBack={() => { setDirectPeer(null); setScreen('chats');
               setDirectInboxRefreshTick(value => value + 1); }}
             onRead={() => setDirectInboxRefreshTick(value => value + 1)} />
@@ -844,6 +873,7 @@ export default function App() {
             activity={joinedChatActivity} token={token} userId={userId}
             isForeground={isForeground} request={api}
             onIncomingRead={markJoinedChatRead}
+            onForwardText={setForwardText}
             backAccessibilityLabel={joinedChatOrigin === 'chats' ? 'Back to Chats' :
               joinedChatOrigin === 'organize' ? 'Back to Organize' : 'Back to My Events'}
             onBack={() => setJoinedChatActivity(null)}
@@ -855,6 +885,7 @@ export default function App() {
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onReact={reactChatMessage}
             onEditMessage={editChatMessage} onDeleteMessage={deleteChatMessage}
+            onForwardText={setForwardText}
             onSendMedia={sendChatMedia} onUploadMedia={uploadChatMedia}
             onOpenDirectMessage={peer => {
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');
@@ -1166,6 +1197,9 @@ export default function App() {
       {token && <BottomTabs active={screen} onSelect={setScreen}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread} />}
       </>}
+      {token&&userId&&forwardText!==null&&<ForwardMessagePicker
+        key={userId} text={forwardText} groups={inboxRows} directs={directInboxRows}
+        onClose={()=>setForwardText(null)} onSend={sendForwardText}/>}
     </SafeAreaView>
   );
 }

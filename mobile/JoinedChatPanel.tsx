@@ -22,6 +22,7 @@ type Props = {
   onOpenDirectMessage: (peer: DirectPeer) => void;
   backAccessibilityLabel?: string;
   onIncomingRead: (activityId: string, newestIncomingAt: string) => void;
+  onForwardText?: (text:string)=>void;
 };
 
 /**
@@ -31,7 +32,7 @@ type Props = {
  */
 export default function JoinedChatPanel({
   activity, token, userId, isForeground, request, onBack, onOpenDirectMessage,
-  backAccessibilityLabel = 'Back to My Events', onIncomingRead,
+  backAccessibilityLabel = 'Back to My Events', onIncomingRead, onForwardText,
 }: Props) {
   const [chat, setChat] = useState<ChatAccess | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -160,6 +161,7 @@ export default function JoinedChatPanel({
         messages={messages} draft={draft} busy={busy}
         onDraftChange={setDraft} onSend={send} onReact={react}
         onEditMessage={editMessage} onDeleteMessage={deleteMessage}
+        onForwardText={onForwardText}
         onSendMedia={sendMedia} onUploadMedia={sendUploadedMedia} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}

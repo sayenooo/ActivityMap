@@ -17,6 +17,8 @@ import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 import * as ImagePicker from 'expo-image-picker';
+import * as Clipboard from 'expo-clipboard';
+import {forwardableMessage} from './messageForward';
 import {isValidGroupMedia} from './groupMediaValidation';
 import type {GroupSettings} from './groupMediaValidation';
 
@@ -56,6 +58,7 @@ type Props = {
   onReact?: (messageId: string, emoji: string) => Promise<boolean>;
   onEditMessage?: (messageId:string,content:string)=>Promise<ChatMessage>;
   onDeleteMessage?: (messageId:string)=>Promise<ChatMessage>;
+  onForwardText?: (text:string)=>void;
   onSendMedia?: (content: string) => Promise<boolean>;
   onUploadMedia?: (asset: ImagePicker.ImagePickerAsset) => Promise<void>;
   onBack: () => void;
@@ -78,7 +81,7 @@ function dayHeader(value: string) {
 }
 
 export default function ChatScreen({
-  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onSendMedia, onUploadMedia, onBack,
+  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
   activityId, authToken,
@@ -257,6 +260,13 @@ export default function ChatScreen({
     chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
     Number.isFinite(Date.parse(message.sent_at))&&
     Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
+  async function copyGroupMessage(message:ChatMessage){
+    if(!forwardableMessage(message))return;
+    try{
+      await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
+      setActionMessage(null);
+    }catch{Alert.alert('Copy message','Unable to copy the message.');}
+  }
   function beginGroupEdit(message:ChatMessage){
     if(!onEditMessage||!canEditOwnText(message)||editBusy)return;
     setEditingMessage(message);
@@ -824,6 +834,17 @@ export default function ChatScreen({
             </Pressable>)}
           </View>}
           {actionMessage?.id === item.id && <View style={[styles.actionMenu, mine && styles.ownActionMenu]}>
+            {forwardableMessage(item)&&<Pressable accessibilityRole="button"
+              accessibilityLabel="Copy group message"
+              onPress={()=>void copyGroupMessage(item)} style={styles.actionReply}>
+              <Text style={styles.actionReplyText}>Copy text</Text>
+            </Pressable>}
+            {forwardableMessage(item)&&onForwardText&&<Pressable accessibilityRole="button"
+              accessibilityLabel="Forward group message"
+              onPress={()=>{setActionMessage(null);onForwardText(item.content);}}
+              style={styles.actionReply}>
+              <Text style={styles.actionReplyText}>↗ Forward</Text>
+            </Pressable>}
             {canEditOwnText(item)&&onEditMessage&&<Pressable accessibilityRole="button"
               accessibilityLabel="Edit own group message"
               onPress={()=>beginGroupEdit(item)}
