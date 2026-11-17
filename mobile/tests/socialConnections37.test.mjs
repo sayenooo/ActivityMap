@@ -47,7 +47,7 @@ test('friend and request tabs only filter the authorized relationship graph', ()
 });
 
 test('Profile places Friends & requests above long About me and profile photo settings', () => {
-  const friendsStart = profile.indexOf('    {authToken && userId && <FriendsPanel');
+  const friendsStart = profile.indexOf('      <FriendsPanel key={userId} token={authToken} userId={userId}');
   const about = profile.indexOf('    <View style={styles.aboutCard}>');
   const photo = profile.indexOf('    <View style={styles.photoCard}>');
   const account = profile.indexOf('    <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"');
