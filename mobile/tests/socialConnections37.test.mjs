@@ -31,7 +31,8 @@ test('friends search matches real display names case-insensitively and ignores a
   assert.deepEqual(filterFriendConnections(graph, 'anNA', 'all').map(row => row.user_id), ['1']);
   assert.deepEqual(filterFriendConnections(graph, 'maria', 'friends').map(row => row.user_id), ['1']);
   assert.deepEqual(filterFriendConnections(graph, 'chen michael', 'requests').map(row => row.user_id), ['2']);
-  assert.deepEqual(filterFriendConnections(graph, 'ana', 'all').map(row => row.user_id), ['1', '3']);
+  assert.deepEqual(filterFriendConnections(graph, 'ana', 'all').map(row => row.user_id), ['3']);
+  assert.deepEqual(filterFriendConnections(graph, 'anna', 'all').map(row => row.user_id), ['1']);
   assert.deepEqual(filterFriendConnections(graph, 'nobody', 'all'), []);
   assert.deepEqual(filterFriendConnections(graph, 'a'.repeat(81), 'all'), []);
 });
