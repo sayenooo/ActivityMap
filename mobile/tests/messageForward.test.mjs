@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
-  FORWARD_PREFIX,forwardableMessage,forwardContent,validForwardTarget,filterForwardTargets
+  FORWARD_PREFIX,copyableMessage,forwardableMessage,forwardContent,validForwardTarget,filterForwardTargets
 } from '../messageForward.ts';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
@@ -29,6 +29,7 @@ test('only real non-deleted text, never media or pending messages, can be copied
  assert.equal(forwardableMessage({id:'local-pending',content:'Hello'}),false);
  assert.equal(forwardableMessage({id:uuid1,content:'  '}),false);
  assert.equal(forwardableMessage({id:uuid1,content:'x'.repeat(2000)}),false);
+ assert.equal(copyableMessage({id:uuid1,content:'x'.repeat(2000)}),true);
 });
 
 test('destination validation excludes corrupt or spoofed identifiers and de-duplicates',()=>{

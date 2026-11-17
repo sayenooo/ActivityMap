@@ -18,7 +18,7 @@ import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSe
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
-import {forwardableMessage} from './messageForward';
+import {copyableMessage,forwardableMessage} from './messageForward';
 import {isValidGroupMedia} from './groupMediaValidation';
 import type {GroupSettings} from './groupMediaValidation';
 
@@ -261,7 +261,7 @@ export default function ChatScreen({
     Number.isFinite(Date.parse(message.sent_at))&&
     Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
   async function copyGroupMessage(message:ChatMessage){
-    if(!forwardableMessage(message))return;
+    if(!copyableMessage(message))return;
     try{
       await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
       setActionMessage(null);
@@ -834,7 +834,7 @@ export default function ChatScreen({
             </Pressable>)}
           </View>}
           {actionMessage?.id === item.id && <View style={[styles.actionMenu, mine && styles.ownActionMenu]}>
-            {forwardableMessage(item)&&<Pressable accessibilityRole="button"
+            {copyableMessage(item)&&<Pressable accessibilityRole="button"
               accessibilityLabel="Copy group message"
               onPress={()=>void copyGroupMessage(item)} style={styles.actionReply}>
               <Text style={styles.actionReplyText}>Copy text</Text>

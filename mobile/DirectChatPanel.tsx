@@ -3,7 +3,7 @@ import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
 import * as Clipboard from 'expo-clipboard';
-import {forwardableMessage} from './messageForward';
+import {copyableMessage,forwardableMessage} from './messageForward';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,validDirectMessage} from './directMessages';
@@ -123,7 +123,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     finally{if(current===instance.current)setMutating(false);}
   }
   async function copyDirectMessage(message:DirectMessage){
-    if(!forwardableMessage(message))return;
+    if(!copyableMessage(message))return;
     try{
       await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
       setSelectedMessage(null);
@@ -255,7 +255,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     </ScrollView>
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
-        {forwardableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
+        {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
           accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
           style={styles.actionButton}><Text style={styles.actionLabel}>Copy text</Text>
         </Pressable>}

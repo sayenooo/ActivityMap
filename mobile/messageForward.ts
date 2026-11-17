@@ -4,12 +4,14 @@ export const FORWARD_PREFIX='↪ Forwarded\n';
 export const MAX_CHAT_TEXT=2000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function forwardableMessage(message:{
- id:string;content:string;deleted_at?:string|null;media?:unknown;
-}|null|undefined):boolean{
+type TextMessage={id:string;content:string;deleted_at?:string|null;media?:unknown};
+export function copyableMessage(message:TextMessage|null|undefined):boolean{
  return !!message&&uuid.test(message.id)&&!message.deleted_at&&!message.media&&
-  typeof message.content==='string'&&message.content.trim().length>0&&
-  FORWARD_PREFIX.length+message.content.trim().length<=MAX_CHAT_TEXT;
+  typeof message.content==='string'&&message.content.trim().length>0;
+}
+export function forwardableMessage(message:TextMessage|null|undefined):boolean{
+ return copyableMessage(message)&&
+  FORWARD_PREFIX.length+message!.content.trim().length<=MAX_CHAT_TEXT;
 }
 
 export function forwardContent(text:string):string{
