@@ -1,5 +1,43 @@
 # Implementation status
 
+## Social 7.0 — user blocking and safety controls (17 November 2026)
+
+- Working, iPhone-confirmed Social 6.0 backed up as
+  `backup/iphone-working-20261117-social-6`.
+- New private `public.user_blocks` table (blocker → blocked) with RLS,
+  revoked direct table rights, and authenticated-only RPC commands.
+  `public.block_command` restricts first-time blocks to someone in a
+  verified current shared group chat or a known friend connection.
+  `public.block_overview` lists **only** the caller's own blocks.
+- Block terminates existing accepted/pending friendship. Both sides
+  immediately lose read/send/receipt access to private DM threads and
+  cannot send or accept friend requests, checked inside PostgreSQL.
+  Existing stored DM history is not deleted; unblocking does **not**
+  automatically restore friendship. Normal friend-request cooldown still
+  applies. Either participant may independently block the other.
+- Authenticated FastAPI:
+  `GET /api/v1/me/blocks`,
+  `POST /api/v1/me/blocks/action`, and blocked state in existing
+  `GET /api/v1/me/friends/{peer_id}`. No public global block directory,
+  private email/phone disclosure, or arbitrary requester ID.
+- Mobile: Block button (confirmation) on verified activity member cards
+  and friends; **Blocked users** section in Profile supports Unblock.
+  No new Expo packages. On-device state is refreshed after an action.
+- **Scope:** Blocking currently affects friend requests and private DMs,
+  not public activity discovery or shared activity group chats. It is
+  not a full moderation/reporting system. Already viewed/cached
+  messages cannot be retracted from another person's device.
+- Migration `database/updates/20261117_user_blocks.sql` applied on
+  Supabase; verified RLS, no direct anonymous or authenticated read/write,
+  no anonymous RPC, authenticated-only commands, and that friendship,
+  direct message access and both contact inboxes now contain the block
+  checks. No existing users or message rows were altered in staging.
+- Tests: `backend/tests/test_blocks.py`,
+  `mobile/tests/blocksUI.test.mjs`, updated `friends.test.mjs`.
+  Render Docker tests: 126 passed (build verification). Full mobile
+  TypeScript and Node tests still need physical Windows Expo check.
+
+
 ## Social 6.0 — private chat search and messenger UX (17 November 2026)
 
 - Confirmed-working Social 5.0 backed up as `backup/iphone-working-20261117-social-5`.
