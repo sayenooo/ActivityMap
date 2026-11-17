@@ -69,7 +69,7 @@ test('Organizer Cards 31.0 uses compact native buttons and accurate status badge
   assert.ok(part.includes('onPress={() => onOpenMessages(activity)}'));
   assert.ok(part.includes('disabled={busy}'));
   assert.ok(part.includes("activity.status === 'ACTIVE'"));
-  assert.ok(part.includes('!!unreadLabel && onOpenMessages'));
+  assert.ok(part.includes('onOpenMessages && canOpenOrganizerChat(activity, clock)'));
   assert.ok(!part.includes('<Button title="Manage"'));
   assert.ok(launcher.includes("$expectedOrganizerCardsMarker = 'Organizer Cards v31.0'"));
   assert.ok(launcher.includes('STALE ACTIVITYMAP ORGANIZER CARDS'));
