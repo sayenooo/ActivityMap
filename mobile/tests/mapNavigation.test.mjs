@@ -57,7 +57,8 @@ test('list cards show map action as independent sibling of details pressable', (
 test('Explore map focuses selected visible event, scrolls to it and retains safe markers', () => {
   assert.ok(app.includes('Map v21.0'));
   assert.ok(app.includes('findVisibleMapFocus(exploreResults, mapFocusId)'));
-  assert.ok(app.includes('if (mapFocusId && !focusedMapActivity) setMapFocusId(null)'));
+  assert.ok(app.includes('if (mapFocusId && !focusedMapActivity) {'));
+  assert.ok(app.includes("if (exploreMode === 'map') exploreMapRef.current?.animateToRegion(CAMPUS_MAP_REGION, 350)"));
   assert.ok(app.includes('exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker'));
   assert.ok(app.includes('initialRegion={focusedMapRegion}'));
   assert.ok(app.includes('animateToRegion(target, 350)'));
