@@ -12,6 +12,7 @@ import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfil
 import { hasAvatar } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
+import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 
@@ -49,6 +50,7 @@ type Props = {
   onLoadSocialProfile?: (memberId: string) => Promise<SharedSocialProfile>;
   onLoadFriendStatus?: (memberId: string) => Promise<Friendship>;
   onFriendAction?: (memberId: string, action: FriendAction) => Promise<Friendship>;
+  onOpenDirectMessage?: (peer: DirectPeer) => void;
   activityId?: string;
   authToken?: string;
 };
@@ -64,7 +66,7 @@ function dayHeader(value: string) {
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
-  onLoadFriendStatus, onFriendAction,
+  onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
   activityId, authToken,
 }: Props) {
   const list = useRef<FlatList<ChatViewMessage>>(null);
@@ -410,6 +412,11 @@ export default function ChatScreen({
             friendshipLoading={friendshipLoading}
             friendshipBusy={friendshipBusy} friendshipError={friendshipError}
             onFriendAction={onFriendAction ? changeFriendship : undefined}
+            onMessageFriend={onOpenDirectMessage
+              && friendForId === selectedMember.user_id && friendship?.status === 'friends'
+              ? () => onOpenDirectMessage({
+                  user_id:selectedMember.user_id,display_name:selectedMember.display_name,
+                }) : undefined}
             avatarToken={authToken}
             avatarUri={activityId && authToken && hasAvatar(sharedSocial?.avatar_version)
               ? `${BASE_URL}/api/v1/activities/${encodeURIComponent(activityId)}/members/${encodeURIComponent(selectedMember.user_id)}/avatar?v=${sharedSocial?.avatar_version}`
