@@ -13,30 +13,7 @@ as $$
 declare v_activity uuid; v_chat public.chats%rowtype; v_self uuid := (select auth.uid());
 begin
  if v_self is null or p_path is null
-   or p_path !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|mp4|mov)
-   or split_part(p_path,'/',2)<>v_self::text then return false; end if;
- begin v_activity:=split_part(p_path,'/',1)::uuid; exception when others then return false; end;
- if not private.chat_readable(v_activity) then return false; end if;
- select c.* into v_chat from public.chats c
- join public.activities a on a.id=c.activity_id
- where c.activity_id=v_activity and a.status='ACTIVE' and a.hidden_at is null;
- if not found then return false; end if;
- return (p_mime='image/jpeg' and v_chat.allow_photos and right(p_path,4)='.jpg')
-     or (p_mime='video/mp4' and v_chat.allow_videos and right(p_path,4)='.mp4')
-     or (p_mime='video/quicktime' and v_chat.allow_videos and right(p_path,4)='.mov');
-end;
-$$;
-   or split_part(p_path,'/',2)<>v_self::text then return false; end if;
- begin v_activity:=split_part(p_path,'/',1)::uuid; exception when others then return false; end;
- if not private.chat_readable(v_activity) then return false; end if;
- select c.* into v_chat from public.chats c
- join public.activities a on a.id=c.activity_id
- where c.activity_id=v_activity and a.status='ACTIVE' and a.hidden_at is null;
- if not found then return false; end if;
- return (p_mime='image/jpeg' and v_chat.allow_photos and right(p_path,4)='.jpg')
-     or (p_mime='video/mp4' and v_chat.allow_videos and right(p_path,4)='.mp4');
-end;
-$$;
+   or p_path !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[.](jpg|mp4|mov)$'
 create or replace function public.group_media_publish(
  p_activity_id uuid,p_path text,p_kind text,p_size integer
 ) returns jsonb language plpgsql volatile security definer set search_path=''
