@@ -261,6 +261,9 @@ export default function ChatScreen({
     return () => { active = false; };
   }, [membersOpen, selectedMember?.user_id]);
   const [friendship, setFriendship] = useState<Friendship | null>(null);
+  const [friendForId, setFriendForId] = useState<string | null>(null);
+  const friendTargetRef = useRef<string | null>(null);
+  friendTargetRef.current = membersOpen ? selectedMember?.user_id ?? null : null;
   const [friendshipLoading, setFriendshipLoading] = useState(false);
   const [friendshipBusy, setFriendshipBusy] = useState(false);
   const [friendshipError, setFriendshipError] = useState('');
@@ -269,11 +272,11 @@ export default function ChatScreen({
   useEffect(() => {
     let active = true;
     const verifiedId = membersOpen ? selectedMember?.user_id : null;
-    setFriendship(null); setFriendshipLoading(false); setFriendshipError('');
+    setFriendship(null); setFriendForId(null); setFriendshipLoading(false); setFriendshipError('');
     if (verifiedId && verifiedId !== userId && friendStatusLoader.current) {
       setFriendshipLoading(true);
       void friendStatusLoader.current(verifiedId).then(result => {
-        if (active) setFriendship(result);
+        if (active) { setFriendForId(verifiedId); setFriendship(result); }
       }).catch(() => {
         if (active) setFriendshipError('Unable to check friend request. Reopen this profile to retry.');
       }).finally(() => { if (active) setFriendshipLoading(false); });
@@ -287,7 +290,11 @@ export default function ChatScreen({
     setFriendshipBusy(true); setFriendshipError('');
     try {
       const result = await onFriendAction(verifiedId, action);
-      setFriendship(result);
+      // Async friend actions cannot apply old member A's state to member B.
+      if (friendTargetRef.current === verifiedId) {
+        setFriendForId(verifiedId);
+        setFriendship(result);
+      }
     } catch (reason) {
       setFriendshipError(reason instanceof Error ? reason.message : 'Friend request unavailable.');
     } finally { setFriendshipBusy(false); }
@@ -399,7 +406,8 @@ export default function ChatScreen({
           <MemberProfileCard member={selectedMember}
             isSelf={selectedMember.user_id === userId}
             activityTitle={title} socialProfile={sharedSocial} loadingBio={sharedBioLoading}
-            friendship={friendship} friendshipLoading={friendshipLoading}
+            friendship={friendForId === selectedMember.user_id ? friendship : null}
+            friendshipLoading={friendshipLoading}
             friendshipBusy={friendshipBusy} friendshipError={friendshipError}
             onFriendAction={onFriendAction ? changeFriendship : undefined}
             avatarToken={authToken}
