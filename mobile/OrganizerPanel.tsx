@@ -13,6 +13,7 @@ import { filterOrganizerAttendance, summarizeOrganizerAttendance } from './organ
 import type { AttendanceView } from './organizerAttendance';
 import { filterOrganizedEvents } from './organizerEventList';
 import type { OrganizedEventFilter } from './organizerEventList';
+import { organizerCheckInOpen } from './organizerManage';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
@@ -253,18 +254,8 @@ export default function OrganizerPanel({
     const requestId = ++detailsRequestId.current;
     if (selectedId !== activity.id) {
       setAttendanceView('active');
-      // Compact Manage v32.0: open roster only when check-in is currently eligible.
-      // Otherwise keep long lists and destructive lifecycle actions folded.
-      const start = Date.parse(activity.start_at);
-      const end = Date.parse(activity.end_at);
-      const opens = Date.parse(activity.check_in_opens_at ?? '');
-      const closes = Date.parse(activity.check_in_closes_at ?? '');
-      const now = Date.now();
-      setShowRoster(activity.status === 'ACTIVE' && activity.attendance_enabled &&
-        Number.isFinite(start) && Number.isFinite(end) &&
-        Number.isFinite(opens) && Number.isFinite(closes) &&
-        now >= opens && now < closes && now < end &&
-        now >= start - 15 * 60 * 1000 && now < start + 30 * 60 * 1000);
+      // Compact Manage v32.0: keep the roster open during valid arrival check-in.
+      setShowRoster(organizerCheckInOpen(activity, Date.now()));
       setShowStations(false);
       setShowEventActions(false);
     }
@@ -376,13 +367,7 @@ export default function OrganizerPanel({
     });
   }
 
-  const canCheckIn = !!selected && selected.attendance_enabled && selected.status === 'ACTIVE' &&
-    !!selected.check_in_opens_at && !!selected.check_in_closes_at &&
-    clock >= Date.parse(selected.check_in_opens_at) &&
-    clock < Date.parse(selected.check_in_closes_at) &&
-    clock < Date.parse(selected.end_at) &&
-    clock >= Date.parse(selected.start_at) - 15 * 60 * 1000 &&
-    clock < Date.parse(selected.start_at) + 30 * 60 * 1000;
+  const canCheckIn = organizerCheckInOpen(selected, clock);
 
   return <View style={styles.section}>
     <Text style={styles.heading}>Organize activities</Text>
