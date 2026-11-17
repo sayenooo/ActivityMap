@@ -30,6 +30,6 @@ export function checkInProgress(
   const awaiting = Number.isSafeInteger(summary.awaiting) && summary.awaiting >= 0
     ? summary.awaiting : 0;
   const total = checkedIn + awaiting;
-  const percent = total > 0 ? Math.round(checkedIn / total * 100) : 0;
+  const percent = total > 0 ? (checkedIn === total ? 100 : Math.min(99, Math.round(checkedIn / total * 100))) : 0;
   return { checkedIn, awaiting, total, percent };
 }
