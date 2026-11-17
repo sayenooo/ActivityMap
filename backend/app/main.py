@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -485,6 +485,43 @@ def get_own_avatar(response: Response, user: Identity = Depends(authenticated_us
     photo = _storage_object('GET', user.id, user.token)
     return Response(content=photo, media_type='image/jpeg',
                     headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
+
+
+@app.get('/api/v1/me/friends')
+def my_friends(response: Response, user: Identity = Depends(authenticated_user)):
+    """Only caller's accepted friendships and pending requests, no global directory."""
+    response.headers['Cache-Control'] = 'no-store'
+    rows = rpc('friend_overview', {}, user.token)
+    return rows if isinstance(rows, list) else []
+
+
+@app.get('/api/v1/me/friends/{peer_id}')
+def friendship_with(peer_id: UUID, response: Response,
+                    user: Identity = Depends(authenticated_user)):
+    """Only the relationship involving the signed-in caller is visible."""
+    response.headers['Cache-Control'] = 'no-store'
+    result = rpc('friend_status', {'p_peer': str(peer_id)}, user.token)
+    return result if isinstance(result, dict) and result.get('status') in (
+        'none', 'incoming', 'outgoing', 'friends'
+    ) else {'status': 'none'}
+
+
+@app.post('/api/v1/me/friends/action')
+def friendship_action(payload: FriendAction, response: Response,
+                      user: Identity = Depends(authenticated_user)):
+    """State transitions are authorized inside the database using auth.uid()."""
+    response.headers['Cache-Control'] = 'no-store'
+    if str(payload.target_id) == user.id:
+        raise HTTPException(422, 'Choose another member')
+    result = rpc('friend_command', {
+        'p_action': payload.action, 'p_peer': str(payload.target_id),
+        'p_activity_id': str(payload.activity_id) if payload.activity_id else None,
+    }, user.token)
+    if not isinstance(result, dict) or result.get('status') not in (
+        'none', 'incoming', 'outgoing', 'friends'
+    ):
+        raise HTTPException(503, 'Friend request status unavailable')
+    return result
 
 
 @app.get('/api/v1/me/activities')
