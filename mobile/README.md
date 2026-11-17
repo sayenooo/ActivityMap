@@ -1,3 +1,50 @@
+### Social Connections 37.0 — Friend search, requests and safer profile navigation (2026-11-17)
+
+**Profile → Friends & requests** now appears **above About me, profile
+photo settings and account settings**, after the Your activities
+shortcuts. You no longer need to scroll through biography and photo
+privacy controls to manage incoming requests. This rearranges existing
+private controls; it does not alter photo/bio sharing defaults or
+remove any avatar, sign-out, security or profile-edit actions.
+
+The social area now includes real counts for **Friends / Incoming /
+Sent**, displayed only after the authenticated
+`GET /me/friends` request succeeds. Three local tabs **All**,
+**Requests** and **Friends** keep the pending requests easy to find;
+the Requests tab shows the number of **incoming** requests (not an
+invented notification count). A local **Search friends and requests by
+name** input filters already-authorized friend/request rows, is case-
+and accent-insensitive, and never queries or enumerates other people.
+Empty search results say **No matching connections**, distinct from
+the empty incoming/outgoing lists. Clearing search restores all rows
+within the selected tab.
+
+**Blocked users** is now independently collapsible and closed by
+default to keep sensitive contact controls out of the main feed.
+It remains available, with the existing **Unblock** button, on explicit
+tap. Blocked people are not mixed into friend search. Unlike the old
+UI, failed friend or block lookups say **unavailable** rather than
+silently presenting zero counts; refreshing is supported. The
+async-generation guard continues to prevent stale server responses
+from another account replacing the current list.
+
+Friend requests still require explicit approval. Removing a friend
+or blocking someone keeps the existing native confirmation dialogs,
+and the same authenticated API endpoints and RLS controls remain
+authoritative. No new backend routes, database changes, Expo native
+packages, permissions or public global user directory were added.
+
+**iPhone acceptance:** Open Profile, check that Friends & requests
+appears before About me and photo settings. Validate the actual
+friends/incoming/sent counts against a test account. Try All,
+Requests and Friends, then search a known name with different letter
+case and clear the search. Confirm normal direct messaging, Accept,
+Decline, Cancel request, Remove friend and Block still work with
+their existing rules (use test accounts). Expand Blocked users and
+confirm Unblock remains available. Switch accounts, refresh and
+verify the old user's contacts are never shown. Run the complete
+mobile Node and TypeScript checks before release acceptance.
+
 ### Organizer Hub 36.0 — One-screen organizer overview and direct chat (2026-11-17)
 
 The **Organize** tab now includes an **Organizer Hub** above
