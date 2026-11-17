@@ -21,6 +21,7 @@ $expectedMarker = 'v13.0'
 $expectedDmMarker = 'v17.0'
 $expectedInboxMarker = 'v15.0'
 $expectedExploreMarker = 'Explore v18.0'
+$expectedSearchMarker = 'Search v20.0'
 $expectedDetailsMarker = 'Activity Details v19.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
@@ -37,6 +38,9 @@ $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.ts
 if (-not $exploreSource.Contains($expectedExploreMarker)) {
     throw "STALE ACTIVITYMAP EXPLORE: Favorites v18.0 missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
+if (-not $exploreSource.Contains($expectedSearchMarker)) {
+    throw "STALE ACTIVITYMAP SEARCH: v20.0 Quick Matches missing. Run git pull --ff-only and restart Expo on a NEW port."
+}
 if (-not $detailsSource.Contains($expectedDetailsMarker)) {
     throw "STALE ACTIVITYMAP DETAILS: Invite Friends v19.0 missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
@@ -50,7 +54,7 @@ if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedDetailsMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedDetailsMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
@@ -135,7 +139,7 @@ try {
             Write-Host "ActivityMap checkout: $checkedOut" -ForegroundColor Cyan
         }
     }
-    Write-Host "After scanning, Explore: $expectedExploreMarker, Details: $expectedDetailsMarker, Chats: $expectedInboxMarker, direct chat: $expectedDmMarker, group chat: $expectedMarker." -ForegroundColor Yellow
+    Write-Host "After scanning, Explore: $expectedExploreMarker, Search: $expectedSearchMarker, Details: $expectedDetailsMarker, Chats: $expectedInboxMarker, direct chat: $expectedDmMarker, group chat: $expectedMarker." -ForegroundColor Yellow
     Write-Host ''
     Write-Host 'Open Expo Go on Android or iPhone and scan ONLY the NEW QR code.' -ForegroundColor Green
     Write-Host "Using a fresh Metro port $Port so the previous SDK 57 server on port 8081 cannot be reused." -ForegroundColor Yellow
