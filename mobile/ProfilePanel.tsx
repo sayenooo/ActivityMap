@@ -32,14 +32,20 @@ type Props = {
   onUploadAvatar: (base64: string) => Promise<void>;
   onDeleteAvatar: () => Promise<void>;
   onOpenDirectMessage: (peer: DirectPeer) => void;
+  incomingRequests?: number | null;
+  onFriendsChanged?: () => void;
+  onScrollToRequests?: (sectionY: number) => void;
 };
 
 export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents,
   upcomingEvents, nextEvent, onOpenMyEvents, onExplore,
   onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername,
   socialProfile, onSaveSocial, authToken, onUploadAvatar, onDeleteAvatar,
-  onOpenDirectMessage }: Props) {
+  onOpenDirectMessage, incomingRequests = null, onFriendsChanged,
+  onScrollToRequests }: Props) {
   const [editing, setEditing] = useState(false);
+  const [friendRequestsFocusTick, setFriendRequestsFocusTick] = useState(0);
+  const [friendSectionY, setFriendSectionY] = useState<number | null>(null);
   const [editingBio, setEditingBio] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
@@ -180,6 +186,27 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.heroFootnote}>Counts reflect your current memberships, not lifetime achievements.</Text>
     </View>
 
+    {/* Social Requests v38.0: a quick route into already-authorized requests. */}
+    {typeof incomingRequests === 'number' && incomingRequests > 0 &&
+      <Pressable accessibilityRole="button" accessibilityLabel="Review incoming friend requests"
+        style={styles.friendRequestBanner}
+        onPress={() => {
+          setFriendRequestsFocusTick(tick => tick + 1);
+          if (friendSectionY !== null) onScrollToRequests?.(friendSectionY);
+        }}>
+        <Text style={styles.friendRequestBannerTitle}>
+          👋 {incomingRequests > 99 ? '99+' : incomingRequests} incoming friend {incomingRequests === 1 ? 'request' : 'requests'}
+        </Text>
+        <Text style={styles.friendRequestBannerCaption}>Review requests from people you met in activities ›</Text>
+      </Pressable>}
+    {/* Social Connections v37.0: reach friend requests before long profile settings. */}
+    {authToken && userId && <View onLayout={event => setFriendSectionY(event.nativeEvent.layout.y)}>
+      <FriendsPanel key={userId} token={authToken} userId={userId}
+        initialView={incomingRequests !== null && incomingRequests > 0 ? 'requests' : 'all'}
+        focusRequestsTick={friendRequestsFocusTick} onChanged={onFriendsChanged}
+        onMessage={onOpenDirectMessage} />
+    </View>}
+
     <View style={styles.actionsSection}>
       <Text style={styles.sectionTitle}>Your activities</Text>
       {nextEvent ? <Pressable accessibilityRole="button"
@@ -206,10 +233,6 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         </Pressable>
       </View>
     </View>
-
-    {/* Social Connections v37.0: reach friend requests before long profile settings. */}
-    {authToken && userId && <FriendsPanel key={userId} token={authToken} userId={userId}
-      onMessage={onOpenDirectMessage} />}
 
     <View style={styles.aboutCard}>
       <View style={styles.aboutHeader}>
@@ -377,6 +400,11 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
 
 const styles = StyleSheet.create({
   panel: { gap: 15, backgroundColor: '#fff' },
+  friendRequestBanner: { minHeight: 64, borderRadius: 13,
+    backgroundColor: '#e9f6ef', borderWidth: 1, borderColor: '#c8e7d7',
+    paddingHorizontal: 14, paddingVertical: 11, justifyContent: 'center', gap: 4 },
+  friendRequestBannerTitle: { fontSize: 14, fontWeight: '800', color: '#126943' },
+  friendRequestBannerCaption: { fontSize: 11, color: '#396e58' },
   profileHero: { gap: 14, borderRadius: 18, backgroundColor: '#eaf3ff', padding: 18 },
   aboutCard: { borderRadius: 16, borderWidth: 1, borderColor: '#dce6f2', padding: 15, gap: 11 },
   aboutHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
