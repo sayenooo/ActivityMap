@@ -37,7 +37,13 @@ test('member card offers explicit confirmed Block and Unblock controls',()=>{
 test('own Profile lists only user-created blocks and supports Unblock',()=>{
  assert.ok(friends.includes("api<unknown>('/me/blocks', token)"));
  assert.ok(friends.includes("result.filter(isBlockedMember)"));
- assert.ok(friends.includes('Blocked users ('));
+ assert.ok(friends.includes('accessibilityLabel="Toggle blocked users"'));
+ assert.ok(friends.includes('accessibilityState={{ expanded: showBlocked }}'));
+ assert.ok(friends.includes('onPress={() => setShowBlocked(open => !open)}'));
+ assert.ok(friends.includes("const [showBlocked, setShowBlocked] = useState(false)"));
+ assert.ok(friends.includes("blockedLoaded ? `(${blocked.length})` : '(loading)'"));
+ assert.ok(friends.includes('showBlocked && blockedLoaded && !blockedLoadFailed'));
+ assert.ok(friends.includes("onPress={() => { void performBlock(member.user_id,'unblock'); }}"));
  assert.ok(friends.includes('Unblock'));
  assert.ok(friends.includes("api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST'"));
  assert.ok(friends.includes("Alert.alert('Block this person?'"));
