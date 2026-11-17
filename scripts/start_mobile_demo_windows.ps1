@@ -30,6 +30,7 @@ $expectedCompactMarker = 'Compact Filters v25.0'
 $expectedDetailsMarker = 'Activity Details v19.0'
 $expectedDirectionsMarker = 'Directions v26.0'
 $expectedCalendarMarker = 'Calendar v27.0'
+$expectedOrganizerMarker = 'Organizer Dashboard v28.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }
@@ -40,6 +41,7 @@ if ($LASTEXITCODE -ne 0 -or ($actualBranch -join '').Trim() -ne $expectedBranch)
 $exploreSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'App.tsx'))
 $detailsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ActivityDetailsPanel.tsx'))
 $cardsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ExploreActivityCard.tsx'))
+$organizerSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'OrganizerPanel.tsx'))
 $inboxSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'UnifiedChatsPanel.tsx'))
 $groupSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ChatScreen.tsx'))
 $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.tsx'))
@@ -73,6 +75,9 @@ if (-not $detailsSource.Contains($expectedDirectionsMarker)) {
 if (-not $detailsSource.Contains($expectedCalendarMarker)) {
     throw "STALE ACTIVITYMAP CALENDAR: v27.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
+if (-not $organizerSource.Contains($expectedOrganizerMarker)) {
+    throw "STALE ACTIVITYMAP ORGANIZER DASHBOARD: v28.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
+}
 if (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
@@ -83,7 +88,7 @@ if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
