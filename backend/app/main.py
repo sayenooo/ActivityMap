@@ -15,7 +15,7 @@ import httpx
 from PIL import Image as PILImage, ImageOps, UnidentifiedImageError
 from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File
+from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File, Request as HTTPRequest
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
@@ -767,7 +767,7 @@ def get_member_avatar(activity_id: UUID, member_id: UUID,
 # Private group photo/video storage. Clients never see object paths, bucket
 # credentials or a public URL. Storage and SQL use the SAME caller JWT.
 GROUP_MEDIA_BUCKET = 'activitymap-chat-media'
-GROUP_PHOTO_LIMIT = 3000000
+GROUP_PHOTO_LIMIT = 40000000
 GROUP_VIDEO_LIMIT = 15000000
 
 
@@ -812,18 +812,18 @@ def _media_storage(method: str, object_path: str, jwt: str, content: bytes | Non
 
 def _clean_group_photo(raw: bytes) -> bytes:
     if not 128 <= len(raw) <= GROUP_PHOTO_LIMIT:
-        raise HTTPException(413, 'Photo must be smaller than 3 MB')
+        raise HTTPException(413, 'Photo exceeds the server safety limit')
     try:
         with PILImage.open(BytesIO(raw)) as source:
             if source.format not in ('JPEG', 'PNG', 'WEBP'):
                 raise ValueError('unsupported')
-            if source.width < 32 or source.height < 32 or source.width * source.height > 20000000:
+            if source.width < 32 or source.height < 32 or source.width * source.height > 50000000:
                 raise ValueError('bad dimensions')
             source.load()
             image = ImageOps.exif_transpose(source).convert('RGB')
-            image.thumbnail((1600,1600), PILImage.Resampling.LANCZOS)
+            image.thumbnail((6000,6000), PILImage.Resampling.LANCZOS)
             buffer = BytesIO()
-            image.save(buffer, format='JPEG', quality=82, optimize=True)
+            image.save(buffer, format='JPEG', quality=90, optimize=True)
             result = buffer.getvalue()
             if len(result) > GROUP_PHOTO_LIMIT:
                 raise ValueError('too large')
@@ -858,39 +858,75 @@ def pin_group_message(activity_id: UUID, payload: ChatPinUpdate,
     }, user.token)
 
 
-@app.post('/api/v1/activities/{activity_id}/media', status_code=201)
-async def send_group_media(activity_id: UUID, upload: UploadFile = File(...),
-                           user: Identity = Depends(authenticated_user)):
-    settings = rpc('group_chat_settings', {'p_activity_id': str(activity_id)}, user.token)
-    # Whitelist image/video bytes and MIME; never accept arbitrary files or URLs.
-    raw = await upload.read(GROUP_VIDEO_LIMIT + 1)
-    await upload.close()
-    if not 128 <= len(raw) <= GROUP_VIDEO_LIMIT:
-        raise HTTPException(413, 'Video must be smaller than 15 MB')
-    if upload.content_type in ('image/jpeg', 'image/png', 'image/webp'):
+
+def _publish_group_media(activity_id: UUID, caller: Identity, raw: bytes, content_type: str):
+    """Both upload transports share authorization, image verification and private storage."""
+    settings = rpc('group_chat_settings', {'p_activity_id': str(activity_id)}, caller.token)
+    if content_type in ('image/jpeg', 'image/png', 'image/webp'):
         if not settings.get('allow_photos'):
             raise HTTPException(403, 'Photos are disabled in this group')
         body = _clean_group_photo(raw)
         kind, mime, extension = 'photo', 'image/jpeg', 'jpg'
-    elif upload.content_type in ('video/mp4', 'video/quicktime'):
+    elif content_type in ('video/mp4', 'video/quicktime'):
         if not settings.get('allow_videos'):
             raise HTTPException(403, 'Videos are disabled in this group')
-        # Reject arbitrary masquerading HTML/text. This checks an MP4 container
-        # signature, not codec safety; playback happens in the system viewer.
         if len(raw) < 24 or raw[4:8] != b'ftyp':
-            raise HTTPException(422, 'Select an MP4 video')
+            raise HTTPException(422, 'Select a valid MOV or MP4 video')
         body = raw
-        kind, mime, extension = 'video', upload.content_type, ('mov' if upload.content_type == 'video/quicktime' else 'mp4')
+        kind, mime, extension = 'video', content_type, (
+            'mov' if content_type == 'video/quicktime' else 'mp4')
     else:
-        raise HTTPException(422, 'Use a photo, MP4 or MOV video')
-    object_path = f'{activity_id}/{user.id}/{uuid4()}.{extension}'
-    _media_storage('POST', object_path, user.token, body, mime, 45)
-    # The SQL RPC verifies actual object metadata under caller auth.uid(),
-    # group membership, media policy, and creates the message atomically.
+        raise HTTPException(422, 'Choose a normal photo or MOV/MP4 video')
+    object_path = f'{activity_id}/{caller.id}/{uuid4()}.{extension}'
+    _media_storage('POST', object_path, caller.token, body, mime, 60)
     return rpc('group_media_publish', {
         'p_activity_id': str(activity_id), 'p_path': object_path,
         'p_kind': kind, 'p_size': len(body),
-    }, user.token)
+    }, caller.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/media', status_code=201)
+async def send_group_media(activity_id: UUID, upload: UploadFile = File(...),
+                           user: Identity = Depends(authenticated_user)):
+    """Legacy multipart upload remains available for existing clients."""
+    raw = await upload.read(GROUP_PHOTO_LIMIT + 1)
+    await upload.close()
+    if not 128 <= len(raw) <= GROUP_PHOTO_LIMIT:
+        raise HTTPException(413, 'Media exceeds server safety limit')
+    if upload.content_type in ('video/mp4', 'video/quicktime') and len(raw) > GROUP_VIDEO_LIMIT:
+        raise HTTPException(413, 'Video exceeds server safety limit')
+    return _publish_group_media(activity_id, user, raw, upload.content_type or '')
+
+
+@app.post('/api/v1/activities/{activity_id}/media/raw', status_code=201)
+async def send_group_media_raw(activity_id: UUID, request: HTTPRequest,
+                               user: Identity = Depends(authenticated_user)):
+    """Modern Expo File uploads a raw native Blob — no fragile FormData required.
+
+    Restrict the content type before streaming and cap the total bytes, even if
+    Content-Length is omitted or dishonest. Never log media, JWTs or object paths.
+    """
+    mime = request.headers.get('content-type', '').split(';', 1)[0].strip().lower()
+    if mime not in ('image/jpeg', 'image/png', 'image/webp',
+                    'video/mp4', 'video/quicktime'):
+        raise HTTPException(422, 'Unsupported media type')
+    maximum = GROUP_VIDEO_LIMIT if mime.startswith('video/') else GROUP_PHOTO_LIMIT
+    try:
+        declared = request.headers.get('content-length')
+        if declared is not None and int(declared) > maximum:
+            raise HTTPException(413, 'Media exceeds server safety limit')
+    except ValueError:
+        raise HTTPException(400, 'Invalid upload length') from None
+    chunks = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > maximum:
+            raise HTTPException(413, 'Media exceeds server safety limit')
+        chunks.append(chunk)
+    if size < 128:
+        raise HTTPException(422, 'Selected file is empty or invalid')
+    return _publish_group_media(activity_id, user, b''.join(chunks), mime)
 
 
 @app.get('/api/v1/activities/{activity_id}/media/{message_id}')

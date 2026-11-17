@@ -1,3 +1,23 @@
+## Reliable iPhone media upload — 2026-11-17
+
+The Expo Go gallery upload now sends a native `expo-file-system File` as the
+**raw HTTP request body** through `expo/fetch`, with explicit content type.
+No multipart/FormData conversion is involved: this avoids iOS's
+`Unsupported FormDataPart implementation` failure. Backend accepts both
+new raw and older multipart clients through the same authenticated, gated,
+EXIF-stripping, private-object publication code.
+
+The arbitrary **3 MB photo limit is removed**. Normal iPhone gallery photos
+can be sent without repeated downscaling, while the server retains a technical
+40 MB per-photo upper bound for resource/abuse protection and a separate
+15 MB video bound. JPEG encoding is high quality and the backend no longer
+forces every photo to 1600 px. HEIC/HEIF photos are converted to JPEG in
+Expo's native image manipulator. No user conversion is required.
+
+On error, the app reports whether the problem arose preparing the gallery
+asset, sending to the API, or publishing via Storage. Bearer tokens and
+private file paths are never shown in errors.
+
 ### Native iPhone Photos support (2026-11-17)
 
 Gallery image choices may be HEIC/HEIF or have missing/wrong mimeType.

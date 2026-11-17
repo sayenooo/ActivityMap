@@ -1,3 +1,4 @@
+- 2026-11-17 — Reliable iPhone gallery upload: raw authenticated Expo File body (no multipart), 3 MB image cap removed, 40 MB infrastructure bound, preserved photo detail and dedicated endpoint tests.
 - 2026-11-17 — iPhone gallery usability: automatic HEIC/HEIF to JPEG conversion, adaptive photo compression, compatible asset picker, MOV/MP4 detection with missing MIME and medium-quality video export; native dependency guard and tests.
 - 2026-11-17 — Fix Expo SDK 58 iOS group photo/video uploads: native Blob-backed expo-file-system File + expo/fetch multipart, startup dependency alignment and regression tests for the unsupported FormDataPart error.
 - 2026-11-17 — Group Chat 10.0: fix friend re-request after block/unblock; group message pins; organizer settings with optional media review; JWT private photo/video uploads (JPEG and MP4/MOV), approval/removal, 40/day upload guard and dedicated security/regression tests.

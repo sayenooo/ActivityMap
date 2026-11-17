@@ -139,3 +139,59 @@ def test_iphone_quicktime_mov_supported_as_private_video(monkeypatch):
     assert response.status_code==201
     assert response.json()['media']['kind']=='video'
     assert paths[0][0].endswith('.mov') and paths[0][1]=='video/quicktime'
+
+def test_native_raw_photo_accepts_jpeg_without_formdata(monkeypatch):
+    sign_in()
+    calls=[]
+    def fake_rpc(name, params, token):
+        calls.append((name,params,token))
+        if name=='group_chat_settings':
+            return {'allow_photos':True,'allow_videos':True}
+        return {'id':MESSAGE,'media':{'kind':'photo','status':'visible'}}
+    monkeypatch.setattr(main,'rpc',fake_rpc)
+    def fake_store(method,path,token,content,mime,seconds):
+        assert method=='POST' and mime=='image/jpeg'
+        with Image.open(BytesIO(content)) as photo:
+            assert photo.format=='JPEG'
+        return None
+    monkeypatch.setattr(main,'_media_storage',fake_store)
+    buffer=BytesIO()
+    Image.new('RGB',(240,240),'blue').save(buffer,'JPEG',quality=97)
+    resp=client.post(f'/api/v1/activities/{EVENT}/media/raw',
+        content=buffer.getvalue(),headers={'content-type':'image/jpeg'})
+    assert resp.status_code==201,resp.text
+    assert resp.json()['media']['kind']=='photo'
+    assert calls[-1][0]=='group_media_publish'
+
+
+def test_raw_file_upload_requires_auth_and_safely_rejects_invalid_media(monkeypatch):
+    assert client.post(f'/api/v1/activities/{EVENT}/media/raw',
+        content=b'a'*500,headers={'content-type':'image/jpeg'}).status_code==401
+    sign_in()
+    monkeypatch.setattr(main,'rpc',lambda *args: (_ for _ in ()).throw(
+        AssertionError('unsupported files must never reach database')))
+    assert client.post(f'/api/v1/activities/{EVENT}/media/raw',
+        content=b'no'*500,headers={'content-type':'application/octet-stream'}).status_code==422
+    assert client.post(f'/api/v1/activities/{EVENT}/media/raw',
+        content=b'a'*12,headers={'content-type':'image/jpeg'}).status_code==422
+
+
+def test_raw_file_upload_does_not_bypass_group_photo_permissions(monkeypatch):
+    sign_in()
+    monkeypatch.setattr(main,'rpc',lambda *args: {'allow_photos':False})
+    monkeypatch.setattr(main,'_media_storage',lambda *args,**kwargs: (_ for _ in ()).throw(
+        AssertionError('no media storage on forbidden photo')))
+    buffer=BytesIO()
+    Image.new('RGB',(60,60),'red').save(buffer,'JPEG')
+    result=client.post(f'/api/v1/activities/{EVENT}/media/raw',
+        content=buffer.getvalue(),headers={'content-type':'image/jpeg'})
+    assert result.status_code==403
+
+
+def test_raw_file_upload_rejects_forged_oversize_without_allocating(monkeypatch):
+    sign_in()
+    monkeypatch.setattr(main,'rpc',lambda *args: (_ for _ in ()).throw(
+        AssertionError('oversize request must fail before DB')))
+    resp=client.post(f'/api/v1/activities/{EVENT}/media/raw',
+        content=b'a'*200,headers={'content-type':'image/jpeg','content-length':'99999999'})
+    assert resp.status_code==413
