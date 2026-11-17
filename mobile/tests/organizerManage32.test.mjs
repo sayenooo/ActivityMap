@@ -55,7 +55,10 @@ test('Manage shows summary immediately, hides long participant list until reques
   assert.ok(managementStart > 0 && managementEnd > managementStart);
   assert.ok(panel.includes('Compact Manage v32.0'));
   assert.ok(panel.includes('const [showRoster, setShowRoster] = useState(false)'));
-  assert.ok(panel.includes('setShowRoster(organizerCheckInOpen(activity, Date.now()))'));
+  assert.ok(panel.includes('const checkInOpen = organizerCheckInOpen(activity, Date.now())'));
+  assert.ok(panel.includes('setShowRoster(checkInOpen)'));
+  assert.ok(panel.includes("setAttendanceView(checkInOpen ? 'awaiting' : 'active')"),
+    'valid check-in must start with the waiting participants in the roster');
   assert.ok(panel.includes('const canCheckIn = organizerCheckInOpen(selected, clock)'));
   assert.ok(management.includes('attendanceSummary.active'));
   assert.ok(management.includes('attendanceSummary.checkedIn'));
