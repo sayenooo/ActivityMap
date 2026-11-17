@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
-import { ApiHttpError, BASE_URL } from './api';
+import { ApiHttpError, BASE_URL, api } from './api';
 import { chatKeyboardOverlap } from './chatKeyboardLayout';
 import { visibleChatMessages, pruneConfirmedOutbox } from './chatOutbox';
 import MemberProfileCard from './MemberProfileCard';
@@ -302,6 +302,24 @@ export default function ChatScreen({
     } finally { setFriendshipBusy(false); }
   }
 
+  async function changeBlock(action: 'block' | 'unblock'): Promise<void> {
+    const verifiedId = selectedMember?.user_id;
+    if (!verifiedId || verifiedId === userId || !authToken || !activityId || friendshipBusy) return;
+    setFriendshipBusy(true); setFriendshipError('');
+    try {
+      const result = await api<Friendship>('/me/blocks/action', authToken, 'POST', {
+        target_id: verifiedId, action, activity_id: activityId,
+      });
+      if (friendTargetRef.current === verifiedId) {
+        setFriendForId(verifiedId);
+        setFriendship(result);
+      }
+    } catch (reason) {
+      if (friendTargetRef.current === verifiedId)
+        setFriendshipError(reason instanceof Error ? reason.message : 'Block action unavailable.');
+    } finally { setFriendshipBusy(false); }
+  }
+
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
@@ -412,6 +430,7 @@ export default function ChatScreen({
             friendshipLoading={friendshipLoading}
             friendshipBusy={friendshipBusy} friendshipError={friendshipError}
             onFriendAction={onFriendAction ? changeFriendship : undefined}
+            onBlockMember={authToken && activityId ? changeBlock : undefined}
             onMessageFriend={onOpenDirectMessage
               && friendForId === selectedMember.user_id && friendship?.status === 'friends'
               ? () => onOpenDirectMessage({
