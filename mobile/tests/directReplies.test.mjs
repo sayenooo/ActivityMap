@@ -78,9 +78,9 @@ test('DM source quote is guarded for deleted and unavailable message',()=>{
  assert.ok(dm.includes('setReplyTo(null);setEditingMessage(null)'));
 });
 
-test('Chat v16.0 launcher checks private chat without changing group or Chats markers',()=>{
- assert.ok(dm.includes('v16.0 · swipe right to reply'));
- assert.ok(launcher.includes("$expectedDmMarker = 'v16.0'"));
+test('DM replies remain available with v17.0 reactions and original group/Chats markers',()=>{
+ assert.ok(dm.includes('v17.0 · reactions & replies'));
+ assert.ok(launcher.includes("$expectedDmMarker = 'v17.0'"));
  assert.ok(launcher.includes("$expectedMarker = 'v13.0'"));
  assert.ok(launcher.includes("$expectedInboxMarker = 'v15.0'"));
  assert.ok(launcher.includes('STALE ACTIVITYMAP DIRECT CHAT'));

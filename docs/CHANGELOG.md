@@ -1,3 +1,4 @@
+- 2026-11-17 — DM 17.0: persistent emoji reactions with safe own selection and counts, account-authorized SQL toggle, no direct table grants, client action and regression tests.
 - 2026-11-17 — DM 16.0: true same-thread message replies with swipe, quote preview, cancel and preserved draft; authenticated friend-scoped RPC and source UUID verification.
 - 2026-11-17 — Chats 15.0: per-chat Mute/Unmute of foreground in-app banners, validated per-account preferences, badge-preserving filtering, visible muted indicator, regression tests; no OS push notification changes.
 - 2026-11-17 — Chats 14.0: per-account local Archive/Unarchive for group and friend chats, Archived folder, durable SecureStore preferences, no deletion or muting, account-safe validation and tests.

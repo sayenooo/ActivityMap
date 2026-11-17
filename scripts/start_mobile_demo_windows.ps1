@@ -18,7 +18,7 @@ $mobile = Join-Path $root 'mobile'
 # Check before launching npm or showing a QR; old branches must not silently pass.
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
 $expectedMarker = 'v13.0'
-$expectedDmMarker = 'v16.0'
+$expectedDmMarker = 'v17.0'
 $expectedInboxMarker = 'v15.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
@@ -34,7 +34,7 @@ if (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
 if (-not $dmSource.Contains($expectedDmMarker)) {
-    throw "STALE ACTIVITYMAP DIRECT CHAT: DM Reply v16.0 missing. Run git pull --ff-only and scan the new QR code."
+    throw "STALE ACTIVITYMAP DIRECT CHAT: DM Reactions v17.0 missing. Run git pull --ff-only and scan the new QR code."
 }
 if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."

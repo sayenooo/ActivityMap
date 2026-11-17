@@ -1,3 +1,27 @@
+### Direct Messages 17.0 — emoji reactions (2026-11-17)
+
+Long-press any non-deleted message in a private conversation and tap one
+of six emoji reactions: ❤️ 😂 👍 🔥 😮 😢. Reactions appear below the message
+with counts. Tap an existing reaction again to add/remove your own
+selection. Both participants see the same aggregate emoji counts on
+the next chat refresh; a selected reaction is highlighted for the
+current account. The new API returns the latest summary immediately
+to the reacting device.
+
+This feature reuses the existing friends-only direct message auth and
+blocked-user rules. The database only permits responses to messages
+within the exact same DM and does not allow reactions to deleted
+messages. No other user's identity or reaction timestamp is exposed in
+the mobile/API response; only `emoji`, `count`, and the current
+account's `mine` flag are returned. Direct table access remains
+denied, and anonymous RPC calls have no execute permission.
+
+Replies, edit/delete, saved-message snapshots, forwarding, and
+archive/mute behavior are unchanged. The DM header reads
+`v17.0 · reactions & replies`; group header remains `v13.0`,
+Chats inbox `v15.0`. The launcher checks the DM marker before
+showing the Expo Go QR.
+
 ### Direct Messages 16.0 — real replies (2026-11-17)
 
 Swipe right on a private text message, or long-press it and tap **↩ Reply**.
