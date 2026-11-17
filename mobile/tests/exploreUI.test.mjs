@@ -12,7 +12,7 @@ test('Explore defaults to Map but can toggle to an accessible List', () => {
   assert.ok(app.includes('accessibilityLabel="List view"'));
   assert.ok(app.includes("exploreMode === 'map' && <View"));
   assert.ok(app.includes("<MapView"));
-  assert.ok(app.includes("exploreResults.map(a => <Marker"));
+  assert.ok(app.includes("exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker"));
   assert.ok(app.includes('accessibilityState={{ selected: exploreMode ==='));
 });
 
