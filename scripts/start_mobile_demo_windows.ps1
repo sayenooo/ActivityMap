@@ -24,6 +24,7 @@ $expectedExploreMarker = 'Explore v18.0'
 $expectedSearchMarker = 'Search v20.0'
 $expectedMapMarker = 'Map v21.0'
 $expectedFitMarker = 'Map v22.0'
+$expectedCardsMarker = 'Cards v23.0'
 $expectedDetailsMarker = 'Activity Details v19.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
@@ -34,6 +35,7 @@ if ($LASTEXITCODE -ne 0 -or ($actualBranch -join '').Trim() -ne $expectedBranch)
 }
 $exploreSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'App.tsx'))
 $detailsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ActivityDetailsPanel.tsx'))
+$cardsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ExploreActivityCard.tsx'))
 $inboxSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'UnifiedChatsPanel.tsx'))
 $groupSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ChatScreen.tsx'))
 $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.tsx'))
@@ -49,6 +51,9 @@ if (-not $exploreSource.Contains($expectedMapMarker)) {
 if (-not $exploreSource.Contains($expectedFitMarker)) {
     throw "STALE ACTIVITYMAP MAP FIT: Show all pins v22.0 missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
+if (-not $exploreSource.Contains($expectedCardsMarker) -or -not $cardsSource.Contains('Activity Card v23.0')) {
+    throw "STALE ACTIVITYMAP CARDS: Activity Cards v23.0 missing. Run git pull --ff-only and restart Expo on a NEW port."
+}
 if (-not $detailsSource.Contains($expectedDetailsMarker)) {
     throw "STALE ACTIVITYMAP DETAILS: Invite Friends v19.0 missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
@@ -62,7 +67,7 @@ if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedDetailsMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedDetailsMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
@@ -147,7 +152,7 @@ try {
             Write-Host "ActivityMap checkout: $checkedOut" -ForegroundColor Cyan
         }
     }
-    Write-Host "After scanning, Explore: $expectedExploreMarker, Search: $expectedSearchMarker, Map: $expectedMapMarker, Map Fit: $expectedFitMarker, Details: $expectedDetailsMarker, Chats: $expectedInboxMarker, direct chat: $expectedDmMarker, group chat: $expectedMarker." -ForegroundColor Yellow
+    Write-Host "After scanning, Explore: $expectedExploreMarker, Search: $expectedSearchMarker, Map: $expectedMapMarker, Map Fit: $expectedFitMarker, Cards: $expectedCardsMarker, Details: $expectedDetailsMarker, Chats: $expectedInboxMarker, direct chat: $expectedDmMarker, group chat: $expectedMarker." -ForegroundColor Yellow
     Write-Host ''
     Write-Host 'Open Expo Go on Android or iPhone and scan ONLY the NEW QR code.' -ForegroundColor Green
     Write-Host "Using a fresh Metro port $Port so the previous SDK 57 server on port 8081 cannot be reused." -ForegroundColor Yellow
