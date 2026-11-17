@@ -46,6 +46,7 @@ import type { ExploreTimeFilter, ExploreSortMode } from './exploreFilters';
 import { summarizeExploreFilters } from './compactExploreFilters';
 import ExploreActivityCard from './ExploreActivityCard';
 import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, regionForActivity, viewportForVisibleActivities } from './mapNavigation';
+import { mapPinPosition, relativeMapPinId } from './mapPinBrowser40';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -776,6 +777,8 @@ export default function App() {
   const quickMatches = search.trim().length >= 2 ? exploreResults.slice(0, 3) : [];
   // Map v21.0: never focus a hidden/expired/filtered event or invalid coordinates.
   const focusedMapActivity = findVisibleMapFocus(exploreResults, mapFocusId);
+  // Pin Browser v40.0: only cycle through currently visible, valid map pins.
+  const focusedPinPosition = mapPinPosition(exploreResults, mapFocusId);
   // Map v22.0: fit only pins from the same filtered, authorized Explore results.
   const visibleMapViewport = viewportForVisibleActivities(exploreResults);
   const visiblePinCount = exploreResults.filter(hasValidActivityCoordinates).length;
@@ -802,6 +805,10 @@ export default function App() {
     pendingMapScroll.current = exploreMode !== 'map';
     setMapFocusId(activity.id);
     setExploreMode('map');
+  }
+  function browseMapPin(direction: -1 | 1) {
+    const id = relativeMapPinId(exploreResults, mapFocusId, direction);
+    if (id) setMapFocusId(id);
   }
   function showAllVisiblePins() {
     // A cancelled/expired/filtered activity never enters this current viewport.
@@ -1437,6 +1444,35 @@ export default function App() {
                 mainScrollRef.current?.scrollTo({ y, animated: true });
               }
             }}>
+            {focusedMapActivity && <View style={styles.mapFocusBanner}>
+              <View style={styles.mapFocusCopy}>
+                <Text style={styles.mapFocusCounter}>
+                  Pin {focusedPinPosition.index + 1} of {focusedPinPosition.total}
+                  {' · '}{focusedMapActivity.registration_open ? 'Registration open' : 'Registration closed'}
+                </Text>
+                <Text style={styles.mapFocusTitle} numberOfLines={2}>📍 {focusedMapActivity.title}</Text>
+                <Text style={styles.mapFocusLocation} numberOfLines={1}>{focusedMapActivity.location_name}</Text>
+                <Text style={styles.mapFocusLocation} numberOfLines={1}>
+                  📅 {displayEventTime(focusedMapActivity.start_at)}
+                </Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Open focused activity details"
+                style={styles.mapFocusOpen}
+                onPress={() => openActivityDetails(focusedMapActivity, 'explore')}>
+                <Text style={styles.mapFocusOpenText}>Details ›</Text>
+              </Pressable>
+            </View>}
+            {focusedMapActivity && focusedPinPosition.total > 1 && <View style={styles.mapPinBrowseRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous map activity"
+                style={styles.mapPinBrowseButton} onPress={() => browseMapPin(-1)}>
+                <Text style={styles.mapPinBrowseText}>‹ Previous</Text>
+              </Pressable>
+              <Text style={styles.mapPinBrowseHint}>Browse filtered map pins</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next map activity"
+                style={styles.mapPinBrowseButton} onPress={() => browseMapPin(1)}>
+                <Text style={styles.mapPinBrowseText}>Next ›</Text>
+              </Pressable>
+            </View>}
             <MapView ref={exploreMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
               style={styles.exploreMap}
               mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
@@ -1447,20 +1483,10 @@ export default function App() {
                 coordinate={{ latitude: a.latitude, longitude: a.longitude }}
                 pinColor={focusedMapActivity?.id === a.id ? '#1769c2' : undefined}
                 title={a.title} description={a.location_name}
-                onPress={() => openActivityDetails(a, 'explore')} />)}
+                onPress={() => setMapFocusId(a.id)} />)}
             </MapView>
             {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
-            {focusedMapActivity && <View style={styles.mapFocusBanner}>
-              <View style={styles.mapFocusCopy}>
-                <Text style={styles.mapFocusTitle} numberOfLines={1}>📍 {focusedMapActivity.title}</Text>
-                <Text style={styles.mapFocusLocation} numberOfLines={1}>{focusedMapActivity.location_name}</Text>
-              </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Open focused activity details"
-                style={styles.mapFocusOpen}
-                onPress={() => openActivityDetails(focusedMapActivity, 'explore')}>
-                <Text style={styles.mapFocusOpenText}>Details ›</Text>
-              </Pressable>
-            </View>}
+}
           </View>}
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
@@ -1671,8 +1697,15 @@ const styles = StyleSheet.create({
   mapContainer: { backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden',
     borderWidth: 1, borderColor: '#e0e8f2' },
   exploreMap: { height: 315, width: '100%' },
-  mapFocusBanner: { padding: 11, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#eef5ff', borderTopWidth: 1, borderColor: '#d5e5f8' },
+  mapFocusBanner: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#eef5ff', borderBottomWidth: 1, borderColor: '#d5e5f8' },
+  mapFocusCounter: { fontSize: 11, fontWeight: '700', color: '#28649a' },
+  mapPinBrowseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#f8fbff', paddingHorizontal: 10, paddingVertical: 5, gap: 6 },
+  mapPinBrowseButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10,
+    borderRadius: 9, backgroundColor: '#e6f0ff' },
+  mapPinBrowseText: { fontSize: 12, fontWeight: '800', color: '#1769c2' },
+  mapPinBrowseHint: { flex: 1, textAlign: 'center', fontSize: 10, color: '#6b8199' },
   mapFocusCopy: { flex: 1, gap: 3 },
   mapFocusTitle: { fontSize: 13, fontWeight: '800', color: '#193a62' },
   mapFocusLocation: { fontSize: 11, color: '#5b7694' },
