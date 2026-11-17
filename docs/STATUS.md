@@ -1,5 +1,33 @@
 # Implementation status
 
+## Social 6.0 — private chat search and messenger UX (17 November 2026)
+
+- Confirmed-working Social 5.0 backed up as `backup/iphone-working-20261117-social-5`.
+- The full-screen `DirectChatPanel` now supports **Search private messages**:
+  case-insensitive substring match, highlights without rewriting message
+  content, accessible Previous/Next actions, jump to the matching bubble,
+  and an accurate explanation that only the latest 100 loaded messages
+  are searchable. Search is local to the chat and never sent to the API
+  or persisted to device storage. Uses existing audited `messageSearch.ts`
+  primitives, shared with group chat.
+- Improved scroll behavior: reading/searching old messages no longer
+  forces the view to the newest bubble whenever the next 5-second
+  poll updates history. **Latest** returns to the bottom deliberately.
+  Sending disables the composer during the pending request and gives
+  explicit Sending feedback; no silent retry after a network error.
+- Test: `mobile/tests/directChatSearchUI.test.mjs`. Existing chat/DM
+  privacy, reply, read, navigation and unread tests are unchanged.
+  No SQL, Render deployment or new Expo dependencies required.
+- Important push limitation: real remote push notifications to an iPhone
+  with ActivityMap closed are **not** provided in Expo Go SDK 58.
+  They require a custom EAS development/production build, APNs
+  credentials, device token registration, opt-in permissions and server
+  delivery/retry. This iteration does NOT claim or simulate remote
+  push; existing foreground notifications remain unchanged.
+- Pending: mobile TypeScript + unit tests and physical iPhone verification
+  using the standard Windows Expo Go script.
+
+
 ## Social 5.0 — in-app direct-message awareness (17 November 2026)
 
 - Verified iPhone Social 4.0 snapshot saved as
