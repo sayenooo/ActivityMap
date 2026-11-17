@@ -1,0 +1,189 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import * as SecureStore from 'expo-secure-store';
+import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {displayEventTime} from './timeUI';
+import {buildUnifiedChats,filterUnifiedChats,MAX_PINNED_CHATS,PinnedChatStore,togglePinned} from './unifiedChats';
+import type {ChatFolder,UnifiedChat} from './unifiedChats';
+import type {InboxRow} from './chatInbox';
+import type {DirectInboxRow,DirectPeer} from './directMessages';
+
+type Props={
+  accountId:string;groups:InboxRow[];directs:DirectInboxRow[];
+  loading:boolean;error:string;isForeground:boolean;
+  onRefresh:()=>void;onOpenGroup:(row:InboxRow)=>void;onOpenPrivate:(peer:DirectPeer)=>void;
+};
+const pinStore = new PinnedChatStore(SecureStore);
+const folders: {value:ChatFolder;label:string}[]=[
+  {value:'all',label:'All'},{value:'unread',label:'Unread'},
+  {value:'groups',label:'Groups'},{value:'private',label:'Private'},
+];
+
+/**
+ * A single message-first list: private and group chats share one search and
+ * sorting view. All actual access still goes through the existing APIs.
+ */
+export default function UnifiedChatsPanel({
+  accountId,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,
+}:Props){
+  const [search,setSearch]=useState('');
+  const [folder,setFolder]=useState<ChatFolder>('all');
+  const [pins,setPins]=useState<string[]>([]);
+  const [pinsLoaded,setPinsLoaded]=useState(false);
+  const [pinError,setPinError]=useState('');
+  const pinsRef=useRef<string[]>([]);
+  const saveQueue=useRef<Promise<void>>(Promise.resolve());
+  useEffect(()=>{
+    let active=true;
+    setPinsLoaded(false);setPinError('');pinsRef.current=[];setPins([]);
+    void pinStore.load(accountId).then(saved=>{
+      if(!active)return;
+      pinsRef.current=saved;setPins(saved);
+    }).catch(()=>{
+      if(active)setPinError('Pinned chats are unavailable on this device.');
+    }).finally(()=>{if(active)setPinsLoaded(true);});
+    return ()=>{active=false;};
+  },[accountId]);
+  const rows=useMemo(()=>buildUnifiedChats(groups,directs,pins),[groups,directs,pins]);
+  const visible=useMemo(()=>filterUnifiedChats(rows,search,folder),[rows,search,folder]);
+  const unreadChats=rows.filter(row=>row.unread>0).length;
+  const groupCount=rows.filter(row=>row.kind==='group').length;
+  const privateCount=rows.length-groupCount;
+
+  function pin(row:UnifiedChat){
+    if(!pinsLoaded)return;
+    const previous=pinsRef.current;
+    const next=togglePinned(previous,row.key);
+    if(next.length===previous.length && !previous.includes(row.key)){
+      Alert.alert('Pin limit',`You can pin up to ${MAX_PINNED_CHATS} conversations.`);
+      return;
+    }
+    pinsRef.current=next;setPins(next);setPinError('');
+    // Serialize storage updates to avoid an older write replacing a new tap.
+    saveQueue.current=saveQueue.current.catch(()=>{}).then(()=>pinStore.save(accountId,next));
+    void saveQueue.current.catch(()=>setPinError('Pin change could not be saved on this device.'));
+  }
+  function open(row:UnifiedChat){
+    if(row.kind==='group')onOpenGroup(row.group);
+    else onOpenPrivate(row.peer);
+  }
+  function showActions(row:UnifiedChat){
+    Alert.alert(row.title,'Conversation actions',[
+      {text:row.pinned?'Unpin chat':'Pin to top',onPress:()=>pin(row)},
+      {text:'Open chat',onPress:()=>open(row)},
+      {text:'Cancel',style:'cancel'},
+    ]);
+  }
+  return <View style={styles.panel}>
+    <View style={styles.header}>
+      <View style={styles.headerTitle}>
+        <Text accessibilityRole="header" style={styles.title}>Chats</Text>
+        <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh all chats"
+        disabled={!isForeground||loading} style={styles.refresh} onPress={onRefresh}>
+        <Text style={styles.refreshText}>{loading?'Loading…':'↻ Refresh'}</Text>
+      </Pressable>
+    </View>
+    <View style={styles.searchWrap}>
+      <Text style={styles.searchIcon}>⌕</Text>
+      <TextInput value={search} onChangeText={setSearch} style={styles.search}
+        accessibilityLabel="Search all conversations" placeholder="Search chats and messages"
+        autoCapitalize="none" autoCorrect={false} returnKeyType="search"/>
+      {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
+        onPress={()=>setSearch('')}><Text style={styles.clear}>×</Text></Pressable>}
+    </View>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.folders} keyboardShouldPersistTaps="handled">
+      {folders.map(item=><Pressable key={item.value} accessibilityRole="tab"
+        accessibilityState={{selected:folder===item.value}}
+        accessibilityLabel={`Show ${item.label.toLowerCase()} conversations`}
+        onPress={()=>setFolder(item.value)}
+        style={[styles.folder,folder===item.value&&styles.activeFolder]}>
+        <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
+          {item.label}{item.value==='unread'?` ${unreadChats}`
+            :item.value==='groups'?` ${groupCount}`
+            :item.value==='private'?` ${privateCount}`:''}
+        </Text>
+      </Pressable>)}
+    </ScrollView>
+    {!!error&&<Text style={styles.error}>{error}</Text>}
+    {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
+    {loading&&rows.length===0&&<ActivityIndicator size="small"/>}
+    {!loading&&visible.length===0&&<View style={styles.empty}>
+      <Text style={styles.emptyTitle}>{rows.length===0?'No conversations yet':'No matching conversations'}</Text>
+      <Text style={styles.emptyBody}>{rows.length===0
+        ?'Join an activity to chat with the group, or message an accepted friend.'
+        :'Try another folder or clear your search.'}</Text>
+    </View>}
+    {visible.map(row=><View key={row.key} style={styles.conversation}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`Open ${row.kind==='group'?'group':'private'} chat: ${row.title}`}
+        onPress={()=>open(row)} onLongPress={()=>showActions(row)}
+        style={styles.openArea}>
+        <View style={[styles.avatar,row.kind==='group'&&styles.groupAvatar]}>
+          <Text style={styles.avatarText}>{row.kind==='group'?'♧':row.title.charAt(0).toUpperCase()||'•'}</Text>
+        </View>
+        <View style={styles.textColumn}>
+          <View style={styles.topLine}>
+            <Text numberOfLines={1} style={styles.name}>{row.title}</Text>
+            {!!row.timestamp&&<Text style={styles.time}>{displayEventTime(row.timestamp)}</Text>}
+          </View>
+          <View style={styles.bottomLine}>
+            <Text numberOfLines={1} style={styles.preview}>{row.kind==='group'?'Group · ':''}{row.preview}</Text>
+            {row.unread>0&&<View style={styles.badge}><Text style={styles.badgeText}>
+              {row.unread>99?'99+':row.unread}</Text></View>}
+          </View>
+        </View>
+      </Pressable>
+      <Pressable accessibilityRole="button" disabled={!pinsLoaded}
+        accessibilityLabel={row.pinned?`Unpin chat: ${row.title}`:`Pin chat: ${row.title}`}
+        onPress={()=>pin(row)} style={styles.pin}>
+        <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
+      </Pressable>
+    </View>)}
+    <Text style={styles.foot}>Long-press a chat for actions. Pins stay on this phone, separately for each account. Groups close 20 hours after their event ends.</Text>
+  </View>;
+}
+const styles=StyleSheet.create({
+  panel:{padding:12,gap:12},
+  header:{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:4},
+  headerTitle:{flex:1,gap:3},
+  title:{fontSize:27,fontWeight:'800',color:'#152b44'},
+  subtitle:{fontSize:12,color:'#637a91'},
+  refresh:{padding:9,borderRadius:11,backgroundColor:'#eaf3ff'},
+  refreshText:{fontSize:12,fontWeight:'700',color:'#1c70c8'},
+  searchWrap:{flexDirection:'row',alignItems:'center',borderRadius:13,
+    paddingHorizontal:12,backgroundColor:'#eef3f8',minHeight:46},
+  searchIcon:{fontSize:21,color:'#758a9d',paddingRight:8},
+  search:{fontSize:15,color:'#1b334c',flex:1,paddingVertical:11},
+  clear:{fontSize:24,color:'#60788f',paddingHorizontal:7},
+  folders:{gap:8,paddingVertical:2},
+  folder:{paddingVertical:9,paddingHorizontal:16,borderRadius:21,backgroundColor:'#eef2f7'},
+  activeFolder:{backgroundColor:'#247bc7'},
+  folderText:{fontSize:13,color:'#54708b',fontWeight:'700'},
+  activeFolderText:{color:'#fff'},
+  conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#fff',
+    borderRadius:15,borderWidth:1,borderColor:'#e5edf5',minHeight:75},
+  openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:12,
+    paddingLeft:10,paddingRight:2,gap:12},
+  avatar:{width:48,height:48,borderRadius:24,backgroundColor:'#e1efff',
+    alignItems:'center',justifyContent:'center'},
+  groupAvatar:{backgroundColor:'#dff2e8'},
+  avatarText:{fontSize:20,color:'#2270b6',fontWeight:'800'},
+  textColumn:{flex:1,gap:7},
+  topLine:{flexDirection:'row',alignItems:'center',gap:6},
+  name:{flex:1,fontSize:15,fontWeight:'800',color:'#17324c'},
+  time:{fontSize:10,color:'#7d8da1',maxWidth:122},
+  bottomLine:{flexDirection:'row',alignItems:'center',gap:6},
+  preview:{flex:1,fontSize:12,color:'#667b8d'},
+  badge:{borderRadius:14,backgroundColor:'#247bc7',paddingHorizontal:8,paddingVertical:3},
+  badgeText:{color:'#fff',fontWeight:'800',fontSize:11},
+  pin:{paddingHorizontal:10,paddingVertical:19},
+  pinIcon:{fontSize:15},
+  unpinned:{color:'#8294a5',fontSize:22},
+  empty:{alignItems:'center',padding:25,gap:8},
+  emptyTitle:{color:'#224057',fontWeight:'700',fontSize:15},
+  emptyBody:{color:'#6b7e90',fontSize:12,lineHeight:18,textAlign:'center'},
+  error:{fontSize:12,color:'#a23838'},
+  foot:{fontSize:11,color:'#708499',lineHeight:17,paddingHorizontal:6},
+});

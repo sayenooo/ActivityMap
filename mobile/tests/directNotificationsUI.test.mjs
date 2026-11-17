@@ -18,7 +18,8 @@ test('only authenticated foreground DM polling drives the shared inbox and badge
  assert.ok(app.includes("setDirectInboxRows([]);"));
  assert.ok(app.includes("setDirectInboxError('')"));
  assert.ok(app.includes("Unable to refresh private chats. Showing last known conversations."));
- assert.ok(app.includes("<DirectInboxPanel key={userId} rows={directInboxRows}"));
+ assert.ok(app.includes("<UnifiedChatsPanel key={userId}"));
+ assert.ok(app.includes("groups={inboxRows} directs={directInboxRows}"));
  assert.ok(!inbox.includes("api<unknown>('/me/direct-messages'"));
 });
 

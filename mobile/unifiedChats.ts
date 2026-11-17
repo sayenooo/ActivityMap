@@ -1,0 +1,104 @@
+/**
+ * Telegram-style unified inbox. The server remains authoritative for membership,
+ * chat closing, message previews, unread counts and private friend access.
+ * Search and pin sorting are entirely on-device; no message bodies are stored.
+ */
+import { validDirectInbox } from './directMessages.ts';
+import type { DirectInboxRow, DirectPeer } from './directMessages.ts';
+import type { InboxRow } from './chatInbox';
+
+export type ChatFolder = 'all' | 'unread' | 'groups' | 'private';
+export type UnifiedChat =
+  | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;group:InboxRow}
+  | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;peer:DirectPeer};
+
+export const MAX_PINNED_CHATS = 20;
+const pinPattern = /^(?:group|private):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Reject corrupted and cross-account keys; a maximum also bounds SecureStore writes. */
+export function normalizePins(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((key): key is string =>
+    typeof key === 'string' && pinPattern.test(key)))].slice(0, MAX_PINNED_CHATS);
+}
+
+export function togglePinned(pins: string[], key: string): string[] {
+  const current = normalizePins(pins);
+  if (!pinPattern.test(key)) return current;
+  if (current.includes(key)) return current.filter(item => item !== key);
+  if (current.length >= MAX_PINNED_CHATS) return current;
+  return [key, ...current];
+}
+
+function safeTime(value: string | null | undefined): number {
+  if (!value) return 0;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export function buildUnifiedChats(
+  groups: InboxRow[], directs: DirectInboxRow[], pinnedKeys: string[],
+): UnifiedChat[] {
+  const pins = normalizePins(pinnedKeys);
+  const rows = new Map<string, UnifiedChat>();
+  for (const row of groups) {
+    if (!row?.activity?.id || typeof row.activity.title !== 'string') continue;
+    const key = 'group:' + row.activity.id;
+    rows.set(key, {
+      key, kind:'group', title:row.activity.title, group:row, pinned:pins.includes(key),
+      unread:Number.isFinite(row.unread) ? Math.max(0,row.unread) : 0,
+      timestamp: row.lastIncomingAt && safeTime(row.lastIncomingAt) ? row.lastIncomingAt : null,
+      preview:row.lastIncomingAt ? 'Recent activity in group' : `${row.role} · Event group`,
+    });
+  }
+  for (const row of directs) {
+    if (!validDirectInbox(row)) continue;
+    const key = 'private:' + row.user_id;
+    rows.set(key, {
+      key, kind:'private', title:row.display_name, pinned:pins.includes(key),
+      unread:row.unread_count, timestamp:safeTime(row.last_sent_at) ? row.last_sent_at : null,
+      preview:row.last_message, peer:{user_id:row.user_id,display_name:row.display_name},
+    });
+  }
+  return [...rows.values()].sort((a,b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if (a.pinned && b.pinned) return pins.indexOf(a.key) - pins.indexOf(b.key);
+    const diff = safeTime(b.timestamp) - safeTime(a.timestamp);
+    if (diff) return diff;
+    if ((a.unread>0)!==(b.unread>0)) return a.unread>0?-1:1;
+    return a.key.localeCompare(b.key);
+  });
+}
+
+export function filterUnifiedChats(rows: UnifiedChat[], search: string, folder: ChatFolder): UnifiedChat[] {
+  const needle = search.trim().toLocaleLowerCase();
+  return rows.filter(row =>
+    (folder !== 'unread' || row.unread > 0)
+    && (folder !== 'groups' || row.kind === 'group')
+    && (folder !== 'private' || row.kind === 'private')
+    && (!needle || row.title.toLocaleLowerCase().includes(needle)
+      || (row.kind === 'private' && row.preview.toLocaleLowerCase().includes(needle))));
+}
+
+export type PinStorage = {
+  getItemAsync: (key:string)=>Promise<string|null>;
+  setItemAsync: (key:string,value:string)=>Promise<void>;
+};
+
+/** Local pin preferences, isolated by authenticated account and never synced to backend. */
+export class PinnedChatStore {
+  constructor(private readonly storage: PinStorage) {}
+  private key(accountId:string):string {
+    if (!accountPattern.test(accountId)) throw new Error('Invalid account');
+    return 'activitymap_pins_v1_' + accountId.replace(/-/g,'').toLowerCase();
+  }
+  async load(accountId:string):Promise<string[]> {
+    const raw = await this.storage.getItemAsync(this.key(accountId));
+    if (!raw) return [];
+    try { return normalizePins(JSON.parse(raw) as unknown); } catch { return []; }
+  }
+  async save(accountId:string,pins:string[]):Promise<void> {
+    await this.storage.setItemAsync(this.key(accountId),JSON.stringify(normalizePins(pins)));
+  }
+}

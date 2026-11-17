@@ -16,8 +16,8 @@ const schema=read('../../backend/app/schemas.py');
 const sql=read('../../database/updates/20261117_direct_messages.sql');
 
 test('direct inbox is separate from existing expiring activity group chats',()=>{
- assert.ok(app.includes("<DirectInboxPanel key={userId}"));
- assert.ok(app.includes("<ChatInboxPanel rows={inboxRows}"));
+ assert.ok(app.includes("<UnifiedChatsPanel key={userId}"));
+ assert.ok(app.includes("groups={inboxRows} directs={directInboxRows}"));
  assert.ok(app.includes("<DirectChatPanel key={userId + ':' + directPeer.user_id}"));
  assert.ok(app.includes("onBack={() => { setDirectPeer(null); setScreen('chats');"),
    'Back must close the DM screen and return to Chats');

@@ -1,3 +1,24 @@
+## Unified Chats 9.0 — Telegram-style inbox (2026-11-17)
+
+The **Chats** tab now has one chronological list for both friends' private
+conversations and activity group chats. Four folders (**All, Unread, Groups,
+Private**), one local search field, true unread badges, and the latest
+available server-supplied direct-message preview replace two separate panels.
+Group chat rows show activity metadata only: we do not download or invent
+message bodies on the inbox screen. Long-press a conversation or use its
+right-hand action to **pin or unpin**. Up to 20 pin identifiers are saved
+in the device's SecureStore separately for each signed-in account.
+Pins do not alter server membership, chat access, unread state or a group's
+automatic closure 20 hours after its event ends. The inbox preserves existing
+Back navigation and opens the exact same authorized chat screens.
+
+Test on iPhone: open Chats with two test users, send a private message,
+join a group, verify both conversations appear in a single list, select
+Private/Groups/Unread, search a name or DM preview, pin a conversation,
+leave and return to Chats, then switch accounts to verify pins are not
+shared. Existing older per-type components remain in the repository as
+reference; the unified inbox is the current app route.
+
 ## Social 7.0 — Block & Safety
 
 From a verified member card inside an activity chat, choose **Block**,

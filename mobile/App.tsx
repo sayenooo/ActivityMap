@@ -9,8 +9,7 @@ import OrganizerPanel from './OrganizerPanel';
 import ChatScreen from './ChatScreen';
 import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
-import ChatInboxPanel from './ChatInboxPanel';
-import DirectInboxPanel from './DirectInboxPanel';
+import UnifiedChatsPanel from './UnifiedChatsPanel';
 import DirectChatPanel from './DirectChatPanel';
 import { directUnreadTotal, validDirectInbox } from './directMessages';
 import type { DirectInboxRow, DirectPeer } from './directMessages';
@@ -1075,17 +1074,17 @@ export default function App() {
           onOpenDetails={p => {
             openActivityDetails(p.activity, 'joined'); setScreen('explore');
           }} />}
-        {token && screen === 'chats' && userId && <>
-          <DirectInboxPanel key={userId} rows={directInboxRows}
-            loading={directInboxLoading} error={directInboxError}
-            isForeground={isForeground}
-            onRefresh={() => setDirectInboxRefreshTick(value => value + 1)}
-            onOpen={peer => setDirectPeer(peer)} />
-          <ChatInboxPanel rows={inboxRows}
-            loading={inboxLoading} error={inboxError}
-            onRefresh={() => setInboxRefreshTick(value => value + 1)}
-            onOpen={openChatFromInbox} />
-        </>}
+        {token && screen === 'chats' && userId && <UnifiedChatsPanel key={userId}
+          accountId={userId} groups={inboxRows} directs={directInboxRows}
+          loading={inboxLoading || directInboxLoading}
+          error={[inboxError, directInboxError].filter(Boolean).join(' ')}
+          isForeground={isForeground}
+          onRefresh={() => {
+            setInboxRefreshTick(value => value + 1);
+            setDirectInboxRefreshTick(value => value + 1);
+          }}
+          onOpenGroup={openChatFromInbox}
+          onOpenPrivate={peer => setDirectPeer(peer)} />}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}

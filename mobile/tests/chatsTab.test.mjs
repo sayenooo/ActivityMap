@@ -14,7 +14,9 @@ test('five tabs expose a proper Chats inbox with total unread',()=>{
   assert.ok(app.includes('totalUnread={combinedUnread}'));
   assert.ok(app.includes('const combinedUnread = allUnread + directUnread;'));
   assert.ok(app.includes('onRead={() => setDirectInboxRefreshTick(value => value + 1)}'));
-  assert.ok(app.includes("screen === 'chats' && userId && <>") && app.includes("<ChatInboxPanel rows={inboxRows}") && app.includes("<DirectInboxPanel key={userId}"));
+  assert.ok(app.includes("screen === 'chats' && userId && <UnifiedChatsPanel key={userId}"));
+  assert.ok(app.includes("groups={inboxRows} directs={directInboxRows}"));
+  assert.ok(app.includes("onOpenGroup={openChatFromInbox}"));
 });
 test('inbox has search, unread filter and card buttons',()=>{
   assert.ok(inbox.includes('accessibilityLabel="Search group chats"'));
