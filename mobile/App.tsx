@@ -31,6 +31,7 @@ import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
 import type { SocialProfile, SocialProfileUpdate, SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
+import { incomingFriendRequestCount } from './friendRequests38';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
@@ -140,6 +141,8 @@ export default function App() {
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<MainTab>('explore');
+  const [incomingFriendRequests, setIncomingFriendRequests] = useState<number | null>(null);
+  const [friendRequestsRefreshTick, setFriendRequestsRefreshTick] = useState(0);
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
   const [discoveryNow, setDiscoveryNow] = useState(Date.now());
 
@@ -428,6 +431,34 @@ export default function App() {
       });
     return () => { active = false; };
   }, [token, userId]);
+
+  // Social Requests v38.0: metadata-only incoming count from authenticated
+  // /me/friends. Poll only while foregrounded, never in the background.
+  // Null denotes unknown after network/validation errors, never a false zero.
+  useEffect(() => {
+    setIncomingFriendRequests(null);
+    if (!token || !userId || !isForeground) return;
+    let active = true;
+    let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
+    async function refreshFriendRequests() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await api<unknown>('/me/friends', token);
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setIncomingFriendRequests(incomingFriendRequestCount(response));
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setIncomingFriendRequests(null);
+        }
+      } finally { inFlight = false; }
+    }
+    void refreshFriendRequests();
+    const timer = setInterval(() => { void refreshFriendRequests(); }, 60_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, userId, isForeground, friendRequestsRefreshTick]);
 
   // Chat inbox includes both joined activities and the caller's own organized
   // events. Fetch only on its tab while foregrounded; do not enumerate other
@@ -1488,6 +1519,8 @@ export default function App() {
           mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}
           muteError={muteError} onToggleMute={toggleChatMute} />}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
+          incomingRequests={incomingFriendRequests}
+          onFriendsChanged={() => setFriendRequestsRefreshTick(current => current + 1)}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
           upcomingEvents={profileSummary.upcoming} nextEvent={profileSummary.nextEvent}
@@ -1531,7 +1564,8 @@ export default function App() {
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
       {token && <BottomTabs active={screen} onSelect={setScreen}
-        joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread} />}
+        joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
+        profileRequests={incomingFriendRequests} />}
       </>}
       {token&&userId&&savedOpen&&<SavedMessagesPanel
         key={userId} token={token} accountId={userId}
