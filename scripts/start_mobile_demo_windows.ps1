@@ -37,7 +37,7 @@ if (-not $dmSource.Contains($expectedDmMarker)) {
     throw "STALE ACTIVITYMAP DIRECT CHAT: DM Reply v16.0 missing. Run git pull --ff-only and scan the new QR code."
 }
 if (-not $groupSource.Contains($expectedMarker)) {
-    throw "STALE ACTIVITYMAP FILES: Edit/Delete build marker missing. In repo root run git pull --ff-only, then restart Expo on a NEW port."
+    throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
 Write-Host "VERIFIED ActivityMap Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
@@ -125,7 +125,7 @@ try {
             Write-Host "ActivityMap checkout: $checkedOut" -ForegroundColor Cyan
         }
     }
-    Write-Host "After scanning, group/private chat header MUST show $expectedMarker. Otherwise, iPhone has an old Expo instance." -ForegroundColor Yellow
+    Write-Host "After scanning, Chats header: $expectedInboxMarker, direct chat: $expectedDmMarker, group chat: $expectedMarker. Otherwise Expo Go is stale." -ForegroundColor Yellow
     Write-Host ''
     Write-Host 'Open Expo Go on Android or iPhone and scan ONLY the NEW QR code.' -ForegroundColor Green
     Write-Host "Using a fresh Metro port $Port so the previous SDK 57 server on port 8081 cannot be reused." -ForegroundColor Yellow

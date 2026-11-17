@@ -44,7 +44,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
   const peerId=peer.user_id;
-  const messageById=useMemo(()=>new Map(messages.map(item=>[item.id,item])),[messages]);
+  const messageById=useMemo(()=>new Map<string,DirectMessage>(
+    messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
   const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
   const currentMatch=activeMatchIndex>=0?searchMatches[activeMatchIndex]:null;
