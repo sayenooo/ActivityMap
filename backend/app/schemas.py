@@ -121,6 +121,7 @@ class SavedDirectInput(Request):
 
 class DirectMessageInput(Request):
     content: str = Field(min_length=1, max_length=2000)
+    reply_to_id: UUID | None = None
 
     @field_validator('content')
     @classmethod

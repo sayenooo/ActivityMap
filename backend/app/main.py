@@ -555,6 +555,7 @@ def direct_message_thread(peer_id: UUID, response: Response,
         'id': row['id'], 'sender_id': row['sender_id'],
         'content': row['content'], 'sent_at': row['sent_at'],
         'read_at': row.get('read_at'),
+        **({'reply_to_id': row['reply_to_id']} if isinstance(row.get('reply_to_id'), str) else {}),
         **({'edited_at': row.get('edited_at')} if row.get('edited_at') else {}),
         **({'deleted_at': row.get('deleted_at')} if row.get('deleted_at') else {}),
     } for row in rows[:100] if isinstance(row, dict)
@@ -566,13 +567,22 @@ def direct_message_thread(peer_id: UUID, response: Response,
 def direct_message_send(peer_id: UUID, payload: DirectMessageInput,
                         response: Response, user: Identity = Depends(authenticated_user)):
     response.headers['Cache-Control'] = 'no-store'
-    saved = rpc('dm_send', {
-        'p_peer': str(peer_id), 'p_body': payload.content,
-    }, user.token)
+    # A reply is a real source message reference, never a client-formatted quote.
+    if payload.reply_to_id is not None:
+        saved = rpc('dm_send_reply', {
+            'p_peer': str(peer_id), 'p_body': payload.content,
+            'p_reply_to_id': str(payload.reply_to_id),
+        }, user.token)
+    else:
+        saved = rpc('dm_send', {
+            'p_peer': str(peer_id), 'p_body': payload.content,
+        }, user.token)
     if not isinstance(saved, dict) or not all(isinstance(saved.get(key), str)
             for key in ('id','sender_id','content','sent_at')):
         raise HTTPException(503, 'Message not confirmed')
-    return {key: saved.get(key) for key in ('id','sender_id','content','sent_at','read_at')}
+    return {**{key: saved.get(key) for key in ('id','sender_id','content','sent_at','read_at')},
+            **({'reply_to_id': saved['reply_to_id']}
+               if isinstance(saved.get('reply_to_id'), str) else {})}
 
 
 
