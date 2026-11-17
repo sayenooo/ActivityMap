@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { memberAvatarInitial } from './memberProfile';
 import type { AuthorizedMember } from './memberProfile';
 import { hasAvatar, visibleMemberBio } from './socialProfile';
@@ -20,6 +20,7 @@ type Props = {
   friendshipBusy?: boolean;
   friendshipError?: string;
   onFriendAction?: (action: FriendAction) => Promise<void>;
+  onBlockMember?: (action: 'block' | 'unblock') => Promise<void>;
   onMessageFriend?: () => void;
   backLabel: string;
   onBack: () => void;
@@ -29,6 +30,7 @@ type Props = {
 export default function MemberProfileCard({
   member, isSelf, activityTitle, socialProfile, avatarUri, avatarToken, loadingBio,
   friendship, friendshipLoading, friendshipBusy, friendshipError, onFriendAction, onMessageFriend,
+  onBlockMember,
   backLabel, onBack,
 }: Props) {
   const bio = visibleMemberBio(socialProfile);
@@ -77,6 +79,24 @@ export default function MemberProfileCard({
             onPress={onMessageFriend} style={[styles.friendAction,styles.friendPrimary]}>
             <Text style={styles.friendPrimaryText}>Message</Text>
           </Pressable>}
+        {onBlockMember && <Pressable accessibilityRole="button"
+          accessibilityLabel={friendship.status === 'blocked' ? 'Unblock member' : 'Block member'}
+          disabled={!!friendshipBusy}
+          onPress={() => {
+            if (friendship.status === 'blocked') {
+              void onBlockMember('unblock'); return;
+            }
+            Alert.alert('Block this member?',
+              'They will no longer be able to send you friend requests or private messages. Existing group chats remain unchanged.', [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Block', style: 'destructive', onPress: () => { void onBlockMember('block'); } },
+            ]);
+          }}
+          style={[styles.friendAction,friendshipBusy&&styles.friendDisabled]}>
+          <Text style={styles.dangerText}>
+            {friendship.status === 'blocked' ? 'Unblock' : 'Block'}
+          </Text>
+        </Pressable>}
         {friendActions(friendship.status).map(action =>
           <Pressable key={action} accessibilityRole="button"
             accessibilityLabel={friendActionLabel(action)}
@@ -125,6 +145,7 @@ const styles = StyleSheet.create({
   friendPrimaryText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   friendDisabled: { opacity: 0.5 },
   friendError: { color: '#a23838', fontSize: 12 },
+  dangerText: { color: '#b53b4e', fontSize: 13, fontWeight: '800' },
   privacy: { backgroundColor: '#f2f6fb', borderRadius: 13, padding: 14, gap: 6 },
   privacyTitle: { color: '#314f6e', fontSize: 13, fontWeight: '800' },
   privacyBody: { color: '#61758c', fontSize: 12, lineHeight: 18 },
