@@ -16,10 +16,16 @@ import type { ReportReason } from './reporting';
 import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
+import * as ImagePicker from 'expo-image-picker';
+import {Linking} from 'react-native';
+import {api,BASE_URL} from './api';
+import {isValidGroupMedia} from './groupMedia';
+import type {GroupSettings} from './groupMedia';
 
 export type ChatMessage = {
   id: string; sender_id: string; content: string; sent_at: string;
   sender_name?: string | null; reply_to_id?: string | null;
+  media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'};
   reactions?: { emoji: string; count: number; mine: boolean }[];
 };
 type ChatViewMessage = ChatMessage & {
@@ -45,6 +51,7 @@ type Props = {
   onSend: (content: string, replyToId?: string) => Promise<ChatMessage>;
   onReact?: (messageId: string, emoji: string) => Promise<boolean>;
   onSendMedia?: (content: string) => Promise<boolean>;
+  onUploadMedia?: (asset: ImagePicker.ImagePickerAsset) => Promise<void>;
   onBack: () => void;
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
@@ -65,11 +72,99 @@ function dayHeader(value: string) {
 }
 
 export default function ChatScreen({
-  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onBack,
+  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onUploadMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
   activityId, authToken,
 }: Props) {
+
+  const [groupSettings,setGroupSettings]=useState<GroupSettings|null>(null);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [editingSettings,setEditingSettings]=useState<GroupSettings|null>(null);
+  const [groupBusy,setGroupBusy]=useState(false);
+  const [uploadBusy,setUploadBusy]=useState(false);
+  useEffect(()=>{
+    if(!activityId||!authToken)return;
+    let active=true;
+    async function fetchSettings(){
+      try{
+        const value=await api<GroupSettings>(
+          `/activities/${activityId}/group-settings`,authToken);
+        if(active){setGroupSettings(value);setEditingSettings(current=>
+          current===null?value:current);}
+      }catch{/* Preserve existing settings if network briefly fails. */}
+    }
+    void fetchSettings();
+    const timer=setInterval(()=>{void fetchSettings()},15000);
+    return()=>{active=false;clearInterval(timer);};
+  },[activityId,authToken]);
+  async function updateGroupSettings(){
+    if(!editingSettings||!activityId||!authToken||groupBusy)return;
+    setGroupBusy(true);
+    try{
+      const updated=await api<GroupSettings>(`/activities/${activityId}/group-settings`,
+        authToken,'PUT',{
+          allow_photos:editingSettings.allow_photos,
+          allow_videos:editingSettings.allow_videos,
+          review_media:editingSettings.review_media,
+        });
+      setGroupSettings(updated);setEditingSettings(updated);setSettingsOpen(false);
+    }catch(error){Alert.alert('Group settings',
+      error instanceof Error?error.message:'Settings unavailable.');}
+    finally{setGroupBusy(false);}
+  }
+  async function changePin(messageId:string|null){
+    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy)return;
+    setGroupBusy(true);
+    try{
+      const result=await api<{message_id:string|null}>(
+        `/activities/${activityId}/pinned`,authToken,'POST',{message_id:messageId});
+      setGroupSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
+      setEditingSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
+      setActionMessage(null);
+    }catch(error){Alert.alert('Pin message',error instanceof Error?error.message:'Pin failed.');}
+    finally{setGroupBusy(false);}
+  }
+  async function chooseGroupUpload(){
+    if(!onUploadMedia||!activityId||!authToken||uploadBusy||busy)return;
+    try{
+      const picked=await ImagePicker.launchImageLibraryAsync({
+        mediaTypes:['images','videos'],allowsEditing:false,quality:0.8,videoMaxDuration:30,
+      });
+      if(picked.canceled||!picked.assets?.[0])return;
+      const asset=picked.assets[0];
+      if(asset.type==='image'&&!groupSettings?.allow_photos)throw Error('Photos disabled in this group.');
+      if(asset.type==='video'&&!groupSettings?.allow_videos)throw Error('Videos disabled in this group.');
+      setUploadBusy(true);
+      await onUploadMedia(asset);
+    }catch(error){Alert.alert('Attach photo or video',
+      error instanceof Error?error.message:'Cannot share media.');}
+    finally{setUploadBusy(false);}
+  }
+  async function openGroupVideo(messageId:string){
+    if(!activityId||!authToken)return;
+    try{
+      const result=await api<{url:string}>(
+        `/activities/${activityId}/media/${messageId}/video-link`,authToken,'POST');
+      if(!result.url.startsWith('https://'))throw Error('Invalid video link.');
+      await Linking.openURL(result.url);
+    }catch(error){Alert.alert('Open video',
+      error instanceof Error?error.message:'Video unavailable.');}
+  }
+  async function moderateMedia(messageId:string,action:'approve'|'remove'){
+    if(!activityId||!authToken||groupBusy)return;
+    setGroupBusy(true);
+    try{
+      await api(`/activities/${activityId}/media/${messageId}/moderate?action=${action}`,
+        authToken,'POST');
+      setActionMessage(null);
+    }catch(error){Alert.alert('Moderate media',
+      error instanceof Error?error.message:'Unable to update attachment.');}
+    finally{setGroupBusy(false);}
+  }
+  const pinnedMessage=groupSettings?.pinned_message_id
+    ?messages.find(message=>message.id===groupSettings.pinned_message_id):null;
+
   const list = useRef<FlatList<ChatViewMessage>>(null);
   // React Native 0.88 uses native *Instance types for function-component refs.
   const chatRootRef = useRef<ViewInstance>(null);
@@ -394,6 +489,11 @@ export default function ChatScreen({
         onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}>
         <Text style={styles.searchToggleText}>{membersOpen ? 'Chat' : 'Members'}</Text>
       </Pressable>}
+      {!!activityId && !membersOpen && <Pressable accessibilityRole="button"
+        accessibilityLabel="Group settings" style={styles.searchToggle}
+        onPress={()=>{setSettingsOpen(value=>!value);setEditingSettings(groupSettings);}}>
+        <Text style={styles.searchToggleText}>⚙</Text>
+      </Pressable>}
       {!membersOpen && <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}
         style={styles.searchToggle} onPress={() => {
           if (searchOpen) closeSearch(); else setSearchOpen(true);
@@ -401,6 +501,37 @@ export default function ChatScreen({
         <Text style={styles.searchToggleText}>{searchOpen ? 'Close' : 'Search'}</Text>
       </Pressable>}
     </View>
+
+    {!membersOpen && settingsOpen && groupSettings && editingSettings && <View style={styles.groupSettingsBox}>
+      <Text style={styles.settingsTitle}>Group settings</Text>
+      <Text style={styles.settingsNote}>Photo/video review requires organizer approval.
+        It does not automatically detect inappropriate content.</Text>
+      {(['allow_photos','allow_videos','review_media'] as const).map(key=>
+        <Pressable key={key} accessibilityRole="button"
+          accessibilityLabel={key==='allow_photos'?'Allow photos':key==='allow_videos'?'Allow videos':'Review media before sharing'}
+          disabled={!groupSettings.can_manage||groupBusy}
+          onPress={()=>setEditingSettings(current=>current?{...current,[key]:!current[key]}:current)}
+          style={styles.settingRow}>
+          <Text style={styles.settingText}>{key==='allow_photos'?'Allow photos':
+            key==='allow_videos'?'Allow videos':'Review media before everyone sees it'}</Text>
+          <Text style={styles.settingStatus}>{editingSettings[key]?'ON':'OFF'}</Text>
+        </Pressable>)}
+      {groupSettings.can_manage && <Pressable accessibilityRole="button"
+        accessibilityLabel="Save group settings" onPress={()=>void updateGroupSettings()}
+        disabled={groupBusy} style={styles.settingsSave}>
+        <Text style={styles.settingsSaveText}>Save settings</Text>
+      </Pressable>}
+    </View>}
+    {!membersOpen && pinnedMessage && <Pressable accessibilityRole="button"
+      accessibilityLabel="Jump to pinned message" style={styles.pinnedBar}
+      onPress={()=>{const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
+        if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.35});}}>
+      <Text style={styles.pinnedText} numberOfLines={1}>📌 {pinnedMessage.content}</Text>
+      {groupSettings?.can_manage && <Pressable accessibilityRole="button"
+        accessibilityLabel="Unpin group message" onPress={()=>void changePin(null)}>
+        <Text style={styles.pinnedClear}>✕</Text>
+      </Pressable>}
+    </Pressable>}
     {!membersOpen && searchOpen && <View style={styles.searchPanel}>
       <TextInput style={styles.searchInput} value={searchQuery}
         onChangeText={value => { setSearchQuery(value); setSelectedMatchId(null); }}
@@ -566,7 +697,22 @@ export default function ChatScreen({
                 </Text>
               </> : <Text style={[styles.replyQuoteBody, mine && styles.ownText]}>Original message unavailable</Text>}
             </View>}
-            {isSafeGifUrl(item.content) ?
+            {isValidGroupMedia(item.media) && item.media.status === 'removed'
+              ? <Text style={styles.removedMedia}>Attachment removed</Text>
+              : isValidGroupMedia(item.media) && item.media.status === 'pending'
+                && !mine && !groupSettings?.can_manage
+              ? <Text style={styles.removedMedia}>Media awaiting organizer review</Text>
+              : isValidGroupMedia(item.media) && item.media.kind === 'photo'
+                && activityId && authToken
+              ? <Image source={{uri:`${BASE_URL}/api/v1/activities/${activityId}/media/${item.id}`,
+                  headers:{Authorization:`Bearer ${authToken}`}}}
+                  style={styles.sharedPhoto} resizeMode="cover"
+                  accessibilityLabel="Shared group photo" />
+              : isValidGroupMedia(item.media) && item.media.kind === 'video'
+              ? <Pressable accessibilityRole="button"
+                  accessibilityLabel="Open shared video" onPress={()=>void openGroupVideo(item.id)}
+                  style={styles.videoCard}><Text style={styles.videoText}>▶ Play video</Text></Pressable>
+              : isSafeGifUrl(item.content) ?
               <Image source={{ uri: item.content.trim() }} style={styles.gifImage}
                 accessibilityLabel="Shared animated GIF" resizeMode="contain" /> :
               <Text style={[styles.body, mine && styles.ownText]}>
@@ -607,6 +753,29 @@ export default function ChatScreen({
             </Pressable>)}
           </View>}
           {actionMessage?.id === item.id && <View style={[styles.actionMenu, mine && styles.ownActionMenu]}>
+            {groupSettings?.can_manage && <Pressable accessibilityRole="button"
+              accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}
+              onPress={()=>void changePin(groupSettings.pinned_message_id===item.id?null:item.id)}
+              style={styles.actionReply}>
+              <Text style={styles.actionReplyText}>
+                {groupSettings.pinned_message_id===item.id?'Unpin':'📌 Pin message'}
+              </Text>
+            </Pressable>}
+            {isValidGroupMedia(item.media) && item.media.status==='pending'
+              && groupSettings?.can_manage && <Pressable accessibilityRole="button"
+                accessibilityLabel="Approve group media" onPress={()=>void moderateMedia(item.id,'approve')}
+                style={styles.actionReply}><Text style={styles.actionReplyText}>✓ Approve media</Text>
+              </Pressable>}
+            {isValidGroupMedia(item.media) && item.media.status!=='removed' &&
+              (mine||groupSettings?.can_manage) && <Pressable accessibilityRole="button"
+                accessibilityLabel="Remove group media"
+                onPress={()=>Alert.alert('Remove attachment?','This cannot be undone.',[
+                  {text:'Cancel',style:'cancel'},
+                  {text:'Remove',style:'destructive',
+                    onPress:()=>{void moderateMedia(item.id,'remove');}},
+                ])}
+                style={styles.actionReply}><Text style={styles.actionReplyText}>Remove media</Text>
+              </Pressable>}
             {writable && <Pressable onPress={() => { setReplyTo(item); setActionMessage(null); }}
               accessibilityRole="button" accessibilityLabel="Reply to selected message"
               style={styles.actionReply}>
@@ -673,6 +842,10 @@ export default function ChatScreen({
             accessibilityRole="button" accessibilityLabel="Share GIF" style={styles.mediaToggle}>
             <Text style={styles.gifToggleText}>GIF</Text>
           </Pressable>}
+          {!!onUploadMedia && <Pressable accessibilityRole="button" accessibilityLabel="Attach photo or video"
+            onPress={()=>void chooseGroupUpload()} disabled={uploadBusy||busy}
+            style={styles.mediaToggle}><Text style={styles.mediaToggleText}>{uploadBusy?'…':'＋'}</Text>
+          </Pressable>}
           <TextInput
             style={styles.messageInput}
             value={draft}
@@ -706,6 +879,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderColor: '#e2e8f0', backgroundColor: 'white' },
   backButton: { paddingVertical: 8, paddingHorizontal: 6 },
   backLabel: { fontSize: 16, color: '#1769c2', fontWeight: '600' },
+  groupSettingsBox:{backgroundColor:'#fff',padding:14,gap:10,borderBottomWidth:1,borderColor:'#dde9f5'},
+  settingsTitle:{fontSize:17,fontWeight:'800',color:'#17334f'},
+  settingsNote:{color:'#677b90',fontSize:12,lineHeight:18},
+  settingRow:{flexDirection:'row',justifyContent:'space-between',paddingVertical:7},
+  settingText:{flex:1,fontWeight:'700',color:'#254663',fontSize:12},
+  settingStatus:{fontWeight:'800',color:'#2370bd',fontSize:13},
+  settingsSave:{backgroundColor:'#1769c2',borderRadius:9,padding:10,alignItems:'center'},
+  settingsSaveText:{color:'#fff',fontWeight:'800'},
+  pinnedBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#e8f2ff',padding:10},
+  pinnedText:{color:'#164b83',fontWeight:'700',fontSize:13,flex:1},
+  pinnedClear:{color:'#1769c2',fontSize:18,paddingHorizontal:8},
+  sharedPhoto:{width:226,height:220,maxWidth:'100%',borderRadius:12,backgroundColor:'#e8edf6'},
+  videoCard:{padding:14,backgroundColor:'#143b6b',borderRadius:12},
+  videoText:{color:'#fff',fontWeight:'800'},
+  removedMedia:{fontSize:13,fontStyle:'italic',color:'#718298'},
   headerTitle: { flex: 1 }, title: { fontSize: 17, fontWeight: '700', color: '#172b4d' },
   searchToggle: { paddingHorizontal: 8, paddingVertical: 9, backgroundColor: '#edf5ff', borderRadius: 9 },
   searchToggleText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },

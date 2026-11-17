@@ -7,6 +7,8 @@ import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import ChatScreen from './ChatScreen';
+import {uploadGroupMedia} from './groupMedia';
+import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
 import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
@@ -46,7 +48,7 @@ type Participation = {
   checked_in_at: string | null; check_in_method: 'RFID' | 'MANUAL' | null; activity?: Activity | null;
 };
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
-type Message = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null; reply_to_id?: string | null; reactions?: { emoji: string; count: number; mine: boolean }[] };
+type Message = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null; reply_to_id?: string | null; media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'}; reactions?: { emoji: string; count: number; mine: boolean }[] };
 type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string; email?: string };
 
 export default function App() {
@@ -737,6 +739,15 @@ export default function App() {
     return saved;
   }
 
+  async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+    if(!token||!userId||!selected||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    const activityId=selected.id;
+    const generation=sessionEpoch.current.snapshot();
+    const saved=await uploadGroupMedia<Message>(activityId,token,asset);
+    if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId)
+      setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+  }
+
   async function sendChatMedia(content: string): Promise<boolean> {
     try {
       await sendChatMessage(content);
@@ -820,7 +831,7 @@ export default function App() {
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onReact={reactChatMessage}
-            onSendMedia={sendChatMedia}
+            onSendMedia={sendChatMedia} onUploadMedia={uploadChatMedia}
             onOpenDirectMessage={peer => {
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');
             }}

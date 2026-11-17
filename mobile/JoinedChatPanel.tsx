@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
+import {uploadGroupMedia} from './groupMedia';
+import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
 import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
 import type { SharedSocialProfile } from './socialProfile';
@@ -105,6 +107,12 @@ export default function JoinedChatPanel({
     return saved;
   }
 
+  async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+    if(!chat||chat.status!=='ACTIVE'||!isForeground)throw Error('Chat is not writable.');
+    const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
+    setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+  }
+
   async function sendMedia(content: string): Promise<boolean> {
     try {
       await send(content);
@@ -135,7 +143,7 @@ export default function JoinedChatPanel({
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
         onDraftChange={setDraft} onSend={send} onReact={react}
-        onSendMedia={sendMedia} onBack={onBack}
+        onSendMedia={sendMedia} onUploadMedia={sendUploadedMedia} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}
         activityId={activity.id} authToken={token}
