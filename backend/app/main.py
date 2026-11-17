@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -485,6 +485,66 @@ def get_own_avatar(response: Response, user: Identity = Depends(authenticated_us
     photo = _storage_object('GET', user.id, user.token)
     return Response(content=photo, media_type='image/jpeg',
                     headers={'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff'})
+
+
+# Separate, durable friend DMs. No group chat IDs, no 20-hour closure.
+# Postgres validates both participants' accepted friendship on every read/write.
+@app.get('/api/v1/me/direct-messages')
+def direct_message_inbox(response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    rows = rpc('dm_inbox', {}, user.token)
+    if not isinstance(rows, list):
+        return []
+    return [{
+        'user_id': row['user_id'],
+        'display_name': row['display_name'],
+        'last_message': row['last_message'],
+        'last_sent_at': row['last_sent_at'],
+        'unread_count': max(0, min(999, row['unread_count']))
+    } for row in rows[:100] if isinstance(row, dict)
+      and isinstance(row.get('user_id'), str)
+      and isinstance(row.get('display_name'), str)
+      and isinstance(row.get('last_message'), str)
+      and isinstance(row.get('last_sent_at'), str)
+      and type(row.get('unread_count')) is int]
+
+
+@app.get('/api/v1/me/direct-messages/{peer_id}')
+def direct_message_thread(peer_id: UUID, response: Response,
+                          user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    rows = rpc('dm_thread', {'p_peer': str(peer_id)}, user.token)
+    if not isinstance(rows, list):
+        return []
+    return [{
+        'id': row['id'], 'sender_id': row['sender_id'],
+        'content': row['content'], 'sent_at': row['sent_at'],
+        'read_at': row.get('read_at'),
+    } for row in rows[:100] if isinstance(row, dict)
+      and all(isinstance(row.get(key), str)
+              for key in ('id','sender_id','content','sent_at'))]
+
+
+@app.post('/api/v1/me/direct-messages/{peer_id}', status_code=201)
+def direct_message_send(peer_id: UUID, payload: DirectMessageInput,
+                        response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    saved = rpc('dm_send', {
+        'p_peer': str(peer_id), 'p_body': payload.content,
+    }, user.token)
+    if not isinstance(saved, dict) or not all(isinstance(saved.get(key), str)
+            for key in ('id','sender_id','content','sent_at')):
+        raise HTTPException(503, 'Message not confirmed')
+    return {key: saved.get(key) for key in ('id','sender_id','content','sent_at','read_at')}
+
+
+@app.post('/api/v1/me/direct-messages/{peer_id}/read')
+def direct_message_mark_read(peer_id: UUID, response: Response,
+                             user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    result = rpc('dm_mark_read', {'p_peer': str(peer_id)}, user.token)
+    return {'updated': max(0, result.get('updated', 0)) if
+            isinstance(result, dict) and type(result.get('updated')) is int else 0}
 
 
 @app.get('/api/v1/me/friends')
