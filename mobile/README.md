@@ -1,3 +1,20 @@
+### iPhone group attachment upload fix — 2026-11-17
+
+Expo SDK 58 uses a WinterCG-compatible multipart serializer. A React
+Native-style `form.append('upload', {uri, name, type})` triggers
+`Unsupported FormDataPart implementation` on iPhone.
+ActivityMap now wraps the gallery asset as an actual `File` from
+`expo-file-system` and uses `expo/fetch` for authenticated multipart
+uploads. This streams native file bytes rather than base64, preserving
+server-side validation, no redirect forwarding of bearer tokens, and
+the private Storage/RLS access model.
+
+The Windows demo launcher auto-detects the new native SDK 58 dependency
+even with `-SkipInstall`, runs a one-time npm install + Expo alignment, then
+typechecks and executes regression tests before printing the QR code.
+If testing immediately after a pull, stop the previous Expo server and scan
+the newly shown QR code.
+
 ## Group chats 10.0 — pins, group settings and private media (2026-11-17)
 
 **Block → Unblock → Friend request:** unblocking never restores an old friendship;

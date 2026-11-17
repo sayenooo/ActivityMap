@@ -1,3 +1,4 @@
+- 2026-11-17 — Fix Expo SDK 58 iOS group photo/video uploads: native Blob-backed expo-file-system File + expo/fetch multipart, startup dependency alignment and regression tests for the unsupported FormDataPart error.
 - 2026-11-17 — Group Chat 10.0: fix friend re-request after block/unblock; group message pins; organizer settings with optional media review; JWT private photo/video uploads (JPEG and MP4/MOV), approval/removal, 40/day upload guard and dedicated security/regression tests.
 - 2026-11-17 — Mobile Chats 9.0 follow-up: encrypted account/conversation-scoped autosaved private and group message drafts; confirmed sends clear stored text; serial writes and regression tests.
 - 2026-11-17 — Mobile Chats 9.0: unified private/group inbox, All/Unread/Groups/Private folders, one on-device search, per-account SecureStore chat pins, single refresh, direct chat routes unchanged, 7 new regression tests.

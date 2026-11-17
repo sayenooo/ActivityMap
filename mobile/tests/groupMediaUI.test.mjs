@@ -46,6 +46,11 @@ test('Expo media picker only sends authenticated multipart through HTTPS API',()
  const helper=read('../groupMedia.ts');
  assert.ok(helper.includes("ImagePickerAsset"));
  assert.ok(helper.includes("new FormData()"));
+ assert.ok(helper.includes("new File(asset.uri)"));
+ assert.ok(helper.includes("form.append('upload',nativeFile,filename)"));
+ assert.ok(helper.includes("expoFetch(BASE_URL+"));
+ assert.ok(!helper.includes('as unknown as Blob'));
+ assert.ok(!helper.includes("form.append('upload',{"), 'never use unsupported RN URI multipart parts');
  assert.ok(helper.includes("Authorization:'Bearer '+token"));
  assert.ok(helper.includes("method:'POST'"));
  assert.ok(!helper.includes('SUPABASE_SERVICE_ROLE'));

@@ -1,4 +1,6 @@
 import * as ImagePicker from 'expo-image-picker';
+import {File} from 'expo-file-system';
+import {fetch as expoFetch} from 'expo/fetch';
 import {BASE_URL} from './api';
 import {sizeWithinLimit} from './groupMediaValidation';
 export async function uploadGroupMedia<T>(
@@ -12,16 +14,23 @@ export async function uploadGroupMedia<T>(
    'Choose an MP4 or MOV video.');
  if(kind==='photo'&&!['image/jpeg','image/png','image/webp'].includes(mime))
    throw Error('Choose a JPEG, PNG or WebP photo.');
+ // Expo SDK 58's WinterCG fetch DOES NOT accept React Native's old
+ // {uri,type,name} FormData parts. A native Expo File is a real Blob
+ // and can be streamed without converting photos/videos into base64.
+ const nativeFile=new File(asset.uri);
+ if(!nativeFile.exists||nativeFile.size<128)throw Error('Selected media file is unavailable.');
+ if(!sizeWithinLimit(nativeFile.size,kind))throw Error(
+   kind==='photo'?'Choose a photo under 3 MB.':'Choose a video under 15 MB.');
+ const filename=kind==='video'
+   ?(mime==='video/quicktime'?'activity-video.mov':'activity-video.mp4')
+   :(mime==='image/png'?'activity-photo.png'
+     :mime==='image/webp'?'activity-photo.webp':'activity-photo.jpg');
  const form=new FormData();
- // React Native's FormData adapter supports URI uploads on both iPhone and Android.
- form.append('upload',{
-   uri:asset.uri,type:mime,
-   name:kind==='video'?(mime==='video/quicktime'?'activity-video.mov':'activity-video.mp4'):'activity-photo.jpg',
- } as unknown as Blob);
+ form.append('upload',nativeFile,filename);
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),120000);
  try{
-   const response=await fetch(BASE_URL+'/api/v1/activities/'+encodeURIComponent(activityId)+'/media',{
+   const response=await expoFetch(BASE_URL+'/api/v1/activities/'+encodeURIComponent(activityId)+'/media',{
      method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/json'},
      body:form,signal:controller.signal,
    });
