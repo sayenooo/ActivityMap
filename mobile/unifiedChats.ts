@@ -88,7 +88,8 @@ export type PinStorage = {
 
 /** Local pin preferences, isolated by authenticated account and never synced to backend. */
 export class PinnedChatStore {
-  constructor(private readonly storage: PinStorage) {}
+  private readonly storage: PinStorage;
+  constructor(storage: PinStorage) { this.storage = storage; }
   private key(accountId:string):string {
     if (!accountPattern.test(accountId)) throw new Error('Invalid account');
     return 'activitymap_pins_v1_' + accountId.replace(/-/g,'').toLowerCase();

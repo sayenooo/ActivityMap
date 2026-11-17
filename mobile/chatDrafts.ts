@@ -16,7 +16,8 @@ export function cleanDraft(value:unknown):string {
 
 export class ChatDraftStore {
   private pending=new Map<string,Promise<void>>();
-  constructor(private readonly storage:DraftStorage){}
+  private readonly storage:DraftStorage;
+  constructor(storage:DraftStorage){this.storage=storage;}
   private key(accountId:string,kind:ChatDraftKind,threadId:string):string {
     if(!uuid.test(accountId)||!uuid.test(threadId)||
       (kind!=='private'&&kind!=='group')) throw new Error('Invalid chat draft scope');

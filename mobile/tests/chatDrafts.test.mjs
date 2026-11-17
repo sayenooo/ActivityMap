@@ -73,3 +73,8 @@ test('both actual conversation screens persist user drafts and clear on real sen
  assert.ok(hook.includes('expo-secure-store'));
  assert.ok(!hook.includes('AsyncStorage'));
 });
+
+test('Node 22 strip-only runner can import chat drafts without parameter properties',()=>{
+ const helper=readFileSync(new URL('../chatDrafts.ts',import.meta.url),'utf8');
+ assert.ok(!helper.includes('constructor(private readonly'));
+});

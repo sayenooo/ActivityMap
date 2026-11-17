@@ -97,3 +97,8 @@ test('phone-first UI uses one list with all folders, safe pin controls and origi
  assert.ok(!panel.includes('/me/direct-messages'));
  assert.ok(!panel.includes('SUPABASE_SERVICE_ROLE'));
 });
+
+test('Node 22 strip-only runner can import the unified inbox helper without parameter properties',()=>{
+ const helper=read('../unifiedChats.ts');
+ assert.ok(!helper.includes('constructor(private readonly'));
+});
