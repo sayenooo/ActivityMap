@@ -82,6 +82,7 @@ export default function ChatScreen({
   const [groupBusy,setGroupBusy]=useState(false);
   const [uploadBusy,setUploadBusy]=useState(false);
   useEffect(()=>{
+    setGroupSettings(null);setEditingSettings(null);setSettingsOpen(false);
     if(!activityId||!authToken)return;
     let active=true;
     async function fetchSettings(){
@@ -131,7 +132,8 @@ export default function ChatScreen({
       });
       if(picked.canceled||!picked.assets?.[0])return;
       const asset=picked.assets[0];
-      if(asset.type==='image'&&!groupSettings?.allow_photos)throw Error('Photos disabled in this group.');
+      if(!groupSettings)throw Error('Group permissions are still loading. Try again.');
+      if(asset.type==='image'&&!groupSettings.allow_photos)throw Error('Photos disabled in this group.');
       if(asset.type==='video'&&!groupSettings?.allow_videos)throw Error('Videos disabled in this group.');
       setUploadBusy(true);
       await onUploadMedia(asset);
