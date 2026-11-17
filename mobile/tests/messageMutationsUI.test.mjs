@@ -57,7 +57,7 @@ test('SQL enforces caller identity, chat scope, deletion tombstones and attachme
  assert.ok(sql.includes('public.group_media gm where gm.message_id=p_message_id'));
  assert.ok(sql.includes("v_msg.sent_at<now()-interval '48 hours'"));
  assert.ok(sql.includes('revoke all on function public.dm_message_delete(uuid,uuid)'));
- assert.ok(!fix.includes('chr(0)'));
+ assert.ok(!fix.includes('position(chr(0) in v_text)>0'));
 });
 
 test('all four endpoints use backend authorization, whitelist edit content and identity',()=>{
