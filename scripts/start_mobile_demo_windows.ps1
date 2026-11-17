@@ -39,6 +39,7 @@ $expectedRosterMarker = 'Organizer Roster v33.0'
 $expectedRosterNamesMarker = 'Organizer Names v34.0'
 $expectedQuickCheckInMarker = 'Organizer Quick Check-in v35.0'
 $expectedOrganizerHubMarker = 'Organizer Hub v36.0'
+$expectedSocialConnectionsMarker = 'Social Connections v37.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }
@@ -50,6 +51,8 @@ $exploreSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'App.tsx'))
 $detailsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ActivityDetailsPanel.tsx'))
 $cardsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ExploreActivityCard.tsx'))
 $organizerSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'OrganizerPanel.tsx'))
+$profileSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ProfilePanel.tsx'))
+$friendsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'FriendsPanel.tsx'))
 $inboxSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'UnifiedChatsPanel.tsx'))
 $groupSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ChatScreen.tsx'))
 $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.tsx'))
@@ -110,6 +113,9 @@ if (-not $organizerSource.Contains($expectedQuickCheckInMarker)) {
 if (-not $organizerSource.Contains($expectedOrganizerHubMarker)) {
     throw "STALE ACTIVITYMAP ORGANIZER HUB: v36.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
+if (-not $profileSource.Contains($expectedSocialConnectionsMarker) -or -not $friendsSource.Contains($expectedSocialConnectionsMarker)) {
+    throw "STALE ACTIVITYMAP SOCIAL CONNECTIONS: v37.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
+}
 if (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
@@ -120,7 +126,7 @@ if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, $expectedManageNavMarker, $expectedOrganizerListMarker, $expectedOrganizerCardsMarker, $expectedManageCompactMarker, $expectedRosterMarker, $expectedRosterNamesMarker, $expectedQuickCheckInMarker, $expectedOrganizerHubMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, $expectedManageNavMarker, $expectedOrganizerListMarker, $expectedOrganizerCardsMarker, $expectedManageCompactMarker, $expectedRosterMarker, $expectedRosterNamesMarker, $expectedQuickCheckInMarker, $expectedOrganizerHubMarker, $expectedSocialConnectionsMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
