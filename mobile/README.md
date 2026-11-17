@@ -1,3 +1,50 @@
+### Joining Journey 39.0 — Understand and confirm registration before opening chat (2026-11-17)
+
+The **Explore → Activity details** screen now explains each step of
+registration, without introducing new server routes or pretending
+that an open sign-up guarantees places. For a guest, it says that
+sign-in is needed. While membership is being verified, it shows a
+loading state instead of guessing the user's participation. For the
+organizer, it shows a management hint. When registration is enabled
+and the real event deadline has not passed, the view explains a clear
+**Review details → Join (server check) → Open group chat** sequence.
+For closed, completed, cancelled or expired events, it states that
+joining is unavailable, while preserving the original disabled Join
+button and authoritative API rules.
+
+A **verified existing member** sees the clear **You’re on the
+attendee list** status, independent of whether the organizer has
+closed new registrations. When chat access has been confirmed by
+the already-existing authenticated `chat-access` API, the **Open
+group chat** button appears *before* any Leave action, keeping the
+social next step prominent. If access is not yet available, the UI
+says that it is being checked rather than claiming that joining
+has created a conversation. The arrival status is still based only
+on the actual attendance fields.
+
+The original authenticated `POST/DELETE /activities/{id}/join`,
+membership polling and message permissions remain untouched.
+A user now needs a deliberate second confirmation to **Leave activity**
+with the native **Stay joined / Leave activity** dialog. The dialog's
+activity ID is captured when it opens, and the host ignores an
+outdated confirmation if the user has switched to another event.
+Canceling never calls the server. The Join button itself still uses
+the existing server-authorized request; it does not silently
+create friendships, RSVP other accounts or promise a seat.
+
+**iPhone acceptance:** Open an active discoverable activity. Confirm
+the summary shows the actual schedule, location and registration
+state, then read the joining steps. Join with a test account; wait
+for the server-confirmed participation and tap **Open group chat**.
+Try **Leave activity**, dismiss with **Stay joined**, and confirm the
+membership remains unchanged. Reopen Leave and confirm intentionally;
+the membership should end according to server rules. Open a
+cancelled/closed/expired activity and confirm Join is disabled; a
+currently joined user should still see their accurate participation.
+Check that the attendee arrival state, Save, Invite friends, Calendar
+and Directions buttons remain functional. Run the full mobile tests,
+TypeScript validation and Expo compatibility check.
+
 ### Social Requests 38.0 — Pending friend requests visible from Profile tab (2026-11-17)
 
 The bottom **Profile** tab now shows a small **incoming-request badge**
