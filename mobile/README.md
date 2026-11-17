@@ -1,3 +1,39 @@
+### Explore Cards 23.0 — Honest schedule badges (2026-11-17)
+
+The **Explore List** cards and the three **Map preview** cards now show a
+short schedule badge beside the activity category. It uses real start/end
+instants and the iPhone's local calendar: **Happening now** after an event
+starts, **Starting soon** within the next 60 minutes, **Today** for later
+events today, **Tomorrow** for the next local calendar day, and
+**Upcoming** thereafter. Invalid or reversed dates yield **Time unavailable**,
+while elapsed events yield **Ended**. The same background-safe
+`discoveryNow` foreground clock already used by Explore updates card
+badges every 30 seconds while the app is active.
+
+The badge describes **timing only**, never registration, availability,
+number of participants or spaces remaining. The separate truthful
+`registration_open` label still says Open to join or Registration closed,
+and the capacity field still states the configured limit, not fake
+remaining seats. The date/time string remains visible and formatted
+locally, and the existing location, category, summary and accessibility
+labels stay available.
+
+Cards continue to open the original authenticated Activity Details.
+The independent **Show on map** action still works only for valid map
+coordinates. Favorites, server-side event visibility, filters, group
+chat, invitations and joining are unchanged. This is a **mobile-only**
+presentation update: no added Expo dependency, location permission,
+database migration or backend deployment.
+
+**iPhone acceptance:** Check an activity starting today and one tomorrow
+under Explore → List; compare the badge against the displayed device-local
+date/time. Make a short demo activity to inspect **Starting soon**, then
+**Happening now** (it must not imply registration is still open).
+Check a registration-closed event, capacity display, Map preview cards,
+Details and Show on map. Recheck older activities stay hidden from Explore.
+The Windows launcher verifies **Cards v23.0** before showing the QR code.
+Run the mobile TypeScript and Node test suite before accepting the release.
+
 ### Explore Map 22.0 — Show all visible pins (2026-11-17)
 
 Explore Map has a new **⊞ Show all pins** action above the map. It uses
