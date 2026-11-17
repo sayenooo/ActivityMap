@@ -1,3 +1,21 @@
+## Social 4.0 — private messages between friends
+
+Open **Profile → Friends & requests → Message** beside an accepted
+friend, or tap **Message** from their member profile in a group chat.
+New conversations appear under **Chats → Direct messages** above the
+existing **group chats**, which still close 20 hours after their events.
+
+Private chats keep messages beyond activity end dates. They require
+ACCEPTED friendship on each read/send, checked in Supabase functions
+against the signed-in JWT. Incoming unread counts appear in the direct
+inbox; opening the thread marks the friend's unread messages as read.
+After removing a friend, new reads/sends are denied. No shared group
+membership is required once mutual friendship is established.
+
+This MVP uses short foreground polling, not a live websocket, and
+does not claim end-to-end encryption, attachments or global people
+search. Test using two accounts after npm typecheck/unit tests pass.
+
 ## Social 3.0 — friends & connection requests
 
 Inside a group chat, tap a participant's name or open **Members** and
