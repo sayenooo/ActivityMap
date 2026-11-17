@@ -1,3 +1,45 @@
+### Pin Browser 40.0 — Explore map previews with previous/next navigation (2026-11-17)
+
+**Explore → Map** now supports a more useful two-step interaction:
+tap an activity pin to select it and open a compact **selected activity
+preview above the map**, then tap **Details** to open the same protected
+Activity Details screen as before. The selected preview displays real
+API-backed title, venue, start time, registration open/closed flag,
+and **Pin N of M** for the filtered, valid-coordinate result set.
+It does **not** invent a live available-space count or promise a
+successful registration. Marker highlighting and smooth camera focus
+remain unchanged.
+
+**Previous / Next** appears with two or more valid pins and cycles
+through them, wrapping around at either end. This is particularly
+useful when activities share the same map coordinates or the iPhone
+screen is small. It reuses existing filtered Explore results in their
+current sort order; hidden, expired, invalid-location or
+filter-excluded events never enter the navigation. If filters remove
+the focused event, the existing focus reset clears the preview.
+**Show all pins** still fits the current results and clears the
+selected activity. List card **Show on map** focuses exactly the same
+new preview and preserves scroll-to-map behavior.
+
+No device location access, background GPS, new backend request,
+new database change, native Expo package, private field or user
+tracking was added. The original server-controlled Join, chat,
+Favorites and directions workflows remain in Activity Details.
+The event pin no longer opens Details *immediately*; the explicit
+**Details** action on the selected preview does.
+
+**iPhone acceptance:** Open Explore → Map with several upcoming
+events. Tap a pin and verify a preview appears above the map; tap
+**Next** and **Previous** and verify the title, displayed count,
+highlight and map center change. Use **Details** to see the normal
+Join workflow, then Back. Toggle List and use **Show on map** on a
+card, confirming it highlights the corresponding event; use
+**Show all pins** to reset the selection. Filter by category, time,
+search or Favorites to verify excluded activities cannot be browsed.
+Try a test event without valid coordinates: it must not appear as a
+pin. Full Node, TypeScript and Expo dependency checks must pass
+before phone validation.
+
 ### Joining Journey 39.0 — Understand and confirm registration before opening chat (2026-11-17)
 
 The **Explore → Activity details** screen now explains each step of
