@@ -4,6 +4,8 @@ import { memberAvatarInitial } from './memberProfile';
 import type { AuthorizedMember } from './memberProfile';
 import { hasAvatar, visibleMemberBio } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
+import { friendActions, friendActionLabel, friendStatusCopy } from './friends';
+import type { FriendAction, Friendship } from './friends';
 
 type Props = {
   member: AuthorizedMember;
@@ -13,13 +15,19 @@ type Props = {
   avatarUri?: string | null;
   avatarToken?: string;
   loadingBio?: boolean;
+  friendship?: Friendship | null;
+  friendshipLoading?: boolean;
+  friendshipBusy?: boolean;
+  friendshipError?: string;
+  onFriendAction?: (action: FriendAction) => Promise<void>;
   backLabel: string;
   onBack: () => void;
 };
 
 /** Same-group member preview: no cross-event discovery or personal contacts. */
 export default function MemberProfileCard({
-  member, isSelf, activityTitle, socialProfile, avatarUri, avatarToken, loadingBio, backLabel, onBack,
+  member, isSelf, activityTitle, socialProfile, avatarUri, avatarToken, loadingBio,
+  friendship, friendshipLoading, friendshipBusy, friendshipError, onFriendAction, backLabel, onBack,
 }: Props) {
   const bio = visibleMemberBio(socialProfile);
   return <View style={styles.profile}>
@@ -56,6 +64,24 @@ export default function MemberProfileCard({
           bio || 'No shared introduction yet.'}
       </Text>
     </View>
+    {!isSelf && onFriendAction && <View style={styles.friendCard}>
+      <Text style={styles.informationTitle}>Connect</Text>
+      <Text style={styles.explanation}>{friendshipLoading ? 'Checking friendship…'
+        : friendship ? friendStatusCopy(friendship.status) : 'Friendship temporarily unavailable.'}</Text>
+      {!!friendshipError && <Text style={styles.friendError}>{friendshipError}</Text>}
+      {!!friendship && !friendshipLoading && <View style={styles.friendButtons}>
+        {friendActions(friendship.status).map(action =>
+          <Pressable key={action} accessibilityRole="button"
+            accessibilityLabel={friendActionLabel(action)}
+            disabled={!!friendshipBusy}
+            onPress={() => { void onFriendAction(action); }}
+            style={[styles.friendAction, (action === 'send' || action === 'accept') && styles.friendPrimary,
+              friendshipBusy && styles.friendDisabled]}>
+            <Text style={[(action === 'send' || action === 'accept') ? styles.friendPrimaryText
+              : styles.friendActionText]}>{friendActionLabel(action)}</Text>
+          </Pressable>)}
+      </View>}
+    </View>}
     <View style={styles.privacy}>
       <Text style={styles.privacyTitle}>Private by default</Text>
       <Text style={styles.privacyBody}>
@@ -84,6 +110,14 @@ const styles = StyleSheet.create({
   activityName: { color: '#203754', fontSize: 17, fontWeight: '800' },
   explanation: { color: '#61758c', fontSize: 12, lineHeight: 19 },
   bioBox: { backgroundColor: '#f6f9fd', padding: 15, borderRadius: 13, gap: 7 },
+  friendCard: { borderRadius: 13, backgroundColor: '#f4f8fe', padding: 15, gap: 9 },
+  friendButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  friendAction: { paddingVertical: 11, paddingHorizontal: 14, borderRadius: 10, backgroundColor: '#e2ebf5' },
+  friendPrimary: { backgroundColor: '#1769c2' },
+  friendActionText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
+  friendPrimaryText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  friendDisabled: { opacity: 0.5 },
+  friendError: { color: '#a23838', fontSize: 12 },
   privacy: { backgroundColor: '#f2f6fb', borderRadius: 13, padding: 14, gap: 6 },
   privacyTitle: { color: '#314f6e', fontSize: 13, fontWeight: '800' },
   privacyBody: { color: '#61758c', fontSize: 12, lineHeight: 18 },
