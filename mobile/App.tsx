@@ -1014,6 +1014,7 @@ export default function App() {
     // membership or chat access, even before React's cleanup effects run.
     setMembership(null); setMembershipReady(false); setChat(null);
     setMessages([]); setChatOpen(false);
+    setMapIsReady(false); // Details unmounts the map; await native readiness on return.
     setDetailsOrigin(origin);
     setSelected(activity);
   }
