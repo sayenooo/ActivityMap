@@ -7,12 +7,14 @@ import { validDirectInbox } from './directMessages.ts';
 import type { DirectInboxRow, DirectPeer } from './directMessages.ts';
 import type { InboxRow } from './chatInbox';
 
-export type ChatFolder = 'all' | 'unread' | 'groups' | 'private';
+export type ChatFolder = 'all' | 'unread' | 'groups' | 'private' | 'archived';
 export type UnifiedChat =
   | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;group:InboxRow}
   | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;peer:DirectPeer};
 
 export const MAX_PINNED_CHATS = 20;
+// SecureStore values should stay well under the iOS keychain size guidance.
+export const MAX_ARCHIVED_CHATS = 32;
 const pinPattern = /^(?:group|private):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const accountPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -29,6 +31,20 @@ export function togglePinned(pins: string[], key: string): string[] {
   if (current.includes(key)) return current.filter(item => item !== key);
   if (current.length >= MAX_PINNED_CHATS) return current;
   return [key, ...current];
+}
+
+/** Archived chat keys contain no message text and never confer chat access. */
+export function normalizeArchives(value:unknown):string[]{
+ if(!Array.isArray(value))return [];
+ return [...new Set(value.filter((key):key is string=>
+   typeof key==='string'&&pinPattern.test(key)))].slice(0,MAX_ARCHIVED_CHATS);
+}
+export function toggleArchived(archived:string[],key:string):string[]{
+ const current=normalizeArchives(archived);
+ if(!pinPattern.test(key))return current;
+ if(current.includes(key))return current.filter(value=>value!==key);
+ if(current.length>=MAX_ARCHIVED_CHATS)return current;
+ return [key,...current];
 }
 
 function safeTime(value: string | null | undefined): number {
@@ -71,12 +87,16 @@ export function buildUnifiedChats(
   });
 }
 
-export function filterUnifiedChats(rows: UnifiedChat[], search: string, folder: ChatFolder): UnifiedChat[] {
-  const needle = search.trim().toLocaleLowerCase();
-  return rows.filter(row =>
-    (folder !== 'unread' || row.unread > 0)
-    && (folder !== 'groups' || row.kind === 'group')
-    && (folder !== 'private' || row.kind === 'private')
+export function filterUnifiedChats(
+ rows:UnifiedChat[],search:string,folder:ChatFolder,archivedKeys:string[]=[],
+):UnifiedChat[]{
+ const needle=search.trim().toLocaleLowerCase();
+ const archive=new Set(normalizeArchives(archivedKeys));
+ return rows.filter(row=>
+   (folder==='archived'?archive.has(row.key):!archive.has(row.key))
+   && (folder !== 'unread' || row.unread > 0)
+   && (folder !== 'groups' || row.kind === 'group')
+   && (folder !== 'private' || row.kind === 'private')
     && (!needle || row.title.toLocaleLowerCase().includes(needle)
       || (row.kind === 'private' && row.preview.toLocaleLowerCase().includes(needle))));
 }
@@ -85,6 +105,27 @@ export type PinStorage = {
   getItemAsync: (key:string)=>Promise<string|null>;
   setItemAsync: (key:string,value:string)=>Promise<void>;
 };
+
+/** Local archive preferences are private, small and isolated by account.
+ * A stored UUID never creates an accessible chat; the server-supplied inbox
+ * remains the sole source of visible conversations.
+ */
+export class ArchivedChatStore{
+ private readonly storage:PinStorage;
+ constructor(storage:PinStorage){this.storage=storage;}
+ private key(accountId:string):string{
+   if(!accountPattern.test(accountId))throw new Error('Invalid account');
+   return 'activitymap_archive_v1_'+accountId.replace(/-/g,'').toLowerCase();
+ }
+ async load(accountId:string):Promise<string[]>{
+   const raw=await this.storage.getItemAsync(this.key(accountId));
+   if(!raw)return [];
+   try{return normalizeArchives(JSON.parse(raw) as unknown);}catch{return [];}
+ }
+ async save(accountId:string,items:string[]):Promise<void>{
+   await this.storage.setItemAsync(this.key(accountId),JSON.stringify(normalizeArchives(items)));
+ }
+}
 
 /** Local pin preferences, isolated by authenticated account and never synced to backend. */
 export class PinnedChatStore {
