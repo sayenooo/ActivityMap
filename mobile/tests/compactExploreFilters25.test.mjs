@@ -32,7 +32,8 @@ test('Explore 25.0 has one collapsed button with an accessible expanded state', 
   assert.ok(app.includes('Compact Filters v25.0'));
   assert.ok(app.includes('const [filtersExpanded, setFiltersExpanded] = useState(false);'));
   assert.ok(app.includes('const compactFilterSummary = summarizeExploreFilters('));
-  assert.ok(app.includes('accessibilityLabel="Filters and sort"'));
+  assert.ok(app.includes('accessibilityLabel={`Filters and sort: ${compactFilterSummary.text}`}'));
+  assert.ok(app.includes('setFiltersExpanded(false)'));
   assert.ok(app.includes('accessibilityState={{ expanded: filtersExpanded }}'));
   assert.ok(app.includes('onPress={() => setFiltersExpanded(expanded => !expanded)}'));
   assert.ok(app.includes('numberOfLines={1} style={styles.compactFiltersSummary}'));
