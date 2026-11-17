@@ -1,3 +1,42 @@
+### Explore Filters 24.0 — Open sign-ups and sorting (2026-11-17)
+
+Explore now offers a **Registration open only** switch and three sort modes:
+**Best match**, **Soonest**, and **A–Z**. These operate entirely on events
+already returned by the original authorized discovery endpoint. They apply
+equally to the List, Map pins, Show all pins camera, map preview cards,
+count, and Search v20.0 Quick Matches, while maintaining the category,
+query, date, and optional Favorites-only filters.
+
+The registration filter is deliberately truthful: it selects only events
+marked `registration_open === true` by the existing server and whose
+status is ACTIVE and end time is still in the future. It **does not**
+guarantee available seats, and the UI explicitly explains that capacity
+may still be exhausted. Registration permission and capacity are enforced
+by the backend when joining, as before. No new data or private
+participants are fetched.
+
+**Best match** is the default and retains the original Search v20.0
+relevance ranking; without a search phrase, chronological order is kept.
+**Soonest** sorts by start time even when a search query exists.
+**A–Z** sorts by normalized title (case and accent insensitive), breaking
+ties by event start time and stable identifier. The incoming activity
+array is never mutated. Returning to All activities or Favorites resets
+the new controls, as does **Clear filters**; paging restarts from 20
+after a control changes.
+
+This is **mobile-only**. There is no extra Expo package, GPS or contacts
+permission, database migration, Supabase or FastAPI deployment. The
+Windows launcher verifies **Filters v24.0** before starting Metro.
+
+**iPhone acceptance:** Explore → List → enable Registration open only;
+confirm a closed-registration activity disappears and the remaining
+activities still open Details. Switch between Best match, Soonest, A–Z.
+Search for a keyword, repeat sorting and check Quick Matches. Switch
+to Map and Show all pins to verify that excluded events are not plotted.
+Test the toggle under ⭐ Favorites and Today/Next 7 days. Tap Clear
+filters to return to the normal list; confirm chat, Join/Leave and
+Show on map still work. Run the launcher TypeScript and unit tests.
+
 ### Explore Cards 23.0 — Honest schedule badges (2026-11-17)
 
 The **Explore List** cards and the three **Map preview** cards now show a
