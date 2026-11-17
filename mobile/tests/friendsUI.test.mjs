@@ -18,7 +18,8 @@ test('friends and requests are accessible inside Profile without a new app tab',
  assert.ok(friends.includes('Incoming requests'));
  assert.ok(friends.includes('Sent requests'));
  assert.ok(friends.includes('Refresh friends and requests'));
- assert.ok(friends.includes("api<FriendEntry[]>('/me/friends', token)"));
+ assert.ok(friends.includes("api<unknown>('/me/friends', token)"));
+ assert.ok(friends.includes("result.filter(isFriendEntry)"));
  assert.ok(friends.includes("api<Friendship>('/me/friends/action', token, 'POST'"));
  assert.ok(friends.includes("Alert.alert('Remove friend?'"));
  assert.ok(!friends.includes('AsyncStorage'));
