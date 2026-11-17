@@ -202,8 +202,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           accessibilityRole="button"
           accessibilityLabel={mine&&!message.deleted_at
             ?'Your private message. Tap for Edit or Delete options':'Private message'}
-          onPress={()=>{if(mine&&!message.deleted_at)
-            setSelectedMessage(current=>current?.id===message.id?null:message);}}
+          onPress={()=>{if(mine&&!message.deleted_at)setSelectedMessage(message);}}
           onLongPress={()=>{if(mine&&!message.deleted_at)setSelectedMessage(message);}}
           onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
           style={[styles.bubble,mine?styles.mine:styles.theirs,

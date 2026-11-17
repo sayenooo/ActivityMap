@@ -288,6 +288,7 @@ export default function ChatScreen({
   const [gifUrl, setGifUrl] = useState('');
   const [mediaBusy, setMediaBusy] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeHandled = useRef(false);
   const [currentNames, setCurrentNames] = useState<Record<string, string>>({});
   const memberLoader = useRef(onLoadMembers);
   memberLoader.current = onLoadMembers;
@@ -718,11 +719,12 @@ export default function ChatScreen({
               ? 'Your group message. Tap for Edit or Delete options'
               : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
             onPress={()=>{
-              if(mine&&canDeleteOwnText(item))
-                setActionMessage(current=>current?.id===item.id?null:item);
+              if(swipeHandled.current){swipeHandled.current=false;return;}
+              if(mine&&canDeleteOwnText(item))setActionMessage(item);
             }}
             onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}
             onTouchStart={event => {
+              swipeHandled.current=false;
               touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
             }}
             onTouchEnd={event => {
@@ -734,6 +736,7 @@ export default function ChatScreen({
               const dx = last.pageX - origin.x;
               const dy = last.pageY - origin.y;
               if (dx > 65 && Math.abs(dy) < 45) {
+                swipeHandled.current=true;
                 setReplyTo(item); setActionMessage(null);
               }
             }}
