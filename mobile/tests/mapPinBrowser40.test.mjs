@@ -59,7 +59,7 @@ test('map JSX closes cleanly after attribution with no orphan closing brace', ()
   assert.ok(endMap > 0 && endContainer > endMap);
   const between = app.slice(endMap, endContainer);
   assert.ok(between.includes('© OpenStreetMap contributors'));
-  assert.ok(!/\\n\\s*}\\s*\\n/.test(between),
+  assert.ok(!/\n\s*}\s*\n/.test(between),
     'stray standalone closing brace after map JSX would break TypeScript');
 });
 
