@@ -52,6 +52,13 @@ test('all results are message content matches with stable wraparound and origina
  assert.equal(findMessageMatches(rows,'private-email@example.com').length,0);
 });
 
+test('a visible Latest shortcut restores the bottom of a long conversation',()=>{
+ assert.ok(chat.includes('accessibilityLabel="Jump to latest private message"'));
+ assert.ok(chat.includes('!searchOpen&&!atBottom&&messages.length>0'));
+ assert.ok(chat.includes("scroll.current?.scrollToEnd({animated:true})"));
+ assert.ok(chat.includes('followLatest.current=bottom;setAtBottom(bottom)'));
+});
+
 test('existing protected send flow retains drafts on errors and avoids duplicates',()=>{
  assert.ok(chat.includes('sendLock.current=true'));
  assert.ok(chat.includes("if(!validDirectMessage(saved))"));
