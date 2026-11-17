@@ -5,11 +5,14 @@ import { friendActionLabel, friendGroups, isFriendEntry } from './friends';
 import type { FriendAction, FriendEntry, Friendship } from './friends';
 import type { DirectPeer } from './directMessages';
 import { memberAvatarInitial } from './memberProfile';
+import { isBlockedMember } from './blocks';
+import type { BlockedMember } from './blocks';
 
 type Props = { token: string; userId?: string; onMessage: (peer: DirectPeer) => void };
 
 export default function FriendsPanel({ token, userId, onMessage }: Props) {
   const [rows, setRows] = useState<FriendEntry[]>([]);
+  const [blocked, setBlocked] = useState<BlockedMember[]>([]);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -18,7 +21,7 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
 
   useEffect(() => {
     const current = ++generation.current;
-    setRows([]); setLoading(true); setError('');
+    setRows([]); setBlocked([]); setLoading(true); setError('');
     void api<unknown>('/me/friends', token).then(result => {
       if (generation.current !== current) return;
       setRows(Array.isArray(result) ? result.filter(isFriendEntry) : []);
@@ -28,6 +31,14 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
       }
     }).finally(() => {
       if (generation.current === current) setLoading(false);
+    });
+    void api<unknown>('/me/blocks', token).then(result => {
+      if (generation.current !== current) return;
+      setBlocked(Array.isArray(result) ? result.filter(isBlockedMember) : []);
+    }).catch(() => {
+      if (generation.current === current) {
+        setError(previous => previous || 'Unable to load blocked members.');
+      }
     });
     return () => { generation.current += 1; };
   }, [token, userId, refresh]);
@@ -48,6 +59,31 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
     } finally {
       if (current === generation.current) setWorkingId(null);
     }
+  }
+
+  async function performBlock(peerId: string, action: 'block' | 'unblock') {
+    if (workingId) return;
+    setWorkingId(peerId); setError('');
+    const current = generation.current;
+    try {
+      await api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST', {
+        target_id: peerId, action,
+      });
+      if (current === generation.current) setRefresh(value => value + 1);
+    } catch (reason) {
+      if (current === generation.current)
+        setError(reason instanceof Error ? reason.message : 'Unable to update block.');
+    } finally {
+      if (current === generation.current) setWorkingId(null);
+    }
+  }
+
+  function confirmBlock(peerId: string, name: string) {
+    Alert.alert('Block this person?',
+      `${name} will not be able to send you friend requests or direct messages. Your friendship will end. Existing group chats remain unchanged.`, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Block', style: 'destructive', onPress: () => { void performBlock(peerId, 'block'); } },
+    ]);
   }
 
   function confirmAction(peerId: string, action: FriendAction) {
@@ -83,6 +119,13 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
                 style={[styles.action,styles.primary,!!workingId&&styles.disabled]}>
                 <Text style={styles.primaryText}>Message</Text>
               </Pressable>}
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={`Block ${entry.display_name}`}
+                disabled={!!workingId}
+                onPress={() => confirmBlock(entry.user_id, entry.display_name)}
+                style={[styles.action,!!workingId && styles.disabled]}>
+                <Text style={styles.dangerText}>Block</Text>
+              </Pressable>
               {actions.map(action => <Pressable key={action} accessibilityRole="button"
                 accessibilityLabel={`${friendActionLabel(action)}: ${entry.display_name}`}
                 disabled={!!workingId} onPress={() => confirmAction(entry.user_id, action)}
@@ -117,6 +160,26 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
       {renderGroup('Friends', groups.friends)}
       {renderGroup('Sent requests', groups.outgoing)}
     </>}
+    <View style={styles.group}>
+      <Text style={styles.groupTitle}>Blocked users ({blocked.length})</Text>
+      {blocked.length === 0 ? <Text style={styles.empty}>No blocked users.</Text> :
+        blocked.map(member => <View key={member.user_id} style={styles.person}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{memberAvatarInitial(member.display_name)}</Text>
+          </View>
+          <View style={styles.nameGroup}>
+            <Text numberOfLines={2} style={styles.personName}>{member.display_name}</Text>
+            <Text style={styles.personStatus}>Friend requests and direct messages disabled</Text>
+          </View>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={`Unblock ${member.display_name}`}
+            disabled={!!workingId}
+            style={[styles.action,!!workingId && styles.disabled]}
+            onPress={() => { void performBlock(member.user_id,'unblock'); }}>
+            <Text style={styles.actionText}>Unblock</Text>
+          </Pressable>
+        </View>)}
+    </View>
     <Text style={styles.foot}>To add someone, open their profile from a shared activity group chat.</Text>
   </View>;
 }
@@ -145,5 +208,6 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: '#1769c2' }, primaryText: { color: '#fff' },
   disabled: { opacity: 0.5 },
   error: { color: '#a23838', fontSize: 12 },
+  dangerText: { color: '#b53b4e', fontSize: 11, fontWeight: '700' },
   foot: { color: '#74869b', fontSize: 11, lineHeight: 16 },
 });
