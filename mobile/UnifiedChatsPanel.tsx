@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {displayEventTime} from './timeUI';
 import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,normalizeArchives,PinnedChatStore,toggleArchived,togglePinned} from './unifiedChats';
+import {normalizeMuted} from './muteChats';
 import type {ChatFolder,UnifiedChat} from './unifiedChats';
 import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow,DirectPeer} from './directMessages';
@@ -12,6 +13,7 @@ type Props={
   loading:boolean;error:string;isForeground:boolean;
   onRefresh:()=>void;onOpenGroup:(row:InboxRow)=>void;onOpenPrivate:(peer:DirectPeer)=>void;
   onOpenSaved:()=>void;
+  mutedKeys:string[];mutedLoaded:boolean;muteError:string;onToggleMute:(key:string)=>void;
 };
 const pinStore = new PinnedChatStore(SecureStore);
 const archiveStore = new ArchivedChatStore(SecureStore);
@@ -27,6 +29,7 @@ const folders: {value:ChatFolder;label:string}[]=[
  */
 export default function UnifiedChatsPanel({
   accountId,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,onOpenSaved,
+  mutedKeys,mutedLoaded,muteError,onToggleMute,
 }:Props){
   const [search,setSearch]=useState('');
   const [folder,setFolder]=useState<ChatFolder>('all');
@@ -66,6 +69,7 @@ export default function UnifiedChatsPanel({
   const visible=useMemo(()=>archivedLoaded?filterUnifiedChats(rows,search,folder,archived):[],
     [rows,search,folder,archived,archivedLoaded]);
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
+  const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
   // Global badge/unread totals remain server-authoritative, even for archived chats.
   const unreadChats=rows.filter(row=>row.unread>0).length;
@@ -109,11 +113,14 @@ export default function UnifiedChatsPanel({
   }
   function showActions(row:UnifiedChat){
     const isArchived=archivedSet.has(row.key);
+    const muted=mutedSet.has(row.key);
     Alert.alert(row.title,'Conversation actions',[
       ...(!isArchived?[{text:row.pinned?'Unpin chat':'Pin to top',
         onPress:()=>pin(row)}]:[]),
       {text:isArchived?'Unarchive chat':'Archive chat',
         onPress:()=>archive(row)},
+      ...(mutedLoaded?[{text:muted?'Unmute alerts':'Mute in-app alerts',
+        onPress:()=>onToggleMute(row.key)}]:[]),
       {text:'Open chat',onPress:()=>open(row)},
       {text:'Cancel',style:'cancel' as const},
     ]);
@@ -122,7 +129,7 @@ export default function UnifiedChatsPanel({
     <View style={styles.header}>
       <View style={styles.headerTitle}>
         <Text accessibilityRole="header" style={styles.title}>Chats</Text>
-        <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread · v14.0</Text>
+        <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread · v15.0</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Saved Messages"
         style={styles.savedShortcut} onPress={onOpenSaved}>
@@ -159,6 +166,7 @@ export default function UnifiedChatsPanel({
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
     {!!archiveError&&<Text style={styles.error}>{archiveError}</Text>}
+    {!!muteError&&<Text style={styles.error}>{muteError}</Text>}
     {(loading&&rows.length===0||!archivedLoaded)&&<ActivityIndicator size="small"/>}
     {!loading&&archivedLoaded&&visible.length===0&&<View style={styles.empty}>
       <Text style={styles.emptyTitle}>{rows.length===0?'No conversations yet':folder==='archived'&&archivedCount===0?'Archive is empty':'No matching conversations'}</Text>
@@ -178,6 +186,7 @@ export default function UnifiedChatsPanel({
         <View style={styles.textColumn}>
           <View style={styles.topLine}>
             <Text numberOfLines={1} style={styles.name}>{row.title}</Text>
+            {mutedSet.has(row.key)&&<Text accessibilityLabel="Chat alerts muted" style={styles.muteIcon}>🔕</Text>}
             {!!row.timestamp&&<Text style={styles.time}>{displayEventTime(row.timestamp)}</Text>}
           </View>
           <View style={styles.bottomLine}>
@@ -194,7 +203,7 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Long-press or tap ⋮ for Archive / Unarchive. Archive only hides a chat in this phone's list; it does not mute messages, remove unread badges, leave groups or delete anything. Groups still close 20 hours after their event ends.</Text>
+    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -228,6 +237,7 @@ const styles=StyleSheet.create({
   textColumn:{flex:1,gap:7},
   topLine:{flexDirection:'row',alignItems:'center',gap:6},
   name:{flex:1,fontSize:15,fontWeight:'800',color:'#17324c'},
+  muteIcon:{fontSize:12,color:'#7e91a5'},
   time:{fontSize:10,color:'#7d8da1',maxWidth:122},
   bottomLine:{flexDirection:'row',alignItems:'center',gap:6},
   preview:{flex:1,fontSize:12,color:'#667b8d'},

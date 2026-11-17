@@ -16,6 +16,7 @@ import UnifiedChatsPanel from './UnifiedChatsPanel';
 import DirectChatPanel from './DirectChatPanel';
 import ForwardMessagePicker from './ForwardMessagePicker';
 import SavedMessagesPanel from './SavedMessagesPanel';
+import {MutedChatStore,firstUnmutedGroup,firstUnmutedPrivate,unmutedGroupCount,unmutedPrivateCount,MAX_MUTED_CHATS,toggleMuted} from './muteChats';
 import type {ForwardTarget} from './messageForward';
 import {validForwardTarget} from './messageForward';
 import { directUnreadTotal, validDirectInbox } from './directMessages';
@@ -98,6 +99,12 @@ export default function App() {
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
   const [forwardText,setForwardText]=useState<string|null>(null);
   const [savedOpen,setSavedOpen]=useState(false);
+  const [mutedKeys,setMutedKeys]=useState<string[]>([]);
+  const [muteLoaded,setMuteLoaded]=useState(false);
+  const [muteError,setMuteError]=useState('');
+  const muteRef=useRef<string[]>([]);
+  const muteStore=useRef(new MutedChatStore(SecureStore));
+  const muteQueue=useRef<Promise<void>>(Promise.resolve());
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
   useEffect(() => { setDirectPeer(null);setForwardText(null);setSavedOpen(false); }, [userId]);
   const [busy, setBusy] = useState(false);
@@ -115,6 +122,37 @@ export default function App() {
   const [screen, setScreen] = useState<MainTab>('explore');
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
   const [discoveryNow, setDiscoveryNow] = useState(Date.now());
+
+  // Mute is only a local preference for IN-APP unread banners. The
+  // authenticated unread counters, group access and chat polling stay intact.
+  useEffect(()=>{
+    let active=true;
+    setMuteLoaded(false);setMuteError('');muteRef.current=[];setMutedKeys([]);
+    if(!userId)return()=>{active=false;};
+    void muteStore.current.load(userId).then(values=>{
+      if(!active)return;
+      muteRef.current=values;setMutedKeys(values);
+    }).catch(()=>{
+      if(active)setMuteError('Mute preferences are unavailable on this device.');
+    }).finally(()=>{if(active)setMuteLoaded(true);});
+    return()=>{active=false;};
+  },[userId]);
+
+  function toggleChatMute(key:string){
+    if(!userId||!muteLoaded)return;
+    const previous=muteRef.current;
+    const next=toggleMuted(previous,key);
+    if(!previous.includes(key)&&next.length===previous.length){
+      Alert.alert('Mute limit',`You can mute up to ${MAX_MUTED_CHATS} chats on this phone.`);
+      return;
+    }
+    muteRef.current=next;setMutedKeys(next);setMuteError('');
+    const account=userId;
+    muteQueue.current=muteQueue.current.catch(()=>{}).then(()=>
+      muteStore.current.save(account,next));
+    void muteQueue.current.catch(()=>
+      setMuteError('Mute preference could not be saved. Try the action again.'));
+  }
 
   // Never poll a hidden app. Resume the selected activity on returning to it.
   useEffect(() => {
@@ -618,8 +656,10 @@ export default function App() {
   const joinedUnread = Object.entries(unreadCounts)
     .filter(([id]) => joinedIds.has(id)).reduce((sum, [, count]) => sum + count, 0);
   const organizerUnread = allUnread - joinedUnread;
-  const newMessageActivity = Object.entries(unreadCounts).find(([, count]) => count > 0)?.[0];
-  const newDirectMessage = directInboxRows.find(row => row.unread_count > 0);
+  const newMessageActivity = muteLoaded ? firstUnmutedGroup(unreadCounts,mutedKeys) : undefined;
+  const newDirectMessage = muteLoaded ? firstUnmutedPrivate(directInboxRows,mutedKeys) : undefined;
+  const bannerGroupUnread = muteLoaded ? unmutedGroupCount(unreadCounts,mutedKeys) : 0;
+  const bannerDirectUnread = muteLoaded ? unmutedPrivateCount(directInboxRows,mutedKeys) : 0;
   // The organizer callback must retain the account generation of this render,
   // not capture a newer generation after an old request eventually finishes.
   const renderedGeneration = sessionEpoch.current.snapshot();
@@ -925,7 +965,7 @@ export default function App() {
               setScreen('chats');
             }}>
             <Text style={styles.unreadBannerText}>
-              🔔 {directUnread > 99 ? '99+' : directUnread} new private messages ·
+              🔔 {bannerDirectUnread > 99 ? '99+' : bannerDirectUnread} new private messages ·
               {' '}{newDirectMessage.display_name} · Open
             </Text>
           </Pressable>}
@@ -943,7 +983,7 @@ export default function App() {
             setScreen('chats');
             setJoinedChatActivity(activity);
           })}>
-          <Text style={styles.unreadBannerText}>🔔 {allUnread > 99 ? '99+' : allUnread} new group messages · View</Text>
+          <Text style={styles.unreadBannerText}>🔔 {bannerGroupUnread > 99 ? '99+' : bannerGroupUnread} new group messages · View</Text>
         </Pressable>}
         {restoringSession || switchingAccount ? <View style={styles.section}>
           <ActivityIndicator />
@@ -1154,7 +1194,9 @@ export default function App() {
           }}
           onOpenGroup={openChatFromInbox}
           onOpenPrivate={peer => setDirectPeer(peer)}
-          onOpenSaved={()=>setSavedOpen(true)} />}
+          onOpenSaved={()=>setSavedOpen(true)}
+          mutedKeys={mutedKeys} mutedLoaded={muteLoaded}
+          muteError={muteError} onToggleMute={toggleChatMute} />}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
