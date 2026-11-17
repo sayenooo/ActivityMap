@@ -13,6 +13,7 @@ import { filterOrganizerAttendance, summarizeOrganizerAttendance } from './organ
 import type { AttendanceView } from './organizerAttendance';
 import { filterOrganizedEvents } from './organizerEventList';
 import type { OrganizedEventFilter } from './organizerEventList';
+import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -662,20 +663,43 @@ export default function OrganizerPanel({
             </Pressable>
           </View>}
       </View>}
-    {displayedOrganized.map(activity => <View key={activity.id} style={styles.item}>
-      <Text style={styles.label}>{activity.title}</Text>
-      {!!unreadByActivity[activity.id] && <Text style={styles.unreadNote}>
-        {unreadByActivity[activity.id] > 99 ? '99+' : unreadByActivity[activity.id]} unread group messages
-      </Text>}
-      <Text style={styles.hint}>{activity.status} · {displayEventTime(activity.start_at)}</Text>
-      <View style={styles.row}>
-        <Button title="Manage" disabled={busy} onPress={() => { onManagementOpen?.(); void showDetails(activity); }} />
-        {!!unreadByActivity[activity.id] && onOpenMessages &&
-          <Button title="View messages" disabled={busy} onPress={() => onOpenMessages(activity)} />}
-        {activity.status === 'ACTIVE' && <Button title="Edit" disabled={busy}
-          onPress={() => startEditingActivity(activity)} />}
-      </View>
-    </View>)}
+    {displayedOrganized.map(activity => {
+      // Organizer Cards v31.0: consistent compact cards across all list filters.
+      const cardStatus = organizerCardState(activity, clock);
+      const unreadLabel = organizerUnreadLabel(unreadByActivity[activity.id]);
+      return <View key={activity.id} style={styles.organizedCard}>
+        <View style={styles.organizedCardTop}>
+          <Text style={styles.organizedCardTitle} numberOfLines={2}>{activity.title}</Text>
+          <Text style={[styles.organizedStatus,
+            (cardStatus.kind === 'upcoming' || cardStatus.kind === 'ongoing') && styles.organizedStatusActive,
+            cardStatus.kind === 'cancelled' && styles.organizedStatusCancelled]}>
+            {cardStatus.label}
+          </Text>
+        </View>
+        <Text numberOfLines={1} style={styles.organizedCardMeta}>📍 {activity.location_name || 'Location not set'}</Text>
+        <Text numberOfLines={1} style={styles.organizedCardMeta}>🗓 {displayEventTime(activity.start_at)}</Text>
+        {!!unreadLabel && <Text style={styles.unreadNote}>{unreadLabel} group messages</Text>}
+        <View style={styles.organizedCardActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Manage ${activity.title}`}
+            disabled={busy} style={[styles.organizedManageButton, busy && styles.organizedActionDisabled]}
+            onPress={() => { onManagementOpen?.(); void showDetails(activity); }}>
+            <Text style={styles.organizedManageText}>Manage</Text>
+          </Pressable>
+          {activity.status === 'ACTIVE' && <Pressable accessibilityRole="button"
+            accessibilityLabel={`Edit ${activity.title}`} disabled={busy}
+            style={[styles.organizedSecondaryButton, busy && styles.organizedActionDisabled]}
+            onPress={() => startEditingActivity(activity)}>
+            <Text style={styles.organizedSecondaryText}>Edit</Text>
+          </Pressable>}
+          {!!unreadLabel && onOpenMessages &&
+            <Pressable accessibilityRole="button" accessibilityLabel={`View messages for ${activity.title}`}
+              disabled={busy} style={[styles.organizedSecondaryButton, busy && styles.organizedActionDisabled]}
+              onPress={() => onOpenMessages(activity)}>
+              <Text style={styles.organizedSecondaryText}>Messages · {unreadLabel}</Text>
+            </Pressable>}
+        </View>
+      </View>;
+    })}
     {displayedOrganized.length < matchingOrganized.length &&
       <Pressable accessibilityRole="button" accessibilityLabel="Show more organized events"
         onPress={() => setOrganizedLimit(current => current + 20)}
@@ -694,6 +718,27 @@ const styles = StyleSheet.create({
     borderRadius: 11, backgroundColor: '#eef3fa' },
   managementCloseText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
+  organizedCard: { backgroundColor: '#fff', borderRadius: 15, borderWidth: 1,
+    borderColor: '#e1eaf5', paddingHorizontal: 13, paddingVertical: 12, gap: 7 },
+  organizedCardTop: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  organizedCardTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 21,
+    color: '#1a3658', fontWeight: '800' },
+  organizedStatus: { flexShrink: 0, maxWidth: 115, overflow: 'hidden', borderRadius: 8,
+    backgroundColor: '#eff2f7', paddingHorizontal: 9, paddingVertical: 5,
+    fontSize: 10, fontWeight: '800', color: '#5a6e85' },
+  organizedStatusActive: { backgroundColor: '#e9f5ee', color: '#16724c' },
+  organizedStatusCancelled: { backgroundColor: '#fff0f0', color: '#a33942' },
+  organizedCardMeta: { color: '#5c7087', fontSize: 12, lineHeight: 17 },
+  organizedCardActions: { flexDirection: 'row', alignItems: 'center',
+    flexWrap: 'wrap', gap: 7, paddingTop: 5 },
+  organizedManageButton: { minHeight: 43, paddingHorizontal: 16, borderRadius: 11,
+    backgroundColor: '#1769c2', justifyContent: 'center', alignItems: 'center' },
+  organizedManageText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  organizedSecondaryButton: { minHeight: 43, paddingHorizontal: 12,
+    borderRadius: 11, backgroundColor: '#eef5ff', justifyContent: 'center',
+    alignItems: 'center' },
+  organizedSecondaryText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
+  organizedActionDisabled: { opacity: 0.5 },
   organizedListControls: { gap: 9 },
   organizedSearchRow: { minHeight: 47, backgroundColor: '#f2f6fc',
     borderRadius: 12, borderWidth: 1, borderColor: '#dce8f6',
