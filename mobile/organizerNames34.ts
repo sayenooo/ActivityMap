@@ -38,7 +38,7 @@ export function authorizedRosterNames(
         typeof name !== 'string') continue;
     const clean = name.trim();
     if (!clean || [...clean].length > 80 || /[\u0000-\u001f\u007f]/.test(clean)) continue;
-    if (Object.hasOwn(names, id.toLowerCase())) continue;
+    if (Object.prototype.hasOwnProperty.call(names, id.toLowerCase())) continue;
     names[id.toLowerCase()] = clean;
   }
   return names;
