@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { BASE_URL } from './api';
+import FriendsPanel from './FriendsPanel';
 import { displayEventTime } from './timeUI';
 import { profileInitial } from './profileSummary';
 import type { ProfileActivity } from './profileSummary';
@@ -290,6 +291,8 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           </Text>
         </>}
     </View>
+
+    {authToken && userId && <FriendsPanel key={userId} token={authToken} userId={userId} />}
 
     <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
       accessibilityState={{ expanded: accountSettingsOpen }}
