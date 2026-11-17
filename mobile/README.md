@@ -1,3 +1,47 @@
+### Compact Manage 32.0 — Faster event management with safe disclosure (2026-11-17)
+
+**Organize → My organized events → Manage** now opens the familiar
+management panel above the event list (v29 navigation), but its default
+content is concise on small iPhones. The header contains the selected
+event title, **✕ Close**, current server status, location and local start
+time. The four authoritative attendance counts (Active / Awaiting /
+Checked in / Left) remain visible without expanding any section.
+
+Below the counts, **View participants** expands the roster, filters and
+manual arrival confirmation controls. The roster is folded by default
+unless the selected event's genuine check-in interval is active, in which
+case it opens automatically as **Review arrivals**. This uses the same
+valid configured check-in timestamps, event status, event end and the
+-15/+30-minute policy as the manual arrival action. A participant
+can be checked in only while the existing authorized backend allows
+it; a disclosure does not grant permission.
+
+**RFID stations** is independently collapsible and only appears if
+attendance was enabled for the event. **Event actions** is collapsed by
+default, so **Complete** and **Cancel** do not occupy space or invite
+accidental taps; opening the section still requires the existing alert
+confirmation before issuing any server-side state transition.
+**↻ Refresh attendance / stations** is always available, and a
+failed fetch is never mistaken for zero participants or zero devices.
+Section choices are local to the selected event; switching or closing
+an event resets disclosures so one event's roster cannot leak into
+another. Refreshing the same event preserves the organizer's choices.
+
+No backend endpoint, dependency, Expo permission, storage rule or
+database migration changed. The Windows launcher verifies **Compact
+Manage v32.0** before showing the Expo QR code.
+
+**iPhone acceptance:** In Organize, open Manage for a future event:
+the header and attendance counts should fit near the top, while the
+roster, RFID and lifecycle controls are folded. Tap **View participants**
+to access the existing filters and check-in. If check-in is currently
+allowed, reopen the event and ensure the roster opens automatically.
+Verify **Event actions** reveals Complete/Cancel with their existing
+confirmation dialogues; tap Back/Keep activity to avoid actual writes.
+Toggle RFID on attendance-enabled events. Refresh, close and switch
+events, checking that selections reset and no old participants appear.
+Run the Node and TypeScript suite before considering this release ready.
+
 ### Organizer Cards 31.0 — Compact consistent event cards (2026-11-17)
 
 The **Organize → My organized events** results now use compact card
