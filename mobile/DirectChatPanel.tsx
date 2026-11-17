@@ -21,6 +21,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
+  const onReadRef=useRef(onRead);
+  onReadRef.current=onRead;
   const peerId=peer.user_id;
   useEffect(()=>{setDraft('');},[peerId,userId]);
   useEffect(()=>{
@@ -41,7 +43,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           // Recipient marks only the peer's messages as read.
           await api<{updated:number}>(`/me/direct-messages/${encodeURIComponent(peerId)}/read`,
             token,'POST');
-          if(instance.current===current) onRead?.();
+          if(instance.current===current) onReadRef.current?.();
         }
       }catch(reason) {
         if(instance.current===current)
@@ -51,7 +53,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     void load();
     const timer=setInterval(()=>{void load()},5000);
     return ()=>{instance.current++;clearInterval(timer)};
-  },[token,userId,peerId,isForeground,refresh,onRead]);
+  },[token,userId,peerId,isForeground,refresh]);
   async function send(){
     const content=draft.trim();
     if(!content||content.length>2000||sendLock.current||!isForeground)return;
