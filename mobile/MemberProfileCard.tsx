@@ -20,6 +20,7 @@ type Props = {
   friendshipBusy?: boolean;
   friendshipError?: string;
   onFriendAction?: (action: FriendAction) => Promise<void>;
+  onMessageFriend?: () => void;
   backLabel: string;
   onBack: () => void;
 };
@@ -27,7 +28,8 @@ type Props = {
 /** Same-group member preview: no cross-event discovery or personal contacts. */
 export default function MemberProfileCard({
   member, isSelf, activityTitle, socialProfile, avatarUri, avatarToken, loadingBio,
-  friendship, friendshipLoading, friendshipBusy, friendshipError, onFriendAction, backLabel, onBack,
+  friendship, friendshipLoading, friendshipBusy, friendshipError, onFriendAction, onMessageFriend,
+  backLabel, onBack,
 }: Props) {
   const bio = visibleMemberBio(socialProfile);
   return <View style={styles.profile}>
@@ -70,6 +72,11 @@ export default function MemberProfileCard({
         : friendship ? friendStatusCopy(friendship.status) : 'Friendship temporarily unavailable.'}</Text>
       {!!friendshipError && <Text style={styles.friendError}>{friendshipError}</Text>}
       {!!friendship && !friendshipLoading && <View style={styles.friendButtons}>
+        {friendship.status === 'friends' && onMessageFriend &&
+          <Pressable accessibilityRole="button" accessibilityLabel="Message friend"
+            onPress={onMessageFriend} style={[styles.friendAction,styles.friendPrimary]}>
+            <Text style={styles.friendPrimaryText}>Message</Text>
+          </Pressable>}
         {friendActions(friendship.status).map(action =>
           <Pressable key={action} accessibilityRole="button"
             accessibilityLabel={friendActionLabel(action)}
