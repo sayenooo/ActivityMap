@@ -127,6 +127,21 @@ class BlockAction(Request):
     activity_id: UUID | None = None
 
 
+class MemberReport(Request):
+    target_id: UUID
+    activity_id: UUID
+    reason: Literal['harassment', 'spam', 'unsafe', 'other']
+    details: str = Field(default='', max_length=500)
+
+    @field_validator('details')
+    @classmethod
+    def validate_details(cls, value: str) -> str:
+        trimmed = value.strip()
+        if any(unicodedata.category(char).startswith('C') for char in trimmed):
+            raise ValueError('Report details cannot contain control characters')
+        return trimmed
+
+
 class FriendAction(Request):
     target_id: UUID
     action: Literal['send', 'accept', 'decline', 'cancel', 'remove']

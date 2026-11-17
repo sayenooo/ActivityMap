@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (BlockAction, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (MemberReport, BlockAction, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -545,6 +545,25 @@ def direct_message_mark_read(peer_id: UUID, response: Response,
     result = rpc('dm_mark_read', {'p_peer': str(peer_id)}, user.token)
     return {'updated': max(0, result.get('updated', 0)) if
             isinstance(result, dict) and type(result.get('updated')) is int else 0}
+
+
+@app.post('/api/v1/me/reports', status_code=201)
+def submit_member_report(payload: MemberReport, response: Response,
+                         user: Identity = Depends(authenticated_user)):
+    """Only database-verified current group members may be reported."""
+    response.headers['Cache-Control'] = 'no-store'
+    if str(payload.target_id) == user.id:
+        raise HTTPException(422, 'Choose another member')
+    result = rpc('member_report_submit', {
+        'p_reported': str(payload.target_id),
+        'p_activity_id': str(payload.activity_id),
+        'p_reason': payload.reason,
+        'p_details': payload.details,
+    }, user.token)
+    if not isinstance(result, dict) or result.get('status') != 'submitted':
+        raise HTTPException(503, 'Report confirmation unavailable')
+    # Never return report identifiers, moderation state or other user metadata.
+    return {'status': 'submitted'}
 
 
 @app.get('/api/v1/me/blocks')
