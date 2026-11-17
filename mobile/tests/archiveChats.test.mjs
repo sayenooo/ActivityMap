@@ -83,7 +83,7 @@ test('archive controls are not destructive, do not alter backend permissions or 
 
 test('iPhone launcher verifies the Archived folder source before showing Expo QR',()=>{
  const script=read('../../scripts/start_mobile_demo_windows.ps1');
- assert.ok(script.includes("$expectedInboxMarker = 'v14.0'"));
+ assert.ok(script.includes("$expectedInboxMarker = 'v15.0'"));
  assert.ok(script.includes("UnifiedChatsPanel.tsx"));
  assert.ok(script.includes("STALE ACTIVITYMAP CHATS"));
  assert.ok(script.indexOf('STALE ACTIVITYMAP CHATS')<script.indexOf('npm run typecheck'));
