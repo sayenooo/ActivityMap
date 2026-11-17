@@ -1,3 +1,45 @@
+### Organizer List 30.0 — Search, status filters and paging (2026-11-17)
+
+The **Organize → My organized events** list now includes a compact text
+search for the organizer's own event **title, category or location**.
+Search matches words case-insensitively across fields, with accent and
+punctuation folding (for example `CAFE sejong` finds a `Café` at
+`Sejong-University`). Input is bounded to 120 characters. The same
+authorized `/me/organized` response is used; no new backend route or
+exposure of another organizer's data is introduced.
+
+Three filter chips control the list: **All** (default), **Active**, and
+**Past / cancelled**. Active includes in-progress or future events whose
+server status is ACTIVE and whose end time has not passed. Past / cancelled
+includes completed, cancelled, expired and malformed-time records.
+All shows active events first in soonest-start order, then history with
+most recently ended first; ties use stable event IDs. Incoming server
+arrays are not mutated.
+
+To avoid a very long Organize screen, only **20 matching events** are
+rendered initially. **Show more events** reveals 20 more per tap, and
+the number shown is clearly stated. Search or filter changes reset that
+page size. If no events match the query, a **Clear filters** control
+restores the list. A new successful publish or data refresh retains
+the current search and filter so the organizer stays oriented.
+
+**Manage** still opens at the top of Organize after tapping the selected
+event, regardless of which list filters were applied; filtering never
+clears the selected event, running editor draft, attendance counts or
+chat access. The existing event Edit, Manage and View messages controls
+are preserved. The client-only list helper makes no backend writes,
+adds no permissions or native dependencies and needs no migration.
+The Windows launcher validates **Organizer List v30.0**.
+
+**iPhone acceptance:** In Organize, create several different events.
+Search for an event title and then its venue; verify the list narrows
+and that Manage still scrolls to the top. Test All/Active/Past /
+cancelled for active, completed, cancelled and expired examples.
+Clear the search to show them again. With more than 20 organized events,
+verify the count and Show more events behavior, then change a filter
+and check that paging resets. Verify Edit, Manage, View messages and
+check-in actions are unaffected. Run the full Node and TypeScript suite.
+
 ### Organizer Navigation 29.0 — Manage opens at the top (2026-11-17)
 
 **Organize → My organized events → Manage** no longer appends the management
