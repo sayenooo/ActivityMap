@@ -1,3 +1,37 @@
+### Explore 18.0 — Cloud Favorites for Activities (2026-11-17)
+
+Open any activity from Explore and tap **☆ Save** in Activity Details.
+Tap **★ Saved** to remove it. In Explore, use **All activities /
+⭐ Favorites** to see only the favorited activities you can still
+discover; Favorites switches to List, but Map remains selectable and
+works with the same location markers. Saved activities are searchable
+and support category/date filters like ordinary Explore activities.
+Selecting a result opens the original detailed event with its real
+join, leave, location and chat actions.
+
+Favorites are synchronized to the signed-in account through Supabase
+(no SecureStore cache) and are isolated by authenticated JWT. The
+database stores only account+activity IDs and timestamps, never copies
+of event details or personal contacts. Adding a favorite requires
+the event to be non-hidden, ACTIVE, and not past its end time; the
+server checks this again even if the phone has stale Explore data.
+Favorites do NOT reserve a spot, join an event, create a new chat,
+or bypass capacity/registration restrictions.
+
+Old cancelled/ended/hidden favorites do not appear in the available
+Favorites list. The UI shows how many saved IDs are no longer
+discoverable, with a confirmation action to remove truly unavailable
+entries. The cleanup RPC checks actual server status before deletion.
+Up to 100 favorites can be stored per account. Neither saving nor
+removing a favorite modifies the underlying event.
+
+When the current account changes, favorites are cleared from view
+until the new account's IDs are retrieved. If the request fails, the
+app shows Retry rather than guessing the previous account's list.
+Explore header shows **Explore v18.0**; direct chat remains v17.0,
+group chat v13.0, Chats inbox v15.0. The launcher checks the latest
+Explore marker before showing an Expo QR.
+
 ### Direct Messages 17.0 — emoji reactions (2026-11-17)
 
 Long-press any non-deleted message in a private conversation and tap one

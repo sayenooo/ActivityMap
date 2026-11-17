@@ -1,3 +1,4 @@
+- 2026-11-17 — Explore 18.0: account-synced Favorite Activities with ⭐ save/unsave in Activity Details, Explore Favorites filter in Map/List, strict active-visibility checks, stale cleanup, account isolation and regression tests.
 - 2026-11-17 — DM 17.0: persistent emoji reactions with safe own selection and counts, account-authorized SQL toggle, no direct table grants, client action and regression tests.
 - 2026-11-17 — DM 16.0: true same-thread message replies with swipe, quote preview, cancel and preserved draft; authenticated friend-scoped RPC and source UUID verification.
 - 2026-11-17 — Chats 15.0: per-chat Mute/Unmute of foreground in-app banners, validated per-account preferences, badge-preserving filtering, visible muted indicator, regression tests; no OS push notification changes.

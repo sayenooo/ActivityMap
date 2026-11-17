@@ -1149,7 +1149,7 @@ export default function App() {
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
               <Text style={styles.exploreHeading}>Explore activities</Text>
-              <Text style={styles.exploreSubheading}>Find something worth showing up for.</Text>
+              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}

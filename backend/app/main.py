@@ -498,10 +498,10 @@ def list_favorite_activities(response: Response,
                              user: Identity = Depends(authenticated_user)):
     response.headers['Cache-Control'] = 'private, no-store'
     rows = rpc('favorite_activities_list', {}, user.token)
-    if not isinstance(rows, list) or len(rows) > 100:
+    if not isinstance(rows, list) or len(rows) > 100 or any(not isinstance(row, str) for row in rows):
         raise HTTPException(503, 'Favorite activities unavailable')
     try:
-        return [str(UUID(row)) for row in rows if isinstance(row, str)]
+        return [str(UUID(row)) for row in rows]
     except (ValueError, TypeError, AttributeError):
         raise HTTPException(503, 'Favorite activities unavailable') from None
 
