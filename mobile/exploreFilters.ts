@@ -64,3 +64,43 @@ export function rankExploreSearch<T extends SearchableEvent>(events: T[], search
     .sort((a, b) => a.relevance - b.relevance || a.index - b.index)
     .map(entry => entry.event);
 }
+
+
+/** Discovery-only sort and open-registration preference. No backend writes. */
+export type ExploreSortMode = 'relevance' | 'soonest' | 'title';
+
+type RegistrationEvent = ScheduledEvent & {
+  registration_open: boolean;
+  status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+};
+
+/** Open registration is a server status, not a promise of a remaining seat. */
+export function filterExploreJoinable<T extends RegistrationEvent>(
+  events: T[], enabled: boolean, now = Date.now(),
+): T[] {
+  if (!enabled) return events;
+  if (!Number.isFinite(now)) return [];
+  return events.filter(event => event.status === 'ACTIVE' &&
+    event.registration_open === true && Number.isFinite(Date.parse(event.end_at)) &&
+    Date.parse(event.end_at) > now);
+}
+
+/**
+ * Default preserves v20.0 search relevance, with chronological ties.
+ * "Soonest" overrides search relevance; "A–Z" sorts by normalized title.
+ */
+export function sortExploreResults<T extends SearchableEvent>(
+  events: T[], mode: ExploreSortMode,
+): T[] {
+  if (mode === 'relevance') return events;
+  if (mode === 'soonest') return sortExploreActivities(events);
+  return [...events].sort((a, b) => {
+    const compare = normalizeExploreText(a.title).localeCompare(normalizeExploreText(b.title));
+    if (compare) return compare;
+    const aStart = Date.parse(a.start_at);
+    const bStart = Date.parse(b.start_at);
+    const left = Number.isFinite(aStart) ? aStart : Number.POSITIVE_INFINITY;
+    const right = Number.isFinite(bStart) ? bStart : Number.POSITIVE_INFINITY;
+    return left - right || a.id.localeCompare(b.id);
+  });
+}
