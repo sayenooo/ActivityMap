@@ -1039,7 +1039,7 @@ export default function App() {
             onJoinLeave={joinLeaveSelectedActivity}
             isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
             favoriteBusy={favoriteBusy||!favoriteReady}
-            onToggleFavorite={()=>void toggleFavorite(selected.id)}
+            onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
             onOpenChat={() => setChatOpen(true)} />
         : <>
         <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
