@@ -1,3 +1,23 @@
+### Native iPhone Photos support (2026-11-17)
+
+Gallery image choices may be HEIC/HEIF or have missing/wrong mimeType.
+ActivityMap now automatically decodes and compresses selected photos into
+JPEG with `expo-image-manipulator` using compatible iOS asset selection.
+No manual conversion or changing Camera settings is required. Large photos
+are resized/compressed in up to three passes to stay within the backend
+3 MB photo limit; if image decoding fails, a clear error is shown.
+
+Ordinary iPhone MOV videos and MP4 clips are recognized from their filename,
+URI or MIME even if one metadata field is absent. iOS requests a medium
+quality exported representation to reduce size without user conversion.
+The backend still caps final video files at 15 MB; longer videos can exceed
+that cap and must be shortened. No server-side transcoding is used.
+
+As a newly required SDK 58 native dependency, the Windows launcher will
+synchronize `expo-image-manipulator` even if started with -SkipInstall.
+Stop the previous Metro server, run the normal startup script, and rescan
+the new Expo QR after the install and tests pass.
+
 ### iPhone group attachment upload fix — 2026-11-17
 
 Expo SDK 58 uses a WinterCG-compatible multipart serializer. A React

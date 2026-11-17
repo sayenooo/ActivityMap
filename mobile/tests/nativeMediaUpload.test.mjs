@@ -7,7 +7,9 @@ test('Expo 58 group media uses Blob-backed native File and expo fetch, not old U
   const source=read('../groupMedia.ts');
   assert.ok(source.includes("import {File} from 'expo-file-system';"));
   assert.ok(source.includes("import {fetch as expoFetch} from 'expo/fetch';"));
-  assert.ok(source.includes('const nativeFile=new File(asset.uri);'));
+  assert.ok(source.includes('nativeFile=new File(asset.uri);'));
+  assert.ok(source.includes("ImageManipulator.manipulate(asset.uri)"));
+  assert.ok(source.includes("ImageManipulator.SaveFormat.JPEG"));
   assert.ok(source.includes("form.append('upload',nativeFile,filename);"));
   assert.ok(source.includes('nativeFile.size'));
   assert.ok(!source.includes('as unknown as Blob'));

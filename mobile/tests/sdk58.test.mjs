@@ -15,6 +15,7 @@ function temporaryProject(action) {
     mkdirSync(join(root, 'node_modules', 'expo'), { recursive: true });
     mkdirSync(join(root, 'node_modules', 'expo-secure-store'), { recursive: true });
     mkdirSync(join(root, 'node_modules', 'expo-file-system'), { recursive: true });
+    mkdirSync(join(root, 'node_modules', 'expo-image-manipulator'), { recursive: true });
     const pkg = structuredClone(manifest);
     const lock = {
       packages: {
@@ -24,15 +25,17 @@ function temporaryProject(action) {
     const installed = { version: '58.0.17' };
     const installedSecure = { version: '58.0.3' };
     const installedFiles = { version: '58.0.13' };
+    const installedManipulator = { version: '58.0.16' };
     const write = () => {
       writeFileSync(join(root, 'package.json'), JSON.stringify(pkg));
       writeFileSync(join(root, 'package-lock.json'), JSON.stringify(lock));
       writeFileSync(join(root, 'node_modules', 'expo', 'package.json'), JSON.stringify(installed));
       writeFileSync(join(root, 'node_modules', 'expo-secure-store', 'package.json'), JSON.stringify(installedSecure));
       writeFileSync(join(root, 'node_modules', 'expo-file-system', 'package.json'), JSON.stringify(installedFiles));
+      writeFileSync(join(root, 'node_modules', 'expo-image-manipulator', 'package.json'), JSON.stringify(installedManipulator));
     };
     write();
-    action({ root, pkg, lock, installed, installedSecure, installedFiles, write });
+    action({ root, pkg, lock, installed, installedSecure, installedFiles, installedManipulator, write });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -52,6 +55,7 @@ test('mobile dependency target matches Expo Go SDK 58', () => {
   assert.equal(deps['react-native-maps'], '1.29.11');
   assert.equal(deps['expo-secure-store'], '~58.0.3');
   assert.equal(deps['expo-file-system'], '~58.0.13');
+  assert.equal(deps['expo-image-manipulator'], '~58.0.16');
   assert.match(manifest.devDependencies['@types/react'], /^~19\.3\./);
 });
 
@@ -100,6 +104,16 @@ test('Windows SDK checker prevents showing QR for missing native FileSystem', ()
     const r = result(root);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, 'UPGRADE');
+  });
+});
+
+test('Windows SDK checker prevents showing QR without native image conversion', () => {
+  temporaryProject(({root,installedManipulator,write}) => {
+    installedManipulator.version = '57.0.0';
+    write();
+    const resultOfCheck = result(root);
+    assert.equal(resultOfCheck.status, 0, resultOfCheck.stderr);
+    assert.equal(resultOfCheck.stdout, 'UPGRADE');
   });
 });
 

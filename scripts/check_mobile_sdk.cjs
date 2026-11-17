@@ -28,6 +28,10 @@ try {
   try { installedFileSystem = read('node_modules/expo-file-system/package.json').version; }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
 
+  let installedImageManipulator = '';
+  try { installedImageManipulator = read('node_modules/expo-image-manipulator/package.json').version; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+
   // Compare ALL direct manifest requirements, not only Expo itself.
   // This makes -SkipInstall safe when a new native Expo Go module is added.
   const lockedDeps = lock?.packages?.['']?.dependencies;
@@ -37,7 +41,8 @@ try {
     Object.entries(manifest.devDependencies ?? {}).every(([name, version]) => lockedDevDeps[name] === version);
   const installedMatches = /^58\./.test(installedExpo) &&
     (!manifest.dependencies?.['expo-secure-store'] || /^58\./.test(installedSecureStore)) &&
-    (!manifest.dependencies?.['expo-file-system'] || /^58\./.test(installedFileSystem));
+    (!manifest.dependencies?.['expo-file-system'] || /^58\./.test(installedFileSystem)) &&
+    (!manifest.dependencies?.['expo-image-manipulator'] || /^58\./.test(installedImageManipulator));
   process.stdout.write(lockMatches && installedMatches ? 'READY' : 'UPGRADE');
 } catch (error) {
   console.error('SDK check failed: ' + error.message);

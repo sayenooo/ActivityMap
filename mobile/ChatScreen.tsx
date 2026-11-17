@@ -128,7 +128,9 @@ export default function ChatScreen({
     if(!onUploadMedia||!activityId||!authToken||uploadBusy||busy)return;
     try{
       const picked=await ImagePicker.launchImageLibraryAsync({
-        mediaTypes:['images','videos'],allowsEditing:false,quality:0.8,videoMaxDuration:30,
+        mediaTypes:['images','videos'],allowsEditing:false,quality:0.8,
+         preferredAssetRepresentationMode:ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+         videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
       });
       if(picked.canceled||!picked.assets?.[0])return;
       const asset=picked.assets[0];

@@ -1,30 +1,65 @@
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import {File} from 'expo-file-system';
 import {fetch as expoFetch} from 'expo/fetch';
 import {BASE_URL} from './api';
-import {sizeWithinLimit} from './groupMediaValidation';
+import {galleryAssetKind,galleryVideoMime,sizeWithinLimit} from './groupMediaValidation';
+
+/**
+ * The iPhone gallery may return original HEIC/HEIF/AVIF, an unlabeled photo,
+ * or misleading JPEG metadata for an HEIC image. Always re-encode photos
+ * on-device as JPEG. The backend verifies the resulting JPEG and strips EXIF.
+ * Resize/recompress large camera images BEFORE the 3 MB upload limit.
+ */
+async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<File>{
+  const width=asset.width>0?asset.width:0;
+  const height=asset.height>0?asset.height:0;
+  const largest=Math.max(width,height);
+  for(const [edge,quality] of [[1600,0.82],[1280,0.7],[960,0.58]] as const){
+    const context=ImageManipulator.manipulate(asset.uri);
+    if(largest>edge){
+      const factor=edge/largest;
+      context.resize({
+        width:Math.max(1,Math.round(width*factor)),
+        height:Math.max(1,Math.round(height*factor)),
+      });
+    }
+    const image=await context.renderAsync();
+    const output=await image.saveAsync({
+      format:ImageManipulator.SaveFormat.JPEG,
+      compress:quality,
+    });
+    const nativeFile=new File(output.uri);
+    if(nativeFile.exists&&sizeWithinLimit(nativeFile.size,'photo'))return nativeFile;
+  }
+  throw Error('This photo could not be compressed below 3 MB. Try a smaller image.');
+}
+
 export async function uploadGroupMedia<T>(
  activityId:string,token:string,asset:ImagePicker.ImagePickerAsset,
 ):Promise<T>{
- const kind=asset.type==='video'?'video':'photo';
- if(!sizeWithinLimit(asset.fileSize,kind))throw Error(
-   kind==='photo'?'Choose a photo under 3 MB.':'Choose a video under 15 MB.');
- const mime=kind==='photo'?(asset.mimeType||'image/jpeg'):(asset.mimeType||'');
- if(kind==='video'&&!['video/mp4','video/quicktime'].includes(mime))throw Error(
-   'Choose an MP4 or MOV video.');
- if(kind==='photo'&&!['image/jpeg','image/png','image/webp'].includes(mime))
-   throw Error('Choose a JPEG, PNG or WebP photo.');
- // Expo SDK 58's WinterCG fetch DOES NOT accept React Native's old
- // {uri,type,name} FormData parts. A native Expo File is a real Blob
- // and can be streamed directly without converting the entire file to text.
- const nativeFile=new File(asset.uri);
- if(!nativeFile.exists||nativeFile.size<128)throw Error('Selected media file is unavailable.');
- if(!sizeWithinLimit(nativeFile.size,kind))throw Error(
-   kind==='photo'?'Choose a photo under 3 MB.':'Choose a video under 15 MB.');
- const filename=kind==='video'
-   ?(mime==='video/quicktime'?'activity-video.mov':'activity-video.mp4')
-   :(mime==='image/png'?'activity-photo.png'
-     :mime==='image/webp'?'activity-photo.webp':'activity-photo.jpg');
+ const kind=galleryAssetKind(asset.type,asset.mimeType,asset.fileName,asset.uri);
+ let nativeFile:File;
+ let filename:string;
+ if(kind==='photo'){
+   // Do not reject a 6 MB HEIC photo BEFORE converting/compressing it.
+   try{nativeFile=await prepareGalleryPhoto(asset);}
+   catch(error){
+     if(error instanceof Error&&error.message.includes('3 MB'))throw error;
+     throw Error('Unable to prepare this gallery photo. Try another photo.');
+   }
+   filename='activity-photo.jpg';
+ }else{
+   const mime=galleryVideoMime(asset.mimeType,asset.fileName,asset.uri);
+   if(!mime)throw Error('This video format cannot be uploaded yet. Choose a MOV or MP4 video.');
+   nativeFile=new File(asset.uri);
+   if(!nativeFile.exists||nativeFile.size<128)throw Error('Selected video is unavailable.');
+   if(!sizeWithinLimit(nativeFile.size,'video'))
+     throw Error('Video is over 15 MB even after gallery compression. Choose a shorter clip.');
+   filename=mime==='video/quicktime'?'activity-video.mov':'activity-video.mp4';
+ }
+ // Expo SDK 58 native File is a real Blob and works with expo/fetch.
+ // Do not use old React Native URI objects as FormData parts.
  const form=new FormData();
  form.append('upload',nativeFile,filename);
  const controller=new AbortController();

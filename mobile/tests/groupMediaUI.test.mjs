@@ -47,6 +47,8 @@ test('Expo media picker only sends authenticated multipart through HTTPS API',()
  assert.ok(helper.includes("ImagePickerAsset"));
  assert.ok(helper.includes("new FormData()"));
  assert.ok(helper.includes("new File(asset.uri)"));
+ assert.ok(helper.includes("prepareGalleryPhoto(asset)"));
+ assert.ok(helper.includes("ImageManipulator.SaveFormat.JPEG"));
  assert.ok(helper.includes("form.append('upload',nativeFile,filename)"));
  assert.ok(helper.includes("expoFetch(BASE_URL+"));
  assert.ok(!helper.includes('as unknown as Blob'));
