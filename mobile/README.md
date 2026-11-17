@@ -1,3 +1,34 @@
+### Chat 12.0 — copy and forward text between conversations
+
+**Open actions:** long-press any confirmed (your own or another member's)
+text message. Select **Copy text** to copy it using Expo clipboard,
+or **Forward** to open the in-app destination picker. Ordinary single tap
+on your own message continues to edit immediately. Existing reaction,
+pin and swipe-to-reply controls remain unchanged.
+
+**Forward securely:** choose **one existing joined activity chat or an
+existing direct conversation with a friend**. Search destinations locally,
+review the exact source text, select a recipient and explicitly tap **Send
+forwarded message**. The new message uses a visible `↪ Forwarded`
+prefix, and is stored as a newly sent message by the current account.
+Sender identities, private source IDs, and source chat credentials are
+not copied to the destination. Access to the destination is enforced again
+through the existing authenticated group/DM send endpoints. Forwarding
+cannot bypass group closure, block rules or friendship requirements.
+
+Attachments, deleted content, unconfirmed messages and source text too
+long to forward are excluded. This is deliberately text-only until
+gallery uploads are fixed. The picker prevents duplicate taps; if a
+network reply is uncertain, it tells the user to inspect the destination
+before trying again. No backend migration or new public data access.
+
+**Verification:** test long-press Copy and Forward on a group message,
+forward to an active group, then to an accepted friend conversation;
+check recipient account sees `↪ Forwarded` before text. Test forwarding
+a message received from someone else, cancelling, and trying an ended
+group (must not post). On Android, clipboard contents are flagged
+sensitive to hide keyboard previews.
+
 ### Chat 11.4 — touch a bubble to edit without extra buttons
 
 The visible Edit/Delete shortcuts were removed from every message bubble.
