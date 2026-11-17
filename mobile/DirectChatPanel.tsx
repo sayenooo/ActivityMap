@@ -22,6 +22,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
@@ -38,9 +39,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const instance=useRef(0);
   const sendLock=useRef(false);
   const dmLongPressHandled=useRef(false);
+  const dmSwipeHandled=useRef(false);
+  const dmTouchStart=useRef<{x:number;y:number}|null>(null);
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
   const peerId=peer.user_id;
+  const messageById=useMemo(()=>new Map(messages.map(item=>[item.id,item])),[messages]);
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
   const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
   const currentMatch=activeMatchIndex>=0?searchMatches[activeMatchIndex]:null;
@@ -57,7 +61,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   useEffect(()=>{
     bubbleOffset.current={};setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
-    setSelectedMessage(null);setEditingMessage(null);setEditingText('');
+    setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
   },[peerId,userId]);
   useEffect(()=>{
     const current=++instance.current;
@@ -91,15 +95,21 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   async function send(){
     const content=draft.trim();
     if(!content||content.length>2000||sendLock.current||!isForeground)return;
+    const replyId=replyTo?.id;
+    if(replyId&&messageById.get(replyId)?.deleted_at){
+      setError('Original message was deleted. Cancel Reply and try again.');
+      return;
+    }
     sendLock.current=true;setSending(true);setError('');
     const current=instance.current;
     try{
       const saved=await api<DirectMessage>(
-        `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',{content});
+        `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',
+        replyId?{content,reply_to_id:replyId}:{content});
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
       if(current!==instance.current)return;
       setMessages(old=>mergeDirectMessages(old,[saved]));
-      setDraft('');
+      setDraft('');setReplyTo(null);
     }catch(reason){
       if(current===instance.current)
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
@@ -148,6 +158,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       setSelectedMessage(null);
     }catch{Alert.alert('Copy message','Unable to copy the message.');}
   }
+  function beginDirectReply(message:DirectMessage){
+    if(message.deleted_at||sending)return;
+    setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
+    setError('');
+  }
   function beginDirectEdit(message:DirectMessage):boolean{
     if(message.sender_id!==userId||message.deleted_at||mutating||
        !Number.isFinite(Date.parse(message.sent_at))||
@@ -184,7 +199,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
-        <Text style={styles.subtitle}>v13.0 · tap to edit · hold to save</Text>
+        <Text style={styles.subtitle}>v16.0 · swipe right to reply</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
         accessibilityState={{expanded:searchOpen}}
@@ -241,8 +256,24 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           accessibilityLabel={mine&&!message.deleted_at
             ?'Your private message. Tap to edit. Hold for options':'Private message'}
           onPressIn={()=>{dmLongPressHandled.current=false;}}
+          onTouchStart={event=>{
+            dmSwipeHandled.current=false;
+            dmTouchStart.current={x:event.nativeEvent.pageX,y:event.nativeEvent.pageY};
+          }}
+          onTouchEnd={event=>{
+            const start=dmTouchStart.current;dmTouchStart.current=null;
+            if(!start||dmLongPressHandled.current)return;
+            const dx=event.nativeEvent.pageX-start.x;
+            const dy=event.nativeEvent.pageY-start.y;
+            if(dx>65&&Math.abs(dy)<45&&!message.deleted_at){
+              dmSwipeHandled.current=true;
+              beginDirectReply(message);
+            }
+          }}
           onPress={()=>{
-            if(dmLongPressHandled.current){dmLongPressHandled.current=false;return;}
+            if(dmSwipeHandled.current||dmLongPressHandled.current){
+              dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;
+            }
             if(mine&&!message.deleted_at&&!beginDirectEdit(message))
               setSelectedMessage(message);
           }}
@@ -253,6 +284,24 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
             currentMatch?.id===message.id&&styles.activeMatch]}>
+          {!!message.reply_to_id&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Jump to replied private message"
+            onPress={event=>{
+              event.stopPropagation();
+              const y=bubbleOffset.current[message.reply_to_id!];
+              if(typeof y==='number'){
+                followLatest.current=false;
+                scroll.current?.scrollTo({y:Math.max(0,y-40),animated:true});
+              }
+            }} style={[styles.replyQuote,mine&&styles.replyQuoteMine]}>
+            <Text style={[styles.replyAuthor,mine&&styles.replyLight]}>
+              {messageById.get(message.reply_to_id)?.sender_id===userId?'You':peer.display_name}
+            </Text>
+            <Text numberOfLines={2} style={[styles.replyBody,mine&&styles.replyLight]}>
+              {messageById.get(message.reply_to_id)?.deleted_at?'Original message deleted'
+               :messageById.get(message.reply_to_id)?.content??'Original message unavailable'}
+            </Text>
+          </Pressable>}
           <Text style={mine?styles.myText:styles.theirText}>
             {searchOpen&&searchText.trim()
               ?highlightSegments(message.content,searchText).map((segment,index)=>
@@ -274,6 +323,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     </ScrollView>
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
+          onPress={()=>beginDirectReply(selectedMessage)}
+          style={styles.actionButton}><Text style={styles.actionLabel}>↩ Reply</Text>
+        </Pressable>
         {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
           accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
           style={styles.actionButton}><Text style={styles.actionLabel}>Copy text</Text>
@@ -329,6 +382,18 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         }}>
         <Text style={styles.latestLabel}>↓ Latest</Text>
       </Pressable>}
+    {!!replyTo&&<View style={styles.replyComposer}>
+      <View style={styles.replyComposerText}>
+        <Text style={styles.replyComposerTitle}>Reply to {replyTo.sender_id===userId?'yourself':peer.display_name}</Text>
+        <Text numberOfLines={2} style={styles.replyComposerBody}>
+          {messageById.get(replyTo.id)?.deleted_at?'Original message deleted':replyTo.content}
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel private reply"
+        onPress={()=>setReplyTo(null)} style={styles.replyCancel}>
+        <Text style={styles.replyCancelText}>×</Text>
+      </Pressable>
+    </View>}
     <View style={styles.composer}>
       <TextInput style={styles.input} value={draft} onChangeText={setDraft} editable={!sending}
         accessibilityLabel="Private message" placeholder="Message a friend…"
@@ -386,6 +451,19 @@ const styles=StyleSheet.create({
   latestButton:{alignSelf:'flex-end',marginHorizontal:14,marginVertical:7,
     backgroundColor:'#e6f1ff',borderRadius:16,paddingVertical:8,paddingHorizontal:13},
   latestLabel:{color:'#1769c2',fontSize:12,fontWeight:'800'},
+  replyQuote:{borderLeftWidth:3,borderLeftColor:'#79a8d9',
+    paddingLeft:7,paddingVertical:4,backgroundColor:'#e5f0fb',borderRadius:5,gap:2},
+  replyQuoteMine:{backgroundColor:'#2a79cc',borderLeftColor:'#d1eaff'},
+  replyAuthor:{fontSize:11,fontWeight:'800',color:'#2a6da9'},
+  replyBody:{fontSize:12,color:'#4a6381'},
+  replyLight:{color:'#fff'},
+  replyComposer:{paddingHorizontal:13,paddingVertical:10,backgroundColor:'#ebf4ff',
+    flexDirection:'row',gap:8,alignItems:'center',borderLeftWidth:3,borderLeftColor:'#2578c6'},
+  replyComposerText:{flex:1,gap:3},
+  replyComposerTitle:{fontSize:12,color:'#1f6fbc',fontWeight:'800'},
+  replyComposerBody:{fontSize:12,color:'#385673'},
+  replyCancel:{paddingHorizontal:11,paddingVertical:6},
+  replyCancelText:{fontSize:22,color:'#326fa9'},
   composer:{borderTopWidth:1,borderTopColor:'#e2eaf4',padding:12,
     flexDirection:'row',alignItems:'flex-end',gap:10},
   input:{flex:1,borderWidth:1,borderColor:'#c6d8e9',backgroundColor:'#f7fafe',

@@ -6,6 +6,7 @@ export type DirectMessage = {
   read_at?: string | null;
   edited_at?: string | null;
   deleted_at?: string | null;
+  reply_to_id?: string | null;
 };
 export type DirectInboxRow = {
   user_id: string;
@@ -20,7 +21,10 @@ export function validDirectMessage(value: unknown): value is DirectMessage {
   if (!value || typeof value !== 'object') return false;
   const v=value as Record<string,unknown>;
   return ['id','sender_id','content','sent_at'].every(k=>typeof v[k]==='string')
-    && v.id !== '' && v.sender_id !== '' && v.content !== '';
+    && v.id !== '' && v.sender_id !== '' && v.content !== ''
+    && (v.reply_to_id==null||
+      (typeof v.reply_to_id==='string'&&
+       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.reply_to_id)));
 }
 
 export function validDirectInbox(value: unknown): value is DirectInboxRow {
@@ -34,7 +38,13 @@ export function validDirectInbox(value: unknown): value is DirectInboxRow {
 export function mergeDirectMessages(old: DirectMessage[], next: DirectMessage[]): DirectMessage[] {
   const merged=new Map<string,DirectMessage>();
   [...old,...next].forEach(message=>{
-    if(validDirectMessage(message)) merged.set(message.id,message);
+    if(validDirectMessage(message)){
+      // Edit/delete RPC responses from an older backend can omit the reply
+      // reference; retain the known ID until the full thread refresh.
+      const previous=merged.get(message.id);
+      merged.set(message.id,previous?.reply_to_id&&message.reply_to_id===undefined
+        ?{...message,reply_to_id:previous.reply_to_id}:message);
+    }
   });
   return [...merged.values()].sort((a,b)=>
     Date.parse(a.sent_at)-Date.parse(b.sent_at) || a.id.localeCompare(b.id)).slice(-100);

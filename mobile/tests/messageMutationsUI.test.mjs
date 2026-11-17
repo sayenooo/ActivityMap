@@ -106,7 +106,7 @@ test('single-tap edits private text directly while long-press offers deletion',(
  assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
  assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(dm.includes('multiline autoFocus maxLength={2000}'));
- assert.ok(dm.includes('v13.0 · tap to edit · hold to save'));
+ assert.ok(dm.includes('v16.0 · swipe right to reply'));
  assert.ok(!dm.includes('dmOptionsShortcut'));
  assert.ok(!dm.includes('Private message options: Edit or Delete'));
 });

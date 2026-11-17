@@ -18,6 +18,7 @@ $mobile = Join-Path $root 'mobile'
 # Check before launching npm or showing a QR; old branches must not silently pass.
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
 $expectedMarker = 'v13.0'
+$expectedDmMarker = 'v16.0'
 $expectedInboxMarker = 'v15.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
@@ -32,11 +33,14 @@ $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.ts
 if (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
-if (-not $groupSource.Contains($expectedMarker) -or -not $dmSource.Contains($expectedMarker)) {
+if (-not $dmSource.Contains($expectedDmMarker)) {
+    throw "STALE ACTIVITYMAP DIRECT CHAT: DM Reply v16.0 missing. Run git pull --ff-only and scan the new QR code."
+}
+if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Edit/Delete build marker missing. In repo root run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap Chats $expectedInboxMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }

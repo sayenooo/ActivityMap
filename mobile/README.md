@@ -1,3 +1,24 @@
+### Direct Messages 16.0 — real replies (2026-11-17)
+
+Swipe right on a private text message, or long-press it and tap **↩ Reply**.
+A preview of the source text and sender appears above the composer; tap ×
+to cancel. Reply selection does not change your draft. Tapping Send posts
+`reply_to_id` as a UUID through the normal authenticated DM endpoint;
+the database confirms the referenced message belongs to the SAME
+conversation, is not deleted, and the friendship is still valid.
+Old regular messages and send clients continue working unchanged.
+
+Each reply bubble contains a small, tappable quote. The preview jumps
+to its source when loaded, and otherwise shows "Original message
+unavailable" rather than leaking a message from another chat. Deleted
+source messages show a deleted label. If sending fails, the reply target
+and draft remain intact; retry requires a deliberate second Send.
+
+Existing 1-second/30-per-minute limits, block rules, edit/delete and
+read receipts remain enforced. The version marker is **v16.0** on the
+private chat header. Group headers remain v13.0; Chats list v15.0.
+The launcher verifies all three before starting Metro.
+
 ### Chat 15.0 — Mute / Unmute in-app chat alerts (2026-11-17)
 
 Open **Chats**, long-press a group or private conversation and choose
