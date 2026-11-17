@@ -83,7 +83,10 @@ test('the card offers a deliberate, non-saving external action and handles failu
   assert.ok(details.includes('await Linking.openURL(url)'));
   assert.ok(details.includes("Alert.alert('Could not open calendar'"));
   assert.ok(details.includes('review and save there'));
-  assert.ok(details.includes('onPress={onJoinLeave}'));
+  assert.ok(details.includes('onPress={joinOrConfirmLeave}'));
+  assert.ok(details.includes("Alert.alert('Leave this activity?'"));
+  assert.ok(details.includes("text: 'Stay joined', style: 'cancel'"));
+  assert.ok(details.includes("onPress: () => onLeaveConfirmed(activity.id)"));
   assert.ok(details.includes('onPress={onOpenChat}'));
   assert.ok(details.includes('onPress={onToggleFavorite}'));
   assert.ok(launcher.includes("$expectedCalendarMarker = 'Calendar v27.0'"));
