@@ -62,7 +62,7 @@ def test_invalid_categories_control_characters_and_extra_fields_rejected():
     for values in [
         {'reason': 'something-else'},
         {'reason': 'spam', 'details': 'x' * 501},
-        {'reason': 'spam', 'details': 'hi\\u0000there'},
+        {'reason': 'spam', 'details': 'hi' + chr(0) + 'there'},
         {'reason': 'spam', 'reporter_id': USER},
         {'reason': 'spam', 'activity_id': None},
     ]:

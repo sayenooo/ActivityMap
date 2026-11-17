@@ -6,6 +6,8 @@ import { hasAvatar, visibleMemberBio } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
 import { friendActions, friendActionLabel, friendStatusCopy } from './friends';
 import type { FriendAction, Friendship } from './friends';
+import MemberReportPanel from './MemberReportPanel';
+import type { ReportReason } from './reporting';
 
 type Props = {
   member: AuthorizedMember;
@@ -21,6 +23,7 @@ type Props = {
   friendshipError?: string;
   onFriendAction?: (action: FriendAction) => Promise<void>;
   onBlockMember?: (action: 'block' | 'unblock') => Promise<void>;
+  onReportMember?: (reason: ReportReason, details: string) => Promise<void>;
   onMessageFriend?: () => void;
   backLabel: string;
   onBack: () => void;
@@ -30,7 +33,7 @@ type Props = {
 export default function MemberProfileCard({
   member, isSelf, activityTitle, socialProfile, avatarUri, avatarToken, loadingBio,
   friendship, friendshipLoading, friendshipBusy, friendshipError, onFriendAction, onMessageFriend,
-  onBlockMember,
+  onBlockMember, onReportMember,
   backLabel, onBack,
 }: Props) {
   const bio = visibleMemberBio(socialProfile);
@@ -109,6 +112,8 @@ export default function MemberProfileCard({
           </Pressable>)}
       </View>}
     </View>}
+    {!isSelf && onReportMember && <MemberReportPanel key={member.user_id}
+      onSubmit={onReportMember} />}
     <View style={styles.privacy}>
       <Text style={styles.privacyTitle}>Private by default</Text>
       <Text style={styles.privacyBody}>

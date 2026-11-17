@@ -12,6 +12,7 @@ import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfil
 import { hasAvatar } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
+import type { ReportReason } from './reporting';
 import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
@@ -320,6 +321,16 @@ export default function ChatScreen({
     } finally { setFriendshipBusy(false); }
   }
 
+  async function submitMemberReport(reason: ReportReason, details: string): Promise<void> {
+    const verifiedId = selectedMember?.user_id;
+    if (!verifiedId || verifiedId === userId || friendTargetRef.current !== verifiedId
+        || !activityId || !authToken) throw new Error('Member profile is unavailable.');
+    const result = await api<{status: 'submitted'}>('/me/reports', authToken, 'POST', {
+      target_id: verifiedId, activity_id: activityId, reason, details,
+    });
+    if (result.status !== 'submitted') throw new Error('Report was not confirmed.');
+  }
+
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
@@ -431,6 +442,7 @@ export default function ChatScreen({
             friendshipBusy={friendshipBusy} friendshipError={friendshipError}
             onFriendAction={onFriendAction ? changeFriendship : undefined}
             onBlockMember={authToken && activityId ? changeBlock : undefined}
+             onReportMember={authToken && activityId ? submitMemberReport : undefined}
             onMessageFriend={onOpenDirectMessage
               && friendForId === selectedMember.user_id && friendship?.status === 'friends'
               ? () => onOpenDirectMessage({

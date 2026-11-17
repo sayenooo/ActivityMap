@@ -1,3 +1,10 @@
+# Social 8.0 — private member reports (17 November 2026)
+
+- Authenticated group members can report harassment, spam, unsafe behavior or other concerns from a verified activity member profile.
+- A database RPC validates group access and the reported participant, deduplicates reports and enforces a per-user quota.
+- Reporting does not change group chat, friendship, blocks or DMs. No member receives identifying information about who reported them.
+- This only collects reports; there is no automatic moderation or operated review queue. Deploy the API and apply the reviewed SQL on staging before testing the button. See [reporting setup](SOCIAL_REPORTING.md).
+
 # Repository cleanup — 15 October 2026
 
 The revised proposal is the baseline for current work.
