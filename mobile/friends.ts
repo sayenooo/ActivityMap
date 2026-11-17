@@ -1,17 +1,17 @@
 /** Minimal friends state returned exclusively by authenticated API. */
-export type FriendStatus = 'none' | 'outgoing' | 'incoming' | 'friends';
+export type FriendStatus = 'none' | 'outgoing' | 'incoming' | 'friends' | 'blocked';
 export type FriendAction = 'send' | 'accept' | 'decline' | 'cancel' | 'remove';
 export type Friendship = { status: FriendStatus };
 export type FriendEntry = {
   user_id: string;
   display_name: string;
-  status: Exclude<FriendStatus, 'none'>;
+  status: Exclude<FriendStatus, 'none' | 'blocked'>;
   updated_at: string;
 };
 
 export function isFriendStatus(status: unknown): status is FriendStatus {
   return status === 'none' || status === 'outgoing' ||
-    status === 'incoming' || status === 'friends';
+    status === 'incoming' || status === 'friends' || status === 'blocked';
 }
 
 /** Validate API rows at runtime before displaying names or actions. */
@@ -27,6 +27,7 @@ export function isFriendEntry(value: unknown): value is FriendEntry {
 export function friendStatusCopy(status: FriendStatus): string {
   switch (status) {
     case 'friends': return 'You are friends';
+    case 'blocked': return 'You blocked this member. Private messages and friend requests are disabled.';
     case 'outgoing': return 'Friend request sent';
     case 'incoming': return 'This member sent you a friend request';
     default: return 'You can send this member a friend request';
@@ -34,6 +35,7 @@ export function friendStatusCopy(status: FriendStatus): string {
 }
 
 export function friendActions(status: FriendStatus): FriendAction[] {
+  if (status === 'blocked') return [];
   if (status === 'incoming') return ['accept', 'decline'];
   if (status === 'outgoing') return ['cancel'];
   if (status === 'friends') return ['remove'];
