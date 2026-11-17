@@ -32,7 +32,32 @@ test('counts and banners surface on events and organizer tabs',()=>{
   assert.ok(tabs.includes('unreadBadge'));
 });
 
-test('organizer unread JSX conditional closes before the next sibling', () => {
-  assert.match(organizer, /unread group messages\s*<\/Text>\}/,
-    'conditional unread badge must end with </Text>} before event details');
+test('organizer unread label closes safely before compact card actions', () => {
+  // Organizer Cards v31.0 replaced the old "unread group messages" text:
+  // the authorized unread counter is normalized once per card and displayed
+  // only when positive. Check the new JSX structure rather than legacy copy.
+  const start = organizer.indexOf('    {displayedOrganized.map(activity =>');
+  const end = organizer.indexOf('    {displayedOrganized.length < matchingOrganized.length');
+  assert.ok(start >= 0 && end > start, 'compact organizer card list must exist');
+  const cards = organizer.slice(start, end);
+  assert.ok(cards.includes('organizerUnreadLabel(unreadByActivity[activity.id])'),
+    'unread label must derive from the existing authenticated counter');
+  assert.match(cards, /\{!!unreadLabel && <Text style=\{styles\.unreadNote\}>\{unreadLabel\} group messages<\/Text>\}/,
+    'conditional unread Text must close before the actions View');
+  assert.match(cards, /<\/Text>\}\s*<View style=\{styles\.organizedCardActions\}>/,
+    'unread Text and conditional must close before the next sibling');
+  assert.ok(cards.includes('!!unreadLabel && onOpenMessages &&'),
+    'Messages shortcut should only show with actual unread messages and a handler');
+  assert.ok(cards.includes('onPress={() => onOpenMessages(activity)}'),
+    'Messages shortcut must open the selected activity, not a fabricated event');
+});
+
+test('organizer unread count cannot display a fake or malformed badge', async () => {
+  const { organizerUnreadLabel } = await import('../organizerCardUI.ts');
+  assert.equal(organizerUnreadLabel(undefined), null);
+  assert.equal(organizerUnreadLabel(0), null);
+  assert.equal(organizerUnreadLabel(Number.NaN), null);
+  assert.equal(organizerUnreadLabel(-1), null);
+  assert.equal(organizerUnreadLabel(4), '4 new');
+  assert.equal(organizerUnreadLabel(125), '99+ new');
 });
