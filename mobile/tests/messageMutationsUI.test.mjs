@@ -19,7 +19,8 @@ test('group edits can only target the author text and never failed or uploaded m
  assert.ok(group.includes('accessibilityLabel="Edit own group message"'));
  assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
  assert.ok(group.includes('accessibilityLabel="Save group message edit"'));
- assert.ok(group.includes("style={styles.editInput} multiline maxLength={2000}"));
+ assert.ok(group.includes("style={styles.editInput} multiline autoFocus maxLength={2000}"));
+ assert.ok(group.includes('if(mine&&canEditOwnText(item))beginGroupEdit(item)'));
 });
 
 test('group mutation actions are wired from both independent entry routes',()=>{
@@ -34,7 +35,11 @@ test('group mutation actions are wired from both independent entry routes',()=>{
 });
 
 test('DM long-press edit and delete provide confirmations and preserve history order',()=>{
- assert.ok(dm.includes('onLongPress={()=>{if(mine&&!message.deleted_at)setSelectedMessage(message);}'));
+ // A long press reveals actions; releasing it must not trigger the tap-to-edit handler.
+ assert.ok(dm.includes('onLongPress={() => {'));
+ assert.ok(dm.includes('dmLongPressHandled.current=true;'));
+ assert.ok(dm.includes('if(mine&&!message.deleted_at)setSelectedMessage(message);'));
+ assert.ok(dm.includes('if(dmLongPressHandled.current){dmLongPressHandled.current=false;return;}'));
  assert.ok(dm.includes('accessibilityLabel="Edit own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Save private message edit"'));
