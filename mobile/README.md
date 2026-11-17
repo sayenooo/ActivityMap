@@ -1,3 +1,50 @@
+### Organizer Quick Check-in 35.0 — Safe arrival confirmation on iPhone (2026-11-17)
+
+In **Organize → My organized events → Manage**, organizers now see a
+compact **Arrival check-in** progress section *only while the event is
+within its actual configured arrival window*. It shows
+**Checked in / (Checked in + Awaiting)** and a progress bar based solely
+on authorized attendance records, never a predicted or fabricated
+physical attendance count. A large **Review waiting arrivals · N**
+shortcut expands the participant roster, selects **Awaiting**, resets
+search and displays the people who still need to be confirmed.
+Participants who left the event are excluded from this progress.
+
+During the verified check-in window, an eligible waiting participant
+has a distinct **Awaiting** chip and a 46-point **✓ Confirm present**
+button. The organizer must explicitly tap the button and then confirm
+the named participant's physical presence in a second, native dialog.
+**Not yet** cancels without modifying the attendance record. Both
+initial tap and final confirmation recheck status, the -15/+30-minute
+interval and configured limits, whether the participant already
+checked in/left, and the server-supplied participant UUID. The
+existing protected `POST /activities/{id}/attendance/{userId}`
+remains the *only* check-in write, and the backend still enforces
+authorization and timing.
+
+A pending confirmation cannot cause repeated dialogs or duplicate
+concurrent writes. Closing or switching Manage invalidates old
+confirmation prompts, so an old dialog cannot accidentally check in
+the wrong event or reopen its management panel. After a confirmed
+server write, a small local success message appears and the protected
+attendance roster is refreshed: the person disappears from Awaiting
+and appears under Checked in. A failed request does not show success.
+All existing role, RFID, status, event action, paging and member-name
+rules remain unchanged. No new native dependencies, permissions,
+database schema or backend APIs.
+
+**iPhone acceptance:** Create a demo event with attendance enabled and
+a valid current check-in window. Open Manage; verify the progress
+summary and waiting count are real. Tap **Review waiting arrivals**;
+tap **✓ Confirm present** on an actual present test participant,
+then **Not yet**, checking the count remains unchanged. Confirm for
+that test participant and verify the response, success message,
+updated counts and Checked in tab. Confirm cannot be tapped again for
+that participant; it must not appear on departed or already checked-in
+people. Try outside the configured window and after closing/switching
+events; no check-in should be possible. Run the mobile TypeScript
+and Node test suites before release acceptance.
+
 ### Organizer Names 34.0 — Verified participant names in Manage (2026-11-17)
 
 **Organize → My organized events → Manage → Participants** can now show
