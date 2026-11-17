@@ -18,7 +18,7 @@ import ForwardMessagePicker from './ForwardMessagePicker';
 import type {ForwardTarget} from './messageForward';
 import {validForwardTarget} from './messageForward';
 import { directUnreadTotal, validDirectInbox } from './directMessages';
-import type { DirectInboxRow, DirectPeer } from './directMessages';
+import type { DirectInboxRow, DirectPeer, DirectMessage } from './directMessages';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
 import MyEventsPanel from './MyEventsPanel';
 import { buildChatInbox } from './chatInbox';

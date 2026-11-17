@@ -20,9 +20,9 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
    const validGroups:ForwardTarget[]=groups.filter(row=>
      row.activity.status==='ACTIVE'&&Number.isFinite(Date.parse(row.activity.end_at))&&
      Date.parse(row.activity.end_at)+20*60*60*1000>now
-   ).map(row=>({kind:'group',id:row.activity.id,title:row.activity.title}));
+   ).map(row=>({kind:'group' as const,id:row.activity.id,title:row.activity.title}));
    const friends:ForwardTarget[]=directs.filter(validDirectInbox).map(row=>({
-     kind:'private',id:row.user_id,title:row.display_name,
+     kind:'private' as const,id:row.user_id,title:row.display_name,
    }));
    return [...validGroups,...friends];
  },[groups,directs]);
@@ -60,7 +60,7 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
        <Text style={styles.previewText} numberOfLines={4}>{text}</Text>
      </View>
      <TextInput accessibilityLabel="Search destinations" placeholder="Search groups or friends"
-       value={query} onChangeText={setQuery} autoCorrect={false} autoCapitalize="none"
+       value={query} onChangeText={value=>{setQuery(value);setChosen(null);}} autoCorrect={false} autoCapitalize="none"
        editable={!busy} style={styles.search}/>
      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
        {shown.length===0&&<Text style={styles.empty}>No available conversations. Join a group or add a friend.</Text>}
