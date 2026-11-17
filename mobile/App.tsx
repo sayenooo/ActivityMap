@@ -1132,6 +1132,9 @@ export default function App() {
               detailsOrigin === 'organize' ? 'Back to Organize' : 'Back to Explore'}
             onBack={() => { setSelected(null); setScreen(detailsOrigin); }}
             onJoinLeave={joinLeaveSelectedActivity}
+            onLeaveConfirmed={eventId => {
+              if (selectedEventId.current === eventId) joinLeaveSelectedActivity();
+            }}
             isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
             favoriteBusy={favoriteBusy||!favoriteReady}
             onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
