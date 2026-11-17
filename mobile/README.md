@@ -1,3 +1,45 @@
+### Organizer Dashboard 28.0 — Attendance overview and roster filters (2026-11-17)
+
+In **Organize → My organized events → Manage**, the existing authorized
+attendance roster now has an at-a-glance summary: **Active**, **Awaiting**,
+**Checked in** and **Left**. Active means the participant has not left.
+Awaiting and Checked in partition the current participants by the
+server-returned attendance status. Someone who checked in and then left
+is counted in **Left**, not as currently checked in. These are
+registration counts, **not promises of available event capacity**.
+
+Below the summary, compact filters choose **Active** (default),
+**Awaiting**, **Checked in**, **Left** or **All**. Only the list changes:
+backend membership, check-in authorization and existing event-state
+rules do not change. A different managed activity starts on Active;
+refreshing the same event keeps the chosen view. The existing
+**Manually confirm arrival** action appears on eligible current
+participants only while the original event check-in window allows it.
+
+The roster is displayed only after the existing authenticated
+`GET /activities/:id/attendance` response succeeds. Network or
+permission failure shows **Attendance unavailable** and a retry action,
+rather than falsely reporting zero participants. The RFID station
+panel likewise distinguishes a failed station query from a successfully
+empty list. The stale-request guard continues to prevent one event's
+attendance from appearing after a switch to another event. Only the
+existing truncated participant identifiers are shown; no new names,
+phone numbers, contacts, or private profile data are requested.
+
+This is **mobile-only**. There is no new Expo dependency, permission,
+backend endpoint, database migration or role change. The Windows
+launcher checks **Organizer Dashboard v28.0** before showing its QR.
+
+**iPhone acceptance:** In Organize, create an event and have a test
+participant join. Open Manage; verify Active = 1, Awaiting = 1,
+Checked in = 0. During a valid check-in window, use Manually confirm
+arrival; verify Active = 1, Awaiting = 0, Checked in = 1 after refresh.
+After the participant leaves, verify Left = 1 and Active = 0. Try
+all five roster filters and switch between two organized events;
+ensure no participant rows leak into the other activity. Test a
+disconnected API: it must show Attendance unavailable, not a zero
+attendance summary. Run the Windows TypeScript and Node suite.
+
 ### Activity Calendar 27.0 — One-tap Google Calendar draft (2026-11-17)
 
 In **Activity Details → When**, a compact **▦ Add to Google Calendar**
