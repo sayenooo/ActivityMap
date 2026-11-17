@@ -278,15 +278,27 @@ export default function OrganizerPanel({
     setAttendance([]); setStations([]); setAttendanceLoaded(false); setStationsLoaded(false);
     setRosterDirectory(null); setRosterNamesAvailable(false);
     setLoadingDetails(true); setError('');
+    // Organizer Names v34.0: optional chat-authorized names must NEVER delay
+    // attendance or check-in when the member service is slow or unavailable.
+    // A late reply after event switch/close is ignored by request ID.
+    void request<unknown>('/activities/' + activity.id + '/members', token)
+      .then(rows => {
+        if (detailsRequestId.current !== requestId) return;
+        const ok = Array.isArray(rows);
+        setRosterDirectory(ok ? rows : null);
+        setRosterNamesAvailable(ok);
+      })
+      .catch(() => {
+        if (detailsRequestId.current !== requestId) return;
+        setRosterDirectory(null);
+        setRosterNamesAvailable(false);
+      });
     try {
       // Station availability and participant attendance are separate features:
       // failure of one endpoint must not hide successful data from the other.
-      const [attendeeResult, stationResult, memberResult] = await Promise.allSettled([
+      const [attendeeResult, stationResult] = await Promise.allSettled([
         request<Attendee[]>('/activities/' + activity.id + '/attendance', token),
         request<Station[]>('/stations', token),
-        // Existing chat-readable RPC: limited to authorized member display names.
-        // If unavailable (e.g. chat closed after 20h), roster still shows IDs.
-        request<unknown>('/activities/' + activity.id + '/members', token),
       ]);
       if (detailsRequestId.current !== requestId) return;
       const attendanceOk = attendeeResult.status === 'fulfilled' && Array.isArray(attendeeResult.value);
@@ -295,9 +307,6 @@ export default function OrganizerPanel({
       setAttendanceLoaded(attendanceOk);
       setStations(stationsOk ? stationResult.value : []);
       setStationsLoaded(stationsOk);
-      const memberOk = memberResult.status === 'fulfilled' && Array.isArray(memberResult.value);
-      setRosterDirectory(memberOk ? memberResult.value : null);
-      setRosterNamesAvailable(memberOk);
       if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
       }
