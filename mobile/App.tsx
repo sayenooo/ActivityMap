@@ -1486,7 +1486,6 @@ export default function App() {
                 onPress={() => setMapFocusId(a.id)} />)}
             </MapView>
             {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
-}
           </View>}
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
