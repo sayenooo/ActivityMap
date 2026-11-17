@@ -1,3 +1,46 @@
+### Organizer Names 34.0 — Verified participant names in Manage (2026-11-17)
+
+**Organize → My organized events → Manage → Participants** can now show
+readable names from the existing **authenticated chat-member directory**
+instead of displaying only the first 8 characters of user IDs. On
+opening Manage, the app requests the existing private attendance list
+and `GET /activities/{id}/members` in parallel using the same signed-in
+user token. No new backend API, database schema, contact lookup or
+profile enumeration is introduced. The database uses
+`private.chat_readable` authorization, and the member API returns only
+`user_id`, `display_name` and `role` with no-store headers.
+
+A name is shown **only if** the directory entry is an authorized
+**Participant** whose valid user ID is also present as a **currently
+active** row in that event's authenticated attendance list. Names are
+trimmed, bounded to 80 Unicode characters and rejected if malformed;
+the display keeps an abbreviated participant ID under a verified name
+to disambiguate people with the same name. For departed users, expired
+group-chat access (20 hours after event end), missing names, member
+directory failure or records beyond the directory's first 100 people,
+the UI **falls back to the participant ID** without exposing private
+profile data. Member-directory failure does not prevent attendance,
+check-in, refresh, RFID or event actions from working.
+
+The same local search input now accepts **a name or participant ID**,
+is case-insensitive and accent-insensitive for names, and still applies
+the existing Active/Awaiting/Checked in/Left/All filter **first**.
+Showing 12 at a time, the Awaiting default during check-in, search
+reset on event switching and the strict server-side manual check-in
+authorization continue to work. The directory and name map are
+cleared whenever another event is selected or Manage closes, and
+stale requests cannot overwrite a newly selected event.
+
+**iPhone acceptance:** Open Organize and Manage an active event where
+the signed-in organizer has access to its group chat. Participant
+names should appear when the server returned them, with shortened IDs
+underneath. Search for a known participant name, then search by ID.
+Switch to Checked in and then Awaiting, confirming the correct people
+remain visible. Check an expired chat or a departed participant to
+confirm the UI falls back to an ID. Close Manage or switch events and
+ensure no previous participant names appear. Run the complete Node
+and TypeScript test suite and check Expo Go on iPhone.
+
 ### Organizer Roster 33.0 — Find waiting participants faster (2026-11-17)
 
 **Organize → My organized events → Manage → View participants** now
