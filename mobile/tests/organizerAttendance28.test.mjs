@@ -81,5 +81,6 @@ test('attendance summary is client-only and cannot view private roster from anot
   assert.ok(!helper.includes('SecureStore'));
   assert.ok(organizer.includes("request<Attendee[]>('/activities/' + activity.id + '/attendance', token)"));
   assert.ok(organizer.includes('detailsRequestId.current !== requestId'));
-  assert.ok(organizer.includes("if (selectedId !== activity.id) setAttendanceView('active')"));
+  assert.match(organizer, /if \\(selectedId !== activity\\.id\\) \\{\\s*setAttendanceView\\('active'\\);/,
+    'switching to another managed event must reset the attendee filter');
 });
