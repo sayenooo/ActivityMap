@@ -14,6 +14,7 @@ import type { AttendanceView } from './organizerAttendance';
 import { filterOrganizedEvents } from './organizerEventList';
 import type { OrganizedEventFilter } from './organizerEventList';
 import { organizerCheckInOpen } from './organizerManage';
+import { canConfirmArrival, checkInProgress } from './organizerQuickCheckIn35';
 import { rosterPage, searchOrganizerRoster } from './organizerRoster33';
 import { authorizedRosterNames, rosterDisplayName } from './organizerNames34';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
@@ -67,6 +68,8 @@ export default function OrganizerPanel({
   const [organizedLimit, setOrganizedLimit] = useState(20);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<Attendee[]>([]);
+  const [checkInNotice, setCheckInNotice] = useState('');
+  const pendingArrivalRef = useRef<{ activityId: string; userId: string; requestId: number } | null>(null);
   const [attendanceLoaded, setAttendanceLoaded] = useState(false);
   const [rosterDirectory, setRosterDirectory] = useState<unknown>(null);
   const [rosterNamesAvailable, setRosterNamesAvailable] = useState(false);
@@ -103,6 +106,7 @@ export default function OrganizerPanel({
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
   // Organizer Dashboard v28.0: never count a participant who left as checked in.
   const attendanceSummary = summarizeOrganizerAttendance(attendance);
+  const arrivalProgress = checkInProgress(attendanceSummary);
   // Organizer Names v34.0: join only the already-authorized attendance and chat
   // member directory for THIS selected event. Missing access never invents names.
   const rosterNames = authorizedRosterNames(attendance, rosterDirectory);
@@ -264,6 +268,8 @@ export default function OrganizerPanel({
   async function showDetails(activity: ManagedActivity) {
     const requestId = ++detailsRequestId.current;
     if (selectedId !== activity.id) {
+      pendingArrivalRef.current = null;
+      setCheckInNotice('');
       const checkInOpen = organizerCheckInOpen(activity, Date.now());
       // During check-in, focus the organizer on people still awaiting arrival.
       setAttendanceView(checkInOpen ? 'awaiting' : 'active');
@@ -316,6 +322,8 @@ export default function OrganizerPanel({
   // Organizer Navigation v29.0: one close path also invalidates in-flight roster requests.
   function closeManagement() {
     detailsRequestId.current += 1;
+    pendingArrivalRef.current = null;
+    setCheckInNotice('');
     setSelectedId(null);
     setAttendance([]); setStations([]);
     setAttendanceLoaded(false); setStationsLoaded(false);
@@ -381,14 +389,39 @@ export default function OrganizerPanel({
   }
 
   function confirmArrival(person: Attendee) {
-    if (!selected) return;
-    Alert.alert('Confirm arrival?', 'Confirm this participant is physically present. This action is recorded.',
-      [{ text: 'Back', style: 'cancel' }, { text: 'Confirm', onPress: () => {
-        void run(async () => {
-          await request('/activities/' + selected.id + '/attendance/' + person.user_id, token, 'POST');
-          await showDetails(selected);
-        });
-      } }]);
+    // Organizer Quick Check-in v35.0: two deliberate taps, never a bulk check-in.
+    // Both before the confirmation and after the user's decision, validate the
+    // real check-in window, participant state and currently selected event.
+    const activity = selected;
+    if (!activity || !canConfirmArrival(activity, person, Date.now()) ||
+        actionInFlight.current || pendingArrivalRef.current) return;
+    const requestId = detailsRequestId.current;
+    const confirmation = { activityId: activity.id, userId: person.user_id, requestId };
+    pendingArrivalRef.current = confirmation;
+    const clearPrompt = () => {
+      if (pendingArrivalRef.current === confirmation) pendingArrivalRef.current = null;
+    };
+    const label = rosterDisplayName(person.user_id, rosterNames) ??
+      `participant ${person.user_id.slice(0, 8)}…`;
+    Alert.alert('Confirm arrival?', `Is ${label} physically present? This action is recorded.`,
+      [{ text: 'Not yet', style: 'cancel', onPress: clearPrompt },
+        { text: 'Confirm arrival', onPress: () => {
+          if (pendingArrivalRef.current !== confirmation ||
+              detailsRequestId.current !== requestId ||
+              !canConfirmArrival(activity, person, Date.now()) || actionInFlight.current) {
+            clearPrompt();
+            return;
+          }
+          setCheckInNotice('');
+          void run(async () => {
+            await request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST');
+            // A closed/switching panel must not reopen the old event.
+            if (detailsRequestId.current !== requestId) return;
+            setCheckInNotice(`Arrival recorded for ${label}.`);
+            await showDetails(activity);
+          }).finally(clearPrompt);
+        } }],
+      { cancelable: true, onDismiss: clearPrompt });
   }
 
   async function assignStation(station: Station) {
@@ -470,7 +503,27 @@ export default function OrganizerPanel({
           </View>
         </View>
         <Text style={styles.hint}>Counts show registration records, not free spaces or capacity.</Text>
+        {canCheckIn && <View style={styles.quickCheckInSummary}>
+          <View style={styles.quickCheckInHeading}>
+            <Text style={styles.quickCheckInTitle}>✓ Arrival check-in</Text>
+            <Text style={styles.quickCheckInCount}>{arrivalProgress.checkedIn} / {arrivalProgress.total} checked in</Text>
+          </View>
+          <View style={styles.quickProgressTrack}>
+            <View style={[styles.quickProgressFill,
+              { width: `${arrivalProgress.percent}%` as `${number}%` }]} />
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Review waiting arrivals"
+            style={styles.quickWaitingButton}
+            onPress={() => { setShowRoster(true); setAttendanceView('awaiting'); setRosterLimit(12); setRosterQuery(''); }}>
+            <Text style={styles.quickWaitingButtonText}>
+              Review waiting arrivals · {arrivalProgress.awaiting}
+            </Text>
+          </Pressable>
+        </View>}
       </>}
+      {!!checkInNotice && <Text accessibilityLiveRegion="polite" style={styles.quickSuccess}>
+        ✓ {checkInNotice}
+      </Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Toggle participant list"
         accessibilityState={{ expanded: showRoster }}
         onPress={() => setShowRoster(previous => !previous)} style={styles.managementDisclosure}>
@@ -527,18 +580,29 @@ export default function OrganizerPanel({
         {matchedRoster.matches.length === 0 &&
           <Text style={styles.hint}>{rosterQuery.trim() ? 'No matching participants.' :
             attendanceView === 'awaiting' ? 'No one waiting for check-in.' : 'No participants in this view.'}</Text>}
-        {visibleAttendance.map(person => <View key={person.user_id} style={styles.item}>
-          <Text style={styles.rosterPersonName}>
-            {rosterDisplayName(person.user_id, rosterNames) ?? `Participant: ${person.user_id.slice(0, 8)}…`}
-          </Text>
+        {visibleAttendance.map(person => <View key={person.user_id}
+          style={[styles.item, canConfirmArrival(selected, person, clock) && styles.quickPendingCard]}>
+          <View style={styles.quickParticipantHeading}>
+            <Text style={styles.rosterPersonName}>
+              {rosterDisplayName(person.user_id, rosterNames) ?? `Participant: ${person.user_id.slice(0, 8)}…`}
+            </Text>
+            {canConfirmArrival(selected, person, clock) &&
+              <Text style={styles.quickWaitingBadge}>Awaiting</Text>}
+          </View>
           {!!rosterDisplayName(person.user_id, rosterNames) &&
             <Text style={styles.hint}>ID: {person.user_id.slice(0, 8)}…</Text>}
           <Text style={styles.hint}>{person.left_at ? 'Left activity' :
             person.attendance_status === 'CHECKED_IN' ? 'Checked in via ' + person.check_in_method : 'Joined · not confirmed'}</Text>
           {person.checked_in_at && <Text style={styles.hint}>Arrival: {displayEventTime(person.checked_in_at)}</Text>}
           {person.left_at === null && person.attendance_status === 'JOINED' && canCheckIn &&
-            <Button title="Manually confirm arrival" disabled={busy}
-              onPress={() => confirmArrival(person)} />}
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={`Manually confirm arrival for ${rosterDisplayName(person.user_id, rosterNames) ??
+                person.user_id.slice(0, 8)}`}
+              disabled={busy || loadingDetails}
+              style={[styles.quickConfirmButton, (busy || loadingDetails) && styles.organizedActionDisabled]}
+              onPress={() => confirmArrival(person)}>
+              <Text style={styles.quickConfirmText}>✓ Confirm present</Text>
+            </Pressable>}
         </View>)}
         {visibleAttendance.length < matchedRoster.matches.length &&
           <Pressable accessibilityRole="button" accessibilityLabel="Show more participants"
@@ -904,7 +968,27 @@ const styles = StyleSheet.create({
   rosterSearchClear: { paddingHorizontal: 8, minHeight: 40, justifyContent: 'center' },
   rosterSearchClearText: { color: '#4b6885', fontSize: 16, fontWeight: '700' },
   rosterCount: { color: '#536f88', fontSize: 12, fontWeight: '700' },
-  rosterPersonName: { color: '#213a58', fontSize: 14, fontWeight: '800' },
+  rosterPersonName: { flex: 1, color: '#213a58', fontSize: 14, fontWeight: '800' },
+  quickCheckInSummary: { padding: 12, borderRadius: 12, backgroundColor: '#f0f8f4',
+    gap: 9, borderWidth: 1, borderColor: '#d0e9dc' },
+  quickCheckInHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    gap: 8, flexWrap: 'wrap' },
+  quickCheckInTitle: { color: '#147149', fontWeight: '800', fontSize: 14 },
+  quickCheckInCount: { color: '#216c4d', fontSize: 12, fontWeight: '700' },
+  quickProgressTrack: { height: 8, borderRadius: 8, overflow: 'hidden', backgroundColor: '#dbeee3' },
+  quickProgressFill: { height: '100%', backgroundColor: '#239b69', borderRadius: 8 },
+  quickWaitingButton: { minHeight: 44, borderRadius: 10, backgroundColor: '#dff1e7',
+    alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  quickWaitingButtonText: { color: '#147149', fontWeight: '800', fontSize: 12 },
+  quickParticipantHeading: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  quickWaitingBadge: { color: '#895d16', backgroundColor: '#fff4d9', overflow: 'hidden',
+    borderRadius: 8, fontSize: 10, fontWeight: '800', paddingHorizontal: 7, paddingVertical: 5 },
+  quickPendingCard: { borderWidth: 1, borderColor: '#c9e9d7', backgroundColor: '#f8fdf9' },
+  quickConfirmButton: { minHeight: 46, borderRadius: 11, backgroundColor: '#167a51',
+    justifyContent: 'center', alignItems: 'center', paddingHorizontal: 14 },
+  quickConfirmText: { color: '#fff', fontSize: 13, fontWeight: '800' },
+  quickSuccess: { paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10,
+    backgroundColor: '#e6f6eb', color: '#147149', fontSize: 12, fontWeight: '800' },
   rosterLoadMore: { minHeight: 44, borderRadius: 11, backgroundColor: '#eef5ff',
     alignItems: 'center', justifyContent: 'center' },
   rosterLoadMoreText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
