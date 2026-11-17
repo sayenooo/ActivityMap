@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
+import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,validDirectMessage} from './directMessages';
 import type {DirectMessage,DirectPeer} from './directMessages';
 
@@ -16,13 +17,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack}:
   const [sending,setSending]=useState(false);
   const [error,setError]=useState('');
   const [refresh,setRefresh]=useState(0);
-  const scroll=useRef<ScrollView>(null);
+  const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
   const peerId=peer.user_id;
+  useEffect(()=>{setDraft('');},[peerId,userId]);
   useEffect(()=>{
     const current=++instance.current;
-    setMessages([]);setDraft('');setError('');setLoading(true);
+    setMessages([]);setError('');setLoading(true);
     if(!isForeground) {setLoading(false);return ()=>{instance.current++};}
     let busy=false;
     async function load(){
