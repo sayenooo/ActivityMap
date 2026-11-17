@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,
+import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
 import {useChatDraft} from './useChatDraft';
@@ -18,6 +18,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [draft,setDraft]=useChatDraft(userId,'private',peer.user_id);
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
+  const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
+  const [editingText,setEditingText]=useState('');
+  const [mutating,setMutating]=useState(false);
   const [error,setError]=useState('');
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
@@ -48,6 +52,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   useEffect(()=>{
     bubbleOffset.current={};setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
+    setSelectedMessage(null);setEditingMessage(null);setEditingText('');
   },[peerId,userId]);
   useEffect(()=>{
     const current=++instance.current;
@@ -94,6 +99,45 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       if(current===instance.current)
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
     }finally{sendLock.current=false;if(current===instance.current)setSending(false);}
+  }
+  async function editOwnMessage(){
+    if(!editingMessage||editingMessage.sender_id!==userId||
+       !editingText.trim()||editingText.trim().length>2000||mutating)return;
+    setMutating(true);setError('');
+    const current=instance.current;
+    try{
+      const saved=await api<DirectMessage>(
+        `/me/direct-messages/${encodeURIComponent(peerId)}/${editingMessage.id}`,
+        token,'PATCH',{content:editingText.trim()});
+      if(!validDirectMessage(saved))throw Error('Message edit not confirmed.');
+      if(current===instance.current){
+        setMessages(before=>mergeDirectMessages(before,[saved]));
+        setEditingMessage(null);setEditingText('');setSelectedMessage(null);
+      }
+    }catch(reason){if(current===instance.current)
+      Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
+    finally{if(current===instance.current)setMutating(false);}
+  }
+  function deleteOwnMessage(message:DirectMessage){
+    if(message.sender_id!==userId||message.deleted_at||mutating)return;
+    Alert.alert('Delete message?','Remove this message for both people?',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Delete for everyone',style:'destructive',onPress:()=>{
+        const current=instance.current;setMutating(true);
+        void api<DirectMessage>(
+          `/me/direct-messages/${encodeURIComponent(peerId)}/${message.id}`,token,'DELETE')
+          .then(saved=>{
+            if(!validDirectMessage(saved)||!saved.deleted_at)
+              throw Error('Deletion not confirmed.');
+            if(current===instance.current){
+              setMessages(before=>mergeDirectMessages(before,[saved]));
+              setSelectedMessage(null);setEditingMessage(null);
+            }
+          }).catch(reason=>{if(current===instance.current)
+            Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');})
+          .finally(()=>{if(current===instance.current)setMutating(false);});
+      }},
+    ]);
   }
   return <KeyboardAvoidingView style={styles.root}
     behavior={Platform.OS==='ios'?'padding':undefined} keyboardVerticalOffset={0}>
@@ -154,7 +198,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Text>}
       {messages.map(message=>{
         const mine=message.sender_id===userId;
-        return <View key={message.id}
+        return <Pressable key={message.id}
+          accessibilityRole="button"
+          accessibilityLabel={mine?'Own private message. Hold for actions':'Private message'}
+          onLongPress={()=>{if(mine&&!message.deleted_at)setSelectedMessage(message);}}
           onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
             currentMatch?.id===message.id&&styles.activeMatch]}>
@@ -171,10 +218,46 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             {Number.isFinite(Date.parse(message.sent_at))
               ?new Date(message.sent_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
             {mine&&message.read_at?' · Read':''}
+            {!!message.edited_at&&!message.deleted_at?' · edited':''}
+            {message.deleted_at?' · deleted':''}
           </Text>
-        </View>;
+        </Pressable>;
       })}
     </ScrollView>
+    {!!selectedMessage&&!selectedMessage.deleted_at&&selectedMessage.sender_id===userId&&
+      <View style={styles.messageActions}>
+        <Text style={styles.actionTitle}>Message actions</Text>
+        {Number.isFinite(Date.parse(selectedMessage.sent_at))&&
+          Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000&&
+          <Pressable accessibilityRole="button" accessibilityLabel="Edit own private message"
+            onPress={()=>{setEditingMessage(selectedMessage);setEditingText(selectedMessage.content);
+              setSelectedMessage(null);}} style={styles.actionButton}>
+            <Text style={styles.actionLabel}>✎ Edit</Text>
+          </Pressable>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Delete own private message"
+          onPress={()=>deleteOwnMessage(selectedMessage)} style={styles.actionButton}>
+          <Text style={styles.actionLabel}>Delete for everyone</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message actions"
+          onPress={()=>setSelectedMessage(null)} style={styles.actionButton}>
+          <Text style={styles.actionLabel}>Cancel</Text>
+        </Pressable>
+      </View>}
+    {!!editingMessage&&<View style={styles.editBox}>
+      <Text style={styles.actionTitle}>Edit message</Text>
+      <TextInput accessibilityLabel="Edit private message text"
+        value={editingText} onChangeText={setEditingText}
+        multiline maxLength={2000} editable={!mutating} style={styles.editInput}/>
+      <View style={styles.editActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
+          onPress={()=>{setEditingMessage(null);setEditingText('');}}
+          style={styles.actionButton}><Text style={styles.actionLabel}>Cancel</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Save private message edit"
+          disabled={mutating||!editingText.trim()}
+          onPress={()=>void editOwnMessage()} style={styles.saveAction}>
+          <Text style={styles.saveText}>{mutating?'Saving…':'Save edit'}</Text></Pressable>
+      </View>
+    </View>}
     {!searchOpen&&!atBottom&&messages.length>0&&
       <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest private message"
         style={styles.latestButton} onPress={()=>{
@@ -198,6 +281,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
 
 const styles=StyleSheet.create({
   root:{flex:1,backgroundColor:'#fff'},
+  messageActions:{padding:10,backgroundColor:'#eff5fc',gap:6},
+  actionTitle:{fontWeight:'800',color:'#1c3f64',fontSize:13},
+  actionButton:{paddingVertical:8,paddingHorizontal:10},
+  actionLabel:{fontSize:13,color:'#1769c2',fontWeight:'700'},
+  editBox:{backgroundColor:'#f8fbff',padding:12,gap:9},
+  editInput:{borderWidth:1,borderColor:'#c8d9eb',borderRadius:10,
+    padding:10,fontSize:14,color:'#1a3654',maxHeight:140},
+  editActions:{flexDirection:'row',gap:10,justifyContent:'flex-end'},
+  saveAction:{padding:10,backgroundColor:'#1769c2',borderRadius:9},
+  saveText:{fontWeight:'800',color:'#fff'},
   header:{padding:14,borderBottomWidth:1,borderBottomColor:'#e2eaf4',flexDirection:'row',
     alignItems:'center',gap:12},
   headerText:{flex:1,gap:3},
