@@ -72,3 +72,9 @@ test('all four endpoints use backend authorization, whitelist edit content and i
  assert.ok(api.includes("Depends(authenticated_user)"));
  assert.ok(!api.includes('SUPABASE_SERVICE_ROLE'));
 });
+
+test('broken photo/video button is hidden while upload is deliberately deferred',()=>{
+ assert.ok(group.includes('const MEDIA_UPLOADS_PAUSED = true;'));
+ assert.ok(group.includes('!!onUploadMedia && !MEDIA_UPLOADS_PAUSED'));
+ assert.ok(group.includes('accessibilityLabel="Attach photo or video"'));
+});

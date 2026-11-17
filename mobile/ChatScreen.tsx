@@ -20,6 +20,10 @@ import * as ImagePicker from 'expo-image-picker';
 import {isValidGroupMedia} from './groupMediaValidation';
 import type {GroupSettings} from './groupMediaValidation';
 
+// The gallery uploader is paused after repeated iOS failures. Leave the
+// code intact for later native-device diagnosis, but don't show a broken action.
+const MEDIA_UPLOADS_PAUSED = true;
+
 export type ChatMessage = {
   id: string; sender_id: string; content: string; sent_at: string;
   sender_name?: string | null; reply_to_id?: string | null;
@@ -912,7 +916,7 @@ export default function ChatScreen({
             accessibilityRole="button" accessibilityLabel="Share GIF" style={styles.mediaToggle}>
             <Text style={styles.gifToggleText}>GIF</Text>
           </Pressable>}
-          {!!onUploadMedia && <Pressable accessibilityRole="button" accessibilityLabel="Attach photo or video"
+          {!!onUploadMedia && !MEDIA_UPLOADS_PAUSED && <Pressable accessibilityRole="button" accessibilityLabel="Attach photo or video"
             onPress={()=>void chooseGroupUpload()} disabled={uploadBusy||busy}
             style={styles.mediaToggle}><Text style={styles.mediaToggleText}>{uploadBusy?'…':'＋'}</Text>
           </Pressable>}

@@ -16,8 +16,8 @@ Private edit/delete requires current accepted friendship with no blocks.
 Editing another user's message, or editing/deleting group attachment
 messages via text APIs, is never allowed.
 
-This update deliberately **does not change photo/video uploads**, which
-remain deferred pending a separate device-level diagnosis.
+This update leaves photo/video upload internals unchanged and **temporarily hides**
+the known-broken attachment action. The code remains for later device-level diagnosis.
 
 Test: use two signed-in users, send group and private messages, long-press
 your own message, edit, verify the other session receives the updated text,
