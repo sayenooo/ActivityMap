@@ -18,6 +18,7 @@ import { canConfirmArrival, checkInProgress } from './organizerQuickCheckIn35';
 import { rosterPage, searchOrganizerRoster } from './organizerRoster33';
 import { authorizedRosterNames, rosterDisplayName } from './organizerNames34';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
+import { canOpenOrganizerChat, summarizeOrganizerHub } from './organizerHub36';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -63,6 +64,7 @@ export default function OrganizerPanel({
   onManagementOpen,
 }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
+  const [organizedLoaded, setOrganizedLoaded] = useState(false);
   const [organizedQuery, setOrganizedQuery] = useState('');
   const [organizedFilter, setOrganizedFilter] = useState<OrganizedEventFilter>('all');
   const [organizedLimit, setOrganizedLimit] = useState(20);
@@ -104,6 +106,9 @@ export default function OrganizerPanel({
   // Organizer List v30.0 only refines /me/organized; it never asks for other users' events.
   const matchingOrganized = filterOrganizedEvents(organized, organizedQuery, organizedFilter, clock);
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
+  // Organizer Hub v36.0: only confirmed /me/organized rows, not participant guesses.
+  const hubSummary = summarizeOrganizerHub(organized, clock);
+  const primaryOrganized = hubSummary.nextEvent;
   // Organizer Dashboard v28.0: never count a participant who left as checked in.
   const attendanceSummary = summarizeOrganizerAttendance(attendance);
   const arrivalProgress = checkInProgress(attendanceSummary);
@@ -121,8 +126,13 @@ export default function OrganizerPanel({
   // list without destroying an open form or a selected activity.
   useEffect(() => {
     let active = true;
+    setOrganized([]); setOrganizedLoaded(false);
     void request<ManagedActivity[]>('/me/organized', token)
-      .then(rows => { if (active) setOrganized(rows); })
+      .then(rows => {
+        if (!active) return;
+        setOrganized(rows);
+        setOrganizedLoaded(true);
+      })
       .catch(() => { if (active) setError('Could not refresh organized activities.'); });
     return () => { active = false; };
   }, [token, request]);
@@ -263,6 +273,7 @@ export default function OrganizerPanel({
 
   async function refreshOrganized() {
     setOrganized(await request<ManagedActivity[]>('/me/organized', token));
+    setOrganizedLoaded(true);
   }
 
   async function showDetails(activity: ManagedActivity) {
@@ -468,6 +479,11 @@ export default function OrganizerPanel({
         <Text style={styles.managementMetaText} numberOfLines={1}>📍 {selected.location_name}</Text>
         <Text style={styles.managementMetaText} numberOfLines={1}>🗓 {displayEventTime(selected.start_at)}</Text>
       </View>
+      {onOpenMessages && canOpenOrganizerChat(selected, clock) &&
+        <Pressable accessibilityRole="button" accessibilityLabel={`Open group chat for ${selected.title}`}
+          style={styles.hubChatShortcut} onPress={() => onOpenMessages(selected)}>
+          <Text style={styles.hubChatShortcutText}>💬 Open group chat</Text>
+        </Pressable>}
       {selected.status === 'ACTIVE' && <>
         <Pressable accessibilityRole="button" accessibilityLabel="Toggle event actions"
           accessibilityState={{ expanded: showEventActions }}
@@ -799,8 +815,48 @@ export default function OrganizerPanel({
       </View>
       <Text style={styles.hint}>Draft changes stay on this screen until saved or discarded.</Text>
     </View>}
+    {organizedLoaded && organized.length > 0 && <View style={styles.hubContainer}>
+      <Text style={styles.hubHeading}>Organizer Hub</Text>
+      <View style={styles.hubMetrics}>
+        <View style={styles.hubMetric}>
+          <Text style={styles.hubMetricValue}>{hubSummary.ongoing}</Text>
+          <Text style={styles.hubMetricLabel}>Happening now</Text>
+        </View>
+        <View style={styles.hubMetric}>
+          <Text style={styles.hubMetricValue}>{hubSummary.upcoming}</Text>
+          <Text style={styles.hubMetricLabel}>Upcoming</Text>
+        </View>
+        <View style={styles.hubMetric}>
+          <Text style={styles.hubMetricValue}>{hubSummary.history}</Text>
+          <Text style={styles.hubMetricLabel}>Past / closed</Text>
+        </View>
+      </View>
+      {primaryOrganized ? <View style={styles.hubSpotlight}>
+        <Text style={styles.hubEyebrow}>
+          {organizerCardState(primaryOrganized, clock).kind === 'ongoing' ? 'HAPPENING NOW' : 'NEXT EVENT'}
+        </Text>
+        <Text numberOfLines={2} style={styles.hubEventTitle}>{primaryOrganized.title}</Text>
+        <Text numberOfLines={1} style={styles.organizedCardMeta}>📍 {primaryOrganized.location_name || 'Location not set'}</Text>
+        <Text numberOfLines={1} style={styles.organizedCardMeta}>🗓 {displayEventTime(primaryOrganized.start_at)}</Text>
+        <View style={styles.hubActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Manage next event: ${primaryOrganized.title}`}
+            disabled={busy} style={[styles.organizedManageButton, busy && styles.organizedActionDisabled]}
+            onPress={() => { onManagementOpen?.(); void showDetails(primaryOrganized); }}>
+            <Text style={styles.organizedManageText}>Manage event</Text>
+          </Pressable>
+          {onOpenMessages && canOpenOrganizerChat(primaryOrganized, clock) &&
+            <Pressable accessibilityRole="button" accessibilityLabel={`Open chat for next event: ${primaryOrganized.title}`}
+              disabled={busy} style={[styles.organizedSecondaryButton, busy && styles.organizedActionDisabled]}
+              onPress={() => onOpenMessages(primaryOrganized)}>
+              <Text style={styles.organizedSecondaryText}>💬 Chat</Text>
+            </Pressable>}
+        </View>
+      </View> : <Text style={styles.hint}>No active events to manage. Create an activity or review your history below.</Text>}
+      <Text style={styles.hubNote}>Only your organized events are counted. Chat access is verified by the server.</Text>
+    </View>}
     <Text style={styles.heading}>My organized events</Text>
-    {organized.length === 0 ? <Text style={styles.hint}>No events yet. Create one above.</Text> :
+    {!organizedLoaded ? <Text style={styles.hint}>Loading your organized events…</Text> :
+      organized.length === 0 ? <Text style={styles.hint}>No events yet. Create one above.</Text> :
       <View style={styles.organizedListControls}>
         <View style={styles.organizedSearchRow}>
           <Text style={styles.organizedSearchIcon}>⌕</Text>
@@ -869,11 +925,11 @@ export default function OrganizerPanel({
             onPress={() => startEditingActivity(activity)}>
             <Text style={styles.organizedSecondaryText}>Edit</Text>
           </Pressable>}
-          {!!unreadLabel && onOpenMessages &&
+          {onOpenMessages && canOpenOrganizerChat(activity, clock) &&
             <Pressable accessibilityRole="button" accessibilityLabel={`View messages for ${activity.title}`}
               disabled={busy} style={[styles.organizedSecondaryButton, busy && styles.organizedActionDisabled]}
               onPress={() => onOpenMessages(activity)}>
-              <Text style={styles.organizedSecondaryText}>Messages · {unreadLabel}</Text>
+              <Text style={styles.organizedSecondaryText}>💬 Messages{unreadLabel ? ` · ${unreadLabel}` : ''}</Text>
             </Pressable>}
         </View>
       </View>;
@@ -890,6 +946,23 @@ export default function OrganizerPanel({
 const styles = StyleSheet.create({
   section: { padding: 12, borderWidth: 1, borderColor: '#dce4ed', borderRadius: 12, gap: 10 },
   editor: { padding: 12, borderRadius: 10, borderColor: '#e2e8f0', borderWidth: 1, gap: 10 },
+  hubContainer: { borderRadius: 15, padding: 13, borderWidth: 1,
+    borderColor: '#d9e7f7', backgroundColor: '#f5f9ff', gap: 10 },
+  hubHeading: { fontSize: 17, fontWeight: '800', color: '#203d64' },
+  hubMetrics: { flexDirection: 'row', gap: 7 },
+  hubMetric: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 6,
+    borderRadius: 11, backgroundColor: '#e7f0fc', alignItems: 'center', gap: 5 },
+  hubMetricValue: { color: '#1e5e9c', fontSize: 23, fontWeight: '800' },
+  hubMetricLabel: { color: '#546e8a', fontSize: 10, textAlign: 'center', fontWeight: '700' },
+  hubSpotlight: { padding: 12, borderRadius: 13, backgroundColor: '#fff',
+    borderWidth: 1, borderColor: '#e1eaf5', gap: 6 },
+  hubEyebrow: { color: '#14714d', fontSize: 10, fontWeight: '800' },
+  hubEventTitle: { color: '#193c60', fontSize: 16, lineHeight: 22, fontWeight: '800' },
+  hubActions: { flexDirection: 'row', gap: 9, flexWrap: 'wrap', paddingTop: 5 },
+  hubNote: { color: '#647b95', fontSize: 11 },
+  hubChatShortcut: { minHeight: 44, borderRadius: 10, backgroundColor: '#e8f2ff',
+    alignItems: 'center', justifyContent: 'center' },
+  hubChatShortcutText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
   managementHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   managementTitle: { flex: 1, color: '#1d3b5f' },
   managementClose: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13,
