@@ -50,8 +50,10 @@ test('list cards show map action as independent sibling of details pressable', (
   assert.ok(card.includes('onPress={() => onShowOnMap(activity)}'));
   assert.ok(card.includes('!compact && onShowOnMap'));
   assert.ok(card.includes('onPress={() => onOpen(activity)}'));
-  const bodyEnd = card.indexOf('    </Pressable>\n    {!compact && onShowOnMap');
-  assert.ok(bodyEnd > 0, 'map action must not be nested inside details pressable');
+  // Check the sibling boundary without depending on indentation or CRLF/LF.
+  // Each action has its own Pressable, so map taps do not trigger Details.
+  assert.match(card, /<\/Pressable>\s*\{!compact && onShowOnMap && <Pressable\b/,
+    'map action must not be nested inside details pressable');
 });
 
 test('Explore map focuses selected visible event, scrolls to it and retains safe markers', () => {
