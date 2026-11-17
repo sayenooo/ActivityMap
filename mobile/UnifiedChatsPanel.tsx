@@ -16,9 +16,9 @@ type Props={
 const pinStore = new PinnedChatStore(SecureStore);
 const archiveStore = new ArchivedChatStore(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
-  {value:'all',label:'All'},{value:'unread',label:'Unread'},
-  {value:'groups',label:'Groups'},{value:'private',label:'Private'},
-  {value:'archived',label:'Archived'},
+  {value:'all',label:'All'},{value:'archived',label:'Archived'},
+  {value:'unread',label:'Unread'},{value:'groups',label:'Groups'},
+  {value:'private',label:'Private'},
 ];
 
 /**
