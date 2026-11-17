@@ -40,6 +40,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
+  const reactionLock=useRef(false);
   const dmLongPressHandled=useRef(false);
   const dmSwipeHandled=useRef(false);
   const dmTouchStart=useRef<{x:number;y:number}|null>(null);
@@ -65,6 +66,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     bubbleOffset.current={};setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
+    reactionLock.current=false;setReactionBusyId(null);
   },[peerId,userId]);
   useEffect(()=>{
     const current=++instance.current;
@@ -137,8 +139,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     finally{if(current===instance.current)setMutating(false);}
   }
   async function reactToDirectMessage(message:DirectMessage,emoji:string){
-    if(!isForeground||message.deleted_at||reactionBusyId||
+    if(!isForeground||message.deleted_at||reactionLock.current||
        !REACTION_EMOJIS.some(value=>value===emoji))return;
+    reactionLock.current=true;
     const current=instance.current;
     setReactionBusyId(message.id);
     try{
@@ -156,7 +159,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       if(current===instance.current)
         Alert.alert('React to message',reason instanceof Error?reason.message:'Unable to react.');
     }finally{
-      if(current===instance.current)setReactionBusyId(null);
+      if(current===instance.current){
+        reactionLock.current=false;
+        setReactionBusyId(null);
+      }
     }
   }
   async function saveDirectText(message:DirectMessage){
