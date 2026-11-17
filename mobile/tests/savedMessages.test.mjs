@@ -41,7 +41,7 @@ test('Save actions exist for any authorized confirmed group or direct text messa
  assert.ok(direct.includes("'/me/saved-messages/direct'"));
  assert.ok(direct.includes('peer_id:peerId,message_id:message.id'));
  assert.ok(group.includes('v13.0 · tap to edit · hold to save'));
- assert.ok(direct.includes('v16.0 · swipe right to reply'));
+ assert.ok(direct.includes('v17.0 · reactions & replies'));
 });
 test('Saved is reachable from Chats and modal is account-scoped',()=>{
  assert.ok(inbox.includes('accessibilityLabel="Open Saved Messages"'));
