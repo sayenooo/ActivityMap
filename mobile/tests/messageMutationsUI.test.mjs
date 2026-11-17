@@ -42,7 +42,10 @@ test('DM long-press edit and delete provide confirmations and preserve history o
  assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
  assert.ok(dm.includes('accessibilityLabel="Forward private message"'));
  assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
- assert.ok(dm.includes('if(dmLongPressHandled.current){dmLongPressHandled.current=false;return;}'));
+ // Both swipe-to-reply and long-press must suppress the release tap.
+ assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current){'));
+ assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;'));
+ assert.ok(dm.includes('if(dx>65&&Math.abs(dy)<45&&!message.deleted_at){'));
  assert.ok(dm.includes('accessibilityLabel="Edit own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Save private message edit"'));
@@ -117,7 +120,10 @@ test('swipe reply and long-press actions never accidentally start Edit after rel
  assert.ok(group.includes('swipeHandled.current=true;'));
  assert.ok(group.includes('onLongPress={() => {'));
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
- assert.ok(dm.includes('if(dmLongPressHandled.current){dmLongPressHandled.current=false;return;}'));
+ // Both swipe-to-reply and long-press must suppress the release tap.
+ assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current){'));
+ assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;'));
+ assert.ok(dm.includes('if(dx>65&&Math.abs(dy)<45&&!message.deleted_at){'));
  assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
 });
