@@ -1,0 +1,48 @@
+/** Map navigation uses only coordinates already returned for discoverable events. */
+export type ActivityWithCoordinates = {
+  id: string;
+  latitude: number;
+  longitude: number;
+};
+
+export type MapRegion = {
+  latitude: number;
+  longitude: number;
+  latitudeDelta: number;
+  longitudeDelta: number;
+};
+
+export const CAMPUS_MAP_REGION: MapRegion = {
+  latitude: 37.5503,
+  longitude: 127.0731,
+  latitudeDelta: 0.04,
+  longitudeDelta: 0.04,
+};
+
+/** Never pass NaN, out-of-range or absent coordinates to native MapView. */
+export function hasValidActivityCoordinates(
+  activity: ActivityWithCoordinates | null | undefined,
+): activity is ActivityWithCoordinates {
+  return !!activity && Number.isFinite(activity.latitude) &&
+    Number.isFinite(activity.longitude) &&
+    Math.abs(activity.latitude) <= 90 && Math.abs(activity.longitude) <= 180;
+}
+
+/** Focus only on an event in the currently filtered, discoverable result set. */
+export function findVisibleMapFocus<T extends ActivityWithCoordinates>(
+  visibleActivities: T[], requestedId: string | null,
+): T | null {
+  if (!requestedId) return null;
+  const match = visibleActivities.find(item => item.id === requestedId);
+  return hasValidActivityCoordinates(match) ? match : null;
+}
+
+export function regionForActivity(activity: ActivityWithCoordinates): MapRegion | null {
+  if (!hasValidActivityCoordinates(activity)) return null;
+  return {
+    latitude: activity.latitude,
+    longitude: activity.longitude,
+    latitudeDelta: 0.012,
+    longitudeDelta: 0.012,
+  };
+}
