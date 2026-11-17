@@ -739,8 +739,12 @@ export default function App() {
     ? regionForActivity(focusedMapActivity) ?? CAMPUS_MAP_REGION
     : CAMPUS_MAP_REGION;
   useEffect(() => {
-    if (mapFocusId && !focusedMapActivity) setMapFocusId(null);
-  }, [mapFocusId, focusedMapActivity]);
+    if (mapFocusId && !focusedMapActivity) {
+      setMapFocusId(null);
+      // Filters may remove the selected pin while the map stays mounted.
+      if (exploreMode === 'map') exploreMapRef.current?.animateToRegion(CAMPUS_MAP_REGION, 350);
+    }
+  }, [mapFocusId, focusedMapActivity, exploreMode]);
   useEffect(() => {
     if (exploreMode !== 'map' || !focusedMapActivity) return;
     const target = regionForActivity(focusedMapActivity);
