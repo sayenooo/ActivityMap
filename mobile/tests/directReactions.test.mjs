@@ -38,7 +38,7 @@ test('server reaction table is private and RPC enforces message scope, block and
  assert.ok(sql.includes('alter table public.dm_message_reactions enable row level security'));
  assert.ok(sql.includes('revoke all on public.dm_message_reactions from public,anon,authenticated'));
  assert.ok(sql.includes('private.dm_friend_access(p_peer)'));
- assert.ok(sql.includes('m.user_low=least(v_actor,p_peer)'));
+ assert.ok(sql.includes('where user_low=least(v_actor,p_peer) and user_high=greatest(v_actor,p_peer)'));
  assert.ok(sql.includes('user_low=least(v_self,p_peer)'));
  assert.ok(sql.includes('user_high=greatest(v_self,p_peer) and deleted_at is null'));
  assert.ok(sql.includes('for update'));
