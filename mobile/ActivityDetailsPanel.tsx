@@ -1,10 +1,11 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
 import { displayEventTime } from './timeUI';
 import { buildActivityInvitation, canShareActivity } from './activityShare';
 import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import { directionsUrlForActivity } from './activityDirections';
 import type { ActivityDetailData, ParticipationDetailData } from './activityDetails';
 
 type ChatPreview = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string };
@@ -37,8 +38,22 @@ export default function ActivityDetailsPanel({
   const organizer = !!userId && activity.organizer_id === userId;
   const canJoin = canJoinActivity(activity, Date.now());
   const chatAvailable = canShowChat(joined, organizer, chat !== null);
-  const hasCoordinates = Number.isFinite(activity.latitude) && Number.isFinite(activity.longitude) &&
-    Math.abs(activity.latitude) <= 90 && Math.abs(activity.longitude) <= 180;
+  const directionsUrl = directionsUrlForActivity(activity);
+  const hasCoordinates = directionsUrl !== null;
+
+  // Directions v26.0: open a third-party maps destination only after a deliberate tap.
+  async function openDirections() {
+    const url = directionsUrlForActivity(activity);
+    if (!url) {
+      Alert.alert('Map unavailable', 'This activity has no valid destination coordinates.');
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert('Could not open maps', 'Please try again or use another maps app.');
+    }
+  }
 
   async function shareInvitation() {
     // Recheck at tap time; event validity may change while the screen is open.
@@ -124,6 +139,13 @@ export default function ActivityDetailsPanel({
             title={activity.title} description={activity.location_name} />
         </MapView>
         {!!TILE_URL && <Text style={styles.attribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Get directions to activity"
+          accessibilityHint="Opens external maps with the activity destination"
+          onPress={() => void openDirections()} style={styles.directionsButton}>
+          <Text style={styles.directionsText}>↗ Get directions</Text>
+          <Text style={styles.directionsArrow}>›</Text>
+        </Pressable>
+        <Text style={styles.directionsHint}>Opens an external maps app · choose your route there</Text>
       </View>}
 
       <View style={styles.card}>
@@ -201,6 +223,12 @@ const styles = StyleSheet.create({
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   map: { height: 185, width: '100%', borderRadius: 12, marginTop: 4 },
   attribution: { fontSize: 10, color: '#64758a' },
+  directionsButton: { minHeight: 47, marginTop: 5, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: 14, backgroundColor: '#eaf3ff', borderRadius: 11 },
+  directionsText: { color: '#1769c2', fontSize: 14, fontWeight: '800' },
+  directionsArrow: { color: '#1769c2', fontSize: 23 },
+  directionsHint: { color: '#617893', fontSize: 11 },
   error: { color: '#a12c2c', fontSize: 13, padding: 10 },
   actions: { backgroundColor: '#fff', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14,
     gap: 9, borderTopWidth: 1, borderTopColor: '#e0e9f2' },
