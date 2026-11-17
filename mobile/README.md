@@ -1,3 +1,43 @@
+### Explore Compact Filters 25.0 — Phone-friendly folded panel (2026-11-17)
+
+The three rows of Explore date, registration and sorting controls now
+start **collapsed** inside a single compact **Filters & sort** row.
+Search and category chips remain immediately visible. The folded row
+always shows the actual selected settings (for example,
+`Today · Registration open · A–Z`) and the number of active non-default
+options; with defaults it reads `Any time · Best match`.
+
+Tap **Filters & sort** to expand the same v24.0 time, registration and
+sort controls. Tap again to collapse without losing the selections.
+A **Reset** action appears beside the header when any advanced option is
+active, allowing one-tap return to the defaults while the panel is
+collapsed. Reset and the existing **Clear filters**, **All activities** and
+**Favorites** transitions close the panel to preserve the compact layout.
+The header announces the selected settings through an accessible label
+and exposes its expanded state to screen readers.
+
+Only layout/visibility state changed. All active filters are still applied
+to the exact same discoverable Explore results, which drive Quick
+Matches, List, Map, map-fit and event details. Collapsing the options
+does not turn them off, and the Reset beside the header changes only
+time, registration and sort—not category or search. The full Clear
+filters button resets all Explore filters as before.
+
+This is a mobile-only UI improvement; no new native packages,
+permissions, database migrations, account preferences or backend
+deployments. The Windows launcher validates **Compact Filters v25.0**
+before showing the Expo QR code.
+
+**iPhone acceptance:** In Explore, ensure Search and category controls
+are visible and that date, registration and sort options are folded.
+Tap Filters & sort, choose Today + Registration open only + A–Z, then
+collapse. The header should show all three selections, the results and
+Map pins should stay filtered, and the badge should show 3 active.
+Tap Reset in the collapsed header; all three should return to defaults.
+Repeat with Favorites, and verify original Details, Show on map, Map
+pins, messages and joining still work. Run the complete mobile launcher
+typecheck and tests.
+
 ### Explore Filters 24.0 — Open sign-ups and sorting (2026-11-17)
 
 Explore now offers a **Registration open only** switch and three sort modes:
