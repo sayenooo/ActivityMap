@@ -492,7 +492,18 @@ def my_friends(response: Response, user: Identity = Depends(authenticated_user))
     """Only caller's accepted friendships and pending requests, no global directory."""
     response.headers['Cache-Control'] = 'no-store'
     rows = rpc('friend_overview', {}, user.token)
-    return rows if isinstance(rows, list) else []
+    if not isinstance(rows, list):
+        return []
+    # Return only the limited group nickname and friendship state, never
+    # pass through profile/private fields even if an RPC changes later.
+    return [{
+        'user_id': row['user_id'],
+        'display_name': row['display_name'],
+        'status': row['status'], 'updated_at': row.get('updated_at'),
+    } for row in rows[:100] if isinstance(row, dict)
+      and isinstance(row.get('user_id'), str)
+      and isinstance(row.get('display_name'), str)
+      and row.get('status') in ('friends', 'incoming', 'outgoing')]
 
 
 @app.get('/api/v1/me/friends/{peer_id}')
@@ -501,9 +512,8 @@ def friendship_with(peer_id: UUID, response: Response,
     """Only the relationship involving the signed-in caller is visible."""
     response.headers['Cache-Control'] = 'no-store'
     result = rpc('friend_status', {'p_peer': str(peer_id)}, user.token)
-    return result if isinstance(result, dict) and result.get('status') in (
-        'none', 'incoming', 'outgoing', 'friends'
-    ) else {'status': 'none'}
+    status = result.get('status') if isinstance(result, dict) else None
+    return {'status': status if status in ('none', 'incoming', 'outgoing', 'friends') else 'none'}
 
 
 @app.post('/api/v1/me/friends/action')
@@ -521,7 +531,7 @@ def friendship_action(payload: FriendAction, response: Response,
         'none', 'incoming', 'outgoing', 'friends'
     ):
         raise HTTPException(503, 'Friend request status unavailable')
-    return result
+    return {'status': result['status']}
 
 
 @app.get('/api/v1/me/activities')
