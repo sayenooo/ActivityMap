@@ -17,7 +17,7 @@ $mobile = Join-Path $root 'mobile'
 
 # Check before launching npm or showing a QR; old branches must not silently pass.
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
-$expectedMarker = 'ActivityMap Chat 11.3'
+$expectedMarker = 'v11.4 · tap a message to edit'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }

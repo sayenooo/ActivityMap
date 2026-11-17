@@ -80,22 +80,36 @@ test('broken photo/video button is hidden while upload is deliberately deferred'
 });
 
 
-test('own group and DM message options are visible and support a single tap',()=>{
- assert.ok(group.includes("Tap for Edit or Delete options"));
- assert.ok(group.includes("if(mine&&canDeleteOwnText(item))setActionMessage(item)"));
- assert.ok(group.includes("if(swipeHandled.current){swipeHandled.current=false;return;}"));
- assert.ok(group.includes("swipeHandled.current=true;"));
- assert.ok(group.includes("mine&&canDeleteOwnText(item)&&<Text"));
- assert.ok(dm.includes("Your private message. Tap for Edit or Delete options"));
- assert.ok(dm.includes("if(mine&&!message.deleted_at)setSelectedMessage(message)"));
- assert.ok(dm.includes("mine&&!message.deleted_at?'  ⋯':''"));
+
+test('tapping your own group text starts editing immediately with a focused input',()=>{
+ assert.ok(group.includes('function beginGroupEdit(message:ChatMessage)'));
+ assert.ok(group.includes('if(mine&&canEditOwnText(item))beginGroupEdit(item)'));
+ assert.ok(group.includes('onPress={()=>beginGroupEdit(item)}'));
+ assert.ok(group.includes('style={styles.editInput} multiline autoFocus'));
+ assert.ok(group.includes('Your group message. Tap to edit. Hold for more options'));
+ assert.ok(group.includes('v11.4 · tap a message to edit'));
+ assert.ok(!group.includes('ownEditShortcut'));
+ assert.ok(!group.includes('Message options: Edit or Delete'));
 });
 
-test('release is visible and Edit/Delete has a dedicated pressable on both chat surfaces',()=>{
- assert.ok(group.includes('ActivityMap Chat 11.3 · tap Edit / Delete'));
- assert.ok(dm.includes('ActivityMap Chat 11.3 · tap Edit / Delete'));
- assert.ok(group.includes('accessibilityLabel="Message options: Edit or Delete"'));
- assert.ok(group.includes('onPress={()=>setActionMessage(item)} style={styles.ownEditShortcut}'));
- assert.ok(dm.includes('accessibilityLabel="Private message options: Edit or Delete"'));
- assert.ok(dm.includes('onPress={()=>setSelectedMessage(message)} style={styles.dmOptionsShortcut}'));
+test('single-tap edits private text directly while long-press offers deletion',()=>{
+ assert.ok(dm.includes('function beginDirectEdit(message:DirectMessage):boolean'));
+ assert.ok(dm.includes('!beginDirectEdit(message)'));
+ assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
+ assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
+ assert.ok(dm.includes('multiline autoFocus maxLength={2000}'));
+ assert.ok(dm.includes('v11.4 · tap a message to edit'));
+ assert.ok(!dm.includes('dmOptionsShortcut'));
+ assert.ok(!dm.includes('Private message options: Edit or Delete'));
+});
+
+test('swipe reply and long-press actions never accidentally start Edit after release',()=>{
+ assert.ok(group.includes('longPressHandled.current=true;'));
+ assert.ok(group.includes('if(swipeHandled.current||longPressHandled.current)'));
+ assert.ok(group.includes('swipeHandled.current=true;'));
+ assert.ok(group.includes('onLongPress={() => {'));
+ assert.ok(dm.includes('dmLongPressHandled.current=true;'));
+ assert.ok(dm.includes('if(dmLongPressHandled.current){dmLongPressHandled.current=false;return;}'));
+ assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
+ assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
 });

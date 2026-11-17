@@ -20,7 +20,9 @@ test('quoted replies have explicit selection, preview, cancel, and source-id dis
   assert.ok(chat.includes('setReplyTo(item); setActionMessage(null);'));
   assert.ok(chat.includes('swipeHandled.current=true;'));
   assert.ok(chat.includes('Reply to selected message'));
-  assert.ok(chat.includes("onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}"));
+  assert.ok(chat.includes("onLongPress={() => {"));
+  assert.ok(chat.includes("if(!item.id.startsWith('local-'))setActionMessage(item);"));
+  assert.ok(chat.includes("longPressHandled.current=true;"));
   assert.ok(chat.includes('Cancel reply'));
   assert.ok(chat.includes('messagesById.get(item.reply_to_id)'));
   assert.ok(chat.includes('onSend(content, replyToId)'));

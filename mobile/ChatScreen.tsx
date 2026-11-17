@@ -257,6 +257,12 @@ export default function ChatScreen({
     chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
     Number.isFinite(Date.parse(message.sent_at))&&
     Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
+  function beginGroupEdit(message:ChatMessage){
+    if(!onEditMessage||!canEditOwnText(message)||editBusy)return;
+    setEditingMessage(message);
+    setEditingText(message.content);
+    setActionMessage(null);
+  }
   const canDeleteOwnText=(message:ChatMessage)=>
     message.sender_id===userId&&!message.deleted_at&&!message.media&&
     chat.status==='ACTIVE'&&!message.id.startsWith('local-');
@@ -289,6 +295,7 @@ export default function ChatScreen({
   const [mediaBusy, setMediaBusy] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swipeHandled = useRef(false);
+  const longPressHandled=useRef(false);
   const [currentNames, setCurrentNames] = useState<Record<string, string>>({});
   const memberLoader = useRef(onLoadMembers);
   memberLoader.current = onLoadMembers;
@@ -527,7 +534,7 @@ export default function ChatScreen({
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
       <View style={styles.headerTitle}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        <Text style={styles.subtitle}>{writable ? 'ActivityMap Chat 11.3 · tap Edit / Delete' : 'Chat is read-only'}</Text>
+        <Text style={styles.subtitle}>{writable ? 'v11.4 · tap a message to edit' : 'Chat is read-only'}</Text>
       </View>
       {onLoadMembers && <Pressable accessibilityRole="button"
         accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
@@ -715,16 +722,23 @@ export default function ChatScreen({
               </Pressable>
             : <Text style={styles.senderLabel}>{getSenderName(item)}</Text>)}
           <Pressable accessibilityRole="button"
-            accessibilityLabel={mine && canDeleteOwnText(item)
-              ? 'Your group message. Tap for Edit or Delete options'
+            accessibilityLabel={mine && canEditOwnText(item)
+              ? 'Your group message. Tap to edit. Hold for more options'
               : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
             onPress={()=>{
-              if(swipeHandled.current){swipeHandled.current=false;return;}
-              if(mine&&canDeleteOwnText(item))setActionMessage(item);
+              if(swipeHandled.current||longPressHandled.current){
+                swipeHandled.current=false;longPressHandled.current=false;return;
+              }
+              if(mine&&canEditOwnText(item))beginGroupEdit(item);
+              else if(mine&&canDeleteOwnText(item))setActionMessage(item);
             }}
-            onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}
+            onLongPress={() => {
+              longPressHandled.current=true;
+              if(!item.id.startsWith('local-'))setActionMessage(item);
+            }}
             onTouchStart={event => {
               swipeHandled.current=false;
+              longPressHandled.current=false;
               touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
             }}
             onTouchEnd={event => {
@@ -780,18 +794,12 @@ export default function ChatScreen({
               <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
               {!!item.edited_at&&!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>edited</Text>}
               {!!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>deleted</Text>}
-              {mine&&canDeleteOwnText(item)&&<Text style={[styles.time,mine&&styles.ownTime]}>⋯</Text>}
-              {'delivery' in item && <Text style={[styles.time, mine && styles.ownTime]}>
+               {'delivery' in item && <Text style={[styles.time, mine && styles.ownTime]}>
                 {item.delivery === 'sending' ? 'Sending…' :
                   item.delivery === 'sent' ? '✓' : 'Not confirmed'}
               </Text>}
             </View>
           </Pressable>
-          {mine&&canDeleteOwnText(item)&&<Pressable
-            accessibilityRole="button" accessibilityLabel="Message options: Edit or Delete"
-            onPress={()=>setActionMessage(item)} style={styles.ownEditShortcut}>
-            <Text style={styles.ownEditShortcutText}>⋯  Edit / Delete</Text>
-          </Pressable>}
           {'delivery' in item && item.delivery === 'failed' && <Pressable
             accessibilityRole="button" accessibilityLabel="Restore unsent message"
             style={styles.failedMessageAction}
@@ -818,7 +826,7 @@ export default function ChatScreen({
           {actionMessage?.id === item.id && <View style={[styles.actionMenu, mine && styles.ownActionMenu]}>
             {canEditOwnText(item)&&onEditMessage&&<Pressable accessibilityRole="button"
               accessibilityLabel="Edit own group message"
-              onPress={()=>{setEditingMessage(item);setEditingText(item.content);setActionMessage(null);}}
+              onPress={()=>beginGroupEdit(item)}
               style={styles.actionReply}><Text style={styles.actionReplyText}>✎ Edit</Text>
             </Pressable>}
             {canDeleteOwnText(item)&&onDeleteMessage&&<Pressable accessibilityRole="button"
@@ -870,7 +878,7 @@ export default function ChatScreen({
       <Text style={styles.editHeading}>Edit message</Text>
       <TextInput accessibilityLabel="Edit group message text"
         value={editingText} onChangeText={setEditingText}
-        style={styles.editInput} multiline maxLength={2000} editable={!editBusy}/>
+        style={styles.editInput} multiline autoFocus maxLength={2000} editable={!editBusy}/>
       <View style={styles.editActions}>
         <Pressable accessibilityRole="button" accessibilityLabel="Cancel group message edit"
           onPress={()=>{setEditingMessage(null);setEditingText('');}} style={styles.editCancel}>
@@ -1029,9 +1037,6 @@ const styles = StyleSheet.create({
   actionMenu: { alignSelf: 'flex-start', padding: 8, borderRadius: 13, backgroundColor: '#ffffff',
     borderWidth: 1, borderColor: '#e2e8f0', gap: 4, maxWidth: '98%' },
   ownActionMenu: { alignSelf: 'flex-end' },
-  ownEditShortcut:{alignSelf:'flex-end',paddingHorizontal:10,paddingVertical:6,
-    borderRadius:10,marginTop:2,backgroundColor:'#e8f2ff'},
-  ownEditShortcutText:{fontSize:12,color:'#1769c2',fontWeight:'700'},
   actionReply: { paddingVertical: 5, paddingHorizontal: 8 },
   actionReplyText: { color: '#1769c2', fontWeight: '700' },
   actionClose: { color: '#6e8199', fontSize: 18, paddingHorizontal: 7 },

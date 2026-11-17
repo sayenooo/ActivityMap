@@ -1,3 +1,20 @@
+### Chat 11.4 — touch a bubble to edit without extra buttons
+
+The visible Edit/Delete shortcuts were removed from every message bubble.
+**Tap an editable message you sent** to open its already existing edit
+composer, with the text prefilled and keyboard focused. Save is explicit;
+cancel leaves the original untouched. **Long-press** any message to access
+its action menu, including Delete for everyone, Reply, Pin, and reactions
+where permitted. Swiping right still replies and never starts editing on
+touch release. Text from other people, pending messages and already deleted
+content cannot be edited. Text editing is limited to 48 hours and requires
+active group chat membership or active friendship for private chats.
+Read-only expired group chats are unchanged.
+
+The group and direct chat header shows **v11.4 · tap a message to edit** to
+identify the new Expo bundle. The launcher validates the same marker before
+showing its QR.
+
 ### Verified ActivityMap Chat 11.3 launcher (2026-11-17)
 
 Windows startup now checks the expected feature branch and the

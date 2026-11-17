@@ -33,6 +33,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
+  const dmLongPressHandled=useRef(false);
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
   const peerId=peer.user_id;
@@ -118,6 +119,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
     finally{if(current===instance.current)setMutating(false);}
   }
+  function beginDirectEdit(message:DirectMessage):boolean{
+    if(message.sender_id!==userId||message.deleted_at||mutating||
+       !Number.isFinite(Date.parse(message.sent_at))||
+       Date.now()-Date.parse(message.sent_at)>48*60*60*1000)return false;
+    setEditingMessage(message);setEditingText(message.content);
+    setSelectedMessage(null);
+    return true;
+  }
   function deleteOwnMessage(message:DirectMessage){
     if(message.sender_id!==userId||message.deleted_at||mutating)return;
     Alert.alert('Delete message?','Remove this message for both people?',[
@@ -146,7 +155,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
-        <Text style={styles.subtitle}>ActivityMap Chat 11.3 · tap Edit / Delete</Text>
+        <Text style={styles.subtitle}>v11.4 · tap a message to edit</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
         accessibilityState={{expanded:searchOpen}}
@@ -201,9 +210,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         return <Pressable key={message.id}
           accessibilityRole="button"
           accessibilityLabel={mine&&!message.deleted_at
-            ?'Your private message. Tap for Edit or Delete options':'Private message'}
-          onPress={()=>{if(mine&&!message.deleted_at)setSelectedMessage(message);}}
-          onLongPress={()=>{if(mine&&!message.deleted_at)setSelectedMessage(message);}}
+            ?'Your private message. Tap to edit. Hold for options':'Private message'}
+          onPressIn={()=>{dmLongPressHandled.current=false;}}
+          onPress={()=>{
+            if(dmLongPressHandled.current){dmLongPressHandled.current=false;return;}
+            if(mine&&!message.deleted_at&&!beginDirectEdit(message))
+              setSelectedMessage(message);
+          }}
+          onLongPress={()=>{
+            dmLongPressHandled.current=true;
+            if(mine&&!message.deleted_at)setSelectedMessage(message);
+          }}
           onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
             currentMatch?.id===message.id&&styles.activeMatch]}>
@@ -222,14 +239,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             {mine&&message.read_at?' · Read':''}
             {!!message.edited_at&&!message.deleted_at?' · edited':''}
             {message.deleted_at?' · deleted':''}
-            {mine&&!message.deleted_at?'  ⋯':''}
           </Text>
-          {mine&&!message.deleted_at&&
-            <Pressable accessibilityRole="button"
-              accessibilityLabel="Private message options: Edit or Delete"
-              onPress={()=>setSelectedMessage(message)} style={styles.dmOptionsShortcut}>
-              <Text style={styles.dmOptionsShortcutText}>⋯ Edit / Delete</Text>
-            </Pressable>}
         </Pressable>;
       })}
     </ScrollView>
@@ -239,8 +249,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         {Number.isFinite(Date.parse(selectedMessage.sent_at))&&
           Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000&&
           <Pressable accessibilityRole="button" accessibilityLabel="Edit own private message"
-            onPress={()=>{setEditingMessage(selectedMessage);setEditingText(selectedMessage.content);
-              setSelectedMessage(null);}} style={styles.actionButton}>
+            onPress={()=>beginDirectEdit(selectedMessage)} style={styles.actionButton}>
             <Text style={styles.actionLabel}>✎ Edit</Text>
           </Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Delete own private message"
@@ -256,7 +265,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       <Text style={styles.actionTitle}>Edit message</Text>
       <TextInput accessibilityLabel="Edit private message text"
         value={editingText} onChangeText={setEditingText}
-        multiline maxLength={2000} editable={!mutating} style={styles.editInput}/>
+        multiline autoFocus maxLength={2000} editable={!mutating} style={styles.editInput}/>
       <View style={styles.editActions}>
         <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
           onPress={()=>{setEditingMessage(null);setEditingText('');}}
@@ -324,8 +333,6 @@ const styles=StyleSheet.create({
   empty:{alignSelf:'center',marginVertical:35,color:'#7c8b9a',fontSize:13,textAlign:'center'},
   bubble:{maxWidth:'86%',paddingVertical:10,paddingHorizontal:13,borderRadius:16,gap:5},
   mine:{alignSelf:'flex-end',backgroundColor:'#1769c2',borderBottomRightRadius:4},
-  dmOptionsShortcut:{paddingHorizontal:5,paddingVertical:5,alignSelf:'flex-end'},
-  dmOptionsShortcutText:{fontSize:11,fontWeight:'700',color:'#fff'},
   theirs:{alignSelf:'flex-start',backgroundColor:'#edf3fa',borderBottomLeftRadius:4},
   myText:{color:'#fff',fontSize:14,lineHeight:20},
   theirText:{color:'#1c344e',fontSize:14,lineHeight:20},
