@@ -68,7 +68,12 @@ test('Back respects origin, and switching events resets old chat and participati
   assert.ok(opening.includes('setMembership(null)'));
   assert.ok(opening.includes('setMembershipReady(false)'));
   assert.ok(opening.includes('setChat(null)'));
-  assert.ok(opening.includes("setDraft('')"));
+  // ActivityMap 9.0 preserves the old activity's draft rather than deleting it.
+  // The composer is scoped to the authenticated account AND selected activity.
+  assert.ok(app.includes("useChatDraft(userId ?? '', 'group', selected?.id ?? '')"));
+  assert.ok(opening.includes('setMessages([]); setChatOpen(false)'));
+  assert.ok(!opening.includes("setDraft('')"),
+    'changing activity must not delete the previous chat\'s saved draft');
   assert.ok(opening.includes('setSelected(activity)'));
 });
 

@@ -36,7 +36,12 @@ test('search does not force a jump to the bottom during search or after manual s
  assert.ok(chat.includes('followLatest.current=bottom;setAtBottom(bottom)'),
    'scroll state updates both auto-follow and the Latest shortcut');
  assert.ok(chat.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd'));
- assert.ok(chat.includes('setActiveMatchId(null);setDraft'));
+ assert.ok(chat.includes('setActiveMatchId(null);followLatest.current=true;setAtBottom(true)'),
+   'changing peers resets search and scroll without deleting saved drafts');
+ assert.ok(chat.includes("useChatDraft(userId,'private',peer.user_id)"),
+   'drafts are scoped to the selected friend and current account');
+ assert.ok(!chat.includes('setActiveMatchId(null);setDraft'),
+   'switching peers must not clear the old conversation draft');
  assert.ok(chat.includes("setSearchOpen(value=>!value)"));
 });
 
