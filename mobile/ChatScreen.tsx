@@ -526,7 +526,7 @@ export default function ChatScreen({
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
       <View style={styles.headerTitle}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        <Text style={styles.subtitle}>{writable ? 'Swipe right to reply · hold for reactions' : 'Chat is read-only'}</Text>
+        <Text style={styles.subtitle}>{writable ? 'Swipe right to reply · tap ⋯ to edit/delete' : 'Chat is read-only'}</Text>
       </View>
       {onLoadMembers && <Pressable accessibilityRole="button"
         accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}

@@ -146,7 +146,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
-        <Text style={styles.subtitle}>Private chat · friends only</Text>
+        <Text style={styles.subtitle}>Private chat · tap ⋯ to edit/delete</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
         accessibilityState={{expanded:searchOpen}}
