@@ -1,3 +1,36 @@
+### Organizer Navigation 29.0 — Manage opens at the top (2026-11-17)
+
+**Organize → My organized events → Manage** no longer appends the management
+details beneath the entire list of events. The selected event's **Manage**
+panel is now rendered near the **top of the Organize tab**, immediately after
+the Create and Refresh controls, above the activity editor and organized
+events list. Opening Manage also asks the existing parent ScrollView to
+**scroll to the top**, so organizers with many events never need to scroll
+to the bottom to find their selected activity.
+
+The panel displays the event title and a **✕ Close** action in the header
+instead of hiding Close management at the bottom of a potentially long
+attendance list. Closing clears the selected event's attendance/stations,
+restores the default roster view, and invalidates any outstanding attendance
+request so a late response cannot reopen old participant details.
+
+The existing authorized participant management, attendance counts,
+check-in window validation, RFID station assignment, Complete, Cancel and
+Edit activity functionality are unchanged. Opening and closing Manage is a
+local UI navigation change and does not write to the server, add permissions
+or install dependencies. The Windows launcher checks **Organizer Navigation
+v29.0** before displaying the Expo QR.
+
+**iPhone acceptance:** Create or open several organized events, scroll to
+one far down the list and tap **Manage**. The phone should move to the top,
+with **Manage: [selected event]** visible below the Organize header. Check
+that Refresh attendance, participant filtering, manual check-in, RFID and
+Complete/Cancel controls remain accessible. Tap **✕ Close** near the title:
+the panel should disappear and the organized events list should remain.
+Open a different event and verify its data replaces the old event rather
+than mixing attendees. Also check Create/Edit still opens the wizard.
+Run TypeScript and full mobile tests before release acceptance.
+
 ### Organizer Dashboard 28.0 — Attendance overview and roster filters (2026-11-17)
 
 In **Organize → My organized events → Manage**, the existing authorized
