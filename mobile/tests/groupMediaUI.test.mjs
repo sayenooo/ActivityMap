@@ -36,23 +36,22 @@ test('new storage bucket stays private and each asset has authenticated per-acti
 });
 test('unsafe fake or oversized media types cannot pass client validation',()=>{
  assert.equal(sizeWithinLimit(299, 'photo'),true);
- assert.equal(sizeWithinLimit(3000001,'photo'),false);
+ assert.equal(sizeWithinLimit(3000001,'photo'),true);
  assert.equal(sizeWithinLimit(15000001,'video'),false);
  assert.equal(isValidGroupMedia({kind:'photo',status:'pending'}),true);
  assert.equal(isValidGroupMedia({kind:'video',status:'removed'}),true);
  assert.equal(isValidGroupMedia({kind:'svg',status:'visible'}),false);
 });
-test('Expo media picker only sends authenticated multipart through HTTPS API',()=>{
+test('Expo gallery uploads authenticated native File directly, not multipart',()=>{
  const helper=read('../groupMedia.ts');
- assert.ok(helper.includes("ImagePickerAsset"));
- assert.ok(helper.includes("new FormData()"));
+ assert.ok(helper.includes('ImagePickerAsset'));
  assert.ok(helper.includes("new File(asset.uri)"));
- assert.ok(helper.includes("prepareGalleryPhoto(asset)"));
  assert.ok(helper.includes("ImageManipulator.SaveFormat.JPEG"));
- assert.ok(helper.includes("form.append('upload',nativeFile,filename)"));
+ assert.ok(helper.includes("body:media.file,signal:controller.signal"));
+ assert.ok(helper.includes("/media/raw"));
  assert.ok(helper.includes("expoFetch(BASE_URL+"));
- assert.ok(!helper.includes('as unknown as Blob'));
- assert.ok(!helper.includes("form.append('upload',{"), 'never use unsupported RN URI multipart parts');
+ assert.ok(!helper.includes("new FormData()"));
+ assert.ok(!helper.includes("as unknown as Blob"));
  assert.ok(helper.includes("Authorization:'Bearer '+token"));
  assert.ok(helper.includes("method:'POST'"));
  assert.ok(!helper.includes('SUPABASE_SERVICE_ROLE'));
@@ -74,9 +73,10 @@ test('review toggle does NOT falsely claim automatic visual classification',()=>
  assert.ok(backend.includes("rpc('group_media_moderate'"));
 });
 
-test('iPhone MOV video is accepted only through a private authenticated upload',()=>{
+test('iPhone MOV video is sent with explicit private raw content type',()=>{
  const helper=read('../groupMedia.ts');
  assert.ok(helper.includes("'video/quicktime'"));
- assert.ok(helper.includes("'activity-video.mov'"));
+ assert.ok(helper.includes("'Content-Type':media.mime"));
+ assert.ok(helper.includes("/media/raw"));
  assert.ok(!helper.includes("public/"));
 });

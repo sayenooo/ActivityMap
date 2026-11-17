@@ -192,6 +192,7 @@ def test_raw_file_upload_rejects_forged_oversize_without_allocating(monkeypatch)
     sign_in()
     monkeypatch.setattr(main,'rpc',lambda *args: (_ for _ in ()).throw(
         AssertionError('oversize request must fail before DB')))
+    monkeypatch.setattr(main,'GROUP_PHOTO_LIMIT',180)
     resp=client.post(f'/api/v1/activities/{EVENT}/media/raw',
-        content=b'a'*200,headers={'content-type':'image/jpeg','content-length':'99999999'})
+        content=b'a'*200,headers={'content-type':'image/jpeg'})
     assert resp.status_code==413

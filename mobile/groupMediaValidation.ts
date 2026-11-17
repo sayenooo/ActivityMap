@@ -12,7 +12,7 @@ export function isValidGroupMedia(value:unknown):value is GroupMedia {
 }
 export function sizeWithinLimit(size:number|undefined,kind:'photo'|'video'):boolean {
  return size===undefined||(Number.isFinite(size)&&size>=128&&
-   size<=(kind==='photo'?3000000:15000000));
+   (kind==='photo'||size<=15000000));
 }
 
 /** Resolve iOS MOV and MP4 even when PHPicker supplies no mimeType. */
@@ -31,4 +31,23 @@ export function galleryVideoMime(mimeType:string|null|undefined,fileName:string|
 export function galleryAssetKind(type:string|null|undefined,mimeType:string|null|undefined,fileName:string|null|undefined,uri:string):'photo'|'video'{
   if(type==='video'||(type!=='image'&&galleryVideoMime(mimeType,fileName,uri)))return 'video';
   return 'photo';
+}
+
+/** Prefer the exported URI over the original Photos filename or MIME.
+ * Returning null triggers on-device HEIC/HEIF conversion to JPEG. */
+export function sourcePhotoMime(
+ mime:string|null|undefined,fileName:string|null|undefined,uri:string,
+):'image/jpeg'|'image/png'|'image/webp'|null{
+ const path=uri.split('?')[0].toLowerCase();
+ if(/\.(heic|heif|avif)$/.test(path))return null;
+ if(/\.(jpg|jpeg)$/.test(path))return 'image/jpeg';
+ if(/\.png$/.test(path))return 'image/png';
+ if(/\.webp$/.test(path))return 'image/webp';
+ const original=(fileName||'').toLowerCase();
+ if(/\.(heic|heif|avif)$/.test(original))return null;
+ if(/\.(jpg|jpeg)$/.test(original))return 'image/jpeg';
+ if(/\.png$/.test(original))return 'image/png';
+ if(/\.webp$/.test(original))return 'image/webp';
+ if(mime==='image/jpeg'||mime==='image/png'||mime==='image/webp')return mime;
+ return null;
 }

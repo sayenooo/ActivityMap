@@ -1,42 +1,41 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {galleryAssetKind,galleryVideoMime,sizeWithinLimit} from '../groupMediaValidation.ts';
+import {galleryAssetKind,galleryVideoMime,sourcePhotoMime,sizeWithinLimit} from '../groupMediaValidation.ts';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 
-test('ordinary iPhone HEIC and HEIF photos are accepted for local JPEG conversion',()=>{
- for(const mime of ['image/heic','image/heif','image/avif',null,undefined,'image/jpeg']){
-   assert.equal(galleryAssetKind('image',mime,'IMG_0123.HEIC','file:///camera/IMG_0123.HEIC'),'photo');
- }
+test('ordinary iPhone JPEG/PNG photos go straight to native File without conversion',()=>{
+ assert.equal(sourcePhotoMime('image/jpeg','IMG_2.JPG','file:///tmp/camera.jpg'),'image/jpeg');
+ assert.equal(sourcePhotoMime('image/png',null,'file:///tmp/photo.png'),'image/png');
+ assert.equal(sourcePhotoMime('image/jpeg','IMG_2.HEIC','file:///tmp/converted.jpeg'),'image/jpeg');
+ const source=read('../groupMedia.ts');
+ assert.ok(source.includes('if(nativeMime)return {file:input,mime:nativeMime'));
+ assert.ok(source.includes('prepareGalleryPhoto(asset)'));
+});
+
+test('HEIC or HEIF gallery photos convert to full-resolution JPEG without size penalty',()=>{
+ assert.equal(sourcePhotoMime('image/heic','IMG.HEIC','file:///tmp/IMG.heic'),null);
+ assert.equal(sourcePhotoMime('image/jpeg','IMG.HEIF','file:///tmp/cache'),null);
+ assert.equal(sourcePhotoMime(null,null,'file:///tmp/unknown'),null);
+ assert.equal(galleryAssetKind('image','image/heic','IMG.HEIC','file:///tmp/IMG.heic'),'photo');
  const uploader=read('../groupMedia.ts');
- assert.ok(uploader.includes('prepareGalleryPhoto(asset)'));
+ assert.ok(uploader.includes('ImageManipulator.manipulate(asset.uri)'));
  assert.ok(uploader.includes('ImageManipulator.SaveFormat.JPEG'));
- assert.ok(uploader.includes('filename=\'activity-photo.jpg\''));
+ assert.ok(uploader.includes('compress:0.94'));
+ assert.ok(!uploader.includes('context.resize('));
+ assert.ok(!uploader.includes('3 MB'));
+ assert.ok(!uploader.includes('new FormData()'));
+ assert.equal(sizeWithinLimit(6000000,'photo'),true);
 });
 
-test('iPhone image size is checked AFTER compression, not before encoding',()=>{
- const uploader=read('../groupMedia.ts');
- const section=uploader.slice(uploader.indexOf('export async function uploadGroupMedia'));
- assert.ok(section.indexOf('prepareGalleryPhoto(asset)')<section.indexOf("sizeWithinLimit(nativeFile.size,'video')"));
- assert.ok(!uploader.includes("sizeWithinLimit(asset.fileSize,kind)"));
- assert.ok(uploader.includes("for(const [edge,quality] of"));
- assert.ok(uploader.includes('context.resize('));
- assert.ok(uploader.includes('compress:quality'));
- assert.equal(sizeWithinLimit(4000000,'photo'),false);
+test('regular MOV/MP4 gallery files recognized even with missing mime',()=>{
+ assert.equal(galleryVideoMime(null,'clip.MOV','file:///tmp/clip.mov'),'video/quicktime');
+ assert.equal(galleryVideoMime(null,'clip.MP4','file:///tmp/clip.mp4'),'video/mp4');
+ assert.equal(galleryVideoMime('video/quicktime','old.mov','file:///export.mp4'),'video/mp4');
+ assert.equal(galleryAssetKind(null,null,'clip.mov','file:///tmp/other'),'video');
 });
 
-test('MOV/MP4 from normal iPhone gallery resolves even if MIME metadata is missing',()=>{
- assert.equal(galleryVideoMime(null,'IMG_1048.MOV','file:///tmp/123'), 'video/quicktime');
- assert.equal(galleryVideoMime(undefined,null,'file:///tmp/video.Mp4'), 'video/mp4');
- assert.equal(galleryVideoMime('video/quicktime',null,'file:///tmp/cache'),'video/quicktime');
- assert.equal(galleryVideoMime('video/quicktime','original.MOV','file:///cache/export.mp4'),'video/mp4');
- assert.equal(galleryVideoMime('video/mp4',null,'file:///tmp/cache'),'video/mp4');
- assert.equal(galleryVideoMime('application/octet-stream','clip.mov','file:///tmp/a'),'video/quicktime');
- assert.equal(galleryVideoMime('audio/aac','clip.aac','file:///tmp/a'),null);
- assert.equal(galleryAssetKind(null,null,'clip.mov','file:///tmp/a'),'video');
-});
-
-test('group picker asks for compatible photos and medium-quality iOS video export',()=>{
+test('group picker supports HEIC compatible export and iPhone medium-quality video',()=>{
  const chat=read('../ChatScreen.tsx');
  assert.ok(chat.includes("mediaTypes:['images','videos']"));
  assert.ok(chat.includes('UIImagePickerPreferredAssetRepresentationMode.Compatible'));
@@ -44,12 +43,13 @@ test('group picker asks for compatible photos and medium-quality iOS video expor
  assert.ok(chat.includes('onUploadMedia(asset)'));
 });
 
-test('no public media URLs or client-side bypass of server size limit',()=>{
+test('server still authorizes every raw upload and never publishes public URLs',()=>{
  const uploader=read('../groupMedia.ts');
- assert.ok(uploader.includes("form.append('upload',nativeFile,filename)"));
- assert.ok(uploader.includes("Authorization:'Bearer '+token"));
- assert.ok(uploader.includes('new AbortController()'));
- assert.ok(uploader.includes("sizeWithinLimit(nativeFile.size,'video')"));
- assert.ok(!uploader.includes("base64"));
+ assert.ok(uploader.includes('Authorization:\'Bearer \'+token'));
+ assert.ok(uploader.includes('/media/raw'));
+ assert.ok(uploader.includes('body:media.file'));
  assert.ok(!uploader.includes('SUPABASE_SERVICE_ROLE'));
+ const server=read('../../backend/app/main.py');
+ assert.ok(server.includes("request.stream()"));
+ assert.ok(server.includes("Depends(authenticated_user)"));
 });

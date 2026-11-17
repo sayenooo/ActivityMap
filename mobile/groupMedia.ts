@@ -3,84 +3,74 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import {File} from 'expo-file-system';
 import {fetch as expoFetch} from 'expo/fetch';
 import {BASE_URL} from './api';
-import {galleryAssetKind,galleryVideoMime,sizeWithinLimit} from './groupMediaValidation';
+import {galleryAssetKind,galleryVideoMime,sourcePhotoMime,sizeWithinLimit} from './groupMediaValidation';
 
-/**
- * The iPhone gallery may return original HEIC/HEIF/AVIF, an unlabeled photo,
- * or misleading JPEG metadata for an HEIC image. Always re-encode photos
- * on-device as JPEG. The backend verifies the resulting JPEG and strips EXIF.
- * Resize/recompress large camera images BEFORE the 3 MB upload limit.
- */
-async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<File>{
-  const width=asset.width>0?asset.width:0;
-  const height=asset.height>0?asset.height:0;
-  const largest=Math.max(width,height);
-  for(const [edge,quality] of [[1600,0.82],[1280,0.7],[960,0.58]] as const){
-    const context=ImageManipulator.manipulate(asset.uri);
-    if(largest>edge){
-      const factor=edge/largest;
-      context.resize({
-        width:Math.max(1,Math.round(width*factor)),
-        height:Math.max(1,Math.round(height*factor)),
-      });
-    }
-    const image=await context.renderAsync();
-    const output=await image.saveAsync({
-      format:ImageManipulator.SaveFormat.JPEG,
-      compress:quality,
-    });
-    const nativeFile=new File(output.uri);
-    if(nativeFile.exists&&sizeWithinLimit(nativeFile.size,'photo'))return nativeFile;
-  }
-  throw Error('This photo could not be compressed below 3 MB. Try a smaller image.');
+type ReadyMedia = {file:File; mime:string;kind:'photo'|'video'};
+async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<ReadyMedia>{
+ const input=new File(asset.uri);
+ if(!input.exists||input.size<128)throw Error('The selected photo is not available on this device.');
+ // Normal JPEG, PNG and WebP files can be sent directly. This avoids depending
+ // on iOS image conversion for every gallery image, and keeps source quality.
+ const nativeMime=sourcePhotoMime(asset.mimeType,asset.fileName,asset.uri);
+ if(nativeMime)return {file:input,mime:nativeMime,kind:'photo'};
+ // HEIC/HEIF and unknown iPhone exports are converted to a full-resolution JPEG.
+ // There is NO 3 MB gate, resize loop, or automatic downscaling.
+ try{
+   const context=ImageManipulator.manipulate(asset.uri);
+   const image=await context.renderAsync();
+   const output=await image.saveAsync({
+     format:ImageManipulator.SaveFormat.JPEG,compress:0.94,
+   });
+   const converted=new File(output.uri);
+   if(!converted.exists||converted.size<128)throw Error('Converted image was empty.');
+   return {file:converted,mime:'image/jpeg',kind:'photo'};
+ }catch{
+   throw Error('Could not open this iPhone photo. Check Photos access or try another image.');
+ }
+}
+async function prepareGalleryMedia(asset:ImagePicker.ImagePickerAsset):Promise<ReadyMedia>{
+ const kind=galleryAssetKind(asset.type,asset.mimeType,asset.fileName,asset.uri);
+ if(kind==='photo')return prepareGalleryPhoto(asset);
+ const mime=galleryVideoMime(asset.mimeType,asset.fileName,asset.uri)
+   ?? (asset.type==='video'?'video/quicktime':null);
+ if(!mime)throw Error('Unable to recognize this gallery video.');
+ const file=new File(asset.uri);
+ if(!file.exists||file.size<128)throw Error('Selected video is not available on this device.');
+ if(!sizeWithinLimit(file.size,'video'))
+   throw Error('This video is over 15 MB. Select a shorter clip.');
+ return {file,mime,kind:'video'};
 }
 
 export async function uploadGroupMedia<T>(
  activityId:string,token:string,asset:ImagePicker.ImagePickerAsset,
 ):Promise<T>{
- const kind=galleryAssetKind(asset.type,asset.mimeType,asset.fileName,asset.uri);
- let nativeFile:File;
- let filename:string;
- if(kind==='photo'){
-   // Do not reject a 6 MB HEIC photo BEFORE converting/compressing it.
-   try{nativeFile=await prepareGalleryPhoto(asset);}
-   catch(error){
-     if(error instanceof Error&&error.message.includes('3 MB'))throw error;
-     throw Error('Unable to prepare this gallery photo. Try another photo.');
-   }
-   filename='activity-photo.jpg';
- }else{
-   const mime=galleryVideoMime(asset.mimeType,asset.fileName,asset.uri);
-   if(!mime)throw Error('This video format cannot be uploaded yet. Choose a MOV or MP4 video.');
-   nativeFile=new File(asset.uri);
-   if(!nativeFile.exists||nativeFile.size<128)throw Error('Selected video is unavailable.');
-   if(!sizeWithinLimit(nativeFile.size,'video'))
-     throw Error('Video is over 15 MB even after gallery compression. Choose a shorter clip.');
-   filename=mime==='video/quicktime'?'activity-video.mov':'activity-video.mp4';
- }
- // Expo SDK 58 native File is a real Blob and works with expo/fetch.
- // Do not use old React Native URI objects as FormData parts.
- const form=new FormData();
- form.append('upload',nativeFile,filename);
+ // A raw file request uses Expo's native File/Blob implementation instead of
+ // FormData, avoiding the iOS "Unsupported FormDataPart implementation" failure.
+ const media=await prepareGalleryMedia(asset);
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),120000);
  try{
-   const response=await expoFetch(BASE_URL+'/api/v1/activities/'+encodeURIComponent(activityId)+'/media',{
-     method:'POST',redirect:'error',headers:{Authorization:'Bearer '+token,Accept:'application/json'},
-     body:form,signal:controller.signal,
-   });
-   const json=await response.json().catch(()=>null) as unknown;
-   if(!response.ok){
-     const message=json&&typeof json==='object'&&'detail' in json?
-       (json as {detail:unknown}).detail:null;
-     throw Error(response.status>=500?'Media server is unavailable.':
-       typeof message==='string'?message:'Upload rejected.');
+   let response:Response;
+   try{
+     response=await expoFetch(BASE_URL+'/api/v1/activities/'+encodeURIComponent(activityId)+'/media/raw',{
+       method:'POST',redirect:'error',
+       headers:{Authorization:'Bearer '+token,Accept:'application/json','Content-Type':media.mime},
+       body:media.file,signal:controller.signal,
+     });
+   }catch{
+     if(controller.signal.aborted)throw Error('Upload timed out. Check the chat before trying again.');
+     throw Error('Could not transfer this file to ActivityMap. Check the connection and retry.');
    }
-   if(!json||typeof json!=='object'||!('id' in json))
-     throw Error('Upload was not confirmed by the server.');
-   return json as T;
- }catch(error){
-   if(controller.signal.aborted)throw Error('Upload timed out. Retry after checking the chat.');
-   throw error;
+   const result=await response.json().catch(()=>null) as unknown;
+   if(!response.ok){
+     const message=result&&typeof result==='object'&&'detail' in result?
+       (result as {detail:unknown}).detail:null;
+     throw Error(response.status>=500?'Media server is temporarily unavailable.':
+       typeof message==='string'?message:
+       'Media upload rejected (HTTP '+response.status+').');
+   }
+   if(!result||typeof result!=='object'||!('id' in result))
+     throw Error('The server did not confirm the uploaded message.');
+   return result as T;
  }finally{clearTimeout(timer);}
 }
