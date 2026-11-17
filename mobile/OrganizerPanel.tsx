@@ -65,6 +65,7 @@ export default function OrganizerPanel({
 }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [organizedLoaded, setOrganizedLoaded] = useState(false);
+  const [organizedLoadFailed, setOrganizedLoadFailed] = useState(false);
   const [organizedQuery, setOrganizedQuery] = useState('');
   const [organizedFilter, setOrganizedFilter] = useState<OrganizedEventFilter>('all');
   const [organizedLimit, setOrganizedLimit] = useState(20);
@@ -126,14 +127,15 @@ export default function OrganizerPanel({
   // list without destroying an open form or a selected activity.
   useEffect(() => {
     let active = true;
-    setOrganized([]); setOrganizedLoaded(false);
+    setOrganized([]); setOrganizedLoaded(false); setOrganizedLoadFailed(false);
     void request<ManagedActivity[]>('/me/organized', token)
       .then(rows => {
         if (!active) return;
         setOrganized(rows);
         setOrganizedLoaded(true);
+        setOrganizedLoadFailed(false);
       })
-      .catch(() => { if (active) setError('Could not refresh organized activities.'); });
+      .catch(() => { if (active) { setOrganizedLoadFailed(true); setError('Could not refresh organized activities.'); } });
     return () => { active = false; };
   }, [token, request]);
   useEffect(() => () => { detailsRequestId.current += 1; }, []);
@@ -274,6 +276,7 @@ export default function OrganizerPanel({
   async function refreshOrganized() {
     setOrganized(await request<ManagedActivity[]>('/me/organized', token));
     setOrganizedLoaded(true);
+    setOrganizedLoadFailed(false);
   }
 
   async function showDetails(activity: ManagedActivity) {
@@ -855,7 +858,10 @@ export default function OrganizerPanel({
       <Text style={styles.hubNote}>Only your organized events are counted. Chat access is verified by the server.</Text>
     </View>}
     <Text style={styles.heading}>My organized events</Text>
-    {!organizedLoaded ? <Text style={styles.hint}>Loading your organized events…</Text> :
+    {!organizedLoaded ? <Text style={styles.hint}>
+      {organizedLoadFailed ? 'Organized events unavailable. Tap Refresh to retry.' :
+        'Loading your organized events…'}
+    </Text> :
       organized.length === 0 ? <Text style={styles.hint}>No events yet. Create one above.</Text> :
       <View style={styles.organizedListControls}>
         <View style={styles.organizedSearchRow}>
