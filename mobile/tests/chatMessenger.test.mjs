@@ -13,7 +13,9 @@ test('swipe right and long press are offered without a permanent reply per bubbl
   assert.ok(chat.includes('onTouchStart={event =>'));
   assert.ok(chat.includes('onTouchEnd={event =>'));
   assert.ok(chat.includes('dx > 65 && Math.abs(dy) < 45'));
-  assert.ok(chat.includes("onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}"));
+  assert.ok(chat.includes('onLongPress={() => {'));
+  assert.ok(chat.includes("if(!item.id.startsWith('local-'))setActionMessage(item);"));
+  assert.ok(chat.includes('longPressHandled.current=true;'), 'long press must not immediately trigger edit on release');
   assert.ok(chat.includes('actionMessage?.id === item.id'));
   assert.ok(!chat.includes('↩ Reply</Text>\n              </Pressable>'));
 });
