@@ -3,6 +3,7 @@ import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInpu
 import * as ImagePicker from 'expo-image-picker';
 import { BASE_URL } from './api';
 import FriendsPanel from './FriendsPanel';
+import type { DirectPeer } from './directMessages';
 import { displayEventTime } from './timeUI';
 import { profileInitial } from './profileSummary';
 import type { ProfileActivity } from './profileSummary';
@@ -30,12 +31,14 @@ type Props = {
   authToken?: string;
   onUploadAvatar: (base64: string) => Promise<void>;
   onDeleteAvatar: () => Promise<void>;
+  onOpenDirectMessage: (peer: DirectPeer) => void;
 };
 
 export default function ProfilePanel({ email, displayName, userId, activeEvents, checkedInEvents,
   upcomingEvents, nextEvent, onOpenMyEvents, onExplore,
   onSignOut, onSwitchAccount, onSaveName, username, onSaveUsername,
-  socialProfile, onSaveSocial, authToken, onUploadAvatar, onDeleteAvatar }: Props) {
+  socialProfile, onSaveSocial, authToken, onUploadAvatar, onDeleteAvatar,
+  onOpenDirectMessage }: Props) {
   const [editing, setEditing] = useState(false);
   const [editingBio, setEditingBio] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -292,7 +295,8 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         </>}
     </View>
 
-    {authToken && userId && <FriendsPanel key={userId} token={authToken} userId={userId} />}
+    {authToken && userId && <FriendsPanel key={userId} token={authToken} userId={userId}
+      onMessage={onOpenDirectMessage} />}
 
     <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
       accessibilityState={{ expanded: accountSettingsOpen }}
