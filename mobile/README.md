@@ -1,3 +1,36 @@
+### Activity Calendar 27.0 — One-tap Google Calendar draft (2026-11-17)
+
+In **Activity Details → When**, a compact **▦ Add to Google Calendar**
+button appears for an ACTIVE event with a valid start/end interval and
+a future end time. Tapping opens an external Google Calendar **draft**,
+pre-filled with the event's title, exact UTC start/end instants (which
+Google Calendar displays in the account's local timezone), and optional
+place name. It **does not create or save an event automatically**. The
+user must review the draft and explicitly save it in Google Calendar.
+
+The calendar link is built strictly from the activity fields already in
+the authorized Details screen. Control characters are removed and title/
+location are length-limited and URL-encoded, with no authentication tokens,
+organizer IDs, chat messages, participants, attendance or private profile
+data included. Note that the event title/time/place **are sent to Google
+Calendar only after the user taps**. This action has no native Calendar
+permission, no calendar API authorization, no new dependency and no backend
+write; it may require a signed-in Google account and connectivity.
+
+Invalid, reversed, cancelled, completed or fully past events do not offer
+the action; a stale event is revalidated on tap. External app/browser
+opening failures display an alert. The existing Details Join/Leave,
+Favorites, Invite, Get directions, Where map and chat actions are unchanged.
+
+**iPhone acceptance:** Open a future event via Explore or My Events.
+Under **When** tap **Add to Google Calendar**. Confirm Google Calendar
+shows the right title, dates, time and place, and only creates a calendar
+entry **after** you press Google's Save button. Close the browser without
+saving and verify no calendar event was created. Return to ActivityMap,
+check Directions, Invite and Chat. Check cancelled and fully past events
+never show the Calendar action. The Windows launcher checks **Calendar
+v27.0** before showing the Expo QR code.
+
 ### Activity Directions 26.0 — One-tap route to the event (2026-11-17)
 
 The **Where** section of Activity Details has a new **↗ Get directions**
