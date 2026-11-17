@@ -101,6 +101,6 @@ export function sortExploreResults<T extends SearchableEvent>(
     const bStart = Date.parse(b.start_at);
     const left = Number.isFinite(aStart) ? aStart : Number.POSITIVE_INFINITY;
     const right = Number.isFinite(bStart) ? bStart : Number.POSITIVE_INFINITY;
-    return left - right || a.id.localeCompare(b.id);
+    return left === right ? a.id.localeCompare(b.id) : left - right;
   });
 }
