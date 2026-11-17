@@ -47,8 +47,17 @@ test('owner image URL and member image URL require a bearer header',()=>{
 test('photo sharing requires independent explicit opt-in and cannot change a foreign owner id',()=>{
  assert.ok(profile.includes('accessibilityLabel="Share profile photo with activity members"'));
  assert.ok(profile.includes('avatar_is_shared: value'));
- assert.ok(backend.includes("'user_id': user.id"));
- assert.ok(!backend.includes("payload.user_id"));
+ const ownerUpload = backend.slice(
+   backend.indexOf("def upload_own_avatar("), backend.indexOf("@app.delete('/api/v1/me/avatar')")
+ );
+ const ownerDelete = backend.slice(
+   backend.indexOf("def delete_own_avatar("), backend.indexOf("@app.get('/api/v1/me/avatar')")
+ );
+ assert.ok(ownerUpload.includes("'user_id': user.id"));
+ assert.ok(ownerDelete.includes("'user_id': user.id"));
+ assert.ok(!ownerUpload.includes('payload.user_id'));
+ assert.ok(!ownerDelete.includes('payload.user_id'));
+ // Other features (e.g. NFC enrollment) legitimately accept a target user ID.
  assert.ok(backend.includes("rpc('activity_member_social_profile'"));
  assert.ok(backend.includes("avatar_version"));
  assert.ok(sql.includes('avatar_is_shared boolean not null default false'));
