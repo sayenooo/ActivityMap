@@ -60,7 +60,7 @@ test('mobile dependency target matches Expo Go SDK 58', () => {
   // Expo's SDK 58-compatible patch may be auto-aligned by `expo install --fix`.
   // A patch-only change should not block Metro before the stricter
   // `expo install --check` command verifies native compatibility.
-  const fileSystemSdk = /^~58\\.0\\.(\\d+)$/.exec(deps['expo-file-system']);
+  const fileSystemSdk = /^~58\.0\.(\d+)$/.exec(deps['expo-file-system']);
   assert.ok(fileSystemSdk, 'expo-file-system must stay on SDK 58.0.x');
   assert.ok(Number(fileSystemSdk[1]) >= 13,
     'expo-file-system must not regress below the known SDK 58 baseline');
