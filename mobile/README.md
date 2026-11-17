@@ -1,3 +1,31 @@
+### Chat 14.0 — Archive Chats (2026-11-17)
+
+In **Chats**, long-press a group or private conversation (or tap ⋮ at the
+right) and select **Archive chat**. Archived conversations disappear from
+All, Unread, Groups and Private, and instead appear under the **Archived**
+folder with a count. From Archived, tap any conversation to open it, or use
+the same long-press menu to **Unarchive chat**. Archiving a pinned chat
+removes its pin to avoid hidden pinned chats.
+
+Archive is an **organizing preference on the current phone only**, saved to
+Expo SecureStore per authenticated account, not the Supabase database.
+No message bodies are stored, only validated opaque chat IDs. To stay within
+mobile secure storage size constraints, a maximum of 32 chats can be archived.
+A key for an expired activity or blocked/ex-removed friend cannot manufacture
+a conversation: the current authenticated server inbox still determines what
+can be displayed. These preferences do not sync to other phones.
+
+**Archiving never deletes messages, never leaves groups, never blocks
+friends and does not mute notifications or suppress the global unread
+badge.** Groups still disappear when the underlying 20-hour chat closure
+expires. Pressing archive again restores the conversation without affecting
+messages. On an already archived chat, the right-side ⋮ button opens actions
+and does not accidentally pin it.
+
+The Chats header includes **v14.0**. Group/direct message headers retain
+v13.0 because those message features are unchanged. The Windows launcher
+requires both version markers before showing a QR.
+
 ### Chat 13.0 — private Saved Messages across devices (2026-11-17)
 
 In a group or an existing friend DM, long-press a confirmed text message and

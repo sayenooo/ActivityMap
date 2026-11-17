@@ -33,7 +33,7 @@ test('pin ordering is account preference, not message or group visibility',()=>{
    ['private:'+privateId], 'stale pin must never manufacture an inaccessible chat');
 });
 
-test('unified local search works on titles and private previews, with four folders',()=>{
+test('unified local search works on titles and private previews, with five folders',()=>{
  const rows=buildUnifiedChats([g],[d],[]);
  assert.deepEqual(filterUnifiedChats(rows,'hik','all').map(r=>r.kind),['group']);
  assert.deepEqual(filterUnifiedChats(rows,'see you','all').map(r=>r.kind),['private']);
@@ -41,6 +41,7 @@ test('unified local search works on titles and private previews, with four folde
  assert.deepEqual(filterUnifiedChats(rows,'','private').map(r=>r.kind),['private']);
  assert.equal(filterUnifiedChats(rows,'','unread').length,2);
  assert.equal(filterUnifiedChats(rows,'nonexistent','all').length,0);
+ assert.deepEqual(filterUnifiedChats(rows,'','archived'),[]);
 });
 
 test('unread is authoritative and malicious or malformed rows cannot forge inbox',()=>{
@@ -86,9 +87,11 @@ test('phone-first UI uses one list with all folders, safe pin controls and origi
  const app=read('../App.tsx');
  assert.ok(panel.includes("value:'all'")&&panel.includes("value:'unread'"));
  assert.ok(panel.includes("value:'groups'")&&panel.includes("value:'private'"));
+ assert.ok(panel.includes("value:'archived'"));
  assert.ok(panel.includes('accessibilityLabel="Search all conversations"'));
  assert.ok(panel.includes("onLongPress={()=>showActions(row)}"));
- assert.ok(panel.includes('onPress={()=>pin(row)}'));
+ assert.ok(panel.includes('if(row.pinned&&!archivedSet.has(row.key))pin(row);else showActions(row);'));
+ assert.ok(panel.includes("isArchived?'Unarchive chat':'Archive chat'"));
  assert.ok(panel.includes('setPinsLoaded(false)'));
  assert.ok(panel.includes('saveQueue.current=saveQueue.current.catch'));
  assert.ok(panel.includes("row.kind==='group'"));

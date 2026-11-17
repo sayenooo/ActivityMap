@@ -18,6 +18,7 @@ $mobile = Join-Path $root 'mobile'
 # Check before launching npm or showing a QR; old branches must not silently pass.
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
 $expectedMarker = 'v13.0'
+$expectedInboxMarker = 'v14.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }
@@ -25,13 +26,17 @@ $actualBranch = (& git -C $root branch --show-current 2>$null)
 if ($LASTEXITCODE -ne 0 -or ($actualBranch -join '').Trim() -ne $expectedBranch) {
     throw "WRONG ACTIVITYMAP BRANCH: expected $expectedBranch. Run: git switch $expectedBranch; git pull --ff-only"
 }
+$inboxSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'UnifiedChatsPanel.tsx'))
 $groupSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ChatScreen.tsx'))
 $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.tsx'))
+if (-not $inboxSource.Contains($expectedInboxMarker)) {
+    throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
+}
 if (-not $groupSource.Contains($expectedMarker) -or -not $dmSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Edit/Delete build marker missing. In repo root run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap Chats $expectedInboxMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
