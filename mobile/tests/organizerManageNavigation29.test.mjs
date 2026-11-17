@@ -65,5 +65,5 @@ test('Management navigation changes no backend endpoints or Expo permissions', (
   assert.ok(!organizer.includes('expo-calendar'));
   assert.ok(!organizer.includes('Linking.openURL'));
   assert.ok(organizer.includes("request('/activities/' + selected.id + '/state', token, 'PATCH'"));
-  assert.ok(organizer.includes("request('/activities/' + selected.id + '/attendance/' + person.user_id, token, 'POST'"));
+  assert.ok(organizer.includes("request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST'"));
 });
