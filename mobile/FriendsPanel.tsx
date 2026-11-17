@@ -1,10 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from './api';
 import { friendActionLabel, friendGroups, isFriendEntry } from './friends';
 import type { FriendAction, FriendEntry, Friendship } from './friends';
 import type { DirectPeer } from './directMessages';
 import { memberAvatarInitial } from './memberProfile';
+import { connectionCounts, filterFriendConnections } from './friendConnections37';
+import type { ConnectionView } from './friendConnections37';
 import { isBlockedMember } from './blocks';
 import type { BlockedMember } from './blocks';
 
@@ -13,6 +15,10 @@ type Props = { token: string; userId?: string; onMessage: (peer: DirectPeer) => 
 export default function FriendsPanel({ token, userId, onMessage }: Props) {
   const [rows, setRows] = useState<FriendEntry[]>([]);
   const [blocked, setBlocked] = useState<BlockedMember[]>([]);
+  const [blockedLoaded, setBlockedLoaded] = useState(false);
+  const [friendSearch, setFriendSearch] = useState('');
+  const [connectionView, setConnectionView] = useState<ConnectionView>('all');
+  const [showBlocked, setShowBlocked] = useState(false);
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -21,7 +27,7 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
 
   useEffect(() => {
     const current = ++generation.current;
-    setRows([]); setBlocked([]); setLoading(true); setError('');
+    setRows([]); setBlocked([]); setBlockedLoaded(false); setLoading(true); setError('');
     void api<unknown>('/me/friends', token).then(result => {
       if (generation.current !== current) return;
       setRows(Array.isArray(result) ? result.filter(isFriendEntry) : []);
@@ -39,6 +45,8 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
       if (generation.current === current) {
         setError(previous => previous || 'Unable to load blocked members.');
       }
+    }).finally(() => {
+      if (generation.current === current) setBlockedLoaded(true);
     });
     return () => { generation.current += 1; };
   }, [token, userId, refresh]);
@@ -94,7 +102,11 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
     ]);
   }
 
-  const groups = friendGroups(rows);
+  // Social Connections v37.0. Only filter verified /me/friends entries.
+  // No public name search, profiles lookup or inference from chat members.
+  const counts = connectionCounts(rows);
+  const visibleFriends = filterFriendConnections(rows, friendSearch, connectionView);
+  const groups = friendGroups(visibleFriends);
   function renderGroup(title: string, entries: FriendEntry[]) {
     return <View style={styles.group}>
       <Text style={styles.groupTitle}>{title} ({entries.length})</Text>
@@ -156,14 +168,63 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
     {loading && <ActivityIndicator size="small" />}
     {!!error && <Text style={styles.error}>{error}</Text>}
     {!loading && <>
-      {renderGroup('Incoming requests', groups.incoming)}
-      {renderGroup('Friends', groups.friends)}
-      {renderGroup('Sent requests', groups.outgoing)}
+      <View style={styles.connectionMetrics}>
+        <View style={styles.connectionMetric}>
+          <Text style={styles.connectionNumber}>{counts.friends}</Text>
+          <Text style={styles.connectionMetricLabel}>Friends</Text>
+        </View>
+        <View style={styles.connectionMetric}>
+          <Text style={styles.connectionNumber}>{counts.incoming}</Text>
+          <Text style={styles.connectionMetricLabel}>Incoming</Text>
+        </View>
+        <View style={styles.connectionMetric}>
+          <Text style={styles.connectionNumber}>{counts.outgoing}</Text>
+          <Text style={styles.connectionMetricLabel}>Sent</Text>
+        </View>
+      </View>
+      <View style={styles.connectionTabs}>
+        {([['all', 'All'], ['requests', 'Requests'], ['friends', 'Friends']] as const).map(([view, label]) =>
+          <Pressable key={view} accessibilityRole="button"
+            accessibilityLabel={`Show ${label.toLowerCase()} connections`}
+            accessibilityState={{ selected: connectionView === view }}
+            onPress={() => setConnectionView(view)}
+            style={[styles.connectionTab, connectionView === view && styles.connectionTabActive]}>
+            <Text style={[styles.connectionTabText, connectionView === view && styles.connectionTabTextActive]}>
+              {label}{view === 'requests' && counts.incoming ? ` · ${counts.incoming} new` : ''}
+            </Text>
+          </Pressable>)}
+      </View>
+      <View style={styles.friendSearchRow}>
+        <TextInput accessibilityLabel="Search my friends and requests"
+          placeholder="Search friends and requests by name"
+          style={styles.friendSearchInput} autoCorrect={false}
+          value={friendSearch} maxLength={80} onChangeText={setFriendSearch}/>
+        {!!friendSearch && <Pressable accessibilityRole="button"
+          accessibilityLabel="Clear friends search" style={styles.friendSearchClear}
+          onPress={() => setFriendSearch('')}>
+          <Text style={styles.friendSearchClearText}>✕</Text>
+        </Pressable>}
+      </View>
+      <Text style={styles.connectionStatus}>
+        Showing {visibleFriends.length} of {rows.length} confirmed friends and request records
+      </Text>
+      {visibleFriends.length === 0 && rows.length > 0 &&
+        <Text style={styles.empty}>No matching connections. Try another name or tab.</Text>}
+      {connectionView !== 'friends' && renderGroup('Incoming requests', groups.incoming)}
+      {connectionView !== 'requests' && renderGroup('Friends', groups.friends)}
+      {connectionView !== 'friends' && renderGroup('Sent requests', groups.outgoing)}
     </>}
     <View style={styles.group}>
-      <Text style={styles.groupTitle}>Blocked users ({blocked.length})</Text>
-      {blocked.length === 0 ? <Text style={styles.empty}>No blocked users.</Text> :
-        blocked.map(member => <View key={member.user_id} style={styles.person}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Toggle blocked users"
+        accessibilityState={{ expanded: showBlocked }} style={styles.blockedToggle}
+        onPress={() => setShowBlocked(open => !open)}>
+        <Text style={styles.groupTitle}>Blocked users {blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
+        <Text style={styles.toggleArrow}>{showBlocked ? '⌃' : '⌄'}</Text>
+      </Pressable>
+      {showBlocked && !blockedLoaded && <ActivityIndicator size="small" />}
+      {showBlocked && blockedLoaded && (blocked.length === 0
+        ? <Text style={styles.empty}>No blocked users.</Text>
+        : blocked.map(member => <View key={member.user_id} style={styles.person}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{memberAvatarInitial(member.display_name)}</Text>
           </View>
@@ -178,9 +239,9 @@ export default function FriendsPanel({ token, userId, onMessage }: Props) {
             onPress={() => { void performBlock(member.user_id,'unblock'); }}>
             <Text style={styles.actionText}>Unblock</Text>
           </Pressable>
-        </View>)}
+        </View>))}
     </View>
-    <Text style={styles.foot}>To add someone, open their profile from a shared activity group chat.</Text>
+    <Text style={styles.foot}>To add someone, open their profile from a shared activity group chat. Search stays within your existing connections.</Text>
   </View>;
 }
 
@@ -191,6 +252,28 @@ const styles = StyleSheet.create({
   hint: { color: '#647b93', fontSize: 12, lineHeight: 18 },
   refresh: { paddingHorizontal: 12, paddingVertical: 9, backgroundColor: '#eaf3ff', borderRadius: 10 },
   refreshText: { color: '#1769c2', fontSize: 12, fontWeight: '700' },
+  connectionMetrics: { flexDirection: 'row', gap: 7 },
+  connectionMetric: { flex: 1, minWidth: 0, borderRadius: 11, backgroundColor: '#edf5ff',
+    paddingVertical: 11, alignItems: 'center', gap: 4 },
+  connectionNumber: { color: '#1769c2', fontSize: 21, fontWeight: '800' },
+  connectionMetricLabel: { color: '#55708c', fontSize: 11, fontWeight: '700' },
+  connectionTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  connectionTab: { minHeight: 43, paddingHorizontal: 11, borderRadius: 10,
+    justifyContent: 'center', backgroundColor: '#eef3fa' },
+  connectionTabActive: { backgroundColor: '#dceeff', borderWidth: 1, borderColor: '#a9cceb' },
+  connectionTabText: { color: '#5b708a', fontSize: 12, fontWeight: '700' },
+  connectionTabTextActive: { color: '#1769c2', fontWeight: '800' },
+  friendSearchRow: { flexDirection: 'row', borderWidth: 1, borderColor: '#dce7f4',
+    backgroundColor: '#f4f8fd', minHeight: 46, borderRadius: 11, alignItems: 'center',
+    paddingHorizontal: 11 },
+  friendSearchInput: { flex: 1, fontSize: 13, color: '#243953', paddingVertical: 10 },
+  friendSearchClear: { paddingHorizontal: 8, minHeight: 40, justifyContent: 'center' },
+  friendSearchClearText: { color: '#56718c', fontSize: 16 },
+  connectionStatus: { color: '#61778f', fontSize: 11 },
+  blockedToggle: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', borderRadius: 11, backgroundColor: '#f3f6fa',
+    paddingVertical: 13, paddingHorizontal: 12 },
+  toggleArrow: { color: '#1769c2', fontSize: 18, fontWeight: '800' },
   group: { gap: 9 },
   groupTitle: { color: '#263c54', fontWeight: '800', fontSize: 14 },
   empty: { fontSize: 12, color: '#8b98a7' },
