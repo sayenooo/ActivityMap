@@ -11,6 +11,7 @@ import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import { hasAvatar } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
+import type { FriendAction, Friendship } from './friends';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 
@@ -46,6 +47,8 @@ type Props = {
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
   onLoadSocialProfile?: (memberId: string) => Promise<SharedSocialProfile>;
+  onLoadFriendStatus?: (memberId: string) => Promise<Friendship>;
+  onFriendAction?: (memberId: string, action: FriendAction) => Promise<Friendship>;
   activityId?: string;
   authToken?: string;
 };
@@ -61,6 +64,7 @@ function dayHeader(value: string) {
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
+  onLoadFriendStatus, onFriendAction,
   activityId, authToken,
 }: Props) {
   const list = useRef<FlatList<ChatViewMessage>>(null);
@@ -256,6 +260,39 @@ export default function ChatScreen({
     }
     return () => { active = false; };
   }, [membersOpen, selectedMember?.user_id]);
+  const [friendship, setFriendship] = useState<Friendship | null>(null);
+  const [friendshipLoading, setFriendshipLoading] = useState(false);
+  const [friendshipBusy, setFriendshipBusy] = useState(false);
+  const [friendshipError, setFriendshipError] = useState('');
+  const friendStatusLoader = useRef(onLoadFriendStatus);
+  friendStatusLoader.current = onLoadFriendStatus;
+  useEffect(() => {
+    let active = true;
+    const verifiedId = membersOpen ? selectedMember?.user_id : null;
+    setFriendship(null); setFriendshipLoading(false); setFriendshipError('');
+    if (verifiedId && verifiedId !== userId && friendStatusLoader.current) {
+      setFriendshipLoading(true);
+      void friendStatusLoader.current(verifiedId).then(result => {
+        if (active) setFriendship(result);
+      }).catch(() => {
+        if (active) setFriendshipError('Unable to check friend request. Reopen this profile to retry.');
+      }).finally(() => { if (active) setFriendshipLoading(false); });
+    }
+    return () => { active = false; };
+  }, [membersOpen, selectedMember?.user_id, userId]);
+
+  async function changeFriendship(action: FriendAction): Promise<void> {
+    const verifiedId = selectedMember?.user_id;
+    if (!verifiedId || verifiedId === userId || !onFriendAction || friendshipBusy) return;
+    setFriendshipBusy(true); setFriendshipError('');
+    try {
+      const result = await onFriendAction(verifiedId, action);
+      setFriendship(result);
+    } catch (reason) {
+      setFriendshipError(reason instanceof Error ? reason.message : 'Friend request unavailable.');
+    } finally { setFriendshipBusy(false); }
+  }
+
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
@@ -362,6 +399,9 @@ export default function ChatScreen({
           <MemberProfileCard member={selectedMember}
             isSelf={selectedMember.user_id === userId}
             activityTitle={title} socialProfile={sharedSocial} loadingBio={sharedBioLoading}
+            friendship={friendship} friendshipLoading={friendshipLoading}
+            friendshipBusy={friendshipBusy} friendshipError={friendshipError}
+            onFriendAction={onFriendAction ? changeFriendship : undefined}
             avatarToken={authToken}
             avatarUri={activityId && authToken && hasAvatar(sharedSocial?.avatar_version)
               ? `${BASE_URL}/api/v1/activities/${encodeURIComponent(activityId)}/members/${encodeURIComponent(selectedMember.user_id)}/avatar?v=${sharedSocial?.avatar_version}`
