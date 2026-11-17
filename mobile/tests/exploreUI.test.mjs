@@ -51,7 +51,10 @@ test('cards use real API category/location/schedule/capacity and open existing d
   assert.ok(card.includes("activity.capacity == null ? 'No limit'"));
   assert.ok(card.includes('accessibilityLabel={`View activity: ${activity.title}`}'));
   assert.ok(app.includes("onOpen={() => openActivityDetails(activity, 'explore')}"));
-  assert.ok(app.includes("onPress={() => openActivityDetails(a, 'explore')}"));
+  assert.ok(app.includes('onPress={() => setMapFocusId(a.id)}'),
+    'pin first selects the visible event in the map preview');
+  assert.ok(app.includes("onPress={() => openActivityDetails(focusedMapActivity, 'explore')}"),
+    'Details remains accessible from the selected map preview');
   // Comments may legitimately explain that we do NOT show fake ratings.
   // Test the rendered source instead of matching words in documentation.
   const cardCode = card.replace(/\/\*[\s\S]*?\*\//g, '');
