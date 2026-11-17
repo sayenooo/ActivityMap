@@ -52,7 +52,7 @@ test('all five roster views keep consistent rows and never mutate server data', 
 test('Organizer Dashboard 28.0 keeps manage/confirm-arrival flows and readable filters', () => {
   assert.ok(organizer.includes('Organizer Dashboard v28.0'));
   assert.ok(organizer.includes('summarizeOrganizerAttendance(attendance)'));
-  assert.ok(organizer.includes('searchOrganizerRoster(attendance, attendanceView, rosterQuery)'));
+  assert.ok(organizer.includes('searchOrganizerRoster(attendance, attendanceView, rosterQuery, rosterNames)'));
   assert.ok(organizer.includes("useState<AttendanceView>('active')"));
   assert.ok(organizer.includes('setAttendanceView(view)'));
   assert.ok(organizer.includes("['active', 'Active']"));
