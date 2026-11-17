@@ -527,7 +527,7 @@ export default function ChatScreen({
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
       <View style={styles.headerTitle}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        <Text style={styles.subtitle}>{writable ? 'Swipe right to reply · tap ⋯ to edit/delete' : 'Chat is read-only'}</Text>
+        <Text style={styles.subtitle}>{writable ? 'v11.2 · Tap your message to Edit / Delete' : 'Chat is read-only'}</Text>
       </View>
       {onLoadMembers && <Pressable accessibilityRole="button"
         accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
@@ -787,6 +787,11 @@ export default function ChatScreen({
               </Text>}
             </View>
           </Pressable>
+          {mine&&canDeleteOwnText(item)&&<Pressable
+            accessibilityRole="button" accessibilityLabel="Message options: Edit or Delete"
+            onPress={()=>setActionMessage(item)} style={styles.ownEditShortcut}>
+            <Text style={styles.ownEditShortcutText}>⋯  Edit / Delete</Text>
+          </Pressable>}
           {'delivery' in item && item.delivery === 'failed' && <Pressable
             accessibilityRole="button" accessibilityLabel="Restore unsent message"
             style={styles.failedMessageAction}
@@ -1024,6 +1029,9 @@ const styles = StyleSheet.create({
   actionMenu: { alignSelf: 'flex-start', padding: 8, borderRadius: 13, backgroundColor: '#ffffff',
     borderWidth: 1, borderColor: '#e2e8f0', gap: 4, maxWidth: '98%' },
   ownActionMenu: { alignSelf: 'flex-end' },
+  ownEditShortcut:{alignSelf:'flex-end',paddingHorizontal:10,paddingVertical:6,
+    borderRadius:10,marginTop:2,backgroundColor:'#e8f2ff'},
+  ownEditShortcutText:{fontSize:12,color:'#1769c2',fontWeight:'700'},
   actionReply: { paddingVertical: 5, paddingHorizontal: 8 },
   actionReplyText: { color: '#1769c2', fontWeight: '700' },
   actionClose: { color: '#6e8199', fontSize: 18, paddingHorizontal: 7 },

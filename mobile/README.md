@@ -1,3 +1,18 @@
+### Chat v11.2 refresh check (2026-11-17)
+
+If iPhone chat still says 'Swipe right to reply · hold for reactions',
+it is serving an **old Metro bundle**: it cannot show the new Edit/Delete
+actions. The new group and direct message headers must say
+**v11.2 · Tap your message to Edit / Delete**. Confirm the git commit printed
+by the Windows launcher, stop all old Expo terminals, restart on a new
+port (e.g. 8097), close the old Expo Go preview, and scan the *new* QR.
+
+Both chat surfaces now have a dedicated Edit/Delete action for each
+own, server-confirmed editable text message, not just the hidden long-press
+menu. Old chats remain valid; no database reset is needed. If the v11.2
+marker appears but Edit/Delete does not, check if the message is yours,
+already deleted, still locally sending or in a read-only expired activity.
+
 ### Chat 11.1 — Discoverable message actions
 
 Your own server-confirmed text messages now show a **⋯** hint next to their

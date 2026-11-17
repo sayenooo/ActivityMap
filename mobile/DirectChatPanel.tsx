@@ -146,7 +146,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
-        <Text style={styles.subtitle}>Private chat · tap ⋯ to edit/delete</Text>
+        <Text style={styles.subtitle}>v11.2 · Tap your message to Edit / Delete</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
         accessibilityState={{expanded:searchOpen}}
@@ -224,6 +224,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             {message.deleted_at?' · deleted':''}
             {mine&&!message.deleted_at?'  ⋯':''}
           </Text>
+          {mine&&!message.deleted_at&&
+            <Pressable accessibilityRole="button"
+              accessibilityLabel="Private message options: Edit or Delete"
+              onPress={()=>setSelectedMessage(message)} style={styles.dmOptionsShortcut}>
+              <Text style={styles.dmOptionsShortcutText}>⋯ Edit / Delete</Text>
+            </Pressable>}
         </Pressable>;
       })}
     </ScrollView>
@@ -318,6 +324,8 @@ const styles=StyleSheet.create({
   empty:{alignSelf:'center',marginVertical:35,color:'#7c8b9a',fontSize:13,textAlign:'center'},
   bubble:{maxWidth:'86%',paddingVertical:10,paddingHorizontal:13,borderRadius:16,gap:5},
   mine:{alignSelf:'flex-end',backgroundColor:'#1769c2',borderBottomRightRadius:4},
+  dmOptionsShortcut:{paddingHorizontal:5,paddingVertical:5,alignSelf:'flex-end'},
+  dmOptionsShortcutText:{fontSize:11,fontWeight:'700',color:'#fff'},
   theirs:{alignSelf:'flex-start',backgroundColor:'#edf3fa',borderBottomLeftRadius:4},
   myText:{color:'#fff',fontSize:14,lineHeight:20},
   theirText:{color:'#1c344e',fontSize:14,lineHeight:20},

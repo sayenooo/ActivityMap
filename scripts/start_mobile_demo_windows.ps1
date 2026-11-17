@@ -89,6 +89,16 @@ try {
     & npx expo install --check
     if ($LASTEXITCODE -ne 0) { throw 'Expo dependency validation failed' }
 
+
+    # Print the exact checked-out code before showing a QR. This helps
+    # distinguish a stale Expo Go session from a missing feature.
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        $checkedOut = (& git -C $root rev-parse --short HEAD 2>$null)
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "ActivityMap checkout: $checkedOut" -ForegroundColor Cyan
+        }
+    }
+    Write-Host 'After scanning, group/private chat header must show v11.2. If not, close the old Expo Go session and scan this QR again.' -ForegroundColor Yellow
     Write-Host ''
     Write-Host 'Open Expo Go on Android or iPhone and scan ONLY the NEW QR code.' -ForegroundColor Green
     Write-Host "Using a fresh Metro port $Port so the previous SDK 57 server on port 8081 cannot be reused." -ForegroundColor Yellow
