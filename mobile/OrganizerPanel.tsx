@@ -15,6 +15,7 @@ import { filterOrganizedEvents } from './organizerEventList';
 import type { OrganizedEventFilter } from './organizerEventList';
 import { organizerCheckInOpen } from './organizerManage';
 import { rosterPage, searchOrganizerRoster } from './organizerRoster33';
+import { authorizedRosterNames, rosterDisplayName } from './organizerNames34';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
@@ -67,6 +68,8 @@ export default function OrganizerPanel({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [attendance, setAttendance] = useState<Attendee[]>([]);
   const [attendanceLoaded, setAttendanceLoaded] = useState(false);
+  const [rosterDirectory, setRosterDirectory] = useState<unknown>(null);
+  const [rosterNamesAvailable, setRosterNamesAvailable] = useState(false);
   const [attendanceView, setAttendanceView] = useState<AttendanceView>('active');
   const [rosterQuery, setRosterQuery] = useState('');
   const [rosterLimit, setRosterLimit] = useState(12);
@@ -100,8 +103,11 @@ export default function OrganizerPanel({
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
   // Organizer Dashboard v28.0: never count a participant who left as checked in.
   const attendanceSummary = summarizeOrganizerAttendance(attendance);
-  // Organizer Roster v33.0: client-only ID search, filter and manageable page sizes.
-  const matchedRoster = searchOrganizerRoster(attendance, attendanceView, rosterQuery);
+  // Organizer Names v34.0: join only the already-authorized attendance and chat
+  // member directory for THIS selected event. Missing access never invents names.
+  const rosterNames = authorizedRosterNames(attendance, rosterDirectory);
+  // Organizer Roster v33.0: local ID/name search, filters and manageable paging.
+  const matchedRoster = searchOrganizerRoster(attendance, attendanceView, rosterQuery, rosterNames);
   const visibleAttendance = rosterPage(matchedRoster.matches, rosterLimit);
   const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
   const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
@@ -270,13 +276,17 @@ export default function OrganizerPanel({
     }
     setSelectedId(activity.id);
     setAttendance([]); setStations([]); setAttendanceLoaded(false); setStationsLoaded(false);
+    setRosterDirectory(null); setRosterNamesAvailable(false);
     setLoadingDetails(true); setError('');
     try {
       // Station availability and participant attendance are separate features:
       // failure of one endpoint must not hide successful data from the other.
-      const [attendeeResult, stationResult] = await Promise.allSettled([
+      const [attendeeResult, stationResult, memberResult] = await Promise.allSettled([
         request<Attendee[]>('/activities/' + activity.id + '/attendance', token),
         request<Station[]>('/stations', token),
+        // Existing chat-readable RPC: limited to authorized member display names.
+        // If unavailable (e.g. chat closed after 20h), roster still shows IDs.
+        request<unknown>('/activities/' + activity.id + '/members', token),
       ]);
       if (detailsRequestId.current !== requestId) return;
       const attendanceOk = attendeeResult.status === 'fulfilled' && Array.isArray(attendeeResult.value);
@@ -285,6 +295,9 @@ export default function OrganizerPanel({
       setAttendanceLoaded(attendanceOk);
       setStations(stationsOk ? stationResult.value : []);
       setStationsLoaded(stationsOk);
+      const memberOk = memberResult.status === 'fulfilled' && Array.isArray(memberResult.value);
+      setRosterDirectory(memberOk ? memberResult.value : null);
+      setRosterNamesAvailable(memberOk);
       if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
       }
@@ -297,6 +310,7 @@ export default function OrganizerPanel({
     setSelectedId(null);
     setAttendance([]); setStations([]);
     setAttendanceLoaded(false); setStationsLoaded(false);
+    setRosterDirectory(null); setRosterNamesAvailable(false);
     setLoadingDetails(false); setAttendanceView('active');
     setRosterQuery(''); setRosterLimit(12);
     setShowRoster(false); setShowStations(false); setShowEventActions(false);
@@ -459,10 +473,10 @@ export default function OrganizerPanel({
       </Pressable>
       {showRoster && attendanceLoaded && <>
         <View style={styles.rosterSearchRow}>
-          <TextInput accessibilityLabel="Search participant ID"
-            placeholder="Search participant ID (first 8 chars)"
+          <TextInput accessibilityLabel="Search participant name or ID"
+            placeholder="Search name or participant ID"
             style={styles.rosterSearchInput} value={rosterQuery}
-            autoCapitalize="none" autoCorrect={false} maxLength={36}
+            autoCapitalize="none" autoCorrect={false} maxLength={80}
             onChangeText={value => { setRosterQuery(value); setRosterLimit(12); }} />
           {!!rosterQuery && <Pressable accessibilityRole="button"
             accessibilityLabel="Clear participant search"
@@ -471,7 +485,13 @@ export default function OrganizerPanel({
             <Text style={styles.rosterSearchClearText}>✕</Text>
           </Pressable>}
         </View>
-        <Text style={styles.hint}>Search uses participant ID only; names are not provided by attendance.</Text>
+        <Text style={styles.hint}>
+          {rosterNamesAvailable
+            ? 'Search confirmed member names or participant IDs.'
+            : 'Names unavailable for this event; participant IDs are shown.'}
+        </Text>
+        {rosterNamesAvailable && Object.keys(rosterNames).length === 0 &&
+          <Text style={styles.hint}>No verified participant names in the current directory.</Text>}
         <View style={styles.attendanceFilters}>
           {([
             ['active', 'Active'],
@@ -493,13 +513,17 @@ export default function OrganizerPanel({
         <Text style={styles.rosterCount}>
           Showing {visibleAttendance.length} of {matchedRoster.matches.length}
           {matchedRoster.matches.length === 1 ? ' participant' : ' participants'}
-          {rosterQuery.trim() ? ` matching ID · ${matchedRoster.totalInView} in this view` : ''}
+          {rosterQuery.trim() ? ` matching search · ${matchedRoster.totalInView} in this view` : ''}
         </Text>
         {matchedRoster.matches.length === 0 &&
-          <Text style={styles.hint}>{rosterQuery.trim() ? 'No matching participant IDs.' :
+          <Text style={styles.hint}>{rosterQuery.trim() ? 'No matching participants.' :
             attendanceView === 'awaiting' ? 'No one waiting for check-in.' : 'No participants in this view.'}</Text>}
         {visibleAttendance.map(person => <View key={person.user_id} style={styles.item}>
-          <Text>Participant: {person.user_id.slice(0, 8)}…</Text>
+          <Text style={styles.rosterPersonName}>
+            {rosterDisplayName(person.user_id, rosterNames) ?? `Participant: ${person.user_id.slice(0, 8)}…`}
+          </Text>
+          {!!rosterDisplayName(person.user_id, rosterNames) &&
+            <Text style={styles.hint}>ID: {person.user_id.slice(0, 8)}…</Text>}
           <Text style={styles.hint}>{person.left_at ? 'Left activity' :
             person.attendance_status === 'CHECKED_IN' ? 'Checked in via ' + person.check_in_method : 'Joined · not confirmed'}</Text>
           {person.checked_in_at && <Text style={styles.hint}>Arrival: {displayEventTime(person.checked_in_at)}</Text>}
@@ -871,6 +895,7 @@ const styles = StyleSheet.create({
   rosterSearchClear: { paddingHorizontal: 8, minHeight: 40, justifyContent: 'center' },
   rosterSearchClearText: { color: '#4b6885', fontSize: 16, fontWeight: '700' },
   rosterCount: { color: '#536f88', fontSize: 12, fontWeight: '700' },
+  rosterPersonName: { color: '#213a58', fontSize: 14, fontWeight: '800' },
   rosterLoadMore: { minHeight: 44, borderRadius: 11, backgroundColor: '#eef5ff',
     alignItems: 'center', justifyContent: 'center' },
   rosterLoadMoreText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
