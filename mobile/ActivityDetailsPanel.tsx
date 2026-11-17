@@ -24,6 +24,7 @@ type Props = {
   backLabel: string;
   onBack: () => void;
   onJoinLeave: () => void;
+  onLeaveConfirmed: (activityId: string) => void;
   isFavorite: boolean;
   favoriteBusy: boolean;
   onToggleFavorite: () => void;
@@ -33,7 +34,7 @@ type Props = {
 /** Activity Details v19.0: safe native sharing with no fake deep link or private data. */
 export default function ActivityDetailsPanel({
   activity, membership, membershipReady, token, userId, chat, unreadCount,
-  busy, connectionError, backLabel, onBack, onJoinLeave,
+  busy, connectionError, backLabel, onBack, onJoinLeave, onLeaveConfirmed,
   isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,
 }: Props) {
   const joined = isJoinedToActivity(membership);
@@ -88,7 +89,8 @@ export default function ActivityDetailsPanel({
     Alert.alert('Leave this activity?',
       'You will leave the participant list and lose member-only access. Rejoining depends on registration availability.',
       [{ text: 'Stay joined', style: 'cancel' },
-        { text: 'Leave activity', style: 'destructive', onPress: onJoinLeave }]);
+        { text: 'Leave activity', style: 'destructive',
+          onPress: () => onLeaveConfirmed(activity.id) }]);
   }
 
   async function shareInvitation() {
