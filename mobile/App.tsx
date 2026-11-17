@@ -761,12 +761,18 @@ export default function App() {
             onIncomingRead={markJoinedChatRead}
             backAccessibilityLabel={joinedChatOrigin === 'chats' ? 'Back to Chats' :
               joinedChatOrigin === 'organize' ? 'Back to Organize' : 'Back to My Events'}
-            onBack={() => setJoinedChatActivity(null)} />
+            onBack={() => setJoinedChatActivity(null)}
+            onOpenDirectMessage={peer => {
+              setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
+            }} />
         : chatOpen && selected && chat && token
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onReact={reactChatMessage}
             onSendMedia={sendChatMedia}
+            onOpenDirectMessage={peer => {
+              setChatOpen(false); setDirectPeer(peer); setScreen('chats');
+            }}
             onBack={() => setChatOpen(false)}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
             activityId={selected.id} authToken={token}
