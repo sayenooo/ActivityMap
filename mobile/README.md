@@ -1,3 +1,38 @@
+### Explore Map 21.0 — From list to exact pin (2026-11-17)
+
+Use **Explore → List** and find an activity (the Search v20.0 keywords,
+Favorites-only tab, category and time filters all remain available).
+Every card with a valid map location now has a separate **⌖ Show on map**
+action. Tap it to switch to Map, scroll the main view to the map, center
+on the selected event's coordinates, and highlight its pin in blue.
+A banner under the map identifies the chosen activity and provides a
+**Details ›** shortcut to its existing Join/Leave, Save, Invite and chat
+actions. Tapping the map pin still opens Activity Details directly.
+
+The app never requests the phone's GPS or location permission for this
+feature. Coordinates come only from the event supplied by the existing
+authorized Explore API. Invalid, NaN, infinite or out-of-range latitude
+and longitude are excluded from markers and from list-to-map navigation.
+Map focus may only resolve to an event currently present in the filtered
+result list; if that event disappears from results (expired, cancelled,
+hidden or excluded by filters), the focus is cleared. When there is no
+selection the map uses the established campus-region fallback.
+
+This change is **mobile-only**. No database migration, backend deployment,
+new deep link or operating-system permission is needed. The list card
+uses separate touch targets for Details and Show on map, to avoid nested
+touch handling. Existing Map/List browsing and native map provider
+restrictions remain unchanged. It has not yet been accepted on a real
+phone; the Windows launcher now checks **Map v21.0** before opening Expo.
+
+**iPhone acceptance:** Explore → List → Show on map on an event with a
+real pin. Verify the map centers the correct location, the pin is blue,
+Details opens that event, and the Back action returns to Explore. Repeat
+with a Favorites-only event, another category, and a different event.
+Use Map/List toggles, check that other pins still open their own details,
+and confirm search, chat, favorites and joining still work. Old or
+invalid-coordinate events must never show a misleading map action.
+
 ### Explore Search 20.0 — Quick Matches and smart keywords (2026-11-17)
 
 Enter two or more characters in **Explore → Search activities or places**.
