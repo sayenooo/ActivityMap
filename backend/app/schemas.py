@@ -109,6 +109,16 @@ class SocialProfileUpdate(Request):
         return text
 
 
+class SavedGroupInput(Request):
+    activity_id: UUID
+    message_id: UUID
+
+
+class SavedDirectInput(Request):
+    peer_id: UUID
+    message_id: UUID
+
+
 class DirectMessageInput(Request):
     content: str = Field(min_length=1, max_length=2000)
 

@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (ChatPinUpdate, GroupSettingsUpdate, MemberReport, BlockAction, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (ChatPinUpdate, GroupSettingsUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -489,6 +489,41 @@ def get_own_avatar(response: Response, user: Identity = Depends(authenticated_us
 
 # Separate, durable friend DMs. No group chat IDs, no 20-hour closure.
 # Postgres validates both participants' accepted friendship on every read/write.
+
+# Private, authenticated, text-only Saved Messages. Content is copied by the
+# database from an authorized source; no client-provided source body or sender.
+@app.get('/api/v1/me/saved-messages')
+def list_saved_messages(response: Response,
+                        user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control']='private, no-store'
+    rows=rpc('saved_messages_list',{},user.token)
+    if not isinstance(rows,list):
+        raise HTTPException(503,'Saved messages unavailable')
+    return rows
+
+
+@app.post('/api/v1/me/saved-messages/group', status_code=201)
+def save_group_message(payload: SavedGroupInput,
+                       user: Identity = Depends(authenticated_user)):
+    return rpc('saved_message_add_group',{
+        'p_activity_id':str(payload.activity_id),'p_message_id':str(payload.message_id)
+    },user.token)
+
+
+@app.post('/api/v1/me/saved-messages/direct', status_code=201)
+def save_direct_message(payload: SavedDirectInput,
+                        user: Identity = Depends(authenticated_user)):
+    return rpc('saved_message_add_direct',{
+        'p_peer':str(payload.peer_id),'p_message_id':str(payload.message_id)
+    },user.token)
+
+
+@app.delete('/api/v1/me/saved-messages/{saved_id}')
+def remove_saved_message(saved_id: UUID,
+                         user: Identity = Depends(authenticated_user)):
+    return rpc('saved_message_remove',{'p_saved_id':str(saved_id)},user.token)
+
+
 @app.get('/api/v1/me/direct-messages')
 def direct_message_inbox(response: Response, user: Identity = Depends(authenticated_user)):
     response.headers['Cache-Control'] = 'no-store'
