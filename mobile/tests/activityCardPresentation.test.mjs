@@ -75,7 +75,10 @@ test('map, list, and existing details remain the only action targets', () => {
   assert.ok(card.includes('onPress={() => onOpen(activity)}'));
   assert.ok(card.includes('onPress={() => onShowOnMap(activity)}'));
   assert.ok(app.includes("onOpen={() => openActivityDetails(activity, 'explore')}"));
-  assert.ok(app.includes("onPress={() => openActivityDetails(a, 'explore')}"));
+  assert.ok(app.includes('onPress={() => setMapFocusId(a.id)}'),
+    'pin first selects the visible event in the map preview');
+  assert.ok(app.includes("onPress={() => openActivityDetails(focusedMapActivity, 'explore')}"),
+    'Details remains accessible from the selected map preview');
   assert.ok(launcher.includes("$expectedCardsMarker = 'Cards v23.0'"));
   assert.ok(launcher.includes('STALE ACTIVITYMAP CARDS'));
 });
