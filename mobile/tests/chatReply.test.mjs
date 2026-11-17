@@ -11,7 +11,14 @@ const sql = readFileSync(new URL('../../database/updates/20261117_chat_replies.s
 
 test('quoted replies have explicit selection, preview, cancel, and source-id display', () => {
   assert.ok(chat.includes('reply_to_id?: string | null'));
-  assert.ok(chat.includes('Swipe right to reply'));
+  // Header copy now emphasizes Edit/Delete, while swipe-to-reply still
+  // works through the touch gesture. Test the behavior, not the label.
+  assert.ok(chat.includes('const touchStart = useRef<{ x: number; y: number } | null>(null)'));
+  assert.ok(chat.includes('onTouchStart={event => {'));
+  assert.ok(chat.includes('onTouchEnd={event => {'));
+  assert.ok(chat.includes('if (dx > 65 && Math.abs(dy) < 45) {'));
+  assert.ok(chat.includes('setReplyTo(item); setActionMessage(null);'));
+  assert.ok(chat.includes('swipeHandled.current=true;'));
   assert.ok(chat.includes('Reply to selected message'));
   assert.ok(chat.includes("onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}"));
   assert.ok(chat.includes('Cancel reply'));
