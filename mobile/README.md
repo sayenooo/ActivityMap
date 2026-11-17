@@ -1,3 +1,30 @@
+## Chat 11.0 — edit/delete text messages (2026-11-17)
+
+In both group and private conversations, **long-press one of your own sent
+text messages** to open Edit or Delete for everyone. Editing is available
+for 48 hours; the server enforces the limit and sender ownership (never
+trusts button visibility). The new content is saved immediately in the
+open conversation, with a small "edited" marker. Deletion confirms before
+sending, replaces text with "Message deleted" for everyone and marks it
+"deleted", preserving stable message IDs, replies and chronological order.
+A deleted message can never be edited again. For pinned group messages,
+deletion clears the pin.
+
+Group edit/delete requires active access, valid membership and an open
+chat; the existing event 20-hour closure remains authoritative.
+Private edit/delete requires current accepted friendship with no blocks.
+Editing another user's message, or editing/deleting group attachment
+messages via text APIs, is never allowed.
+
+This update deliberately **does not change photo/video uploads**, which
+remain deferred pending a separate device-level diagnosis.
+
+Test: use two signed-in users, send group and private messages, long-press
+your own message, edit, verify the other session receives the updated text,
+then delete and verify the tombstone. Check that another user's text has no
+edit/delete actions. Confirm old messages show no edit choice after 48 h,
+and that ended group chats are still read-only.
+
 ## Reliable iPhone media upload — 2026-11-17
 
 The Expo Go gallery upload now sends a native `expo-file-system File` as the

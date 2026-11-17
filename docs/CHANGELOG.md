@@ -1,3 +1,4 @@
+- 2026-11-17 — Chat 11.0: owner-only edit within 48h and soft delete for group/DM text, client long-press menus, edit markers, tombstones and unchanged photo/video uploader.
 - 2026-11-17 — Reliable iPhone gallery upload: raw authenticated Expo File body (no multipart), 3 MB image cap removed, 40 MB infrastructure bound, preserved photo detail and dedicated endpoint tests.
 - 2026-11-17 — iPhone gallery usability: automatic HEIC/HEIF to JPEG conversion, adaptive photo compression, compatible asset picker, MOV/MP4 detection with missing MIME and medium-quality video export; native dependency guard and tests.
 - 2026-11-17 — Fix Expo SDK 58 iOS group photo/video uploads: native Blob-backed expo-file-system File + expo/fetch multipart, startup dependency alignment and regression tests for the unsupported FormDataPart error.
