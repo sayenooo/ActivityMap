@@ -95,7 +95,7 @@ test('new helpers never bypass check-in authorization or fetch identity data', (
   const attendance = read('../organizerAttendance.ts');
   assert.ok(helper.includes("filterOrganizerAttendance(attendees, view)"));
   assert.ok(!helper.includes('fetch('));
-  assert.ok(!helper.includes('profile'));
+  assert.ok(!helper.includes('request('));
   assert.ok(!helper.includes('SecureStore'));
   assert.ok(!helper.includes('expo-location'));
   assert.ok(attendance.includes("person.left_at !== null"));
