@@ -1,3 +1,18 @@
+## Social 5.0 — in-app private-message alerts
+
+When ActivityMap is open, the **Chats** tab now combines unread direct
+and group-message counts (My Events and Organize show only group unread).
+Unread private messages offer an **in-app** banner that opens the
+specific friend directly. **Chats → Direct messages** now supports
+private, on-device search and an **Unread** filter. A successful read
+receipt refreshes the badge without waiting for the next inbox poll.
+
+This uses the existing friend-authorized inbox endpoint, and no
+private message previews are included in the global banner. The
+foreground poll runs every 12 seconds; network failures retain the
+last known count. There are **no iOS push notifications, background
+alerts or notification permission requests** in this version.
+
 ## Social 4.0 — private messages between friends
 
 Open **Profile → Friends & requests → Message** beside an accepted
