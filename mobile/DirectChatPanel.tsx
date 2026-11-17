@@ -6,7 +6,8 @@ import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
-import {mergeDirectMessages,validDirectMessage} from './directMessages';
+import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
+import {REACTION_EMOJIS} from './chatMedia';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
 import type {DirectMessage,DirectPeer} from './directMessages';
 
@@ -24,6 +25,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
+  const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
   const [mutating,setMutating]=useState(false);
@@ -134,6 +136,29 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
     finally{if(current===instance.current)setMutating(false);}
   }
+  async function reactToDirectMessage(message:DirectMessage,emoji:string){
+    if(!isForeground||message.deleted_at||reactionBusyId||
+       !REACTION_EMOJIS.some(value=>value===emoji))return;
+    const current=instance.current;
+    setReactionBusyId(message.id);
+    try{
+      const saved=await api<{message_id:string;reactions:unknown}>(
+        `/me/direct-messages/${encodeURIComponent(peerId)}/reactions`,
+        token,'POST',{message_id:message.id,emoji});
+      if(saved?.message_id!==message.id||!Array.isArray(saved.reactions))
+        throw Error('Reaction not confirmed.');
+      if(current!==instance.current)return;
+      const verified=safeDirectReactions(saved.reactions);
+      setMessages(rows=>rows.map(row=>row.id===message.id
+        ?{...row,reactions:verified}:row));
+      setSelectedMessage(null);
+    }catch(reason){
+      if(current===instance.current)
+        Alert.alert('React to message',reason instanceof Error?reason.message:'Unable to react.');
+    }finally{
+      if(current===instance.current)setReactionBusyId(null);
+    }
+  }
   async function saveDirectText(message:DirectMessage){
     if(!copyableMessage(message)||savingMessageId)return;
     setSavingMessageId(message.id);
@@ -200,7 +225,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
-        <Text style={styles.subtitle}>v16.0 · swipe right to reply</Text>
+        <Text style={styles.subtitle}>v17.0 · reactions & replies</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
         accessibilityState={{expanded:searchOpen}}
@@ -252,7 +277,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Text>}
       {messages.map(message=>{
         const mine=message.sender_id===userId;
-        return <Pressable key={message.id}
+        return <React.Fragment key={message.id}>
+         <Pressable
           accessibilityRole="button"
           accessibilityLabel={mine&&!message.deleted_at
             ?'Your private message. Tap to edit. Hold for options':'Private message'}
@@ -319,11 +345,30 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             {!!message.edited_at&&!message.deleted_at?' · edited':''}
             {message.deleted_at?' · deleted':''}
           </Text>
-        </Pressable>;
+        </Pressable>
+        {!!message.reactions?.length&&!message.deleted_at&&
+          <View style={[styles.reactionBadges,mine&&styles.reactionBadgesMine]}>
+            {message.reactions.map(reaction=><Pressable key={reaction.emoji}
+              accessibilityRole="button"
+              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. Tap to toggle`}
+              disabled={!!reactionBusyId} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}
+              style={[styles.reactionBadge,reaction.mine&&styles.myReactionBadge]}>
+              <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
+            </Pressable>)}
+          </View>}
+        </React.Fragment>;
       })}
     </ScrollView>
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
+        <View style={styles.reactionChoices}>
+          {REACTION_EMOJIS.map(emoji=><Pressable key={emoji}
+            accessibilityRole="button" accessibilityLabel={`React to private message ${emoji}`}
+            onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}
+            disabled={!!reactionBusyId} style={styles.reactionChoice}>
+            <Text style={styles.reactionChoiceText}>{emoji}</Text>
+          </Pressable>)}
+        </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
           onPress={()=>beginDirectReply(selectedMessage)}
           style={styles.actionButton}><Text style={styles.actionLabel}>↩ Reply</Text>
@@ -411,6 +456,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
 const styles=StyleSheet.create({
   root:{flex:1,backgroundColor:'#fff'},
   messageActions:{padding:10,backgroundColor:'#eff5fc',gap:6},
+  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:5,alignItems:'center'},
+  reactionChoice:{paddingHorizontal:6,paddingVertical:7},
+  reactionChoiceText:{fontSize:23},
+  reactionBadges:{flexDirection:'row',flexWrap:'wrap',alignSelf:'flex-start',
+    paddingHorizontal:10,marginTop:-5,marginBottom:3,gap:5},
+  reactionBadgesMine:{alignSelf:'flex-end'},
+  reactionBadge:{backgroundColor:'#eef3fc',paddingHorizontal:8,
+    paddingVertical:5,borderRadius:12,borderWidth:1,borderColor:'#d5e2f2'},
+  myReactionBadge:{borderColor:'#3682c9',backgroundColor:'#d8eafe'},
+  reactionBadgeText:{fontSize:12,color:'#254c75'},
   actionTitle:{fontWeight:'800',color:'#1c3f64',fontSize:13},
   actionButton:{paddingVertical:8,paddingHorizontal:10},
   actionLabel:{fontSize:13,color:'#1769c2',fontWeight:'700'},

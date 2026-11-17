@@ -1,3 +1,17 @@
+export type DirectReaction={emoji:string;count:number;mine:boolean};
+const emojiChoices=new Set(['❤️','😂','👍','🔥','😮','😢']);
+export function safeDirectReactions(value:unknown):DirectReaction[]{
+ if(!Array.isArray(value))return [];
+ const seen=new Set<string>();
+ return value.filter((entry):entry is DirectReaction=>{
+  if(!entry||typeof entry!=='object')return false;
+  const r=entry as Record<string,unknown>;
+  if(typeof r.emoji!=='string'||!emojiChoices.has(r.emoji)||seen.has(r.emoji)||
+     typeof r.count!=='number'||!Number.isSafeInteger(r.count)||r.count<1||r.count>2||
+     typeof r.mine!=='boolean')return false;
+  seen.add(r.emoji);return true;
+ }).slice(0,6).map(r=>({emoji:r.emoji,count:r.count,mine:r.mine}));
+}
 export type DirectMessage = {
   id: string;
   sender_id: string;
@@ -7,6 +21,7 @@ export type DirectMessage = {
   edited_at?: string | null;
   deleted_at?: string | null;
   reply_to_id?: string | null;
+  reactions?: DirectReaction[];
 };
 export type DirectInboxRow = {
   user_id: string;
@@ -42,8 +57,14 @@ export function mergeDirectMessages(old: DirectMessage[], next: DirectMessage[])
       // Edit/delete RPC responses from an older backend can omit the reply
       // reference; retain the known ID until the full thread refresh.
       const previous=merged.get(message.id);
-      merged.set(message.id,previous?.reply_to_id&&message.reply_to_id===undefined
-        ?{...message,reply_to_id:previous.reply_to_id}:message);
+      const next:DirectMessage={...message};
+      if(previous?.reply_to_id&&message.reply_to_id===undefined)
+        next.reply_to_id=previous.reply_to_id;
+      if(message.deleted_at)next.reactions=[];
+      else if(message.reactions!==undefined)
+        next.reactions=safeDirectReactions(message.reactions);
+      else if(previous?.reactions)next.reactions=previous.reactions;
+      merged.set(message.id,next);
     }
   });
   return [...merged.values()].sort((a,b)=>

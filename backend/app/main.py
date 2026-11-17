@@ -556,7 +556,7 @@ def _private_reaction_summary(value):
         if not isinstance(row, dict):
             continue
         emoji, count, mine = row.get('emoji'), row.get('count'), row.get('mine')
-        if emoji in _DM_REACTIONS and type(count) is int and 1 <= count <= 2 and type(mine) is bool:
+        if isinstance(emoji,str) and emoji in _DM_REACTIONS and type(count) is int and 1 <= count <= 2 and type(mine) is bool:
             result.append({'emoji': emoji, 'count': count, 'mine': mine})
     return result
 
