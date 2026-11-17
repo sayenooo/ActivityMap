@@ -46,7 +46,7 @@ test('Expo gallery uploads authenticated native File directly, not multipart',()
  const helper=read('../groupMedia.ts');
  assert.ok(helper.includes('ImagePickerAsset'));
  assert.ok(helper.includes("new File(asset.uri)"));
- assert.ok(helper.includes("ImageManipulator.SaveFormat.JPEG"));
+ assert.ok(helper.includes("format:SaveFormat.JPEG"));
  assert.ok(helper.includes("body:media.file,signal:controller.signal"));
  assert.ok(helper.includes("/media/raw"));
  assert.ok(helper.includes("expoFetch(BASE_URL+"));

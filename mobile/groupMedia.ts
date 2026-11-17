@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import * as ImageManipulator from 'expo-image-manipulator';
+import {ImageManipulator, SaveFormat} from 'expo-image-manipulator';
 import {File} from 'expo-file-system';
 import {fetch as expoFetch} from 'expo/fetch';
 import {BASE_URL} from './api';
@@ -19,7 +19,7 @@ async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<R
    const context=ImageManipulator.manipulate(asset.uri);
    const image=await context.renderAsync();
    const output=await image.saveAsync({
-     format:ImageManipulator.SaveFormat.JPEG,compress:0.94,
+     format:SaveFormat.JPEG,compress:0.94,
    });
    const converted=new File(output.uri);
    if(!converted.exists||converted.size<128)throw Error('Converted image was empty.');

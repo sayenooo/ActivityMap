@@ -19,8 +19,9 @@ test('HEIC or HEIF gallery photos convert to full-resolution JPEG without size p
  assert.equal(sourcePhotoMime(null,null,'file:///tmp/unknown'),null);
  assert.equal(galleryAssetKind('image','image/heic','IMG.HEIC','file:///tmp/IMG.heic'),'photo');
  const uploader=read('../groupMedia.ts');
+ assert.ok(uploader.includes("import {ImageManipulator, SaveFormat} from 'expo-image-manipulator'"));
  assert.ok(uploader.includes('ImageManipulator.manipulate(asset.uri)'));
- assert.ok(uploader.includes('ImageManipulator.SaveFormat.JPEG'));
+ assert.ok(uploader.includes('format:SaveFormat.JPEG'));
  assert.ok(uploader.includes('compress:0.94'));
  assert.ok(!uploader.includes('context.resize('));
  assert.ok(!uploader.includes('3 MB'));
