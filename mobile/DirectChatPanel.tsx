@@ -22,6 +22,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
   const [mutating,setMutating]=useState(false);
@@ -121,6 +122,24 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     }catch(reason){if(current===instance.current)
       Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
     finally{if(current===instance.current)setMutating(false);}
+  }
+  async function saveDirectText(message:DirectMessage){
+    if(!copyableMessage(message)||savingMessageId)return;
+    setSavingMessageId(message.id);
+    const current=instance.current;
+    try{
+      const result=await api<{id:string;already_saved:boolean}>(
+        '/me/saved-messages/direct',token,'POST',
+        {peer_id:peerId,message_id:message.id});
+      if(!result?.id)throw Error('Save was not confirmed.');
+      if(current!==instance.current)return;
+      setSelectedMessage(null);
+      Alert.alert(result.already_saved?'Already saved':'Saved',
+        result.already_saved?'This message is already saved.':'Open Chats → Saved to find it.');
+    }catch(reason){
+      if(current===instance.current)
+        Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
+    }finally{if(current===instance.current)setSavingMessageId(null);}
   }
   async function copyDirectMessage(message:DirectMessage){
     if(!copyableMessage(message))return;
@@ -258,6 +277,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
           accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
           style={styles.actionButton}><Text style={styles.actionLabel}>Copy text</Text>
+        </Pressable>}
+        {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
+          accessibilityLabel="Save private message" disabled={savingMessageId===selectedMessage.id}
+          onPress={()=>void saveDirectText(selectedMessage)}
+          style={styles.actionButton}>
+          <Text style={styles.actionLabel}>{savingMessageId===selectedMessage.id?'Saving…':'☆ Save message'}</Text>
         </Pressable>}
         {forwardableMessage(selectedMessage)&&onForwardText&&<Pressable accessibilityRole="button"
           accessibilityLabel="Forward private message"

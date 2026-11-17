@@ -252,6 +252,21 @@ export default function ChatScreen({
     setOutbox(previous => pruneConfirmedOutbox(previous, messages));
   }, [messages]);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
+  async function saveGroupText(message:ChatMessage){
+    if(!activityId||!authToken||!copyableMessage(message)||savingMessageId)return;
+    setSavingMessageId(message.id);
+    try{
+      const result=await api<{id:string;already_saved:boolean}>('/me/saved-messages/group',
+        authToken,'POST',{activity_id:activityId,message_id:message.id});
+      if(!result?.id)throw Error('Save was not confirmed.');
+      setActionMessage(null);
+      Alert.alert(result.already_saved?'Already saved':'Saved',
+        result.already_saved?'This message is already in Saved Messages.':'Open Chats → Saved to find it.');
+    }catch(reason){
+      Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
+    }finally{setSavingMessageId(null);}
+  }
   const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);
   const [editingText,setEditingText]=useState('');
   const [editBusy,setEditBusy]=useState(false);
@@ -838,6 +853,11 @@ export default function ChatScreen({
               accessibilityLabel="Copy group message"
               onPress={()=>void copyGroupMessage(item)} style={styles.actionReply}>
               <Text style={styles.actionReplyText}>Copy text</Text>
+            </Pressable>}
+            {copyableMessage(item)&&activityId&&authToken&&<Pressable accessibilityRole="button"
+              accessibilityLabel="Save group message" disabled={savingMessageId===item.id}
+              onPress={()=>void saveGroupText(item)} style={styles.actionReply}>
+              <Text style={styles.actionReplyText}>{savingMessageId===item.id?'Saving…':'☆ Save message'}</Text>
             </Pressable>}
             {forwardableMessage(item)&&onForwardText&&<Pressable accessibilityRole="button"
               accessibilityLabel="Forward group message"

@@ -15,6 +15,7 @@ import JoinedChatPanel from './JoinedChatPanel';
 import UnifiedChatsPanel from './UnifiedChatsPanel';
 import DirectChatPanel from './DirectChatPanel';
 import ForwardMessagePicker from './ForwardMessagePicker';
+import SavedMessagesPanel from './SavedMessagesPanel';
 import type {ForwardTarget} from './messageForward';
 import {validForwardTarget} from './messageForward';
 import { directUnreadTotal, validDirectInbox } from './directMessages';
@@ -96,8 +97,9 @@ export default function App() {
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
   const [forwardText,setForwardText]=useState<string|null>(null);
+  const [savedOpen,setSavedOpen]=useState(false);
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
-  useEffect(() => { setDirectPeer(null);setForwardText(null); }, [userId]);
+  useEffect(() => { setDirectPeer(null);setForwardText(null);setSavedOpen(false); }, [userId]);
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
@@ -1151,7 +1153,8 @@ export default function App() {
             setDirectInboxRefreshTick(value => value + 1);
           }}
           onOpenGroup={openChatFromInbox}
-          onOpenPrivate={peer => setDirectPeer(peer)} />}
+          onOpenPrivate={peer => setDirectPeer(peer)}
+          onOpenSaved={()=>setSavedOpen(true)} />}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
           activeEvents={mine.filter(event => event.left_at === null).length}
           checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
@@ -1197,6 +1200,9 @@ export default function App() {
       {token && <BottomTabs active={screen} onSelect={setScreen}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread} />}
       </>}
+      {token&&userId&&savedOpen&&<SavedMessagesPanel
+        key={userId} token={token} accountId={userId}
+        onClose={()=>setSavedOpen(false)}/>}
       {token&&userId&&forwardText!==null&&<ForwardMessagePicker
         key={userId} text={forwardText} groups={inboxRows} directs={directInboxRows}
         onClose={()=>setForwardText(null)} onSend={sendForwardText}/>}

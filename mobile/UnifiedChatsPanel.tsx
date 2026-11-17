@@ -11,6 +11,7 @@ type Props={
   accountId:string;groups:InboxRow[];directs:DirectInboxRow[];
   loading:boolean;error:string;isForeground:boolean;
   onRefresh:()=>void;onOpenGroup:(row:InboxRow)=>void;onOpenPrivate:(peer:DirectPeer)=>void;
+  onOpenSaved:()=>void;
 };
 const pinStore = new PinnedChatStore(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
@@ -23,7 +24,7 @@ const folders: {value:ChatFolder;label:string}[]=[
  * sorting view. All actual access still goes through the existing APIs.
  */
 export default function UnifiedChatsPanel({
-  accountId,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,
+  accountId,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,onOpenSaved,
 }:Props){
   const [search,setSearch]=useState('');
   const [folder,setFolder]=useState<ChatFolder>('all');
@@ -79,6 +80,10 @@ export default function UnifiedChatsPanel({
         <Text accessibilityRole="header" style={styles.title}>Chats</Text>
         <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread</Text>
       </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Open Saved Messages"
+        style={styles.savedShortcut} onPress={onOpenSaved}>
+        <Text style={styles.savedShortcutText}>☆ Saved</Text>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh all chats"
         disabled={!isForeground||loading} style={styles.refresh} onPress={onRefresh}>
         <Text style={styles.refreshText}>{loading?'Loading…':'↻ Refresh'}</Text>
@@ -150,6 +155,8 @@ const styles=StyleSheet.create({
   headerTitle:{flex:1,gap:3},
   title:{fontSize:27,fontWeight:'800',color:'#152b44'},
   subtitle:{fontSize:12,color:'#637a91'},
+  savedShortcut:{padding:9,borderRadius:11,backgroundColor:'#e6f0ff'},
+  savedShortcutText:{fontSize:12,fontWeight:'800',color:'#186abd'},
   refresh:{padding:9,borderRadius:11,backgroundColor:'#eaf3ff'},
   refreshText:{fontSize:12,fontWeight:'700',color:'#1c70c8'},
   searchWrap:{flexDirection:'row',alignItems:'center',borderRadius:13,
