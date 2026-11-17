@@ -16,7 +16,7 @@ export async function uploadGroupMedia<T>(
    throw Error('Choose a JPEG, PNG or WebP photo.');
  // Expo SDK 58's WinterCG fetch DOES NOT accept React Native's old
  // {uri,type,name} FormData parts. A native Expo File is a real Blob
- // and can be streamed without converting photos/videos into base64.
+ // and can be streamed directly without converting the entire file to text.
  const nativeFile=new File(asset.uri);
  if(!nativeFile.exists||nativeFile.size<128)throw Error('Selected media file is unavailable.');
  if(!sizeWithinLimit(nativeFile.size,kind))throw Error(
