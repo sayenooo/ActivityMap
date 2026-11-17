@@ -9,11 +9,12 @@ import { dateTimeParts, displayEventTime, resolveLocalTime } from './timeUI';
 import { ORGANIZER_STEPS, organizerStepError, remainingCharacters } from './organizerWizard';
 import type { OrganizerStep } from './organizerWizard';
 import type { LocalTimeParts } from './timeUI';
-import { filterOrganizerAttendance, summarizeOrganizerAttendance } from './organizerAttendance';
+import { summarizeOrganizerAttendance } from './organizerAttendance';
 import type { AttendanceView } from './organizerAttendance';
 import { filterOrganizedEvents } from './organizerEventList';
 import type { OrganizedEventFilter } from './organizerEventList';
 import { organizerCheckInOpen } from './organizerManage';
+import { rosterPage, searchOrganizerRoster } from './organizerRoster33';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
@@ -67,6 +68,8 @@ export default function OrganizerPanel({
   const [attendance, setAttendance] = useState<Attendee[]>([]);
   const [attendanceLoaded, setAttendanceLoaded] = useState(false);
   const [attendanceView, setAttendanceView] = useState<AttendanceView>('active');
+  const [rosterQuery, setRosterQuery] = useState('');
+  const [rosterLimit, setRosterLimit] = useState(12);
   const [showRoster, setShowRoster] = useState(false);
   const [showStations, setShowStations] = useState(false);
   const [showEventActions, setShowEventActions] = useState(false);
@@ -97,7 +100,9 @@ export default function OrganizerPanel({
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
   // Organizer Dashboard v28.0: never count a participant who left as checked in.
   const attendanceSummary = summarizeOrganizerAttendance(attendance);
-  const visibleAttendance = filterOrganizerAttendance(attendance, attendanceView);
+  // Organizer Roster v33.0: client-only ID search, filter and manageable page sizes.
+  const matchedRoster = searchOrganizerRoster(attendance, attendanceView, rosterQuery);
+  const visibleAttendance = rosterPage(matchedRoster.matches, rosterLimit);
   const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
   const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
     Number.isFinite(coordinate.longitude) && Math.abs(coordinate.latitude) <= 90 && Math.abs(coordinate.longitude) <= 180;
@@ -253,9 +258,13 @@ export default function OrganizerPanel({
   async function showDetails(activity: ManagedActivity) {
     const requestId = ++detailsRequestId.current;
     if (selectedId !== activity.id) {
-      setAttendanceView('active');
+      const checkInOpen = organizerCheckInOpen(activity, Date.now());
+      // During check-in, focus the organizer on people still awaiting arrival.
+      setAttendanceView(checkInOpen ? 'awaiting' : 'active');
+      setRosterQuery('');
+      setRosterLimit(12);
       // Compact Manage v32.0: keep the roster open during valid arrival check-in.
-      setShowRoster(organizerCheckInOpen(activity, Date.now()));
+      setShowRoster(checkInOpen);
       setShowStations(false);
       setShowEventActions(false);
     }
@@ -289,6 +298,7 @@ export default function OrganizerPanel({
     setAttendance([]); setStations([]);
     setAttendanceLoaded(false); setStationsLoaded(false);
     setLoadingDetails(false); setAttendanceView('active');
+    setRosterQuery(''); setRosterLimit(12);
     setShowRoster(false); setShowStations(false); setShowEventActions(false);
   }
 
@@ -448,6 +458,20 @@ export default function OrganizerPanel({
         <Text style={styles.managementChevron}>{showRoster ? '⌃' : '⌄'}</Text>
       </Pressable>
       {showRoster && attendanceLoaded && <>
+        <View style={styles.rosterSearchRow}>
+          <TextInput accessibilityLabel="Search participant ID"
+            placeholder="Search participant ID (first 8 chars)"
+            style={styles.rosterSearchInput} value={rosterQuery}
+            autoCapitalize="none" autoCorrect={false} maxLength={36}
+            onChangeText={value => { setRosterQuery(value); setRosterLimit(12); }} />
+          {!!rosterQuery && <Pressable accessibilityRole="button"
+            accessibilityLabel="Clear participant search"
+            onPress={() => { setRosterQuery(''); setRosterLimit(12); }}
+            style={styles.rosterSearchClear}>
+            <Text style={styles.rosterSearchClearText}>✕</Text>
+          </Pressable>}
+        </View>
+        <Text style={styles.hint}>Search uses participant ID only; names are not provided by attendance.</Text>
         <View style={styles.attendanceFilters}>
           {([
             ['active', 'Active'],
@@ -459,15 +483,21 @@ export default function OrganizerPanel({
             <Pressable key={view} accessibilityRole="button"
               accessibilityLabel={`Show ${label.toLowerCase()} participants`}
               accessibilityState={{ selected: attendanceView === view }}
-              onPress={() => setAttendanceView(view)}
+              onPress={() => { setAttendanceView(view); setRosterLimit(12); }}
               style={[styles.attendanceFilter, attendanceView === view && styles.attendanceFilterActive]}>
               <Text style={[styles.attendanceFilterText,
                 attendanceView === view && styles.attendanceFilterTextActive]}>{label}</Text>
             </Pressable>
           ))}
         </View>
-        {visibleAttendance.length === 0 &&
-          <Text style={styles.hint}>No participants in this view.</Text>}
+        <Text style={styles.rosterCount}>
+          Showing {visibleAttendance.length} of {matchedRoster.matches.length}
+          {matchedRoster.matches.length === 1 ? ' participant' : ' participants'}
+          {rosterQuery.trim() ? ` matching ID · ${matchedRoster.totalInView} in this view` : ''}
+        </Text>
+        {matchedRoster.matches.length === 0 &&
+          <Text style={styles.hint}>{rosterQuery.trim() ? 'No matching participant IDs.' :
+            attendanceView === 'awaiting' ? 'No one waiting for check-in.' : 'No participants in this view.'}</Text>}
         {visibleAttendance.map(person => <View key={person.user_id} style={styles.item}>
           <Text>Participant: {person.user_id.slice(0, 8)}…</Text>
           <Text style={styles.hint}>{person.left_at ? 'Left activity' :
@@ -477,6 +507,12 @@ export default function OrganizerPanel({
             <Button title="Manually confirm arrival" disabled={busy}
               onPress={() => confirmArrival(person)} />}
         </View>)}
+        {visibleAttendance.length < matchedRoster.matches.length &&
+          <Pressable accessibilityRole="button" accessibilityLabel="Show more participants"
+            onPress={() => setRosterLimit(current => current + 12)}
+            style={styles.rosterLoadMore}>
+            <Text style={styles.rosterLoadMoreText}>Show more participants</Text>
+          </Pressable>}
       </>}
       {!loadingDetails && !attendanceLoaded &&
         <Text style={styles.hint}>Attendance unavailable. Refresh attendance / stations to retry.</Text>}
@@ -828,6 +864,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#eef5ff', borderRadius: 12, gap: 4 },
   attendanceMetricValue: { color: '#1b578c', fontWeight: '800', fontSize: 21 },
   attendanceMetricLabel: { color: '#526982', fontSize: 10, fontWeight: '700' },
+  rosterSearchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 46,
+    borderRadius: 11, borderWidth: 1, borderColor: '#dce7f4',
+    backgroundColor: '#f4f8fd', paddingHorizontal: 10 },
+  rosterSearchInput: { flex: 1, fontSize: 13, color: '#263b55', paddingVertical: 10 },
+  rosterSearchClear: { paddingHorizontal: 8, minHeight: 40, justifyContent: 'center' },
+  rosterSearchClearText: { color: '#4b6885', fontSize: 16, fontWeight: '700' },
+  rosterCount: { color: '#536f88', fontSize: 12, fontWeight: '700' },
+  rosterLoadMore: { minHeight: 44, borderRadius: 11, backgroundColor: '#eef5ff',
+    alignItems: 'center', justifyContent: 'center' },
+  rosterLoadMoreText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   attendanceFilters: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   attendanceFilter: { minHeight: 40, paddingHorizontal: 11,
     paddingVertical: 9, backgroundColor: '#eff3f8', borderRadius: 11,
