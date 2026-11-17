@@ -1,3 +1,38 @@
+### Explore Map 22.0 — Show all visible pins (2026-11-17)
+
+Explore Map has a new **⊞ Show all pins** action above the map. It uses
+the **current** searched, category-filtered, date-filtered and optional
+Favorites-only activities returned by the authenticated discovery flow.
+The counter beside the button tells you how many of those activities have
+valid locations, not how many activities are in the entire database.
+
+Tap **Show all pins** to clear a previously selected v21.0 pin and:
+- focus a single visible location with a comfortable zoom, or
+- zoom/pan to fit all visible positions with padding when there are multiple.
+Multiple events at exactly the same coordinates use the single-location
+behavior, avoiding a zero-area bounding box.
+
+Invalid, non-finite, or out-of-range coordinates are ignored. If there are
+no valid pins, the action is disabled. The button is also disabled until
+the native map reports readiness, so a fast tap cannot race initialization.
+Search, favorites, date, category and organizer visibility rules remain
+unchanged. The original **List → Show on map → Details** navigation and
+direct marker taps still work.
+
+This is a mobile-only change using the existing react-native-maps
+implementation. There is **no GPS request**, no phone location permission,
+no new Expo dependency, no database migration, and no backend deployment.
+The Windows launcher checks the new **Map v22.0** marker before displaying
+its QR code.
+
+**iPhone acceptance:** Open Explore → Map, press Show all pins for
+events in two distinct places and confirm both are visible. Use List →
+Show on map to focus one pin, then Show all pins to reset the highlight and
+show the other pins again. Try Favorites-only, searching, Today and
+Next 7 days. With only one pin, confirm zoom to that location. With no
+pins, confirm the action is disabled. Check My Events, Chat and Explore
+details still work, and run full mobile typecheck/unit tests.
+
 ### Explore Map 21.0 — From list to exact pin (2026-11-17)
 
 Use **Explore → List** and find an activity (the Search v20.0 keywords,
