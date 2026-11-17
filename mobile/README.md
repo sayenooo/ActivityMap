@@ -1,3 +1,28 @@
+### Chat 13.0 — private Saved Messages across devices (2026-11-17)
+
+In a group or an existing friend DM, long-press a confirmed text message and
+select **☆ Save message**. The message is copied from the server under your
+authenticated identity, not from a client-supplied text field. This saves
+its original text and conversation label as an immutable private snapshot.
+It will remain in your account if the original message is edited, deleted,
+the group closes, or your friendship changes. Only messages you can access
+**at save time** can be added. Files, images, videos, deleted messages and
+unconfirmed local messages are not supported.
+
+Open **Chats → ☆ Saved** to search across the saved text and source labels,
+copy an item, or remove it from Saved after confirming. Removing a bookmark
+does **not** delete the original conversation message. Duplicates are
+idempotent; the server caps each account at 200 text bookmarks.
+
+Saved content is stored in Supabase with RLS enabled, no direct table grants,
+and authenticated, owner-scoped functions. It is synchronized between your
+devices using the same account, not local SecureStore. No other account can
+read your saved messages through the API.
+
+The chat version marker is **v13.0 · tap to edit · hold to save**. Single
+tap still starts editing your own text, long-press opens all message actions.
+Photo/video sharing is still paused.
+
 ### Chat 12.0 — copy and forward text between conversations
 
 **Open actions:** long-press any confirmed (your own or another member's)

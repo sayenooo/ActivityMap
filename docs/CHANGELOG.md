@@ -1,3 +1,4 @@
+- 2026-11-17 — Chat 13.0: cloud-synced private Saved Messages, authorized text snapshots from groups and DMs, searchable Saved panel, copy/remove, strict owner isolation and 200-item guard.
 - 2026-11-17 — Chat 12.0: copy and explicit one-at-a-time text forwarding between active group and existing friend conversations, authenticated recipient checks, Expo clipboard and regression tests; no changes to deferred media uploads.
 - 2026-11-17 — Chat 11.0: owner-only edit within 48h and soft delete for group/DM text, client long-press menus, edit markers, tombstones and unchanged photo/video uploader.
 - 2026-11-17 — Reliable iPhone gallery upload: raw authenticated Expo File body (no multipart), 3 MB image cap removed, 40 MB infrastructure bound, preserved photo detail and dedicated endpoint tests.
