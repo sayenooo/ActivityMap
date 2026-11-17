@@ -17,7 +17,8 @@ export function sizeWithinLimit(size:number|undefined,kind:'photo'|'video'):bool
 
 /** Resolve iOS MOV and MP4 even when PHPicker supplies no mimeType. */
 export function galleryVideoMime(mimeType:string|null|undefined,fileName:string|null|undefined,uri:string):'video/mp4'|'video/quicktime'|null {
-  const paths=[fileName||'',uri.split('?')[0]||''];
+  // The picker URI is the EXPORTED file, while fileName can describe an original MOV.
+  const paths=[uri.split('?')[0]||'',fileName||''];
   for(const path of paths){
     if(/\.mov$/i.test(path))return 'video/quicktime';
     if(/\.mp4$/i.test(path))return 'video/mp4';

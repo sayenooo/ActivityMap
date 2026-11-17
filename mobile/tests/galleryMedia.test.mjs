@@ -29,6 +29,7 @@ test('MOV/MP4 from normal iPhone gallery resolves even if MIME metadata is missi
  assert.equal(galleryVideoMime(null,'IMG_1048.MOV','file:///tmp/123'), 'video/quicktime');
  assert.equal(galleryVideoMime(undefined,null,'file:///tmp/video.Mp4'), 'video/mp4');
  assert.equal(galleryVideoMime('video/quicktime',null,'file:///tmp/cache'),'video/quicktime');
+ assert.equal(galleryVideoMime('video/quicktime','original.MOV','file:///cache/export.mp4'),'video/mp4');
  assert.equal(galleryVideoMime('video/mp4',null,'file:///tmp/cache'),'video/mp4');
  assert.equal(galleryVideoMime('application/octet-stream','clip.mov','file:///tmp/a'),'video/quicktime');
  assert.equal(galleryVideoMime('audio/aac','clip.aac','file:///tmp/a'),null);
