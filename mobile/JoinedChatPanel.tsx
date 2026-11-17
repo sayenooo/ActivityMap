@@ -107,6 +107,22 @@ export default function JoinedChatPanel({
     return saved;
   }
 
+  async function editMessage(messageId:string,content:string):Promise<ChatMessage>{
+    if(!chat||chat.status!=='ACTIVE'||!isForeground)throw Error('Chat is not writable.');
+    const saved=await request<ChatMessage>(
+      `/activities/${activity.id}/messages/${messageId}`,token,'PATCH',{content});
+    if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
+    setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
+  async function deleteMessage(messageId:string):Promise<ChatMessage>{
+    if(!chat||chat.status!=='ACTIVE'||!isForeground)throw Error('Chat is not writable.');
+    const saved=await request<ChatMessage>(
+      `/activities/${activity.id}/messages/${messageId}`,token,'DELETE');
+    if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion was not confirmed.');
+    setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
   async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
     if(!chat||chat.status!=='ACTIVE'||!isForeground)throw Error('Chat is not writable.');
     const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
@@ -143,6 +159,7 @@ export default function JoinedChatPanel({
       <ChatScreen title={activity.title} userId={userId} chat={chat}
         messages={messages} draft={draft} busy={busy}
         onDraftChange={setDraft} onSend={send} onReact={react}
+        onEditMessage={editMessage} onDeleteMessage={deleteMessage}
         onSendMedia={sendMedia} onUploadMedia={sendUploadedMedia} onBack={onBack}
         backAccessibilityLabel={backAccessibilityLabel}
         onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}

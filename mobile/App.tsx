@@ -48,7 +48,8 @@ type Participation = {
   checked_in_at: string | null; check_in_method: 'RFID' | 'MANUAL' | null; activity?: Activity | null;
 };
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
-type Message = { id: string; sender_id: string; content: string; sent_at: string; sender_name?: string | null; reply_to_id?: string | null; media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'}; reactions?: { emoji: string; count: number; mine: boolean }[] };
+type Message = { id: string; sender_id: string; content: string; sent_at: string;
+  edited_at?:string|null; deleted_at?:string|null; sender_name?: string | null; reply_to_id?: string | null; media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'}; reactions?: { emoji: string; count: number; mine: boolean }[] };
 type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string; email?: string };
 
 export default function App() {
@@ -739,6 +740,28 @@ export default function App() {
     return saved;
   }
 
+  async function editChatMessage(messageId:string,content:string):Promise<Message>{
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const saved=await api<Message>(
+      `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
+      token,'PATCH',{content});
+    if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
+  async function deleteChatMessage(messageId:string):Promise<Message>{
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const saved=await api<Message>(
+      `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
+      token,'DELETE');
+    if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion not confirmed.');
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
   async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
     if(!token||!userId||!selected||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
     const activityId=selected.id;
@@ -831,6 +854,7 @@ export default function App() {
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onReact={reactChatMessage}
+            onEditMessage={editChatMessage} onDeleteMessage={deleteChatMessage}
             onSendMedia={sendChatMedia} onUploadMedia={uploadChatMedia}
             onOpenDirectMessage={peer => {
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');

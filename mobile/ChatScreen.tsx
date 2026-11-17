@@ -24,6 +24,8 @@ export type ChatMessage = {
   id: string; sender_id: string; content: string; sent_at: string;
   sender_name?: string | null; reply_to_id?: string | null;
   media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'};
+  edited_at?:string|null;
+  deleted_at?:string|null;
   reactions?: { emoji: string; count: number; mine: boolean }[];
 };
 type ChatViewMessage = ChatMessage & {
@@ -48,6 +50,8 @@ type Props = {
   onDraftChange: (value: string) => void;
   onSend: (content: string, replyToId?: string) => Promise<ChatMessage>;
   onReact?: (messageId: string, emoji: string) => Promise<boolean>;
+  onEditMessage?: (messageId:string,content:string)=>Promise<ChatMessage>;
+  onDeleteMessage?: (messageId:string)=>Promise<ChatMessage>;
   onSendMedia?: (content: string) => Promise<boolean>;
   onUploadMedia?: (asset: ImagePicker.ImagePickerAsset) => Promise<void>;
   onBack: () => void;
@@ -70,7 +74,7 @@ function dayHeader(value: string) {
 }
 
 export default function ChatScreen({
-  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onSendMedia, onUploadMedia, onBack,
+  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onSendMedia, onUploadMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
   activityId, authToken,
@@ -241,6 +245,41 @@ export default function ChatScreen({
     setOutbox(previous => pruneConfirmedOutbox(previous, messages));
   }, [messages]);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);
+  const [editingText,setEditingText]=useState('');
+  const [editBusy,setEditBusy]=useState(false);
+  const canEditOwnText=(message:ChatMessage)=>
+    message.sender_id===userId&&!message.deleted_at&&!message.media&&
+    chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
+    Number.isFinite(Date.parse(message.sent_at))&&
+    Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
+  const canDeleteOwnText=(message:ChatMessage)=>
+    message.sender_id===userId&&!message.deleted_at&&!message.media&&
+    chat.status==='ACTIVE'&&!message.id.startsWith('local-');
+  async function saveGroupEdit(){
+    const text=editingText.trim();
+    if(!onEditMessage||!editingMessage||!canEditOwnText(editingMessage)
+       ||text.length===0||text.length>2000||editBusy)return;
+    setEditBusy(true);
+    try{
+      await onEditMessage(editingMessage.id,text);
+      setEditingMessage(null);setEditingText('');setActionMessage(null);
+    }catch(reason){Alert.alert('Edit message',reason instanceof Error?reason.message:'Edit failed.');}
+    finally{setEditBusy(false);}
+  }
+  function confirmGroupDelete(message:ChatMessage){
+    if(!onDeleteMessage||!canDeleteOwnText(message)||editBusy)return;
+    Alert.alert('Delete message?','Remove this message for everyone in the group?',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Delete for everyone',style:'destructive',onPress:()=>{
+        setEditBusy(true);
+        void onDeleteMessage(message.id).then(()=>{
+          setActionMessage(null);setEditingMessage(null);
+        }).catch(reason=>Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.'))
+          .finally(()=>setEditBusy(false));
+      }},
+    ]);
+  }
   const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
   const [gifUrl, setGifUrl] = useState('');
   const [mediaBusy, setMediaBusy] = useState(false);
@@ -725,6 +764,8 @@ export default function ChatScreen({
               </Text>}
             <View style={styles.bubbleFooter}>
               <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
+              {!!item.edited_at&&!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>edited</Text>}
+              {!!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>deleted</Text>}
               {'delivery' in item && <Text style={[styles.time, mine && styles.ownTime]}>
                 {item.delivery === 'sending' ? 'Sending…' :
                   item.delivery === 'sent' ? '✓' : 'Not confirmed'}
@@ -755,6 +796,16 @@ export default function ChatScreen({
             </Pressable>)}
           </View>}
           {actionMessage?.id === item.id && <View style={[styles.actionMenu, mine && styles.ownActionMenu]}>
+            {canEditOwnText(item)&&onEditMessage&&<Pressable accessibilityRole="button"
+              accessibilityLabel="Edit own group message"
+              onPress={()=>{setEditingMessage(item);setEditingText(item.content);setActionMessage(null);}}
+              style={styles.actionReply}><Text style={styles.actionReplyText}>✎ Edit</Text>
+            </Pressable>}
+            {canDeleteOwnText(item)&&onDeleteMessage&&<Pressable accessibilityRole="button"
+              accessibilityLabel="Delete own group message"
+              onPress={()=>confirmGroupDelete(item)} style={styles.actionReply}>
+              <Text style={styles.actionReplyText}>Delete for everyone</Text>
+            </Pressable>}
             {groupSettings?.can_manage && <Pressable accessibilityRole="button"
               accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}
               onPress={()=>void changePin(groupSettings.pinned_message_id===item.id?null:item.id)}
@@ -778,7 +829,7 @@ export default function ChatScreen({
                 ])}
                 style={styles.actionReply}><Text style={styles.actionReplyText}>Remove media</Text>
               </Pressable>}
-            {writable && <Pressable onPress={() => { setReplyTo(item); setActionMessage(null); }}
+            {writable && !item.deleted_at && <Pressable onPress={() => { setReplyTo(item); setActionMessage(null); }}
               accessibilityRole="button" accessibilityLabel="Reply to selected message"
               style={styles.actionReply}>
               <Text style={styles.actionReplyText}>↩ Reply</Text>
@@ -795,6 +846,23 @@ export default function ChatScreen({
         </View>;
       }}
     />}
+    {!membersOpen && editingMessage && <View style={styles.editBox}>
+      <Text style={styles.editHeading}>Edit message</Text>
+      <TextInput accessibilityLabel="Edit group message text"
+        value={editingText} onChangeText={setEditingText}
+        style={styles.editInput} multiline maxLength={2000} editable={!editBusy}/>
+      <View style={styles.editActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel group message edit"
+          onPress={()=>{setEditingMessage(null);setEditingText('');}} style={styles.editCancel}>
+          <Text style={styles.actionReplyText}>Cancel</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Save group message edit"
+          disabled={editBusy||!editingText.trim()}
+          onPress={()=>void saveGroupEdit()} style={styles.editSave}>
+          <Text style={styles.editSaveText}>{editBusy?'Saving…':'Save edit'}</Text>
+        </Pressable>
+      </View>
+    </View>}
     {!membersOpen && showJumpToLatest && <Pressable accessibilityRole="button"
       accessibilityLabel="Jump to latest message" onPress={jumpToLatest}
       style={styles.jumpButton}>
@@ -877,6 +945,14 @@ export default function ChatScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#f7f9fc' },
+  editBox:{padding:12,backgroundColor:'#fff',gap:9,borderTopWidth:1,borderColor:'#d5e2f0'},
+  editHeading:{color:'#193e62',fontSize:13,fontWeight:'800'},
+  editInput:{backgroundColor:'#f7faff',borderRadius:10,borderWidth:1,borderColor:'#c5d8ed',
+    fontSize:14,color:'#17324d',minHeight:55,maxHeight:150,padding:10},
+  editActions:{flexDirection:'row',justifyContent:'flex-end',gap:12},
+  editCancel:{paddingVertical:11,paddingHorizontal:16},
+  editSave:{backgroundColor:'#1769c2',paddingVertical:10,paddingHorizontal:20,borderRadius:10},
+  editSaveText:{color:'#fff',fontWeight:'800'},
   header: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 10,
     borderBottomWidth: 1, borderColor: '#e2e8f0', backgroundColor: 'white' },
   backButton: { paddingVertical: 8, paddingHorizontal: 6 },
