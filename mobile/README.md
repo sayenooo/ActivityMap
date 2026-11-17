@@ -1,3 +1,50 @@
+### Organizer Roster 33.0 — Find waiting participants faster (2026-11-17)
+
+**Organize → My organized events → Manage → View participants** now
+supports a private search of the organizer's existing, authenticated
+attendance roster. Enter the first **8 characters of the participant ID**
+shown on screen, or paste a longer ID prefix (up to 36 characters).
+Search is case-insensitive and is applied *after* the existing
+Active/Awaiting/Checked in/Left/All filters. The server only returns
+IDs and attendance metadata, so this feature does **not** show or
+invent names, search profiles, use contacts, or make new requests.
+
+To keep the organizer screen usable for larger events, the expanded
+roster initially displays **12 matching participants**. **Show more
+participants** reveals the next 12, with a real match count shown.
+Changing the search or attendance filter resets that page size.
+A search with no results explicitly says **No matching participant
+IDs**; an empty Awaiting view says **No one waiting for check-in**.
+The four attendance totals stay visible while the roster is collapsed,
+and backend registration/check-in values are never modified by filters.
+
+At the beginning of an eligible check-in window, opening **Manage**
+automatically expands the roster and selects **Awaiting**. This makes
+**Manually confirm arrival** immediately available on eligible pending
+participants. Once the backend confirms an arrival, the existing
+authorized refresh updates the roster: the person is no longer in
+Awaiting but remains in Checked in. Outside the verified -15/+30 minute
+check-in interval, Manage retains the former default **Active** view
+and the roster stays collapsed. Refreshing the same event preserves
+search/filter choices; switching to another event or closing Manage
+resets ID search and page size so no prior event's roster carries over.
+
+This is mobile-only and uses the existing protected attendance endpoint.
+No new backend endpoint, network/identity lookup, permission, native
+dependency, schema migration or security policy change is needed.
+The Windows launcher verifies **Organizer Roster v33.0** before
+displaying its Expo QR.
+
+**iPhone acceptance:** Create an event with test participants, open
+Manage and expand Participants. Verify ID-prefix search, clear search,
+All/Active/Awaiting/Checked in/Left and the count. If 13+ attendees
+are available, confirm Show more reveals another 12. During the
+configured check-in interval, close and reopen Manage: Awaiting should
+be preselected and the roster expanded. Confirm arrival only for a real
+present test participant, then check the person moves to Checked in.
+Switch events and verify the old query and roster do not persist.
+Run the TypeScript and full Node suite before release acceptance.
+
 ### Compact Manage 32.0 — Faster event management with safe disclosure (2026-11-17)
 
 **Organize → My organized events → Manage** now opens the familiar
