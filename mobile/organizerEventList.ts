@@ -38,11 +38,11 @@ export function filterOrganizedEvents<T extends OrganizedEventItem>(
       const aStart = Date.parse(a.start_at), bStart = Date.parse(b.start_at);
       const aTime = Number.isFinite(aStart) ? aStart : Number.POSITIVE_INFINITY;
       const bTime = Number.isFinite(bStart) ? bStart : Number.POSITIVE_INFINITY;
-      return aTime - bTime || a.id.localeCompare(b.id);
+      return aTime === bTime ? a.id.localeCompare(b.id) : aTime - bTime;
     }
     const aEnd = Date.parse(a.end_at), bEnd = Date.parse(b.end_at);
     const aTime = Number.isFinite(aEnd) ? aEnd : Number.NEGATIVE_INFINITY;
     const bTime = Number.isFinite(bEnd) ? bEnd : Number.NEGATIVE_INFINITY;
-    return bTime - aTime || a.id.localeCompare(b.id);
+    return aTime === bTime ? a.id.localeCompare(b.id) : bTime - aTime;
   });
 }
