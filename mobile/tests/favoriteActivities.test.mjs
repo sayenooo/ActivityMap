@@ -64,7 +64,7 @@ test('Explore Favorites retains map/list, source availability, and real event de
  assert.ok(app.includes("sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow))"));
  assert.ok(app.includes('accessibilityLabel="Favorite activities"'));
  assert.ok(app.includes('setExploreMode(\'list\')'));
- assert.ok(app.includes("exploreResults.map(a => <Marker"));
+ assert.ok(app.includes("exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker"));
  assert.ok(app.includes("onOpen={() => openActivityDetails(activity, 'explore')}"));
  assert.ok(app.includes('accessibilityLabel="Clear unavailable favorite activities"'));
  assert.ok(app.includes("No available favorites"));
