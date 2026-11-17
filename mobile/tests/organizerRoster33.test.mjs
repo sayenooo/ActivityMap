@@ -59,7 +59,7 @@ test('Organizer Roster v33.0 uses only the authorized roster and resets on event
   assert.ok(panel.includes("request<Attendee[]>('/activities/' + activity.id + '/attendance', token)"));
   assert.ok(panel.includes('const [rosterQuery, setRosterQuery] = useState(\'\')'));
   assert.ok(panel.includes('const [rosterLimit, setRosterLimit] = useState(12)'));
-  assert.ok(panel.includes('searchOrganizerRoster(attendance, attendanceView, rosterQuery)'));
+  assert.ok(panel.includes('searchOrganizerRoster(attendance, attendanceView, rosterQuery, rosterNames)'));
   assert.ok(panel.includes('rosterPage(matchedRoster.matches, rosterLimit)'));
   assert.ok(panel.includes('setRosterQuery(\'\');'));
   assert.ok(panel.includes('setRosterLimit(12);'));
@@ -75,15 +75,15 @@ test('search and paging controls stay inside expanded roster, not in public Expl
   const management = panel.slice(start, end);
   assert.ok(start > 0 && end > start);
   assert.ok(management.includes('{showRoster && attendanceLoaded && <>'));
-  assert.ok(management.includes('accessibilityLabel="Search participant ID"'));
-  assert.ok(management.includes('maxLength={36}'));
-  assert.ok(management.includes('Search uses participant ID only; names are not provided by attendance.'));
+  assert.ok(management.includes('accessibilityLabel="Search participant name or ID"'));
+  assert.ok(management.includes('maxLength={80}'));
+  assert.ok(management.includes('Search confirmed member names or participant IDs.'));
   assert.ok(management.includes('accessibilityLabel="Clear participant search"'));
   assert.ok(management.includes('setRosterQuery(value); setRosterLimit(12);'));
   assert.ok(management.includes('visibleAttendance.map(person =>'));
   assert.ok(management.includes('accessibilityLabel="Show more participants"'));
   assert.ok(management.includes('setRosterLimit(current => current + 12)'));
-  assert.ok(management.includes('No matching participant IDs.'));
+  assert.ok(management.includes('No matching participants.'));
   assert.ok(management.includes('No one waiting for check-in.'));
   assert.ok(management.includes('Manually confirm arrival'));
   assert.ok(management.includes("person.left_at === null && person.attendance_status === 'JOINED' && canCheckIn"));
