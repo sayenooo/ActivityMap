@@ -21,7 +21,9 @@ test('DM search has accessible previous/next navigation and jumps to selected bu
  assert.ok(chat.includes('accessibilityLabel="Search private messages"'));
  assert.ok(chat.includes('accessibilityLabel="Previous private message match"'));
  assert.ok(chat.includes('accessibilityLabel="Next private message match"'));
- assert.ok(chat.includes('navigateMatchIndex(activeMatchIndex,searchMatches.length,direction)'));
+ assert.ok(chat.includes('const base=activeMatchIndex>=0?activeMatchIndex'));
+ assert.ok(chat.includes('navigateMatchIndex(base,searchMatches.length,direction)'),
+   'navigation chooses an appropriate starting result before wrapping');
  assert.ok(chat.includes("scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true})"));
  assert.ok(chat.includes('bubbleOffset.current[message.id]=event.nativeEvent.layout.y'));
  assert.ok(chat.includes('currentMatch?.id===message.id&&styles.activeMatch'));
@@ -30,7 +32,9 @@ test('DM search has accessible previous/next navigation and jumps to selected bu
 
 test('search does not force a jump to the bottom during search or after manual scroll',()=>{
  assert.ok(chat.includes('scrollEventThrottle={80}'));
- assert.ok(chat.includes('followLatest.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-90'));
+ assert.ok(chat.includes('const bottom=contentOffset.y+layoutMeasurement.height>=contentSize.height-90'));
+ assert.ok(chat.includes('followLatest.current=bottom;setAtBottom(bottom)'),
+   'scroll state updates both auto-follow and the Latest shortcut');
  assert.ok(chat.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd'));
  assert.ok(chat.includes('setActiveMatchId(null);setDraft'));
  assert.ok(chat.includes("setSearchOpen(value=>!value)"));
