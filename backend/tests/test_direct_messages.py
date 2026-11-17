@@ -95,7 +95,7 @@ def test_read_receipt_only_for_current_peer_via_rpc(monkeypatch):
 
 
 def test_direct_message_content_validation():
-    for content in ('','  ','a'*2001,'bad\\x00message'):
+    for content in ('','  ','a'*2001,('bad' + chr(0) + 'message')):
         with pytest.raises(ValidationError):
             DirectMessageInput(content=content)
     assert DirectMessageInput(content=' hi ').content=='hi'
