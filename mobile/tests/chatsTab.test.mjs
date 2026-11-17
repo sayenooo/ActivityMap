@@ -12,7 +12,7 @@ test('five tabs expose a proper Chats inbox with total unread',()=>{
   assert.ok(tabs.includes("key: 'chats', title: 'Chats'"));
   assert.ok(tabs.includes("tab.key === 'chats' ? totalUnread"));
   assert.ok(app.includes('totalUnread={allUnread}'));
-  assert.ok(app.includes("screen === 'chats' && <ChatInboxPanel"));
+  assert.ok(app.includes("screen === 'chats' && userId && <>") && app.includes("<ChatInboxPanel rows={inboxRows}") && app.includes("<DirectInboxPanel key={userId}"));
 });
 test('inbox has search, unread filter and card buttons',()=>{
   assert.ok(inbox.includes('accessibilityLabel="Search group chats"'));
