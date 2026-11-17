@@ -13,7 +13,7 @@ const backend=read('../../backend/app/main.py');
 const sql=read('../../database/updates/20261117_friend_connections.sql');
 
 test('friends and requests are accessible inside Profile without a new app tab',()=>{
- assert.ok(profile.includes('<FriendsPanel key={userId} token={authToken} userId={userId} />'));
+ assert.ok(profile.includes('<FriendsPanel key={userId} token={authToken} userId={userId}') && profile.includes('onMessage={onOpenDirectMessage}'));
  assert.ok(friends.includes('Friends & requests'));
  assert.ok(friends.includes('Incoming requests'));
  assert.ok(friends.includes('Sent requests'));
