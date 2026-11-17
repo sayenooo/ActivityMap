@@ -8,9 +8,10 @@ import type {DirectMessage,DirectPeer} from './directMessages';
 
 type Props={
   token:string;userId:string;peer:DirectPeer;isForeground:boolean;onBack:()=>void;
+  onRead?:()=>void;
 };
 
-export default function DirectChatPanel({token,userId,peer,isForeground,onBack}:Props) {
+export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   const [draft,setDraft]=useState('');
   const [loading,setLoading]=useState(true);
@@ -40,6 +41,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack}:
           // Recipient marks only the peer's messages as read.
           await api<{updated:number}>(`/me/direct-messages/${encodeURIComponent(peerId)}/read`,
             token,'POST');
+          if(instance.current===current) onRead?.();
         }
       }catch(reason) {
         if(instance.current===current)
@@ -49,7 +51,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack}:
     void load();
     const timer=setInterval(()=>{void load()},5000);
     return ()=>{instance.current++;clearInterval(timer)};
-  },[token,userId,peerId,isForeground,refresh]);
+  },[token,userId,peerId,isForeground,refresh,onRead]);
   async function send(){
     const content=draft.trim();
     if(!content||content.length>2000||sendLock.current||!isForeground)return;
