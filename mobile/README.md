@@ -1,3 +1,28 @@
+## Social 3.0 — friends & connection requests
+
+Inside a group chat, tap a participant's name or open **Members** and
+choose a participant. Their card includes **+ Add friend** (or the
+current relationship action). The request is sent only if the caller
+and recipient belong to the same activity, the caller can currently
+access its chat, and the target is a verified active member. A
+request does not create friendship until the recipient chooses Accept.
+
+From **Profile → Friends & requests**, see Incoming requests, Friends,
+and Sent requests. Accept, Decline, Cancel request or Remove friend
+using the appropriate action. Use Refresh to update when another
+device responds. Rejected, withdrawn and removed relationships
+cannot be requested again immediately (24-hour cooldown).
+
+Friendship does **not** automatically expose email, phone, private
+bio, or private avatar. It does not open a separate DM channel or
+globally searchable people directory. Membership verification and
+the shared-group chat privacy checks still apply.
+
+API contract and private RPC migration:
+`database/updates/20261117_friend_connections.sql`.
+Run `npm test` for `friends.test.mjs` and `friendsUI.test.mjs`;
+backend tests run in the Render Docker build before deployment.
+
 ## Social 2.0 — profile photographs
 
 In **Profile**, choose **Choose photo** to pick a picture using the
