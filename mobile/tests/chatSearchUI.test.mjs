@@ -29,7 +29,15 @@ test('search displays highlights and jumps to matches without unmounting compose
 test('search states it only covers the loaded recent history and never sends queries', () => {
   assert.ok(chat.includes('Search the latest 100 messages'));
   assert.ok(chat.includes('maxLength={100}'));
-  assert.ok(!chat.includes('api('));
+  // Group settings, pins and media now require authenticated API calls,
+  // but the search calculation/navigation themselves must remain local.
+  const start = chat.indexOf('const matches = useMemo(() => findMessageMatches(messages, searchQuery)');
+  const end = chat.indexOf('async function openMembers(', start);
+  assert.ok(start >= 0 && end > start, 'find the entire search-only implementation');
+  const localSearch = chat.slice(start, end);
+  assert.ok(!localSearch.includes('api('), 'local search never calls the API');
+  assert.ok(!localSearch.includes('fetch('), 'local search never fetches remote results');
+  assert.ok(!chat.includes('/messages/search'), 'chat never uses an unapproved remote search route');
   assert.ok(chat.includes('const [searchQuery, setSearchQuery] = useState'));
   assert.ok(chat.includes('function closeSearch()'));
 });
