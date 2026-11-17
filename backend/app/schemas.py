@@ -121,6 +121,12 @@ class DirectMessageInput(Request):
         return content
 
 
+class BlockAction(Request):
+    target_id: UUID
+    action: Literal['block', 'unblock']
+    activity_id: UUID | None = None
+
+
 class FriendAction(Request):
     target_id: UUID
     action: Literal['send', 'accept', 'decline', 'cancel', 'remove']
