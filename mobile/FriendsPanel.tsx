@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { api } from './api';
-import { friendActionLabel, friendGroups, isFriendStatus } from './friends';
+import { friendActionLabel, friendGroups, isFriendEntry } from './friends';
 import type { FriendAction, FriendEntry, Friendship } from './friends';
 import { memberAvatarInitial } from './memberProfile';
 
@@ -18,12 +18,9 @@ export default function FriendsPanel({ token, userId }: Props) {
   useEffect(() => {
     const current = ++generation.current;
     setRows([]); setLoading(true); setError('');
-    void api<FriendEntry[]>('/me/friends', token).then(result => {
+    void api<unknown>('/me/friends', token).then(result => {
       if (generation.current !== current) return;
-      setRows(Array.isArray(result) ? result.filter(row =>
-        row && typeof row.user_id === 'string' && isFriendStatus(row.status)
-        && row.status !== 'none' && typeof row.display_name === 'string'
-      ) : []);
+      setRows(Array.isArray(result) ? result.filter(isFriendEntry) : []);
     }).catch(reason => {
       if (generation.current === current) {
         setError(reason instanceof Error ? reason.message : 'Unable to load friends.');
