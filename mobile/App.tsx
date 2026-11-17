@@ -104,6 +104,7 @@ export default function App() {
   const [muteForAccount,setMuteForAccount]=useState<string|null>(null);
   const [muteError,setMuteError]=useState('');
   const muteRef=useRef<string[]>([]);
+  const muteAccountRef=useRef<string|null>(null);
   const muteStore=useRef(new MutedChatStore(SecureStore));
   const muteQueue=useRef<Promise<void>>(Promise.resolve());
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
@@ -128,6 +129,7 @@ export default function App() {
   // authenticated unread counters, group access and chat polling stay intact.
   useEffect(()=>{
     let active=true;
+    muteAccountRef.current=userId;
     setMuteLoaded(false);setMuteForAccount(null);setMuteError('');muteRef.current=[];setMutedKeys([]);
     if(!userId)return()=>{active=false;};
     void muteStore.current.load(userId).then(values=>{
@@ -151,8 +153,10 @@ export default function App() {
     const account=userId;
     muteQueue.current=muteQueue.current.catch(()=>{}).then(()=>
       muteStore.current.save(account,next));
-    void muteQueue.current.catch(()=>
-      setMuteError('Mute preference could not be saved. Try the action again.'));
+    void muteQueue.current.catch(() => {
+      if(muteAccountRef.current===account)
+        setMuteError('Mute preference could not be saved. Try the action again.');
+    });
   }
 
   // Never poll a hidden app. Resume the selected activity on returning to it.
