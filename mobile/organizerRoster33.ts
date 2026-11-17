@@ -1,5 +1,5 @@
-import { filterOrganizerAttendance } from './organizerAttendance';
-import type { AttendanceView, OrganizerAttendee } from './organizerAttendance';
+import { filterOrganizerAttendance } from './organizerAttendance.ts';
+import type { AttendanceView, OrganizerAttendee } from './organizerAttendance.ts';
 
 /** Organizer Roster v33.0. Search only the private roster already authorized for this event. */
 export type RosterSearchResult<T extends OrganizerAttendee> = {
