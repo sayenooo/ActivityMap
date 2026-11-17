@@ -1,3 +1,40 @@
+### Explore Search 20.0 — Quick Matches and smart keywords (2026-11-17)
+
+Enter two or more characters in **Explore → Search activities or places**.
+Up to three **Quick matches** appear below the search box. Tapping a match
+opens the real Activity Details, including the standard Join, Favorite, and
+Invite friends actions. The Map and List continue using exactly the same
+search-filtered, category-filtered, time-filtered set of activities. Search
+results still respect the account's **Favorites-only** setting.
+
+Search now matches words across titles, locations, descriptions and
+categories **in any order**, ignoring letter case, accent marks, quotation
+marks, and common separators. For example, `sejong lacrosse` can find
+**Lacrosse practice** at **Sejong University**. A phrase copied with quotes
+from the v19.0 invitation can also be searched. Exact title matches are
+ranked first, then prefix and other title matches, followed by matches in
+other fields; ties retain the existing soonest-first ordering. With an
+empty search, regular chronological ordering is unchanged.
+
+This feature does **not** add contacts, persist search history, read phone
+location, or invent events. It operates only on activities already returned
+by the existing authorized discovery API; cancelled, completed and expired
+items remain filtered. No backend deployment, Supabase migration or new
+mobile permission is required. Search is limited to 120 characters and
+only searches the current loaded activity list; it is not a new server-wide
+search service.
+
+**iPhone acceptance:** Search `lacrosse sejong` and `sejong lacrosse` for
+a test event in Sejong University; tap a Quick match and confirm the correct
+details open. Try a quoted title, accented location, Favorites-only,
+Map/List, Today/Next 7 days and Clear search. Make sure ended/cancelled
+events are not suggested. Run the current mobile test suite and physical
+device check before treating this feature as release-ready.
+
+The version marker **Search v20.0** appears next to the retained
+**Explore v18.0** Favorites marker. The Windows Expo launcher rejects
+outdated source before showing a QR.
+
 ### Activity Details 19.0 — Invite Friends (2026-11-17)
 
 Open any active, not-yet-ended activity from Explore, My Events or Organize
