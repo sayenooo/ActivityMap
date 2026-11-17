@@ -1,64 +1,57 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {ActivityIndicator, Pressable, StyleSheet, Text, View} from 'react-native';
-import {api} from './api';
-import {validDirectInbox} from './directMessages';
+import React, {useState} from 'react';
+import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {directUnreadTotal,filterDirectInbox} from './directMessages';
 import type {DirectInboxRow, DirectPeer} from './directMessages';
 
 type Props = {
-  token: string;
-  userId: string;
+  rows: DirectInboxRow[];
+  loading: boolean;
+  error: string;
   isForeground: boolean;
+  onRefresh: () => void;
   onOpen: (peer: DirectPeer) => void;
 };
 
-export default function DirectInboxPanel({token,userId,isForeground,onOpen}:Props) {
-  const [rows,setRows]=useState<DirectInboxRow[]>([]);
-  const [loading,setLoading]=useState(true);
-  const [error,setError]=useState('');
-  const [refresh,setRefresh]=useState(0);
-  const activeRef=useRef(0);
-  useEffect(()=>{
-    const id=++activeRef.current;
-    setRows([]);setLoading(true);setError('');
-    if(!isForeground) { setLoading(false); return ()=>{activeRef.current++}; }
-    let busy=false;
-    const load=async()=>{
-      if(busy)return;
-      busy=true;
-      try{
-        const result=await api<unknown>('/me/direct-messages',token);
-        if(activeRef.current===id)
-          setRows(Array.isArray(result)?result.filter(validDirectInbox):[]);
-        if(activeRef.current===id)setError('');
-      }catch(e){
-        if(activeRef.current===id)
-          setError(e instanceof Error?e.message:'Could not load private chats');
-      }finally{
-        busy=false;
-        if(activeRef.current===id)setLoading(false);
-      }
-    };
-    void load();
-    const timer=setInterval(()=>{void load()},8000);
-    return ()=>{activeRef.current++;clearInterval(timer)};
-  },[token,userId,isForeground,refresh]);
+export default function DirectInboxPanel({
+  rows, loading, error, isForeground, onRefresh, onOpen,
+}: Props) {
+  const [search, setSearch] = useState('');
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const visible = filterDirectInbox(rows,search,unreadOnly);
+  const unreadCount = directUnreadTotal(rows);
   return <View style={styles.panel}>
     <View style={styles.heading}>
       <View style={styles.headingText}>
-        <Text style={styles.title}>Direct messages</Text>
+        <Text accessibilityRole="header" style={styles.title}>Direct messages</Text>
         <Text style={styles.subtitle}>Private conversations with accepted friends</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh direct messages"
-        style={styles.refresh} onPress={()=>setRefresh(n=>n+1)}>
+        style={styles.refresh} disabled={!isForeground || loading} onPress={onRefresh}>
         <Text style={styles.refreshText}>Refresh</Text>
       </Pressable>
     </View>
-    {!!error&&<Text style={styles.error}>{error}</Text>}
-    {loading&&<ActivityIndicator size="small"/>}
-    {!loading&&rows.length===0&&<Text style={styles.empty}>
-      No private conversations yet. Open a friend's profile and tap Message.
+    <TextInput style={styles.search} value={search} onChangeText={setSearch}
+      autoCapitalize="none" autoCorrect={false}
+      accessibilityLabel="Search private conversations" placeholder="Search private chats"/>
+    <View style={styles.filters}>
+      <Pressable accessibilityRole="button"
+        accessibilityState={{selected: !unreadOnly}}
+        onPress={() => setUnreadOnly(false)} style={[styles.chip,!unreadOnly&&styles.selectedChip]}>
+        <Text style={[styles.chipText,!unreadOnly&&styles.selectedText]}>All</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button"
+        accessibilityState={{selected: unreadOnly}}
+        onPress={() => setUnreadOnly(true)} style={[styles.chip,unreadOnly&&styles.selectedChip]}>
+        <Text style={[styles.chipText,unreadOnly&&styles.selectedText]}>Unread ({unreadCount})</Text>
+      </Pressable>
+    </View>
+    {!!error && <Text style={styles.error}>{error}</Text>}
+    {loading && rows.length===0 && <ActivityIndicator size="small"/>}
+    {!loading && visible.length===0 && <Text style={styles.empty}>
+      {rows.length === 0 ? 'No private conversations yet. Open a friend\'s profile and tap Message.'
+        : 'No matching private conversations. Try clearing search or showing all.'}
     </Text>}
-    {rows.map(row=><Pressable key={row.user_id} accessibilityRole="button"
+    {visible.map(row=><Pressable key={row.user_id} accessibilityRole="button"
       accessibilityLabel={`Open private chat with ${row.display_name}`}
       style={styles.person} onPress={()=>onOpen({user_id:row.user_id,display_name:row.display_name})}>
       <View style={styles.avatar}><Text style={styles.initial}>
@@ -72,6 +65,7 @@ export default function DirectInboxPanel({token,userId,isForeground,onOpen}:Prop
       </View>}
       <Text style={styles.chevron}>›</Text>
     </Pressable>)}
+    <Text style={styles.foot}>Search runs on your phone. New messages refresh while ActivityMap is open.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -82,6 +76,13 @@ const styles=StyleSheet.create({
   subtitle:{fontSize:12,color:'#677d94'},
   refresh:{padding:10,backgroundColor:'#eef5fe',borderRadius:9},
   refreshText:{fontSize:12,fontWeight:'700',color:'#1769c2'},
+  search:{borderWidth:1,borderColor:'#cedbec',borderRadius:10,
+    padding:12,backgroundColor:'#fff',fontSize:14,color:'#1e324a'},
+  filters:{flexDirection:'row',gap:8},
+  chip:{paddingVertical:8,paddingHorizontal:13,borderRadius:18,backgroundColor:'#f3f6fb'},
+  selectedChip:{backgroundColor:'#dcecff'},
+  chipText:{fontSize:12,fontWeight:'700',color:'#587089'},
+  selectedText:{color:'#1769c2'},
   person:{flexDirection:'row',alignItems:'center',gap:10,padding:10,
     backgroundColor:'#f6f9fd',borderRadius:12},
   avatar:{height:40,width:40,borderRadius:20,backgroundColor:'#e1edfc',
@@ -95,4 +96,5 @@ const styles=StyleSheet.create({
   chevron:{fontSize:20,color:'#7a91a8'},
   empty:{fontSize:12,color:'#6e8095',lineHeight:18},
   error:{fontSize:12,color:'#a23838'},
+  foot:{fontSize:11,color:'#74869b',lineHeight:17},
 });
