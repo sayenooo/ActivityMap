@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {displayEventTime} from './timeUI';
-import {buildUnifiedChats,filterUnifiedChats,MAX_PINNED_CHATS,PinnedChatStore,togglePinned} from './unifiedChats';
+import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,normalizeArchives,PinnedChatStore,toggleArchived,togglePinned} from './unifiedChats';
 import type {ChatFolder,UnifiedChat} from './unifiedChats';
 import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow,DirectPeer} from './directMessages';
@@ -14,9 +14,11 @@ type Props={
   onOpenSaved:()=>void;
 };
 const pinStore = new PinnedChatStore(SecureStore);
+const archiveStore = new ArchivedChatStore(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
   {value:'all',label:'All'},{value:'unread',label:'Unread'},
   {value:'groups',label:'Groups'},{value:'private',label:'Private'},
+  {value:'archived',label:'Archived'},
 ];
 
 /**
@@ -33,6 +35,11 @@ export default function UnifiedChatsPanel({
   const [pinError,setPinError]=useState('');
   const pinsRef=useRef<string[]>([]);
   const saveQueue=useRef<Promise<void>>(Promise.resolve());
+  const [archived,setArchived]=useState<string[]>([]);
+  const [archivedLoaded,setArchivedLoaded]=useState(false);
+  const [archiveError,setArchiveError]=useState('');
+  const archivedRef=useRef<string[]>([]);
+  const archiveQueue=useRef<Promise<void>>(Promise.resolve());
   useEffect(()=>{
     let active=true;
     setPinsLoaded(false);setPinError('');pinsRef.current=[];setPins([]);
@@ -44,11 +51,28 @@ export default function UnifiedChatsPanel({
     }).finally(()=>{if(active)setPinsLoaded(true);});
     return ()=>{active=false;};
   },[accountId]);
+  useEffect(()=>{
+    let active=true;
+    setArchivedLoaded(false);setArchiveError('');archivedRef.current=[];setArchived([]);
+    void archiveStore.load(accountId).then(saved=>{
+      if(!active)return;
+      archivedRef.current=saved;setArchived(saved);
+    }).catch(()=>{
+      if(active)setArchiveError('Archived chats could not be loaded from this device.');
+    }).finally(()=>{if(active)setArchivedLoaded(true);});
+    return()=>{active=false;};
+  },[accountId]);
   const rows=useMemo(()=>buildUnifiedChats(groups,directs,pins),[groups,directs,pins]);
-  const visible=useMemo(()=>filterUnifiedChats(rows,search,folder),[rows,search,folder]);
+  const visible=useMemo(()=>archivedLoaded?filterUnifiedChats(rows,search,folder,archived):[],
+    [rows,search,folder,archived,archivedLoaded]);
+  const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
+  const activeRows=rows.filter(row=>!archivedSet.has(row.key));
+  // Global badge/unread totals remain server-authoritative, even for archived chats.
   const unreadChats=rows.filter(row=>row.unread>0).length;
-  const groupCount=rows.filter(row=>row.kind==='group').length;
-  const privateCount=rows.length-groupCount;
+  const activeUnread=activeRows.filter(row=>row.unread>0).length;
+  const groupCount=activeRows.filter(row=>row.kind==='group').length;
+  const privateCount=activeRows.length-groupCount;
+  const archivedCount=rows.length-activeRows.length;
 
   function pin(row:UnifiedChat){
     if(!pinsLoaded)return;
@@ -63,22 +87,42 @@ export default function UnifiedChatsPanel({
     saveQueue.current=saveQueue.current.catch(()=>{}).then(()=>pinStore.save(accountId,next));
     void saveQueue.current.catch(()=>setPinError('Pin change could not be saved on this device.'));
   }
+  function archive(row:UnifiedChat){
+    if(!archivedLoaded||!pinsLoaded)return;
+    const previous=archivedRef.current;
+    const next=toggleArchived(previous,row.key);
+    if(next.length===previous.length&&!previous.includes(row.key)){
+      Alert.alert('Archive limit',`Up to ${MAX_ARCHIVED_CHATS} chats can be archived on this phone.`);
+      return;
+    }
+    // Pinned conversations leave the pin list when archived; no hidden pin.
+    if(!previous.includes(row.key)&&row.pinned)pin(row);
+    archivedRef.current=next;setArchived(next);setArchiveError('');
+    archiveQueue.current=archiveQueue.current.catch(()=>{}).then(()=>
+      archiveStore.save(accountId,next));
+    void archiveQueue.current.catch(()=>
+      setArchiveError('Archive change could not be saved. Please retry.'));
+  }
   function open(row:UnifiedChat){
     if(row.kind==='group')onOpenGroup(row.group);
     else onOpenPrivate(row.peer);
   }
   function showActions(row:UnifiedChat){
+    const isArchived=archivedSet.has(row.key);
     Alert.alert(row.title,'Conversation actions',[
-      {text:row.pinned?'Unpin chat':'Pin to top',onPress:()=>pin(row)},
+      ...(!isArchived?[{text:row.pinned?'Unpin chat':'Pin to top',
+        onPress:()=>pin(row)}]:[]),
+      {text:isArchived?'Unarchive chat':'Archive chat',
+        onPress:()=>archive(row)},
       {text:'Open chat',onPress:()=>open(row)},
-      {text:'Cancel',style:'cancel'},
+      {text:'Cancel',style:'cancel' as const},
     ]);
   }
   return <View style={styles.panel}>
     <View style={styles.header}>
       <View style={styles.headerTitle}>
         <Text accessibilityRole="header" style={styles.title}>Chats</Text>
-        <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread</Text>
+        <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread · v14.0</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Saved Messages"
         style={styles.savedShortcut} onPress={onOpenSaved}>
@@ -105,19 +149,22 @@ export default function UnifiedChatsPanel({
         onPress={()=>setFolder(item.value)}
         style={[styles.folder,folder===item.value&&styles.activeFolder]}>
         <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
-          {item.label}{item.value==='unread'?` ${unreadChats}`
+          {item.label}{item.value==='unread'?` ${activeUnread}`
             :item.value==='groups'?` ${groupCount}`
-            :item.value==='private'?` ${privateCount}`:''}
+            :item.value==='private'?` ${privateCount}`
+            :item.value==='archived'?` ${archivedCount}`:''}
         </Text>
       </Pressable>)}
     </ScrollView>
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
-    {loading&&rows.length===0&&<ActivityIndicator size="small"/>}
-    {!loading&&visible.length===0&&<View style={styles.empty}>
-      <Text style={styles.emptyTitle}>{rows.length===0?'No conversations yet':'No matching conversations'}</Text>
+    {!!archiveError&&<Text style={styles.error}>{archiveError}</Text>}
+    {(loading&&rows.length===0||!archivedLoaded)&&<ActivityIndicator size="small"/>}
+    {!loading&&archivedLoaded&&visible.length===0&&<View style={styles.empty}>
+      <Text style={styles.emptyTitle}>{rows.length===0?'No conversations yet':folder==='archived'&&archivedCount===0?'Archive is empty':'No matching conversations'}</Text>
       <Text style={styles.emptyBody}>{rows.length===0
         ?'Join an activity to chat with the group, or message an accepted friend.'
+        :folder==='archived'&&archivedCount===0?'Long-press a chat to archive it. You can unarchive it later.'
         :'Try another folder or clear your search.'}</Text>
     </View>}
     {visible.map(row=><View key={row.key} style={styles.conversation}>
@@ -140,13 +187,14 @@ export default function UnifiedChatsPanel({
           </View>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" disabled={!pinsLoaded}
-        accessibilityLabel={row.pinned?`Unpin chat: ${row.title}`:`Pin chat: ${row.title}`}
-        onPress={()=>pin(row)} style={styles.pin}>
+      <Pressable accessibilityRole="button" disabled={!pinsLoaded||!archivedLoaded}
+        accessibilityLabel={row.pinned&&!archivedSet.has(row.key)?`Unpin chat: ${row.title}`:`Chat actions: ${row.title}`}
+        onPress={()=>{if(row.pinned&&!archivedSet.has(row.key))pin(row);else showActions(row);}}
+        style={styles.pin}>
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Long-press a chat for actions. Pins stay on this phone, separately for each account. Groups close 20 hours after their event ends.</Text>
+    <Text style={styles.foot}>Long-press or tap ⋮ for Archive / Unarchive. Archive only hides a chat in this phone's list; it does not mute messages, remove unread badges, leave groups or delete anything. Groups still close 20 hours after their event ends.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
