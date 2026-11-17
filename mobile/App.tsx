@@ -43,6 +43,7 @@ import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,
 import { filterExploreTime, sortExploreActivities, rankExploreSearch } from './exploreFilters';
 import type { ExploreTimeFilter } from './exploreFilters';
 import ExploreActivityCard from './ExploreActivityCard';
+import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, regionForActivity } from './mapNavigation';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -85,6 +86,7 @@ export default function App() {
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
   const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
+  const [mapFocusId, setMapFocusId] = useState<string | null>(null);
   const [timeFilter, setTimeFilter] = useState<ExploreTimeFilter>('all');
   const [visibleLimit, setVisibleLimit] = useState(20);
   const [favoritesOnly,setFavoritesOnly]=useState(false);
@@ -126,6 +128,9 @@ export default function App() {
   const [incomingEvents, setIncomingEvents] = useState<IncomingChatEvent[]>([]);
   const actionInFlight = useRef(false);
   const mainScrollRef = useRef<ScrollViewInstance>(null);
+  const exploreMapRef = useRef<MapView>(null);
+  const exploreSectionY = useRef(0);
+  const pendingMapScroll = useRef(false);
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
@@ -728,6 +733,28 @@ export default function App() {
   const exploreResults = rankExploreSearch(
     sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow)), search);
   const quickMatches = search.trim().length >= 2 ? exploreResults.slice(0, 3) : [];
+  // Map v21.0: never focus a hidden/expired/filtered event or invalid coordinates.
+  const focusedMapActivity = findVisibleMapFocus(exploreResults, mapFocusId);
+  const focusedMapRegion = focusedMapActivity
+    ? regionForActivity(focusedMapActivity) ?? CAMPUS_MAP_REGION
+    : CAMPUS_MAP_REGION;
+  useEffect(() => {
+    if (mapFocusId && !focusedMapActivity) setMapFocusId(null);
+  }, [mapFocusId, focusedMapActivity]);
+  useEffect(() => {
+    if (exploreMode !== 'map' || !focusedMapActivity) return;
+    const target = regionForActivity(focusedMapActivity);
+    if (target) exploreMapRef.current?.animateToRegion(target, 350);
+  }, [exploreMode, focusedMapActivity?.id, focusedMapActivity?.latitude, focusedMapActivity?.longitude]);
+  function showActivityOnMap(activity: Activity) {
+    if (!findVisibleMapFocus(exploreResults, activity.id)) {
+      Alert.alert('Map unavailable', 'This activity has no valid map location.');
+      return;
+    }
+    pendingMapScroll.current = exploreMode !== 'map';
+    setMapFocusId(activity.id);
+    setExploreMode('map');
+  }
   const availableCategories = Array.from(new Map(
     filterDiscoverableActivities(items, '', '', discoveryNow)
       .map(activity => activity.category.trim())
@@ -1148,11 +1175,12 @@ export default function App() {
         </View> : null}
         {busy && <ActivityIndicator />}
 
-        {(!token || screen === 'explore') && <View style={styles.exploreSection}>
+        {(!token || screen === 'explore') && <View style={styles.exploreSection}
+          onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
               <Text style={styles.exploreHeading}>Explore activities</Text>
-              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0</Text>
+              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1264,19 +1292,37 @@ export default function App() {
             </View>
           </View>
 
-          {exploreMode === 'map' && <View style={styles.mapContainer}>
-            <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          {exploreMode === 'map' && <View style={styles.mapContainer}
+            onLayout={event => {
+              if (pendingMapScroll.current) {
+                pendingMapScroll.current = false;
+                const y = Math.max(0, exploreSectionY.current + event.nativeEvent.layout.y - 12);
+                mainScrollRef.current?.scrollTo({ y, animated: true });
+              }
+            }}>
+            <MapView ref={exploreMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
               style={styles.exploreMap}
               mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
-              initialRegion={{ latitude: 37.5503, longitude: 127.0731,
-                latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
+              initialRegion={focusedMapRegion}>
               {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
-              {exploreResults.map(a => <Marker key={a.id}
+              {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
                 coordinate={{ latitude: a.latitude, longitude: a.longitude }}
+                pinColor={focusedMapActivity?.id === a.id ? '#1769c2' : undefined}
                 title={a.title} description={a.location_name}
                 onPress={() => openActivityDetails(a, 'explore')} />)}
             </MapView>
             {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+            {focusedMapActivity && <View style={styles.mapFocusBanner}>
+              <View style={styles.mapFocusCopy}>
+                <Text style={styles.mapFocusTitle} numberOfLines={1}>📍 {focusedMapActivity.title}</Text>
+                <Text style={styles.mapFocusLocation} numberOfLines={1}>{focusedMapActivity.location_name}</Text>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel="Open focused activity details"
+                style={styles.mapFocusOpen}
+                onPress={() => openActivityDetails(focusedMapActivity, 'explore')}>
+                <Text style={styles.mapFocusOpenText}>Details ›</Text>
+              </Pressable>
+            </View>}
           </View>}
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
@@ -1295,7 +1341,9 @@ export default function App() {
             {(exploreMode === 'map' ? exploreResults.slice(0, 3) : exploreResults.slice(0, visibleLimit))
               .map(activity => <ExploreActivityCard key={activity.id}
                 activity={activity} compact={exploreMode === 'map'}
-                onOpen={() => openActivityDetails(activity, 'explore')} />)}
+                onOpen={() => openActivityDetails(activity, 'explore')}
+                onShowOnMap={exploreMode === 'list' && hasValidActivityCoordinates(activity)
+                  ? () => showActivityOnMap(activity) : undefined} />)}
             {exploreMode === 'map' && exploreResults.length > 3 &&
               <Pressable accessibilityRole="button" accessibilityLabel="See all activities in list view"
                 onPress={() => { setExploreMode('list'); setVisibleLimit(20); }}
@@ -1443,6 +1491,14 @@ const styles = StyleSheet.create({
   mapContainer: { backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden',
     borderWidth: 1, borderColor: '#e0e8f2' },
   exploreMap: { height: 315, width: '100%' },
+  mapFocusBanner: { padding: 11, flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#eef5ff', borderTopWidth: 1, borderColor: '#d5e5f8' },
+  mapFocusCopy: { flex: 1, gap: 3 },
+  mapFocusTitle: { fontSize: 13, fontWeight: '800', color: '#193a62' },
+  mapFocusLocation: { fontSize: 11, color: '#5b7694' },
+  mapFocusOpen: { backgroundColor: '#1769c2', borderRadius: 9,
+    paddingHorizontal: 12, paddingVertical: 10 },
+  mapFocusOpenText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   mapAttribution: { fontSize: 10, padding: 6, color: '#6a7c90' },
   previewLabel: { fontSize: 16, fontWeight: '800', color: '#1a2c45', marginTop: 2 },
   exploreEmpty: { backgroundColor: '#fff', alignItems: 'center', gap: 9,
