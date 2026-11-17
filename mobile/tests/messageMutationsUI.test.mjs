@@ -78,3 +78,13 @@ test('broken photo/video button is hidden while upload is deliberately deferred'
  assert.ok(group.includes('!!onUploadMedia && !MEDIA_UPLOADS_PAUSED'));
  assert.ok(group.includes('accessibilityLabel="Attach photo or video"'));
 });
+
+
+test('own group and DM message options are visible and support a single tap',()=>{
+ assert.ok(group.includes("Tap for Edit or Delete options"));
+ assert.ok(group.includes("setActionMessage(current=>current?.id===item.id?null:item)"));
+ assert.ok(group.includes("mine&&canDeleteOwnText(item)&&<Text"));
+ assert.ok(dm.includes("Your private message. Tap for Edit or Delete options"));
+ assert.ok(dm.includes("setSelectedMessage(current=>current?.id===message.id?null:message)"));
+ assert.ok(dm.includes("mine&&!message.deleted_at?'  ⋯':''"));
+});

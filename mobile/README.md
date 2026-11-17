@@ -1,3 +1,12 @@
+### Chat 11.1 — Discoverable message actions
+
+Your own server-confirmed text messages now show a **⋯** hint next to their
+timestamp. **Tap or long-press** the bubble to open Edit / Delete for everyone
+(only the actual message author has these actions). Pending local messages
+show no actions until the server confirms the real message ID. Group edit
+remains restricted to the first 48h, and ended activity chats remain read-only.
+This update does not change photo/video uploads.
+
 ## Chat 11.0 — edit/delete text messages (2026-11-17)
 
 In both group and private conversations, **long-press one of your own sent

@@ -713,7 +713,14 @@ export default function ChatScreen({
                 <Text style={styles.senderLinkText}>{getSenderName(item)}  ›</Text>
               </Pressable>
             : <Text style={styles.senderLabel}>{getSenderName(item)}</Text>)}
-          <Pressable accessibilityRole="button" accessibilityLabel={`Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={mine && canDeleteOwnText(item)
+              ? 'Your group message. Tap for Edit or Delete options'
+              : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
+            onPress={()=>{
+              if(mine&&canDeleteOwnText(item))
+                setActionMessage(current=>current?.id===item.id?null:item);
+            }}
             onLongPress={() => { if (!item.id.startsWith('local-')) setActionMessage(item); }}
             onTouchStart={event => {
               touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
@@ -770,6 +777,7 @@ export default function ChatScreen({
               <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
               {!!item.edited_at&&!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>edited</Text>}
               {!!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>deleted</Text>}
+              {mine&&canDeleteOwnText(item)&&<Text style={[styles.time,mine&&styles.ownTime]}>⋯</Text>}
               {'delivery' in item && <Text style={[styles.time, mine && styles.ownTime]}>
                 {item.delivery === 'sending' ? 'Sending…' :
                   item.delivery === 'sent' ? '✓' : 'Not confirmed'}

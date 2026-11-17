@@ -200,7 +200,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         const mine=message.sender_id===userId;
         return <Pressable key={message.id}
           accessibilityRole="button"
-          accessibilityLabel={mine?'Own private message. Hold for actions':'Private message'}
+          accessibilityLabel={mine&&!message.deleted_at
+            ?'Your private message. Tap for Edit or Delete options':'Private message'}
+          onPress={()=>{if(mine&&!message.deleted_at)
+            setSelectedMessage(current=>current?.id===message.id?null:message);}}
           onLongPress={()=>{if(mine&&!message.deleted_at)setSelectedMessage(message);}}
           onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
@@ -220,6 +223,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             {mine&&message.read_at?' · Read':''}
             {!!message.edited_at&&!message.deleted_at?' · edited':''}
             {message.deleted_at?' · deleted':''}
+            {mine&&!message.deleted_at?'  ⋯':''}
           </Text>
         </Pressable>;
       })}
