@@ -28,7 +28,9 @@ test('Expo Go remains configurable without Google Maps native key', () => {
     delete process.env.ACTIVITYMAP_ANDROID_GOOGLE_MAPS_API_KEY;
     const resolved = configure({config: raw.expo});
     assert.equal(resolved.android.package, 'com.sayenooo.activitymap');
-    assert.equal((resolved.plugins || []).length, 0);
+    assert.deepEqual(resolved.plugins || [], raw.expo.plugins || [],
+      'Expo Go must preserve the photo picker but must not inject native Google Maps credentials');
+    assert.ok(!(resolved.plugins || []).some(plugin => Array.isArray(plugin) && plugin[0] === 'react-native-maps'));
   } finally {
     if (old === undefined) delete process.env.ACTIVITYMAP_ANDROID_GOOGLE_MAPS_API_KEY;
     else process.env.ACTIVITYMAP_ANDROID_GOOGLE_MAPS_API_KEY = old;
@@ -42,8 +44,9 @@ test('native Google Maps key comes from the build environment, never app.json', 
     process.env.ACTIVITYMAP_ANDROID_GOOGLE_MAPS_API_KEY = key;
     const resolved = configure({config: raw.expo});
     assert.deepEqual(resolved.plugins, [
+      ...(raw.expo.plugins || []),
       ['react-native-maps', {androidGoogleMapsApiKey: key}],
-    ]);
+    ], 'native Google Maps must be appended without dropping the photo picker');
     assert.equal(JSON.stringify(raw.expo).includes(key), false);
     assert.equal(JSON.stringify(eas).includes(key), false);
   } finally {
