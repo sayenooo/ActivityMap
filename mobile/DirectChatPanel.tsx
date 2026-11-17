@@ -20,6 +20,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [error,setError]=useState('');
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
+  const [atBottom,setAtBottom]=useState(true);
   const [searchText,setSearchText]=useState('');
   const [activeMatchId,setActiveMatchId]=useState<string|null>(null);
   const bubbleOffset=useRef<Record<string,number>>({});
@@ -35,7 +36,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const currentMatch=activeMatchIndex>=0?searchMatches[activeMatchIndex]:null;
   function navigateSearch(direction:-1|1) {
     if(searchMatches.length===0)return;
-    const next=navigateMatchIndex(activeMatchIndex,searchMatches.length,direction);
+    const base=activeMatchIndex>=0?activeMatchIndex
+      :direction===1?searchMatches.length-1:0;
+    const next=navigateMatchIndex(base,searchMatches.length,direction);
     const selected=searchMatches[next];
     setActiveMatchId(selected.id);
     const y=bubbleOffset.current[selected.id];
@@ -43,7 +46,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   }
   useEffect(()=>{
     bubbleOffset.current={};setSearchOpen(false);setSearchText('');
-    setActiveMatchId(null);setDraft('');followLatest.current=true;
+    setActiveMatchId(null);setDraft('');followLatest.current=true;setAtBottom(true);
   },[peerId,userId]);
   useEffect(()=>{
     const current=++instance.current;
@@ -139,7 +142,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       keyboardShouldPersistTaps="handled" scrollEventThrottle={80}
       onScroll={event=>{
         const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;
-        followLatest.current=contentOffset.y+layoutMeasurement.height>=contentSize.height-90;
+        const bottom=contentOffset.y+layoutMeasurement.height>=contentSize.height-90;
+        followLatest.current=bottom;setAtBottom(bottom);
       }}
       onContentSizeChange={()=>{
         if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
@@ -170,6 +174,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </View>;
       })}
     </ScrollView>
+    {!searchOpen&&!atBottom&&messages.length>0&&
+      <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest private message"
+        style={styles.latestButton} onPress={()=>{
+          followLatest.current=true;setAtBottom(true);
+          scroll.current?.scrollToEnd({animated:true});
+        }}>
+        <Text style={styles.latestLabel}>↓ Latest</Text>
+      </Pressable>}
     <View style={styles.composer}>
       <TextInput style={styles.input} value={draft} onChangeText={setDraft} editable={!sending}
         accessibilityLabel="Private message" placeholder="Message a friend…"
@@ -214,6 +226,9 @@ const styles=StyleSheet.create({
   theirText:{color:'#1c344e',fontSize:14,lineHeight:20},
   myTime:{color:'#d2e6fa',fontSize:10,alignSelf:'flex-end'},
   theirTime:{color:'#74869b',fontSize:10,alignSelf:'flex-end'},
+  latestButton:{alignSelf:'flex-end',marginHorizontal:14,marginVertical:7,
+    backgroundColor:'#e6f1ff',borderRadius:16,paddingVertical:8,paddingHorizontal:13},
+  latestLabel:{color:'#1769c2',fontSize:12,fontWeight:'800'},
   composer:{borderTopWidth:1,borderTopColor:'#e2eaf4',padding:12,
     flexDirection:'row',alignItems:'flex-end',gap:10},
   input:{flex:1,borderWidth:1,borderColor:'#c6d8e9',backgroundColor:'#f7fafe',
