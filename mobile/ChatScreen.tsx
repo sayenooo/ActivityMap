@@ -19,8 +19,8 @@ import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 import * as ImagePicker from 'expo-image-picker';
 import {Linking} from 'react-native';
 import {api,BASE_URL} from './api';
-import {isValidGroupMedia} from './groupMedia';
-import type {GroupSettings} from './groupMedia';
+import {isValidGroupMedia} from './groupMediaValidation';
+import type {GroupSettings} from './groupMediaValidation';
 
 export type ChatMessage = {
   id: string; sender_id: string; content: string; sent_at: string;

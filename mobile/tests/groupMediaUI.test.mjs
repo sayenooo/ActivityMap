@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {sizeWithinLimit,isValidGroupMedia} from '../groupMedia.ts';
+import {sizeWithinLimit,isValidGroupMedia} from '../groupMediaValidation.ts';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const chat=read('../ChatScreen.tsx');
 const app=read('../App.tsx');
