@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ChatPinUpdate, GroupSettingsUpdate, MemberReport, BlockAction, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
+                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -520,6 +520,8 @@ def direct_message_thread(peer_id: UUID, response: Response,
         'id': row['id'], 'sender_id': row['sender_id'],
         'content': row['content'], 'sent_at': row['sent_at'],
         'read_at': row.get('read_at'),
+        **({'edited_at': row.get('edited_at')} if row.get('edited_at') else {}),
+        **({'deleted_at': row.get('deleted_at')} if row.get('deleted_at') else {}),
     } for row in rows[:100] if isinstance(row, dict)
       and all(isinstance(row.get(key), str)
               for key in ('id','sender_id','content','sent_at'))]
@@ -536,6 +538,34 @@ def direct_message_send(peer_id: UUID, payload: DirectMessageInput,
             for key in ('id','sender_id','content','sent_at')):
         raise HTTPException(503, 'Message not confirmed')
     return {key: saved.get(key) for key in ('id','sender_id','content','sent_at','read_at')}
+
+
+
+@app.patch('/api/v1/me/direct-messages/{peer_id}/{message_id}')
+def edit_direct_message(peer_id: UUID, message_id: UUID, payload: MessageEditInput,
+                        response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control']='no-store'
+    saved=rpc('dm_message_edit', {
+        'p_peer':str(peer_id),'p_message_id':str(message_id),'p_content':payload.content,
+    },user.token)
+    if not isinstance(saved,dict) or not all(isinstance(saved.get(key),str)
+            for key in ('id','sender_id','content','sent_at')):
+        raise HTTPException(503,'Message edit not confirmed')
+    return {key:saved.get(key) for key in ('id','sender_id','content','sent_at',
+      'read_at','edited_at','deleted_at')}
+
+
+@app.delete('/api/v1/me/direct-messages/{peer_id}/{message_id}')
+def delete_direct_message(peer_id: UUID, message_id: UUID, response: Response,
+                          user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control']='no-store'
+    saved=rpc('dm_message_delete',{
+        'p_peer':str(peer_id),'p_message_id':str(message_id),
+    },user.token)
+    if not isinstance(saved,dict) or not isinstance(saved.get('deleted_at'),str):
+        raise HTTPException(503,'Message deletion not confirmed')
+    return {key:saved.get(key) for key in ('id','sender_id','content','sent_at',
+      'read_at','edited_at','deleted_at')}
 
 
 @app.post('/api/v1/me/direct-messages/{peer_id}/read')
@@ -1032,6 +1062,24 @@ def send_message(activity_id: UUID, payload: MessageInput, user: Identity = Depe
             'p_reply_to_id': str(payload.reply_to_id),
         }, user.token)
     return rpc('send_message', {'p_activity_id': str(activity_id), 'p_content': payload.content}, user.token)
+
+
+
+@app.patch('/api/v1/activities/{activity_id}/messages/{message_id}')
+def edit_group_message(activity_id: UUID, message_id: UUID, payload: MessageEditInput,
+                       user: Identity = Depends(authenticated_user)):
+    return rpc('chat_message_edit',{
+        'p_activity_id':str(activity_id),'p_message_id':str(message_id),
+        'p_content':payload.content,
+    },user.token)
+
+
+@app.delete('/api/v1/activities/{activity_id}/messages/{message_id}')
+def delete_group_message(activity_id: UUID, message_id: UUID,
+                         user: Identity = Depends(authenticated_user)):
+    return rpc('chat_message_delete',{
+        'p_activity_id':str(activity_id),'p_message_id':str(message_id),
+    },user.token)
 
 
 @app.get('/api/v1/stations')

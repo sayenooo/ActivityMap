@@ -201,6 +201,18 @@ class MessageInput(Request):
     reply_to_id: UUID | None = None
 
 
+class MessageEditInput(Request):
+    content: str = Field(min_length=1,max_length=2000)
+
+    @field_validator('content')
+    @classmethod
+    def clean_text(cls, value: str) -> str:
+        trimmed = value.strip()
+        if not trimmed:
+            raise ValueError('Message cannot be empty')
+        return trimmed
+
+
 class ChatPinUpdate(Request):
     message_id: UUID | None = None
 
