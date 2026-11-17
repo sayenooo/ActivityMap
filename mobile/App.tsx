@@ -1226,13 +1226,13 @@ export default function App() {
           {token&&userId&&<View style={styles.favoriteTabs} accessibilityRole="tablist">
             <Pressable accessibilityRole="tab" accessibilityLabel="All explore activities"
               accessibilityState={{selected:!favoritesOnly}}
-              onPress={()=>{setFavoritesOnly(false);setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);}}
+              onPress={()=>{setFavoritesOnly(false);setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);setFiltersExpanded(false);}}
               style={[styles.favoriteTab,!favoritesOnly&&styles.favoriteTabActive]}>
               <Text style={[styles.favoriteTabText,!favoritesOnly&&styles.favoriteTabTextActive]}>All activities</Text>
             </Pressable>
             <Pressable accessibilityRole="tab" accessibilityLabel="Favorite activities"
               accessibilityState={{selected:favoritesOnly}}
-              onPress={()=>{setFavoritesOnly(true);setExploreMode('list');setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);}}
+              onPress={()=>{setFavoritesOnly(true);setExploreMode('list');setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);setFiltersExpanded(false);}}
               style={[styles.favoriteTab,favoritesOnly&&styles.favoriteTabActive]}>
               <Text style={[styles.favoriteTabText,favoritesOnly&&styles.favoriteTabTextActive]}>⭐ Favorites {favoriteReady?favoriteIds.length:''}</Text>
             </Pressable>
@@ -1296,7 +1296,7 @@ export default function App() {
           </ScrollView>}
 
           <View style={styles.compactFiltersHeader}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Filters and sort"
+            <Pressable accessibilityRole="button" accessibilityLabel={`Filters and sort: ${compactFilterSummary.text}`}
               accessibilityHint="Expand or collapse date, registration and sorting options"
               accessibilityState={{ expanded: filtersExpanded }}
               onPress={() => setFiltersExpanded(expanded => !expanded)}
@@ -1314,7 +1314,7 @@ export default function App() {
             {compactFilterSummary.activeCount > 0 &&
               <Pressable accessibilityRole="button" accessibilityLabel="Reset date, registration and sorting"
                 onPress={() => { setTimeFilter('all'); setRegistrationOpenOnly(false);
-                  setExploreSortMode('relevance'); setVisibleLimit(20); }}
+                  setExploreSortMode('relevance'); setVisibleLimit(20); setFiltersExpanded(false); }}
                 style={styles.compactFiltersClear}>
                 <Text style={styles.compactFiltersClearText}>Reset</Text>
               </Pressable>}
@@ -1332,7 +1332,7 @@ export default function App() {
                 </Pressable>
               ))}
             </View>
-  
+
             <View style={styles.refineControls}>
               <Pressable accessibilityRole="switch" accessibilityLabel="Registration open only"
                 accessibilityState={{ checked: registrationOpenOnly }}
@@ -1436,7 +1436,7 @@ export default function App() {
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
               :'Try a different category, date or search phrase.'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
-              onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setRegistrationOpenOnly(false); setExploreSortMode('relevance'); setVisibleLimit(20); }}
+              onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setRegistrationOpenOnly(false); setExploreSortMode('relevance'); setVisibleLimit(20); setFiltersExpanded(false); }}
               style={styles.resetFilters}>
               <Text style={styles.resetFiltersText}>Clear filters</Text>
             </Pressable>
