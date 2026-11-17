@@ -105,6 +105,20 @@ test('Organizer Names v34.0 uses the existing secure member directory with fallb
   assert.ok(launcher.includes('STALE ACTIVITYMAP ORGANIZER NAMES'));
 });
 
+test('slow or denied member lookup never delays attendance and check-in', () => {
+  const open = panel.slice(panel.indexOf('  async function showDetails(activity: ManagedActivity)'),
+    panel.indexOf('  // Organizer Navigation v29.0:'));
+  const memberCall = open.indexOf("void request<unknown>('/activities/' + activity.id + '/members', token)");
+  const attendanceBatch = open.indexOf('const [attendeeResult, stationResult] = await Promise.allSettled([');
+  assert.ok(memberCall >= 0 && attendanceBatch > memberCall);
+  assert.ok(!open.includes('memberResult] = await Promise.allSettled'));
+  assert.ok(open.includes('.catch(() => {'));
+  assert.ok(open.includes('if (detailsRequestId.current !== requestId) return;'));
+  assert.ok(open.includes('setRosterDirectory(null)'));
+  assert.ok(open.includes('setRosterNamesAvailable(false)'));
+  assert.ok(open.includes('setAttendanceLoaded(attendanceOk)'));
+});
+
 test('names remain private by server role and chat access, not client authorization guesses', () => {
   assert.ok(api.includes("rpc('activity_members', {'p_activity_id': str(activity_id)}, user.token)"));
   assert.ok(api.includes("response.headers['Cache-Control'] = 'no-store'"));
