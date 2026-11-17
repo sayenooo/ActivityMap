@@ -1428,10 +1428,11 @@ export default function App() {
           {exploreMode === 'map' && <View style={styles.mapToolbar}>
             <Text style={styles.mapToolbarSummary}>{visiblePinCount} {visiblePinCount === 1 ? 'pin' : 'pins'} in results</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Browse visible map activities"
-              accessibilityState={{ disabled: visiblePinCount === 0 }}
-              disabled={visiblePinCount === 0}
+              accessibilityState={{ disabled: !mapIsReady || visiblePinCount === 0 }}
+              disabled={!mapIsReady || visiblePinCount === 0}
               onPress={() => browseMapPin(1)}
-              style={[styles.mapBrowseStartButton, visiblePinCount === 0 && styles.mapShowAllDisabled]}>
+              style={[styles.mapBrowseStartButton,
+                (!mapIsReady || visiblePinCount === 0) && styles.mapShowAllDisabled]}>
               <Text style={styles.mapBrowseStartText}>Browse ›</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Show all visible map pins"
