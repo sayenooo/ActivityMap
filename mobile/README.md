@@ -1,3 +1,21 @@
+## Social 6.0 — search within private chats
+
+Open **Chats → Direct messages → any friend → Search private messages**.
+Search only covers messages already loaded into that conversation
+(currently at most the latest 100). Use ↑ / ↓ to cycle matches; matching
+text is highlighted and the selected bubble is scrolled into view.
+Search never sends your text to a remote search service or saves it
+to device storage. **Latest** returns to the newest message when you
+have scrolled back. The composer shows **Sending…** and prevents editing
+while that send is pending; failed sends retain the typed draft.
+
+Group chats, friendship permissions, read receipts and Social 5.0
+foreground badges are unchanged. This works in Expo Go SDK 58 with
+no new package or backend deployment. Genuine APNs/FCM push (closed-
+app alerts) requires a separate EAS development/production build,
+credentials and explicit permission; it is **not** enabled here.
+See https://docs.expo.dev/push-notifications/what-you-need-to-know/.
+
 ## Social 5.0 — in-app private-message alerts
 
 When ActivityMap is open, the **Chats** tab now combines unread direct
