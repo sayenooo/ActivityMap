@@ -1,4 +1,4 @@
-import { displayEventTime } from './timeUI';
+import { displayEventTime } from './timeUI.ts';
 import type { ActivityDetailData } from './activityDetails';
 
 export type ActivityToShare = Pick<ActivityDetailData,
