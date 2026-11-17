@@ -57,7 +57,13 @@ test('mobile dependency target matches Expo Go SDK 58', () => {
   assert.match(deps['react-native'], /^0\.88\./);
   assert.equal(deps['react-native-maps'], '1.29.11');
   assert.equal(deps['expo-secure-store'], '~58.0.3');
-  assert.equal(deps['expo-file-system'], '~58.0.13');
+  // Expo's SDK 58-compatible patch may be auto-aligned by `expo install --fix`.
+  // A patch-only change should not block Metro before the stricter
+  // `expo install --check` command verifies native compatibility.
+  const fileSystemSdk = /^~58\\.0\\.(\\d+)$/.exec(deps['expo-file-system']);
+  assert.ok(fileSystemSdk, 'expo-file-system must stay on SDK 58.0.x');
+  assert.ok(Number(fileSystemSdk[1]) >= 13,
+    'expo-file-system must not regress below the known SDK 58 baseline');
   assert.equal(deps['expo-image-manipulator'], '~58.0.16');
   assert.equal(deps['expo-clipboard'], '~58.0.4');
   assert.match(manifest.devDependencies['@types/react'], /^~19\.3\./);
@@ -170,6 +176,8 @@ test('Expo Go launcher automatically repairs lockfile and clears old Metro cache
   assert.ok(script.indexOf('npm run typecheck') < script.indexOf('npx expo start'), 'typecheck before Metro');
   assert.ok(script.indexOf('npm test') < script.indexOf('npx expo start'), 'tests before Metro');
   assert.ok(script.includes('npx expo install --fix --npm'), 'SDK migration aligns native dependencies');
+  assert.ok(script.includes('npx expo install --check'),
+    'Expo validates native package compatibility even if a SDK 58 patch number changes');
   assert.ok(script.includes('check_mobile_sdk.cjs'), 'Windows invokes standalone safe Node checker');
   assert.ok(script.includes("if ($LASTEXITCODE -ne 0 -or $verifiedSdk -ne 'READY')"),
     'never show QR before installed Expo 58 is verified');
