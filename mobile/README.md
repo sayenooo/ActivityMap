@@ -1,3 +1,12 @@
+### Verified ActivityMap Chat 11.3 launcher (2026-11-17)
+
+Windows startup now checks the expected feature branch and the
+ActivityMap Chat 11.3 source marker in both group and private chats BEFORE
+running tests or Expo. WRONG ACTIVITYMAP BRANCH or STALE ACTIVITYMAP FILES
+means that checkout cannot show the new edit/delete options. Fix branch
+and pull before reopening the QR. Confirm the marker appears on iPhone.
+This adds no backend changes or database migration.
+
 ### Chat v11.2 refresh check (2026-11-17)
 
 If iPhone chat still says 'Swipe right to reply · hold for reactions',

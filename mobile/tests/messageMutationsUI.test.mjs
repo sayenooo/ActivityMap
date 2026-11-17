@@ -92,8 +92,8 @@ test('own group and DM message options are visible and support a single tap',()=
 });
 
 test('release is visible and Edit/Delete has a dedicated pressable on both chat surfaces',()=>{
- assert.ok(group.includes('v11.2 · Tap your message to Edit / Delete'));
- assert.ok(dm.includes('v11.2 · Tap your message to Edit / Delete'));
+ assert.ok(group.includes('ActivityMap Chat 11.3 · tap Edit / Delete'));
+ assert.ok(dm.includes('ActivityMap Chat 11.3 · tap Edit / Delete'));
  assert.ok(group.includes('accessibilityLabel="Message options: Edit or Delete"'));
  assert.ok(group.includes('onPress={()=>setActionMessage(item)} style={styles.ownEditShortcut}'));
  assert.ok(dm.includes('accessibilityLabel="Private message options: Edit or Delete"'));
