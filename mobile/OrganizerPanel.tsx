@@ -66,6 +66,9 @@ export default function OrganizerPanel({
   const [attendance, setAttendance] = useState<Attendee[]>([]);
   const [attendanceLoaded, setAttendanceLoaded] = useState(false);
   const [attendanceView, setAttendanceView] = useState<AttendanceView>('active');
+  const [showRoster, setShowRoster] = useState(false);
+  const [showStations, setShowStations] = useState(false);
+  const [showEventActions, setShowEventActions] = useState(false);
   const [stations, setStations] = useState<Station[]>([]);
   const [stationsLoaded, setStationsLoaded] = useState(false);
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
@@ -248,7 +251,23 @@ export default function OrganizerPanel({
 
   async function showDetails(activity: ManagedActivity) {
     const requestId = ++detailsRequestId.current;
-    if (selectedId !== activity.id) setAttendanceView('active');
+    if (selectedId !== activity.id) {
+      setAttendanceView('active');
+      // Compact Manage v32.0: open roster only when check-in is currently eligible.
+      // Otherwise keep long lists and destructive lifecycle actions folded.
+      const start = Date.parse(activity.start_at);
+      const end = Date.parse(activity.end_at);
+      const opens = Date.parse(activity.check_in_opens_at ?? '');
+      const closes = Date.parse(activity.check_in_closes_at ?? '');
+      const now = Date.now();
+      setShowRoster(activity.status === 'ACTIVE' && activity.attendance_enabled &&
+        Number.isFinite(start) && Number.isFinite(end) &&
+        Number.isFinite(opens) && Number.isFinite(closes) &&
+        now >= opens && now < closes && now < end &&
+        now >= start - 15 * 60 * 1000 && now < start + 30 * 60 * 1000);
+      setShowStations(false);
+      setShowEventActions(false);
+    }
     setSelectedId(activity.id);
     setAttendance([]); setStations([]); setAttendanceLoaded(false); setStationsLoaded(false);
     setLoadingDetails(true); setError('');
@@ -279,6 +298,7 @@ export default function OrganizerPanel({
     setAttendance([]); setStations([]);
     setAttendanceLoaded(false); setStationsLoaded(false);
     setLoadingDetails(false); setAttendanceView('active');
+    setShowRoster(false); setShowStations(false); setShowEventActions(false);
   }
 
   async function save() {
@@ -390,11 +410,26 @@ export default function OrganizerPanel({
           <Text style={styles.managementCloseText}>✕ Close</Text>
         </Pressable>
       </View>
-      <Text style={styles.hint}>Status: {selected.status}</Text>
-      {selected.status === 'ACTIVE' && <View style={styles.row}>
-        <Button title="Complete" disabled={busy} onPress={() => changeState('COMPLETED')} />
-        <Button title="Cancel" color="#aa3333" disabled={busy} onPress={() => changeState('CANCELLED')} />
-      </View>}
+      <View style={styles.managementMeta}>
+        <Text style={styles.managementStatus}>Status: {selected.status}</Text>
+        <Text style={styles.managementMetaText} numberOfLines={1}>📍 {selected.location_name}</Text>
+        <Text style={styles.managementMetaText} numberOfLines={1}>🗓 {displayEventTime(selected.start_at)}</Text>
+      </View>
+      {selected.status === 'ACTIVE' && <>
+        <Pressable accessibilityRole="button" accessibilityLabel="Toggle event actions"
+          accessibilityState={{ expanded: showEventActions }}
+          onPress={() => setShowEventActions(previous => !previous)} style={styles.managementDisclosure}>
+          <Text style={styles.managementDisclosureText}>Event actions</Text>
+          <Text style={styles.managementChevron}>{showEventActions ? '⌃' : '⌄'}</Text>
+        </Pressable>
+        {showEventActions && <View style={styles.managementActions}>
+          <Text style={styles.hint}>These actions change the event for everyone. Confirm to continue.</Text>
+          <View style={styles.row}>
+            <Button title="Complete" disabled={busy} onPress={() => changeState('COMPLETED')} />
+            <Button title="Cancel" color="#aa3333" disabled={busy} onPress={() => changeState('CANCELLED')} />
+          </View>
+        </View>}
+      </>}
       {loadingDetails && <ActivityIndicator />}
       <Text style={styles.label}>Attendance</Text>
       {attendanceLoaded && <>
@@ -417,6 +452,17 @@ export default function OrganizerPanel({
           </View>
         </View>
         <Text style={styles.hint}>Counts show registration records, not free spaces or capacity.</Text>
+      </>}
+      <Pressable accessibilityRole="button" accessibilityLabel="Toggle participant list"
+        accessibilityState={{ expanded: showRoster }}
+        onPress={() => setShowRoster(previous => !previous)} style={styles.managementDisclosure}>
+        <Text style={styles.managementDisclosureText}>
+          {showRoster ? 'Hide participants' : canCheckIn ? 'Review arrivals' : 'View participants'}
+          {attendanceLoaded ? ` · ${attendanceSummary.active} active` : ''}
+        </Text>
+        <Text style={styles.managementChevron}>{showRoster ? '⌃' : '⌄'}</Text>
+      </Pressable>
+      {showRoster && attendanceLoaded && <>
         <View style={styles.attendanceFilters}>
           {([
             ['active', 'Active'],
@@ -449,10 +495,20 @@ export default function OrganizerPanel({
       </>}
       {!loadingDetails && !attendanceLoaded &&
         <Text style={styles.hint}>Attendance unavailable. Refresh attendance / stations to retry.</Text>}
-      <Button title="Refresh attendance / stations" disabled={busy}
-        onPress={() => { void showDetails(selected); }} />
-      {selected.attendance_enabled && <View style={styles.editor}>
-        <Text style={styles.label}>RFID stations</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh attendance / stations"
+        disabled={busy || loadingDetails} style={styles.managementRefresh}
+        onPress={() => { void showDetails(selected); }}>
+        <Text style={styles.managementRefreshText}>↻ Refresh attendance / stations</Text>
+      </Pressable>
+      {selected.attendance_enabled && <View style={styles.managementStations}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Toggle RFID stations"
+          accessibilityState={{ expanded: showStations }}
+          onPress={() => setShowStations(previous => !previous)}
+          style={styles.managementDisclosure}>
+          <Text style={styles.managementDisclosureText}>RFID stations</Text>
+          <Text style={styles.managementChevron}>{showStations ? '⌃' : '⌄'}</Text>
+        </Pressable>
+        {showStations && <>
         {!loadingDetails && !stationsLoaded &&
           <Text style={styles.hint}>Station status unavailable. Refresh to retry.</Text>}
         {stationsLoaded && stations.length === 0 &&
@@ -465,6 +521,7 @@ export default function OrganizerPanel({
             <Button title={station.activity_id === selected.id ? 'Reconfirm assignment' : 'Assign station'}
               disabled={busy} onPress={() => void assignStation(station)} />}
         </View>)}
+        </>}
       </View>}
     </View>}
     {draft && <View style={styles.editor}>
@@ -717,6 +774,20 @@ const styles = StyleSheet.create({
   managementClose: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13,
     borderRadius: 11, backgroundColor: '#eef3fa' },
   managementCloseText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
+  managementMeta: { gap: 4, paddingBottom: 4 },
+  managementStatus: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
+  managementMetaText: { color: '#61758a', fontSize: 12 },
+  managementDisclosure: { minHeight: 46, paddingHorizontal: 12,
+    borderRadius: 12, backgroundColor: '#edf5ff', flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  managementDisclosureText: { color: '#1e5e9f', fontWeight: '800', fontSize: 13, flex: 1 },
+  managementChevron: { color: '#1e5e9f', fontWeight: '800', fontSize: 19 },
+  managementActions: { gap: 9, padding: 12, backgroundColor: '#fff6f5', borderRadius: 12 },
+  managementRefresh: { minHeight: 44, borderRadius: 11,
+    backgroundColor: '#f0f4f9', paddingHorizontal: 12, justifyContent: 'center',
+    alignItems: 'center' },
+  managementRefreshText: { color: '#2e658f', fontSize: 12, fontWeight: '800' },
+  managementStations: { gap: 9 },
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
   organizedCard: { backgroundColor: '#fff', borderRadius: 15, borderWidth: 1,
     borderColor: '#e1eaf5', paddingHorizontal: 13, paddingVertical: 12, gap: 7 },
