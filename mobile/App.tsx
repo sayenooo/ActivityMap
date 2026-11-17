@@ -807,6 +807,7 @@ export default function App() {
     setExploreMode('map');
   }
   function browseMapPin(direction: -1 | 1) {
+    // Map Quick Actions v41.0: start browsing without tapping tiny native pins.
     const id = relativeMapPinId(exploreResults, mapFocusId, direction);
     if (id) setMapFocusId(id);
   }
@@ -1426,6 +1427,13 @@ export default function App() {
 
           {exploreMode === 'map' && <View style={styles.mapToolbar}>
             <Text style={styles.mapToolbarSummary}>{visiblePinCount} {visiblePinCount === 1 ? 'pin' : 'pins'} in results</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Browse visible map activities"
+              accessibilityState={{ disabled: visiblePinCount === 0 }}
+              disabled={visiblePinCount === 0}
+              onPress={() => browseMapPin(1)}
+              style={[styles.mapBrowseStartButton, visiblePinCount === 0 && styles.mapShowAllDisabled]}>
+              <Text style={styles.mapBrowseStartText}>Browse ›</Text>
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Show all visible map pins"
               accessibilityState={{ disabled: !mapIsReady || visibleMapViewport.kind === 'empty' }}
               disabled={!mapIsReady || visibleMapViewport.kind === 'empty'}
@@ -1456,11 +1464,27 @@ export default function App() {
                   📅 {displayEventTime(focusedMapActivity.start_at)}
                 </Text>
               </View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Open focused activity details"
-                style={styles.mapFocusOpen}
-                onPress={() => openActivityDetails(focusedMapActivity, 'explore')}>
-                <Text style={styles.mapFocusOpenText}>Details ›</Text>
-              </Pressable>
+              <View style={styles.mapFocusActions}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Open focused activity details"
+                  style={styles.mapFocusOpen}
+                  onPress={() => openActivityDetails(focusedMapActivity, 'explore')}>
+                  <Text style={styles.mapFocusOpenText}>Details ›</Text>
+                </Pressable>
+                {!!token && !!userId && <Pressable accessibilityRole="button"
+                  accessibilityLabel={favoriteReady
+                    ? (favoriteIds.includes(focusedMapActivity.id) ? 'Remove focused activity from favorites' : 'Save focused activity to favorites')
+                    : 'Favorites unavailable while loading'}
+                  accessibilityState={{ disabled: favoriteBusy || !favoriteReady }}
+                  disabled={favoriteBusy || !favoriteReady}
+                  onPress={() => { void toggleFavorite(focusedMapActivity.id); }}
+                  style={[styles.mapFocusSave,
+                    (favoriteBusy || !favoriteReady) && styles.mapShowAllDisabled]}>
+                  <Text style={styles.mapFocusSaveText}>
+                    {!favoriteReady ? 'Loading saves…' : favoriteBusy ? 'Saving…' :
+                      favoriteIds.includes(focusedMapActivity.id) ? '★ Saved' : '☆ Save'}
+                  </Text>
+                </Pressable>}
+              </View>
             </View>}
             {focusedMapActivity && focusedPinPosition.total > 1 && <View style={styles.mapPinBrowseRow}>
               <Pressable accessibilityRole="button" accessibilityLabel="Previous map activity"
@@ -1689,6 +1713,9 @@ const styles = StyleSheet.create({
   mapToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: 9, paddingHorizontal: 3 },
   mapToolbarSummary: { color: '#617792', fontSize: 12, fontWeight: '700', flex: 1 },
+  mapBrowseStartButton: { backgroundColor: '#e7f5ed', borderRadius: 11,
+    paddingHorizontal: 10, minHeight: 41, justifyContent: 'center' },
+  mapBrowseStartText: { color: '#20744d', fontSize: 12, fontWeight: '800' },
   mapShowAllButton: { backgroundColor: '#e6f0ff', borderRadius: 11,
     paddingHorizontal: 12, paddingVertical: 10, minHeight: 41, justifyContent: 'center' },
   mapShowAllDisabled: { opacity: 0.45 },
@@ -1708,8 +1735,13 @@ const styles = StyleSheet.create({
   mapFocusCopy: { flex: 1, gap: 3 },
   mapFocusTitle: { fontSize: 13, fontWeight: '800', color: '#193a62' },
   mapFocusLocation: { fontSize: 11, color: '#5b7694' },
+  mapFocusActions: { gap: 7, alignItems: 'stretch' },
   mapFocusOpen: { backgroundColor: '#1769c2', borderRadius: 9,
-    paddingHorizontal: 12, paddingVertical: 10 },
+    paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },
+  mapFocusSave: { backgroundColor: '#fff', borderRadius: 9,
+    borderWidth: 1, borderColor: '#b5cdec', minHeight: 41,
+    paddingHorizontal: 9, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
+  mapFocusSaveText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   mapFocusOpenText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   mapAttribution: { fontSize: 10, padding: 6, color: '#6a7c90' },
   previewLabel: { fontSize: 16, fontWeight: '800', color: '#1a2c45', marginTop: 2 },
