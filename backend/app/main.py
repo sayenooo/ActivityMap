@@ -492,6 +492,44 @@ def get_own_avatar(response: Response, user: Identity = Depends(authenticated_us
 
 # Private, authenticated, text-only Saved Messages. Content is copied by the
 # database from an authorized source; no client-provided source body or sender.
+# Discovery favorites are private, account-scoped IDs, never public lists.
+@app.get('/api/v1/me/favorite-activities')
+def list_favorite_activities(response: Response,
+                             user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    rows = rpc('favorite_activities_list', {}, user.token)
+    if not isinstance(rows, list) or len(rows) > 100:
+        raise HTTPException(503, 'Favorite activities unavailable')
+    try:
+        return [str(UUID(row)) for row in rows if isinstance(row, str)]
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(503, 'Favorite activities unavailable') from None
+
+
+@app.post('/api/v1/me/favorite-activities/{activity_id}/toggle')
+def toggle_favorite_activity(activity_id: UUID, response: Response,
+                             user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    result = rpc('favorite_activity_toggle',
+                 {'p_activity_id': str(activity_id)}, user.token)
+    if (not isinstance(result, dict) or
+        str(result.get('activity_id')) != str(activity_id) or
+        type(result.get('favorite')) is not bool):
+        raise HTTPException(503, 'Favorite update not confirmed')
+    return {'activity_id': str(activity_id), 'favorite': result['favorite']}
+
+
+@app.delete('/api/v1/me/favorite-activities/unavailable')
+def clear_unavailable_favorites(response: Response,
+                                user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'private, no-store'
+    result = rpc('favorite_activities_clear_unavailable', {}, user.token)
+    count = result.get('removed') if isinstance(result, dict) else None
+    if type(count) is not int or count < 0 or count > 100:
+        raise HTTPException(503, 'Favorites cleanup not confirmed')
+    return {'removed': count}
+
+
 @app.get('/api/v1/me/saved-messages')
 def list_saved_messages(response: Response,
                         user: Identity = Depends(authenticated_user)):
