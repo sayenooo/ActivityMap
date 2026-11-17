@@ -16,7 +16,8 @@ test('five accessible bottom tabs include a dedicated Chats inbox', () => {
   assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
   assert.ok(tabs.includes('unreadBadge'));
   assert.ok(tabs.includes("key: 'chats', title: 'Chats'"));
-  assert.ok(app.includes('totalUnread={allUnread}'));
+  assert.ok(app.includes('totalUnread={combinedUnread}'));
+  assert.ok(app.includes('const combinedUnread = allUnread + directUnread;'));
   assert.ok(app.includes("screen === 'chats' && userId && <>") && app.includes("<ChatInboxPanel rows={inboxRows}"));
   assert.ok(tabs.includes('99+'));
   assert.ok(!app.includes("screen === 'explore' ? '● Explore'"));
