@@ -872,7 +872,7 @@ async def send_group_media(activity_id: UUID, upload: UploadFile = File(...),
             raise HTTPException(403, 'Photos are disabled in this group')
         body = _clean_group_photo(raw)
         kind, mime, extension = 'photo', 'image/jpeg', 'jpg'
-    elif upload.content_type == 'video/mp4':
+    elif upload.content_type in ('video/mp4', 'video/quicktime'):
         if not settings.get('allow_videos'):
             raise HTTPException(403, 'Videos are disabled in this group')
         # Reject arbitrary masquerading HTML/text. This checks an MP4 container
@@ -880,9 +880,9 @@ async def send_group_media(activity_id: UUID, upload: UploadFile = File(...),
         if len(raw) < 24 or raw[4:8] != b'ftyp':
             raise HTTPException(422, 'Select an MP4 video')
         body = raw
-        kind, mime, extension = 'video', 'video/mp4', 'mp4'
+        kind, mime, extension = 'video', upload.content_type, ('mov' if upload.content_type == 'video/quicktime' else 'mp4')
     else:
-        raise HTTPException(422, 'Use a photo or an MP4 video')
+        raise HTTPException(422, 'Use a photo, MP4 or MOV video')
     object_path = f'{activity_id}/{user.id}/{uuid4()}.{extension}'
     _media_storage('POST', object_path, user.token, body, mime, 45)
     # The SQL RPC verifies actual object metadata under caller auth.uid(),

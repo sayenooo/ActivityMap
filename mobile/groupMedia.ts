@@ -8,15 +8,15 @@ export async function uploadGroupMedia<T>(
  if(!sizeWithinLimit(asset.fileSize,kind))throw Error(
    kind==='photo'?'Choose a photo under 3 MB.':'Choose a video under 15 MB.');
  const mime=kind==='photo'?(asset.mimeType||'image/jpeg'):(asset.mimeType||'');
- if(kind==='video'&&mime!=='video/mp4')throw Error(
-   'This first video uploader accepts MP4 files. Please select an MP4 video.');
+ if(kind==='video'&&!['video/mp4','video/quicktime'].includes(mime))throw Error(
+   'Choose an MP4 or MOV video.');
  if(kind==='photo'&&!['image/jpeg','image/png','image/webp'].includes(mime))
    throw Error('Choose a JPEG, PNG or WebP photo.');
  const form=new FormData();
  // React Native's FormData adapter supports URI uploads on both iPhone and Android.
  form.append('upload',{
    uri:asset.uri,type:mime,
-   name:kind==='video'?'activity-video.mp4':'activity-photo.jpg',
+   name:kind==='video'?(mime==='video/quicktime'?'activity-video.mov':'activity-video.mp4'):'activity-photo.jpg',
  } as unknown as Blob);
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),120000);

@@ -66,3 +66,10 @@ test('review toggle does NOT falsely claim automatic visual classification',()=>
  assert.ok(chat.includes('accessibilityLabel="Approve group media"'));
  assert.ok(backend.includes("rpc('group_media_moderate'"));
 });
+
+test('iPhone MOV video is accepted only through a private authenticated upload',()=>{
+ const helper=read('../groupMedia.ts');
+ assert.ok(helper.includes("'video/quicktime'"));
+ assert.ok(helper.includes("'activity-video.mov'"));
+ assert.ok(!helper.includes("public/"));
+});

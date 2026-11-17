@@ -119,3 +119,23 @@ def test_moderator_removal_revokes_db_access_and_attempts_storage_cleanup(monkey
     assert result.json()=={'status':'removed'}
     assert called[0][0:2]==('DELETE','safe.jpg')
     assert client.post(f'/api/v1/activities/{EVENT}/media/{MESSAGE}/moderate?action=other').status_code==422
+
+def test_iphone_quicktime_mov_supported_as_private_video(monkeypatch):
+    sign_in()
+    paths=[]
+    def fake_rpc(name,params,jwt):
+        if name=='group_chat_settings':
+            return {'allow_photos':True,'allow_videos':True}
+        assert name=='group_media_publish' and params['p_kind']=='video'
+        assert params['p_path'].endswith('.mov')
+        return {'id':MESSAGE,'content':'🎬 Video','media':{'kind':'video','status':'visible'}}
+    monkeypatch.setattr(main,'rpc',fake_rpc)
+    def fake_storage(method,path,jwt,body,mime,seconds):
+        paths.append((path,mime));assert body[4:8]==b'ftyp'
+    monkeypatch.setattr(main,'_media_storage',fake_storage)
+    video=b'0000ftyp'+b'0'*200
+    response=client.post(f'/api/v1/activities/{EVENT}/media',
+       files={'upload':('clip.mov',video,'video/quicktime')})
+    assert response.status_code==201
+    assert response.json()['media']['kind']=='video'
+    assert paths[0][0].endswith('.mov') and paths[0][1]=='video/quicktime'
