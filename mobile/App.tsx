@@ -349,8 +349,9 @@ export default function App() {
       setDirectInboxLoading(true);
       try {
         const result = await api<unknown>('/me/direct-messages', token);
+        if (!Array.isArray(result)) throw new Error('Invalid private inbox response');
         if (active && sessionEpoch.current.isCurrent(generation)) {
-          setDirectInboxRows(Array.isArray(result) ? result.filter(validDirectInbox) : []);
+          setDirectInboxRows(result.filter(validDirectInbox));
           setDirectInboxError('');
         }
       } catch {
