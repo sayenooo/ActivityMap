@@ -12,14 +12,21 @@ export function searchOrganizerRoster<T extends OrganizerAttendee>(
   attendees: readonly T[],
   view: AttendanceView,
   query: string,
+  namesById: Readonly<Record<string, string>> = {},
 ): RosterSearchResult<T> {
   const scoped = filterOrganizerAttendance(attendees, view);
   const prefix = query.trim().toLowerCase();
-  // The only available identifier in the attendance response is user_id.
-  // Do not infer names, query unrelated profiles or fetch extra PII.
-  if (prefix.length > 36) return { matches: [], totalInView: scoped.length };
-  const matches = prefix
-    ? scoped.filter(person => person.user_id.toLowerCase().startsWith(prefix))
+  // An optional name exists only after matching a separate chat-authorized
+  // directory row to this roster; ordinary use remains ID-prefix search.
+  if (prefix.length > 80) return { matches: [], totalInView: scoped.length };
+  const terms = prefix.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
+  const matches = terms.length
+    ? scoped.filter(person => {
+        const id = person.user_id.toLowerCase();
+        const name = namesById[id]?.toLowerCase().normalize('NFKD')
+          .replace(/[\u0300-\u036f]/g, '') ?? '';
+        return id.startsWith(prefix) || terms.every(term => name.includes(term));
+      })
     : scoped;
   return { matches, totalInView: scoped.length };
 }
