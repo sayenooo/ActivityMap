@@ -40,7 +40,7 @@ import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
 import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
-import { filterExploreTime, sortExploreActivities } from './exploreFilters';
+import { filterExploreTime, sortExploreActivities, rankExploreSearch } from './exploreFilters';
 import type { ExploreTimeFilter } from './exploreFilters';
 import ExploreActivityCard from './ExploreActivityCard';
 
@@ -724,7 +724,10 @@ export default function App() {
   const visible = filterFavoriteActivities(
     filterDiscoverableActivities(items, category, search, discoveryNow),
     favoriteReady?favoriteIds:[],favoritesOnly);
-  const exploreResults = sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow));
+  // Search v20.0: rank real, already-visible events; do not bypass server policies.
+  const exploreResults = rankExploreSearch(
+    sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow)), search);
+  const quickMatches = search.trim().length >= 2 ? exploreResults.slice(0, 3) : [];
   const availableCategories = Array.from(new Map(
     filterDiscoverableActivities(items, '', '', discoveryNow)
       .map(activity => activity.category.trim())
@@ -1149,7 +1152,7 @@ export default function App() {
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
               <Text style={styles.exploreHeading}>Explore activities</Text>
-              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0</Text>
+              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1192,12 +1195,27 @@ export default function App() {
             <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places"
               accessibilityLabel="Search activities or places" value={search}
               onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
-              autoCapitalize="none" autoCorrect={false} returnKeyType="search" />
+              autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
             {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
               onPress={() => { setSearch(''); setVisibleLimit(20); }} style={styles.clearSearch}>
               <Text style={styles.clearSearchText}>✕</Text>
             </Pressable>}
           </View>
+
+          {quickMatches.length > 0 && <View style={styles.quickMatches}>
+            <Text style={styles.quickMatchesLabel}>Quick matches</Text>
+            {quickMatches.map(activity => <Pressable key={activity.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Open matching activity: ${activity.title}`}
+              onPress={() => openActivityDetails(activity, 'explore')}
+              style={styles.quickMatchRow}>
+              <View style={styles.quickMatchCopy}>
+                <Text style={styles.quickMatchTitle} numberOfLines={1}>{activity.title}</Text>
+                <Text style={styles.quickMatchLocation} numberOfLines={1}>📍 {activity.location_name}</Text>
+              </View>
+              <Text style={styles.quickMatchArrow}>›</Text>
+            </Pressable>)}
+          </View>}
 
           {availableCategories.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false}
             style={styles.chips} contentContainerStyle={styles.chipContent}>
@@ -1273,7 +1291,7 @@ export default function App() {
               <Text style={styles.resetFiltersText}>Clear filters</Text>
             </Pressable>
           </View> : <>
-            {exploreMode === 'map' && <Text style={styles.previewLabel}>Coming up soon</Text>}
+            {exploreMode === 'map' && <Text style={styles.previewLabel}>{search.trim() ? 'Best matches' : 'Coming up soon'}</Text>}
             {(exploreMode === 'map' ? exploreResults.slice(0, 3) : exploreResults.slice(0, visibleLimit))
               .map(activity => <ExploreActivityCard key={activity.id}
                 activity={activity} compact={exploreMode === 'map'}
@@ -1397,6 +1415,16 @@ const styles = StyleSheet.create({
   searchGlyph: { fontSize: 25, color: '#6d84a0' },
   exploreSearchInput: { flex: 1, fontSize: 14, color: '#1a2c45', paddingVertical: 10 },
   clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
+  quickMatches: { backgroundColor: '#fff', borderRadius: 13, padding: 10,
+    borderWidth: 1, borderColor: '#dfebfa', gap: 5 },
+  quickMatchesLabel: { color: '#4a6d94', fontWeight: '700', fontSize: 12, padding: 3 },
+  quickMatchRow: { flexDirection: 'row', alignItems: 'center', gap: 9,
+    minHeight: 49, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9,
+    backgroundColor: '#f6f9fe' },
+  quickMatchCopy: { flex: 1, gap: 3 },
+  quickMatchTitle: { color: '#203850', fontWeight: '700', fontSize: 13 },
+  quickMatchLocation: { color: '#677e96', fontSize: 11 },
+  quickMatchArrow: { color: '#487cb2', fontSize: 22 },
   timeFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   timeFilter: { paddingHorizontal: 12, paddingVertical: 8,
     backgroundColor: '#f3f6fb', borderRadius: 11, borderWidth: 1, borderColor: '#e7edf5' },
