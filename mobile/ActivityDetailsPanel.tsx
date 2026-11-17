@@ -1,8 +1,9 @@
 import React from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
 import { displayEventTime } from './timeUI';
+import { buildActivityInvitation, canShareActivity } from './activityShare';
 import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
 import type { ActivityDetailData, ParticipationDetailData } from './activityDetails';
 
@@ -26,7 +27,7 @@ type Props = {
   onOpenChat: () => void;
 };
 
-/** One-screen activity details: no detour through the bottom of Explore. */
+/** Activity Details v19.0: safe native sharing with no fake deep link or private data. */
 export default function ActivityDetailsPanel({
   activity, membership, membershipReady, token, userId, chat, unreadCount,
   busy, connectionError, backLabel, onBack, onJoinLeave,
@@ -38,6 +39,21 @@ export default function ActivityDetailsPanel({
   const chatAvailable = canShowChat(joined, organizer, chat !== null);
   const hasCoordinates = Number.isFinite(activity.latitude) && Number.isFinite(activity.longitude) &&
     Math.abs(activity.latitude) <= 90 && Math.abs(activity.longitude) <= 180;
+
+  async function shareInvitation() {
+    // Recheck at tap time; event validity may change while the screen is open.
+    if (!canShareActivity(activity, Date.now())) {
+      Alert.alert('Activity unavailable', 'This activity can no longer be shared.');
+      return;
+    }
+    try {
+      await Share.share({ title: 'ActivityMap invitation',
+        message: buildActivityInvitation(activity, Date.now()) });
+      // The native dialog can be dismissed. Do not claim an invitation was sent.
+    } catch {
+      Alert.alert('Could not share', 'Try opening the share sheet again.');
+    }
+  }
 
   return <View style={styles.root}>
     <View style={styles.navigation}>
@@ -64,6 +80,16 @@ export default function ActivityDetailsPanel({
         <Text accessibilityRole="header" style={styles.title}>{activity.title}</Text>
         <Text style={styles.locationSummary}>📍 {activity.location_name}</Text>
       </View>
+
+      {canShareActivity(activity, Date.now()) && <Pressable
+        accessibilityRole="button" accessibilityLabel="Share activity invitation"
+        onPress={() => void shareInvitation()} style={styles.inviteButton}>
+        <View style={styles.inviteCopy}>
+          <Text style={styles.inviteText}>↗ Invite friends</Text>
+          <Text style={styles.inviteHint}>Share the activity, time and place</Text>
+        </View>
+        <Text style={styles.inviteChevron}>›</Text>
+      </Pressable>}
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>When</Text>
@@ -158,6 +184,12 @@ const styles = StyleSheet.create({
   availability: { color: '#54677e', fontSize: 12, fontWeight: '600' },
   title: { fontSize: 26, fontWeight: '800', color: '#1c2f49', lineHeight: 33 },
   locationSummary: { fontSize: 14, color: '#52647a' },
+  inviteButton: { backgroundColor: '#eaf3ff', borderRadius: 15, paddingHorizontal: 17,
+    paddingVertical: 13, minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  inviteCopy: { flex: 1, gap: 4 },
+  inviteText: { color: '#1769c2', fontWeight: '800', fontSize: 15 },
+  inviteHint: { color: '#516c8f', fontSize: 12 },
+  inviteChevron: { color: '#1769c2', fontSize: 26 },
   card: { backgroundColor: '#fff', borderRadius: 15, padding: 17, gap: 9 },
   cardTitle: { color: '#233853', fontSize: 16, fontWeight: '700', marginBottom: 3 },
   label: { fontSize: 11, color: '#7a8ba0', fontWeight: '600' },
