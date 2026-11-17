@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
+import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,validDirectMessage} from './directMessages';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
@@ -14,7 +15,7 @@ type Props={
 
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
-  const [draft,setDraft]=useState('');
+  const [draft,setDraft]=useChatDraft(userId,'private',peer.user_id);
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
   const [error,setError]=useState('');
@@ -46,7 +47,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   }
   useEffect(()=>{
     bubbleOffset.current={};setSearchOpen(false);setSearchText('');
-    setActiveMatchId(null);setDraft('');followLatest.current=true;setAtBottom(true);
+    setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
   },[peerId,userId]);
   useEffect(()=>{
     const current=++instance.current;

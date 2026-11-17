@@ -1,3 +1,4 @@
+- 2026-11-17 — Mobile Chats 9.0 follow-up: encrypted account/conversation-scoped autosaved private and group message drafts; confirmed sends clear stored text; serial writes and regression tests.
 - 2026-11-17 — Mobile Chats 9.0: unified private/group inbox, All/Unread/Groups/Private folders, one on-device search, per-account SecureStore chat pins, single refresh, direct chat routes unchanged, 7 new regression tests.
 # Social 8.0 — private member reports (17 November 2026)
 

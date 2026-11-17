@@ -1,0 +1,30 @@
+import {useEffect,useRef,useState} from 'react';
+import * as SecureStore from 'expo-secure-store';
+import {ChatDraftStore} from './chatDrafts';
+import type {ChatDraftKind} from './chatDrafts';
+
+const drafts=new ChatDraftStore(SecureStore);
+
+/** Persistent, per-account composer shared by group and private chat screens. */
+export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string) {
+  const [draft,setLocalDraft]=useState('');
+  const touched=useRef(false);
+  useEffect(()=>{
+    let active=true;
+    touched.current=false;
+    setLocalDraft('');
+    void drafts.load(accountId,kind,threadId).then(value=>{
+      // A late read may never replace characters typed during the fetch.
+      if(active&&!touched.current)setLocalDraft(value);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  },[accountId,kind,threadId]);
+  function setDraft(value:string){
+    touched.current=true;
+    setLocalDraft(value);
+    // Every change is queued: leaving the screen cannot lose the last write.
+    // A successful send saves an empty value and deletes the stored draft.
+    void drafts.save(accountId,kind,threadId,value).catch(()=>{});
+  }
+  return [draft,setDraft] as const;
+}

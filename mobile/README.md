@@ -1,4 +1,4 @@
-## Unified Chats 9.0 — Telegram-style inbox (2026-11-17)
+## Unified Chats 9.0 — Telegram-style inbox and saved drafts (2026-11-17)
 
 The **Chats** tab now has one chronological list for both friends' private
 conversations and activity group chats. Four folders (**All, Unread, Groups,
@@ -12,7 +12,16 @@ Pins do not alter server membership, chat access, unread state or a group's
 automatic closure 20 hours after its event ends. The inbox preserves existing
 Back navigation and opens the exact same authorized chat screens.
 
-Test on iPhone: open Chats with two test users, send a private message,
+Unsent composer text now persists in encrypted device SecureStore per
+account and per conversation. Switch chats or return later and your private
+or group draft is restored; a confirmed send clears its stored copy.
+Drafts never go to an API before you press Send. Device encryption and
+per-account isolation are necessary because drafts may contain private text.
+Storage failures do not block sending, but cannot guarantee draft recovery.
+
+Test on iPhone: type an unsent private and group message, return to Chats,
+reopen each thread and verify each draft returns. Send one message and confirm
+its old draft does not return. Then open Chats with two test users, send a private message,
 join a group, verify both conversations appear in a single list, select
 Private/Groups/Unread, search a name or DM preview, pin a conversation,
 leave and return to Chats, then switch accounts to verify pins are not

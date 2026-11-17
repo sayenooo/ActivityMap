@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
+import {useChatDraft} from './useChatDraft';
 import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
 import type { SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
@@ -32,7 +33,7 @@ export default function JoinedChatPanel({
 }: Props) {
   const [chat, setChat] = useState<ChatAccess | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useChatDraft(userId, 'group', activity.id);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
