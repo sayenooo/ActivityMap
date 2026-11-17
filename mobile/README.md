@@ -1,3 +1,24 @@
+## Social 7.0 — Block & Safety
+
+From a verified member card inside an activity chat, choose **Block**,
+then confirm. You can also block a friend or pending contact in
+**Profile → Friends & requests**. Open **Blocked users** in the same
+Profile panel to **Unblock**.
+
+A block cancels the existing friendship or request and stops both
+people from accessing or sending private DMs and friend requests.
+Unblocking does not automatically make you friends again; a new
+accepted friend request is needed, subject to the existing 24-hour
+re-request cooldown. Existing DM data remains private in the database;
+it is not erased, and past screenshots/caches cannot be revoked.
+
+Block controls do **not** yet hide public activities, group
+messages in an activity you both joined, or offer abuse reports.
+There is no global user search or public block list. No new native
+package required, works in Expo Go SDK 58. The server-side migration
+`database/updates/20261117_user_blocks.sql` must be installed
+before the app is tested.
+
 ## Social 6.0 — search within private chats
 
 Open **Chats → Direct messages → any friend → Search private messages**.
