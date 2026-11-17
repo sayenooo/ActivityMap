@@ -1,5 +1,34 @@
 # Implementation status
 
+## Social 5.0 — in-app direct-message awareness (17 November 2026)
+
+- Verified iPhone Social 4.0 snapshot saved as
+  `backup/iphone-working-20261117-social-4`.
+- Shared authenticated foreground DM inbox polling moved to App (12 seconds),
+  replacing a duplicated network poll inside DirectInboxPanel. This
+  existing `GET /api/v1/me/direct-messages` endpoint retains its accepted-
+  friendship authorization and never exposes other accounts' conversations.
+- Chats bottom-tab unread count now **combines** previous group-chat count
+  and server-reported private-chat count; My Events and Organize counts
+  remain group-only. A non-content in-app notification banner links to the
+  exact unread private conversation.
+- Opening a private thread marks only peer messages as read (Social 4.0).
+  A successful read receipt now prompts a fresh DM inbox fetch so the
+  badge can clear without relying solely on the polling cadence.
+  DM inbox supports an on-device name/preview search and All/Unread filter.
+- Session change wipes in-memory DM inbox rows, and all polling stops while
+  app is backgrounded. A transient network failure does not erase the last
+  known unread state. **No iOS push notifications or background delivery are
+  implemented** — notifications are in-app only while running.
+- Tests: `mobile/tests/directNotificationsUI.test.mjs`, expanded
+  `mobile/tests/directMessages.test.mjs`, updated navigation/chat tests.
+- No backend/DB schema changes or Render deploy required; the live
+  Social 4.0 API already supplies the needed DM inbox/read endpoints.
+- Physical iPhone verification still required for TypeScript, mobile test
+  suite, badge changes across two accounts, and real-world foreground/
+  background behavior.
+
+
 ## Social 4.0 — private friend DMs (17 November 2026)
 
 - Backed up iPhone-confirmed Social 3.0 as
