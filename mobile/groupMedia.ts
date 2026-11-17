@@ -14,7 +14,7 @@ async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<R
  const nativeMime=sourcePhotoMime(asset.mimeType,asset.fileName,asset.uri);
  if(nativeMime)return {file:input,mime:nativeMime,kind:'photo'};
  // HEIC/HEIF and unknown iPhone exports are converted to a full-resolution JPEG.
- // There is NO 3 MB gate, resize loop, or automatic downscaling.
+ // No size-based photo rejection, resizing loop, or forced downscaling.
  try{
    const context=ImageManipulator.manipulate(asset.uri);
    const image=await context.renderAsync();
