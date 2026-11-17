@@ -20,13 +20,17 @@ type Props = {
   backLabel: string;
   onBack: () => void;
   onJoinLeave: () => void;
+  isFavorite: boolean;
+  favoriteBusy: boolean;
+  onToggleFavorite: () => void;
   onOpenChat: () => void;
 };
 
 /** One-screen activity details: no detour through the bottom of Explore. */
 export default function ActivityDetailsPanel({
   activity, membership, membershipReady, token, userId, chat, unreadCount,
-  busy, connectionError, backLabel, onBack, onJoinLeave, onOpenChat,
+  busy, connectionError, backLabel, onBack, onJoinLeave,
+  isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,
 }: Props) {
   const joined = isJoinedToActivity(membership);
   const organizer = !!userId && activity.organizer_id === userId;
@@ -42,6 +46,13 @@ export default function ActivityDetailsPanel({
         <Text style={styles.backText}>‹ {backLabel}</Text>
       </Pressable>
       <Text style={styles.navigationTitle}>Activity details</Text>
+      {!!token&&!!userId&&<Pressable accessibilityRole="button"
+        accessibilityLabel={isFavorite?'Remove activity from favorites':'Save activity to favorites'}
+        accessibilityState={{disabled:favoriteBusy}}
+        onPress={onToggleFavorite} disabled={favoriteBusy}
+        style={[styles.favoriteButton,favoriteBusy&&styles.disabledButton]}>
+        <Text style={styles.favoriteButtonText}>{isFavorite?'★ Saved':'☆ Save'}</Text>
+      </Pressable>}
     </View>
 
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -135,7 +146,9 @@ const styles = StyleSheet.create({
     alignItems: 'center', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e2e9f2' },
   back: { paddingVertical: 7, paddingRight: 5 },
   backText: { color: '#1769c2', fontWeight: '700', fontSize: 13 },
-  navigationTitle: { color: '#192c46', fontSize: 16, fontWeight: '700' },
+  navigationTitle: { color: '#192c46', fontSize: 16, fontWeight: '700', flex: 1 },
+  favoriteButton:{paddingHorizontal:12,paddingVertical:9,borderRadius:10,backgroundColor:'#eaf3ff'},
+  favoriteButtonText:{fontSize:12,fontWeight:'800',color:'#226eae'},
   scroll: { flex: 1 },
   content: { padding: 16, gap: 15, paddingBottom: 26 },
   hero: { backgroundColor: '#fff', borderRadius: 17, padding: 19, gap: 11 },

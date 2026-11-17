@@ -39,6 +39,7 @@ import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
+import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
 import { filterExploreTime, sortExploreActivities } from './exploreFilters';
 import type { ExploreTimeFilter } from './exploreFilters';
 import ExploreActivityCard from './ExploreActivityCard';
@@ -86,6 +87,13 @@ export default function App() {
   const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
   const [timeFilter, setTimeFilter] = useState<ExploreTimeFilter>('all');
   const [visibleLimit, setVisibleLimit] = useState(20);
+  const [favoritesOnly,setFavoritesOnly]=useState(false);
+  const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
+  const [favoriteLoadedFor,setFavoriteLoadedFor]=useState<string|null>(null);
+  const [favoriteError,setFavoriteError]=useState('');
+  const [favoriteBusy,setFavoriteBusy]=useState(false);
+  const [favoriteRefresh,setFavoriteRefresh]=useState(0);
+  const favoriteLock=useRef(false);
   const [selected, setSelected] = useState<Activity | null>(null);
   const [detailsOrigin, setDetailsOrigin] = useState<MainTab>('explore');
   const [membershipReady, setMembershipReady] = useState(false);
@@ -263,6 +271,71 @@ export default function App() {
         }
       });
     }
+  }
+  // Cloud-synced favorites. Never display saved IDs until loaded for this user.
+  useEffect(()=>{
+    let active=true;
+    setFavoriteLoadedFor(null);setFavoriteIds([]);setFavoriteError('');
+    if(!token||!userId)return()=>{active=false;};
+    const account=userId;
+    void api<unknown>('/me/favorite-activities',token).then(payload=>{
+      if(!active)return;
+      if(!Array.isArray(payload))throw Error('Favorites response was invalid.');
+      const ids=normalizeFavoriteIds(payload);
+      if(ids.length!==payload.length)throw Error('Favorites response was invalid.');
+      setFavoriteIds(ids);setFavoriteLoadedFor(account);
+    }).catch(reason=>{
+      if(active)setFavoriteError(reason instanceof Error?reason.message:'Could not load favorites.');
+    });
+    return()=>{active=false;};
+  },[token,userId,favoriteRefresh]);
+
+  async function toggleFavorite(activityId:string){
+    if(!token||!userId||favoriteLoadedFor!==userId||favoriteLock.current)return;
+    const generation=sessionEpoch.current.snapshot();
+    favoriteLock.current=true;setFavoriteBusy(true);
+    try{
+      const result=await api<{activity_id:string;favorite:boolean}>(
+        `/me/favorite-activities/${encodeURIComponent(activityId)}/toggle`,token,'POST');
+      if(result?.activity_id!==activityId||typeof result.favorite!=='boolean')
+        throw Error('Favorite update not confirmed.');
+      if(!sessionEpoch.current.isCurrent(generation))return;
+      setFavoriteIds(before=>normalizeFavoriteIds(
+        result.favorite?[...before,activityId]:before.filter(id=>id!==activityId)));
+      setFavoriteError('');
+    }catch(reason){
+      if(sessionEpoch.current.isCurrent(generation))
+        Alert.alert('Favorite activity',reason instanceof Error?reason.message:'Could not update favorite.');
+    }finally{
+      favoriteLock.current=false;
+      if(sessionEpoch.current.isCurrent(generation))setFavoriteBusy(false);
+    }
+  }
+
+  function clearUnavailableFavorites(){
+    if(!token||!userId||favoriteLoadedFor!==userId||favoriteLock.current)return;
+    Alert.alert('Remove unavailable favorites?',
+      'Only ended, cancelled or hidden saved activities will be removed.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Remove unavailable',style:'destructive',onPress:()=>{
+        if(favoriteLock.current)return;
+        favoriteLock.current=true;setFavoriteBusy(true);
+        const generation=sessionEpoch.current.snapshot();
+        void api<{removed:number}>('/me/favorite-activities/unavailable',token,'DELETE')
+          .then(result=>{
+            if(!Number.isSafeInteger(result?.removed)||result.removed<0)
+              throw Error('Favorites cleanup not confirmed.');
+            if(sessionEpoch.current.isCurrent(generation))setFavoriteRefresh(n=>n+1);
+          }).catch(reason=>{
+            if(sessionEpoch.current.isCurrent(generation))
+              Alert.alert('Favorite activities',
+                reason instanceof Error?reason.message:'Cleanup failed.');
+          }).finally(()=>{
+            favoriteLock.current=false;
+            if(sessionEpoch.current.isCurrent(generation))setFavoriteBusy(false);
+          });
+      }},
+    ]);
   }
   async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
   async function loadMine() {
@@ -570,6 +643,7 @@ export default function App() {
     setBusy(false);
     setConnection('');
     setToken(undefined); setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setFavoriteIds([]);setFavoriteLoadedFor(null);setFavoriteError('');setFavoritesOnly(false);
     setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setJoinedChatActivity(null);
@@ -643,7 +717,13 @@ export default function App() {
       }
     });
   }
-  const visible = filterDiscoverableActivities(items, category, search, discoveryNow);
+  const favoriteReady=!!userId&&favoriteLoadedFor===userId;
+  const liveDiscoverable=filterDiscoverableActivities(items,'','',discoveryNow);
+  const unavailableFavorites=favoriteReady
+    ?countUnavailableFavorites(favoriteIds,liveDiscoverable):0;
+  const visible = filterFavoriteActivities(
+    filterDiscoverableActivities(items, category, search, discoveryNow),
+    favoriteReady?favoriteIds:[],favoritesOnly);
   const exploreResults = sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow));
   const availableCategories = Array.from(new Map(
     filterDiscoverableActivities(items, '', '', discoveryNow)
@@ -957,6 +1037,9 @@ export default function App() {
               detailsOrigin === 'organize' ? 'Back to Organize' : 'Back to Explore'}
             onBack={() => { setSelected(null); setScreen(detailsOrigin); }}
             onJoinLeave={joinLeaveSelectedActivity}
+            isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
+            favoriteBusy={favoriteBusy||!favoriteReady}
+            onToggleFavorite={()=>void toggleFavorite(selected.id)}
             onOpenChat={() => setChatOpen(true)} />
         : <>
         <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
@@ -1075,6 +1158,35 @@ export default function App() {
             </Pressable>
           </View>
 
+          {token&&userId&&<View style={styles.favoriteTabs} accessibilityRole="tablist">
+            <Pressable accessibilityRole="tab" accessibilityLabel="All explore activities"
+              accessibilityState={{selected:!favoritesOnly}}
+              onPress={()=>{setFavoritesOnly(false);setCategory('');setSearch('');setTimeFilter('all');setVisibleLimit(20);}}
+              style={[styles.favoriteTab,!favoritesOnly&&styles.favoriteTabActive]}>
+              <Text style={[styles.favoriteTabText,!favoritesOnly&&styles.favoriteTabTextActive]}>All activities</Text>
+            </Pressable>
+            <Pressable accessibilityRole="tab" accessibilityLabel="Favorite activities"
+              accessibilityState={{selected:favoritesOnly}}
+              onPress={()=>{setFavoritesOnly(true);setExploreMode('list');setCategory('');setSearch('');setTimeFilter('all');setVisibleLimit(20);}}
+              style={[styles.favoriteTab,favoritesOnly&&styles.favoriteTabActive]}>
+              <Text style={[styles.favoriteTabText,favoritesOnly&&styles.favoriteTabTextActive]}>⭐ Favorites {favoriteReady?favoriteIds.length:''}</Text>
+            </Pressable>
+          </View>}
+          {favoritesOnly&&!favoriteReady&&<View style={styles.favoritesNotice}>
+            <Text style={styles.favoritesNoticeText}>{favoriteError||'Loading your favorites…'}</Text>
+            {!!favoriteError&&<Pressable accessibilityRole="button" accessibilityLabel="Retry loading favorites"
+              onPress={()=>setFavoriteRefresh(n=>n+1)}><Text style={styles.favoriteNoticeAction}>Retry</Text></Pressable>}
+          </View>}
+          {favoritesOnly&&favoriteReady&&unavailableFavorites>0&&<View style={styles.favoritesNotice}>
+            <Text style={styles.favoritesNoticeText}>
+              {unavailableFavorites} saved {unavailableFavorites===1?'activity is':'activities are'} no longer available.
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear unavailable favorite activities"
+              disabled={favoriteBusy} onPress={clearUnavailableFavorites}>
+              <Text style={styles.favoriteNoticeAction}>Clear unavailable</Text>
+            </Pressable>
+          </View>}
+
           <View style={styles.exploreSearchRow}>
             <Text style={styles.searchGlyph}>⌕</Text>
             <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places"
@@ -1151,8 +1263,10 @@ export default function App() {
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
             <Text style={styles.emptyEmoji}>🧭</Text>
-            <Text style={styles.emptyTitle}>No activities match these filters</Text>
-            <Text style={styles.emptyDescription}>Try a different category, date or search phrase.</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':'No activities match these filters'}</Text>
+            <Text style={styles.emptyDescription}>{favoritesOnly
+              ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
+              :'Try a different category, date or search phrase.'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
               onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setVisibleLimit(20); }}
               style={styles.resetFilters}>
@@ -1261,6 +1375,14 @@ export default function App() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fff' }, scroll: { flex: 1 },
   exploreSection: { gap: 13, paddingHorizontal: 2, paddingVertical: 8 },
+  favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
+  favoriteTab:{backgroundColor:'#eef3fa',paddingVertical:10,paddingHorizontal:13,borderRadius:12},
+  favoriteTabActive:{backgroundColor:'#dcecff',borderColor:'#2678c6',borderWidth:1},
+  favoriteTabText:{color:'#526881',fontSize:12,fontWeight:'700'},
+  favoriteTabTextActive:{color:'#176cb7',fontWeight:'800'},
+  favoritesNotice:{flexDirection:'row',gap:9,padding:11,backgroundColor:'#fff6e8',borderRadius:10,alignItems:'center'},
+  favoritesNoticeText:{flex:1,color:'#694f28',fontSize:12},
+  favoriteNoticeAction:{color:'#1d6bb5',fontSize:12,fontWeight:'800'},
   exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   exploreIntro: { flex: 1, gap: 3 },
   exploreHeading: { fontSize: 25, fontWeight: '800', color: '#1a2c45' },
