@@ -78,8 +78,11 @@ test('DM source quote is guarded for deleted and unavailable message',()=>{
  assert.ok(dm.includes('setReplyTo(null);setEditingMessage(null)'));
 });
 
-test('DM replies remain available with v17.0 reactions and original group/Chats markers',()=>{
- assert.ok(dm.includes('v17.0 · reactions & replies'));
+test('DM replies survive v85 header polish with real reaction and launcher guards',()=>{
+ assert.ok(dm.includes('function beginDirectReply(message:DirectMessage)'));
+ assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>'));
+ assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
+ assert.ok(launcher.includes("$dmSource.Contains('reactToDirectMessage(selectedMessage,emoji)'"));
  assert.ok(launcher.includes("$expectedDmMarker = 'v17.0'"));
  assert.ok(launcher.includes("$expectedMarker = 'v13.0'"));
  assert.ok(launcher.includes("$expectedInboxMarker = 'v15.0'"));
