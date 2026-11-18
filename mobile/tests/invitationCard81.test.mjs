@@ -118,7 +118,20 @@ test('v81 Jump and Explore actions are sibling accessible buttons, not nested',(
   assert.ok(row.includes('View invited event: '));
   assert.ok(row.includes('Find invited event: '));
   assert.ok(row.includes('style={styles.invitationEventButton81}'));
-  assert.ok(row.includes('</Pressable>\n            {action81&&<Pressable'));
+  // The source may be checked out with CRLF on Windows and LF on Unix.
+  // Keep the actual sibling-element contract without relying on line endings.
+  assert.match(row, /<\/Pressable>\s*\{action81&&<Pressable\b/);
+});
+
+test('v81 sibling-action assertion supports LF and Windows CRLF checkouts',()=>{
+  const extract=source=>{
+    const start=source.indexOf('return <View key={item.id}');
+    const end=source.indexOf('</View>;',start);
+    return source.slice(start,end);
+  };
+  const sibling=/<\/Pressable>\s*\{action81&&<Pressable\b/;
+  assert.match(extract(chat.replace(/\r\n/g,'\n')),sibling);
+  assert.match(extract(chat.replace(/\r?\n/g,'\r\n')),sibling);
 });
 
 test('v81 Explore tap revalidates the current message without joining',()=>{
