@@ -14,6 +14,8 @@ type Props={
   onBack:()=>void;
   onRefresh:()=>void;
   onOpen:(activityId:string)=>void;
+  onOpenChat64?:(activityId:string)=>void;
+  onOpenChats64?:()=>void;
   onCreateOnDay:(dayKey:string,startMinutes?:number)=>void;
   onCreateWithDuration59:(dayKey:string,startMinutes:number,durationMinutes:number)=>void;
   refreshing:boolean;
@@ -31,7 +33,7 @@ type Props={
  */
 export default function CalendarScreen63({
   accountId,participations,organized,saved,schedulesReady,now,
-  onBack,onRefresh,onOpen,onCreateOnDay,onCreateWithDuration59,refreshing,
+  onBack,onRefresh,onOpen,onOpenChat64,onOpenChats64,onCreateOnDay,onCreateWithDuration59,refreshing,
   initialSelectedDay63=null,onSelectedDayChange63,
 }:Props){
   const groups=groupMyEvents(participations,now);
@@ -52,10 +54,17 @@ export default function CalendarScreen63({
         <Text style={styles.refreshText63}>↻</Text>
       </Pressable>
     </View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Back to My Events"
-      onPress={onBack} style={styles.back63}>
-      <Text style={styles.backText63}>‹ My Events</Text>
-    </Pressable>
+    <View style={styles.shortcuts64}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to My Events"
+        onPress={onBack} style={styles.back63}>
+        <Text style={styles.backText63}>‹ My Events</Text>
+      </Pressable>
+      {onOpenChats64&&<Pressable accessibilityRole="button"
+        accessibilityLabel="Open Chats inbox"
+        onPress={onOpenChats64} style={styles.chatsButton64}>
+        <Text style={styles.chatsText64}>◌ Chats ›</Text>
+      </Pressable>}
+    </View>
     <View style={styles.rule63}/>
     <MyCalendarPanel46 key={accountId} accountId={accountId}
       standalone63
@@ -63,7 +72,8 @@ export default function CalendarScreen63({
       onSelectedDayChange63={onSelectedDayChange63}
       joined={joined} organized={organized} saved={saved} now={now}
       schedulesReady={schedulesReady}
-      onOpen={onOpen} onCreateOnDay={onCreateOnDay}
+      onOpen={onOpen} onOpenChat64={onOpenChat64}
+      onCreateOnDay={onCreateOnDay}
       onCreateWithDuration59={onCreateWithDuration59}/>
   </View>;
 }
@@ -77,6 +87,10 @@ const styles=StyleSheet.create({
     alignItems:'center',justifyContent:'center'},
   refreshText63:{fontSize:24,fontWeight:'700',color:'#1769c2'},
   disabled63:{opacity:.45},
+  shortcuts64:{flexDirection:'row',alignItems:'center',gap:8},
+  chatsButton64:{minHeight:44,paddingHorizontal:14,backgroundColor:'#eaf6ef',
+    borderRadius:10,alignItems:'center',justifyContent:'center'},
+  chatsText64:{fontSize:13,fontWeight:'800',color:'#22744d'},
   back63:{alignSelf:'flex-start',minHeight:44,paddingHorizontal:14,
     borderRadius:10,backgroundColor:'#eaf3ff',justifyContent:'center'},
   backText63:{fontSize:13,fontWeight:'800',color:'#2468a5'},
