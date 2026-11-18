@@ -83,7 +83,7 @@ export default function App() {
   const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
   // v55 navigation request is scoped to the authenticated account and consumed once.
   const [calendarCreateIntent55,setCalendarCreateIntent55]=useState<{
-    accountId:string;dayKey:string;requestId:number
+    accountId:string;dayKey:string;requestId:number;startMinutes?:number
   }|null>(null);
   const calendarCreateSequence55=useRef(0);
   const [inboxLoading, setInboxLoading] = useState(false);
@@ -1584,14 +1584,19 @@ export default function App() {
           participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
           calendarOrganized={calendarOrganizedFor === userId ? organizedChats : []}
           calendarSaved={favoriteReady ? items.filter(a => favoriteIds.includes(a.id)) : []}
-          onCreateCalendarEvent={dayKey => {
-            if(!userId || !calendarCreateDraft55(dayKey,Date.now())){
+          calendarSchedulesReady={calendarOrganizedFor===userId}
+          onCreateCalendarEvent={(dayKey,startMinutes) => {
+            const prepared=startMinutes===undefined?
+              calendarCreateDraft55(dayKey,Date.now()):
+              calendarCreateDraft55(dayKey,Date.now(),startMinutes);
+            if(!userId || !prepared){
               Alert.alert('Cannot create on this day',
                 'Choose an upcoming day within the next 14 days.');
               return;
             }
             setCalendarCreateIntent55({
               accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              ...(startMinutes===undefined?{}:{startMinutes}),
             });
             mainScrollRef.current?.scrollTo({y:0,animated:false});
             setScreen('organize');
