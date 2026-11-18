@@ -22,6 +22,7 @@ import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 import { canOpenOrganizerChat, summarizeOrganizerHub } from './organizerHub36';
 import { findOrganizerScheduleConflicts52 } from './organizerScheduleReview52';
 import OrganizerPublicPreview53 from './OrganizerCardReview53';
+import {calendarCreateDraft55} from './calendarCreate55';
 import * as SecureStore from 'expo-secure-store';
 import {OrganizerDraftStore54} from './organizerDraftStore54';
 import type {OrganizerDraftSnapshot54} from './organizerDraftStore54';
@@ -59,6 +60,8 @@ type Request = <T>(path: string, token?: string, method?: string, body?: unknown
 type Props = {
   token: string;
   accountId: string;
+  calendarCreateIntent?:{accountId:string;dayKey:string;requestId:number}|null;
+  onCalendarCreateHandled?:()=>void;
   isForeground: boolean;
   request: Request;
   onSaved: (activity: ManagedActivity, openAfterSave?: boolean) => Promise<void> | void;
@@ -69,7 +72,8 @@ type Props = {
 };
 
 export default function OrganizerPanel({
-  token, accountId, isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages, onEditorStepChange,
+  token, accountId, calendarCreateIntent, onCalendarCreateHandled,
+  isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages, onEditorStepChange,
   onManagementOpen,
 }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
@@ -109,6 +113,7 @@ export default function OrganizerPanel({
   const draftSnapshotRef=useRef<OrganizerDraftSnapshot54|null>(null);
   // Prevent a queued autosave from resurrecting a discarded or published draft.
   const draftWriteSuppressedRef=useRef(false);
+  const calendarCreateHandledRef55=useRef(0);
   // Organizer Booking Picker v47.0: touch-first date and time, optional manual fallback.
   const [openSchedulePicker,setOpenSchedulePicker] = useState<{
     key:TimeKey;mode:'date'|'time'
@@ -264,6 +269,46 @@ export default function OrganizerPanel({
     if (resetStep) { setWizardStep(0); setShowCoordinates(false); }
   }
 
+  // v55 arrives from My Calendar. Wait until v54 secure storage has loaded,
+  // then let the user choose between their existing draft and this calendar day.
+  useEffect(()=>{
+    if(!draftStorageReady||!calendarCreateIntent||
+      calendarCreateIntent.accountId!==accountId||
+      calendarCreateHandledRef55.current===calendarCreateIntent.requestId)return;
+    calendarCreateHandledRef55.current=calendarCreateIntent.requestId;
+    onCalendarCreateHandled?.();
+    let active=true;
+    const selectedDay=calendarCreateIntent.dayKey;
+    const openForDay=()=>{
+      if(!active)return;
+      const result=calendarCreateDraft55(selectedDay,Date.now());
+      if(!result){
+        Alert.alert('Date no longer available',
+          'Choose another upcoming calendar day within the next 14 days.');
+        return;
+      }
+      setEditing(null);
+      openEditor(result.draft);
+      setRecoverableDraft(null);
+      setDraftStorageNotice('');
+      onEditorStepChange?.();
+    };
+    if(draft||recoverableDraft){
+      Alert.alert('You have an unfinished activity',
+        'Keep your existing draft, or replace it with an event on the selected calendar day?',[
+        {text:'Keep saved draft',style:'cancel'},
+        {text:'Create on selected day',style:'destructive',onPress:()=>{
+          void organizerDraftStore54.clear(accountId).then(()=>{
+            if(active)openForDay();
+          }).catch(()=>{
+            if(active)setDraftStorageNotice('Could not clear the old draft. Please try again.');
+          });
+        }},
+      ]);
+    }else openForDay();
+    return ()=>{active=false;};
+  },[accountId,calendarCreateIntent?.requestId,draftStorageReady]);
+  
   function startNewActivity() {
     if(!draft&&recoverableDraft){
       Alert.alert('Saved draft found','Start a new event instead of resuming your saved draft?',[
