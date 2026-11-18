@@ -1,3 +1,60 @@
+### Activity Details Overview v66.0 — faster decisions without fake data (2026-11-18)
+
+**Activity Details** now opens with a redesigned, compact phone-first overview.
+It keeps the real activity title, category, location, registration state and
+favorite ★ action. Directly below them, two fact panels display the
+**device-local event day**, **start–end time**, **duration** and **live/ended
+state**. An overnight booking explicitly mentions the calendar day on which
+it ends. The companion status strip shows the user's **verified personal
+participation state** plus the published **capacity limit**, not a fabricated
+attendee count. A guest, loading account, organizer, joined participant and
+closed-registration visitor each see distinct truthful wording. The full
+participation journey and check-in status remain below.
+
+Three independent 48pt quick actions now live on the overview card:
+**Directions** only for a valid published map pin; **Calendar** opens the
+existing external Google Calendar **draft for review**, never auto-saves;
+**Invite friends** opens the existing native sharing sheet only for a
+currently shareable public event. The original map, Where directions, When
+saving to ActivityMap/Google Calendar, description, guest-safe view, arrival
+status and the existing **sticky bottom Join/Leave + authorized Chat**
+remain intact. The legacy full-width invitation banner is consolidated
+into the new Invite action, rather than being duplicated.
+
+The new pure `activityOverview66.ts` uses only the existing
+`ActivityDetailData`, `activityAvailability` and the current
+`activityJoinJourney` status. It does not request a participant roster,
+new API, phone location, extra permissions, authentication data,
+background timers or storage. It never implies that capacity equals
+the number of people attending. Invalid dates or capacities fail with
+an honest unavailable label; multi-day durations include hours/minutes.
+
+**Files:** `activityOverview66.ts`, `ActivityDetailsPanel.tsx`,
+`tests/activityOverview66.test.mjs` (27 cases).
+
+**iPhone acceptance**
+1. Explore → any activity, My Events → Details, Calendar → Details, and
+   Organize → Details should all display the redesigned overview.
+   Check Back returns to the originating screen.
+2. See title, category, valid local date, time, duration, registration
+   status, location, real capacity and your *own* joined/organizer status.
+   No fake participant count or avatar should appear.
+3. Tap **Directions**, **Calendar** and **Invite friends**. Only valid
+   actions should appear. Calendar must open a draft, and sharing
+   requires explicit native confirmation.
+4. Join an open event, then reopen details. Verify the server-confirmed
+   membership, group chat and arrival status. Leaving still requires
+   its existing confirmation dialog.
+5. Check favorite ★ and in-app Calendar save remain distinct from
+   actual event joining. Test a canceled/ended event and a guest view.
+6. Verify narrow iPhone layout: all three shortcuts remain tappable
+   without covering the text or sticky Join/Chat buttons.
+
+Verify with `cd mobile && npm run typecheck && npm test`. Full
+Windows/Expo acceptance remains required before calling this release verified.
+
+---
+
 ### Up Next Quick Cards v65.0 — three tap-friendly shortcuts (2026-11-18)
 
 **My Events → Upcoming** now starts with a compact **◷ Up next** section
