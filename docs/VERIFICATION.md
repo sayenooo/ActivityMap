@@ -292,3 +292,40 @@ verify that the map focuses the correct pin and its Details still opens;
 press Next six times with more than five map events to verify the row
 switches to the correct page. Repeat with Now / Today and Favorites
 filters. No actual device acceptance is claimed from source tests.
+
+
+## v92 — direct previous/next five map events (19 November 2026)
+
+The v91 Map Quick Picker can be paged without repeated single-pin taps.
+When there are **more than five** currently filtered, valid map events,
+an accessible row appears: **Previous 5 · Page N of M · Next 5**.
+Controls are disabled at the true beginning/end instead of wrapping.
+Every deliberate page jump focuses the **first valid event** on the
+adjacent page and updates the existing map preview/camera. This is a
+different action from v40/v41 Previous/Next, which still moves one
+event and can wrap as before.
+
+The pure `mapPickerPageTarget92` function reuses `mapQuickPage91`
+and `browsableMapPins`, rejecting unknown page sizes/directions,
+empty/corrupt lists, duplicate IDs, invalid coordinates and stale
+focus. Inputs are the same **public Explore results** after existing
+time, search, registration, Favorites and category filters. No
+backend call, guessed location, auto-join, subscription, or private
+data is added.
+
+Changes:
+- `mobile/mapPickerPage92.ts`: bounded adjacent-page target selection.
+- `mobile/App.tsx`: disabled-state, accessible 44pt page buttons.
+- `mobile/tests/mapPickerPage92.test.mjs`: **21 regression tests**.
+
+Windows verification from `mobile`:
+`npm run typecheck`;
+`node --experimental-strip-types --test tests/mapPickerPage92.test.mjs`;
+`npm test`.
+Device acceptance: with 6+ currently visible pins, tap **Next 5**
+and confirm the sixth valid marker is selected, then **Previous 5**
+to return to the first. Verify the first/last buttons are disabled.
+Repeat after filtering to fewer than six pins; the page-navigation
+row must disappear. Details and Save should retain their original
+confirmation and authorization behavior. Source checks are not a
+substitute for a real device test.
