@@ -119,7 +119,8 @@ export function buildDayTimeline51<T extends TimelineEventActivity51>(
   return {
     rows,unbookedMinutes:gaps.reduce((total,gap)=>total+gap.minutes,0),
     planningWindowLabel:empty.planningWindowLabel,
-    bookedCount:events.filter(item=>item.entry.kind!=='saved').length,
+    bookedCount:events.filter(item=>item.entry.kind!=='saved'&&
+      item.entry.activity.status==='ACTIVE').length,
     savedCount:events.filter(item=>item.entry.kind==='saved').length,
   };
 }
