@@ -1327,7 +1327,7 @@ export default function App() {
               // v97: only the currently authenticated, verified member can
               // navigate to their own private My Events account section.
               if(!token||!userId||!selected||!membershipReady||busy)return;
-              if(membership?.activity_id!==selected.id||membership.left_at!==null||
+              if(!membership||membership.activity_id!==selected.id||membership.left_at!==null||
                  !['JOINED','CHECKED_IN'].includes(membership.attendance_status))return;
               setSelected(null);
               setScreen('joined');
