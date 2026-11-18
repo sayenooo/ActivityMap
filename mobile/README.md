@@ -1,3 +1,62 @@
+### People Shortcut v67.0 — Details → verified participants (2026-11-18)
+
+**Activity Details** now contains a compact **♧ People ›** action beside
+the viewer's participation badge and the true event capacity. A current
+authenticated joined participant or the event organizer can tap it
+to jump directly into the **existing group member directory**, rather
+than opening messages and manually finding the Members button.
+
+**Security and truthfulness:** the shortcut appears only when the current
+session has a verified signed-in user, completed participation check and
+existing authorized group-chat access. A guest, a non-member, an old
+departed membership or pending verification cannot see the button.
+The parent rechecks token, user ID, current event, membership/organizer
+relationship and available chat when the button is actually pressed.
+Capacity is *not* presented as the number of members. The chat still
+loads members via the existing authorized
+`GET /activities/{id}/members` API and revalidates the selected member
+against that directory. No public people search or extra API was added.
+
+**Navigation:** Details → People opens `ChatScreen` with a one-shot
+`initialMembersOpen67` intent. The directory fetch has its original
+loading/error states and cancellation-by-generation protection.
+The existing member profile supports the same safe public name and
+role, accepted-friend DM, voluntary friend request and moderation/report
+controls as before. Tap **Chat** in the header to switch from members
+back to group messages, or **Back** to return directly to event
+Details. Closing and reopening chat normally starts in messages; the
+one-shot intent resets on chat closure or event change and is never
+persisted across accounts. The original My Events, Calendar, Chats
+and Organize routes are unchanged.
+
+**Files:** `ActivityDetailsPanel.tsx`, `ChatScreen.tsx`, `App.tsx`
+and `tests/activityPeople67.test.mjs` (15 scenarios).
+No new dependencies, native permissions, migrations or public user
+directory. Full backend authorization and chat-expiry rules still apply.
+
+**iPhone QA:**
+1. Join an event (or use one you organize), open its Details and
+   check **People ›** beside your status. Tap it: the original
+   authorized member directory should open immediately.
+2. Tap a real participant → public profile; verify friend request,
+   already accepted friend DM, and report controls have their
+   original permissions. No imaginary people or follower counts.
+3. Tap **Chat** within the directory, then **Back**. You should
+   return to event Details. Open **Open group chat** again: it should
+   start on messages, not reopen People.
+4. Sign out or open an unjoined or canceled event: People must be
+   absent without a verified group-chat session.
+5. Try switching events/accounts while member loading is slow:
+   no old member directory or previous account membership may appear.
+6. Verify Favorites, directions, sharing, Join/Leave confirmations,
+   arrival status, chats inbox and calendar still work.
+
+Run `cd mobile && npm run typecheck && npm test` before testing in
+Expo Go. New automated checks cover the route and permission guards;
+a physical-device confirmation is still needed.
+
+---
+
 ### Activity Details Overview v66.0 — faster decisions without fake data (2026-11-18)
 
 **Activity Details** now opens with a redesigned, compact phone-first overview.
