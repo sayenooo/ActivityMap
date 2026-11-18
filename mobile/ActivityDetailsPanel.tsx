@@ -8,6 +8,7 @@ import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity 
 import { activityJoinJourney } from './activityJoinJourney39';
 import { activityOverview66 } from './activityOverview66';
 import { activityJoinReadiness96 } from './activityJoinReadiness96';
+import { postJoinChat97 } from './postJoinChat97';
 import { directionsUrlForActivity } from './activityDirections';
 import { calendarDraftUrlForActivity } from './activityCalendar';
 import ActivityInvitePicker70 from './ActivityInvitePicker70';
@@ -33,6 +34,7 @@ type Props = {
   favoriteBusy: boolean;
   onToggleFavorite: () => void;
   onOpenChat: () => void;
+  onOpenMyEvents97?: () => void;
   onOpenMembers67?: () => void;
   onInviteFriend70?: (peer:DirectPeer)=>void;
 };
@@ -41,7 +43,7 @@ type Props = {
 export default function ActivityDetailsPanel({
   activity, membership, membershipReady, token, userId, chat, unreadCount,
   busy, connectionError, backLabel, onBack, onJoinLeave, onLeaveConfirmed,
-  isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,onOpenMembers67,onInviteFriend70,
+  isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,onOpenMyEvents97,onOpenMembers67,onInviteFriend70,
 }: Props) {
   const [invitePicker70,setInvitePicker70]=useState(false);
   const joined = isJoinedToActivity(membership);
@@ -53,6 +55,8 @@ export default function ActivityDetailsPanel({
     !!token, organizer, Date.now());
   const overview66 = activityOverview66(activity,journey.status,Date.now());
   const readiness96 = activityJoinReadiness96(activity,journey,busy,Date.now());
+  const postJoin97 = postJoinChat97(activity.id,membership,membershipReady,
+    !!token&&!!userId,organizer,chat,busy);
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
@@ -178,6 +182,28 @@ export default function ActivityDetailsPanel({
           <Text style={styles.joinReadinessTitle96}>{readiness96.title}</Text>
           <Text style={styles.joinReadinessBody96}>{readiness96.description}</Text>
         </View>
+        {/* v97: this shortcut is visible only after server-confirmed membership.
+            A missing chat-access response never produces a clickable chat. */}
+        {postJoin97.kind!=='hidden' && <View style={styles.postJoinCard97}>
+          <Text style={styles.postJoinTitle97}>{postJoin97.title}</Text>
+          <Text style={styles.postJoinDescription97}>{postJoin97.description}</Text>
+          <View style={styles.postJoinActions97}>
+            {postJoin97.canOpen && <Pressable accessibilityRole="button"
+              accessibilityLabel={postJoin97.buttonLabel ?? 'Open group chat'}
+              accessibilityHint="Opens the server-authorized conversation for this activity"
+              disabled={busy}
+              onPress={onOpenChat}
+              style={[styles.postJoinChatButton97,busy&&styles.disabledButton]}>
+              <Text style={styles.postJoinChatText97}>{postJoin97.buttonLabel} ›</Text>
+            </Pressable>}
+            {!!onOpenMyEvents97 && <Pressable accessibilityRole="button"
+              accessibilityLabel="Go to My Events after joining"
+              onPress={onOpenMyEvents97} disabled={busy}
+              style={[styles.postJoinMyEventsButton97,busy&&styles.disabledButton]}>
+              <Text style={styles.postJoinMyEventsText97}>My Events ›</Text>
+            </Pressable>}
+          </View>
+        </View>}
         <View style={styles.heroShortcuts66}>
           {hasCoordinates && <Pressable accessibilityRole="button"
             accessibilityLabel="Quick directions to activity"
@@ -395,6 +421,17 @@ const styles = StyleSheet.create({
   joinReadinessWarning96:{backgroundColor:'#fff6ed',borderColor:'#f3e1c8'},
   joinReadinessTitle96:{fontSize:12,fontWeight:'800',color:'#274767'},
   joinReadinessBody96:{fontSize:11,lineHeight:17,color:'#536f88'},
+  postJoinCard97:{backgroundColor:'#f1f8ff',borderColor:'#d6e9fa',
+    borderWidth:1,borderRadius:12,padding:11,gap:7},
+  postJoinTitle97:{fontSize:13,fontWeight:'800',color:'#244f79'},
+  postJoinDescription97:{fontSize:11,lineHeight:17,color:'#506d8c'},
+  postJoinActions97:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  postJoinChatButton97:{flex:1.5,minWidth:138,minHeight:44,justifyContent:'center',
+    alignItems:'center',backgroundColor:'#1769c2',borderRadius:10,paddingHorizontal:8},
+  postJoinChatText97:{color:'#fff',fontSize:12,fontWeight:'800'},
+  postJoinMyEventsButton97:{flex:1,minWidth:99,minHeight:44,justifyContent:'center',
+    alignItems:'center',borderRadius:10,backgroundColor:'#dcecff',paddingHorizontal:8},
+  postJoinMyEventsText97:{fontSize:12,fontWeight:'800',color:'#1769c2'},
   badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   category: { color: '#1769c2', fontSize: 12, fontWeight: '700',
     backgroundColor: '#eaf3ff', paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden', borderRadius: 14 },
