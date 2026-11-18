@@ -1,8 +1,10 @@
 import { displayEventTime } from './timeUI.ts';
+import {isPublicActivityId74,PUBLIC_EVENT_ID_PREFIX74} from './activityInvitation74.ts';
 import type { ActivityDetailData } from './activityDetails';
 
 export type ActivityToShare = Pick<ActivityDetailData,
-  'title' | 'location_name' | 'start_at' | 'end_at' | 'status' | 'registration_open'>;
+  'title' | 'location_name' | 'start_at' | 'end_at' | 'status' | 'registration_open'> &
+  Partial<Pick<ActivityDetailData,'id'>>;
 
 /** Keep untrusted organizer text on one line in the operating system's share sheet. */
 function safeLine(value: string, maxLength: number): string {
@@ -29,7 +31,7 @@ export function buildActivityInvitation(activity: ActivityToShare, now = Date.no
   if (!canShareActivity(activity, now)) throw new Error('Activity is no longer available to share.');
   const title = safeLine(activity.title, 120);
   const location = safeLine(activity.location_name, 160);
-  return [
+  const lines=[
     '✨ ActivityMap invitation',
     '',
     title,
@@ -40,5 +42,8 @@ export function buildActivityInvitation(activity: ActivityToShare, now = Date.no
       ? 'Check availability in ActivityMap before joining.'
       : 'Registration is currently closed. Check the activity details for updates.',
     `Open ActivityMap → Explore and search for "${title}".`,
-  ].join('\n');
+  ];
+  // A public UUID disambiguates events with identical names. It cannot grant access.
+  if(isPublicActivityId74(activity.id))lines.push(`${PUBLIC_EVENT_ID_PREFIX74}${activity.id.toLowerCase()}`);
+  return lines.join('\n');
 }
