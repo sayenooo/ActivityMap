@@ -9,11 +9,12 @@ type Props = {
   maxKey?: string;
   markedKeys?: readonly string[];
   title?: string;
+  onMonthChange?: (monthKey: string) => void;
 };
 
 /** Shared ActivityMap Calendar v46.0: tap a date in a native-looking month grid. */
 export default function MonthCalendarGrid46({
-  selectedKey, onSelect, minKey, maxKey, markedKeys = [], title,
+  selectedKey, onSelect, minKey, maxKey, markedKeys = [], title, onMonthChange,
 }: Props) {
   const selected = selectedKey ? new Date(selectedKey + 'T12:00:00') : new Date();
   const [month,setMonth] = useState(() => new Date(
@@ -31,7 +32,7 @@ export default function MonthCalendarGrid46({
     <View style={styles.monthHeader}>
       <Pressable accessibilityRole="button" accessibilityLabel="Previous month"
         disabled={!canPrev} style={[styles.nav,!canPrev&&styles.disabled]}
-        onPress={()=>setMonth(prevMonth)}>
+        onPress={()=>{setMonth(prevMonth);onMonthChange?.(localDayKey(prevMonth).slice(0,7));}}>
         <Text style={styles.navText}>‹</Text>
       </Pressable>
       <Text style={styles.monthTitle}>
@@ -39,7 +40,7 @@ export default function MonthCalendarGrid46({
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Next month"
         disabled={!canNext} style={[styles.nav,!canNext&&styles.disabled]}
-        onPress={()=>setMonth(nextMonth)}>
+        onPress={()=>{setMonth(nextMonth);onMonthChange?.(localDayKey(nextMonth).slice(0,7));}}>
         <Text style={styles.navText}>›</Text>
       </Pressable>
     </View>
