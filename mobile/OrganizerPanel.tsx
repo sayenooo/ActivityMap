@@ -20,7 +20,8 @@ import { rosterPage, searchOrganizerRoster } from './organizerRoster33';
 import { authorizedRosterNames, rosterDisplayName } from './organizerNames34';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 import { canOpenOrganizerChat, summarizeOrganizerHub } from './organizerHub36';
-import { findOrganizerScheduleConflicts52, organizerDuration52 } from './organizerScheduleReview52';
+import { findOrganizerScheduleConflicts52 } from './organizerScheduleReview52';
+import OrganizerPublicPreview53 from './OrganizerPublicPreview53';
 import type { JoinedSchedule52 } from './organizerScheduleReview52';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
@@ -894,18 +895,10 @@ export default function OrganizerPanel({
         </>}
         <View style={styles.reviewCard}>
           <Text style={styles.reviewHeading}>Preview before publishing</Text>
-          <Text style={styles.reviewTitle}>{draft.title.trim() || 'Untitled activity'}</Text>
-          <Text style={styles.hint}>{draft.category} · {draft.locationName}</Text>
-          {timeInputs && <Text style={styles.hint}>
-            {timeInputs.startAt.date} {timeInputs.startAt.time} – {timeInputs.endAt.date} {timeInputs.endAt.time}
-          </Text>}
-          <Text style={styles.hint}>Capacity: {draft.capacity.trim() || 'Unlimited'}</Text>
-          <Text style={styles.hint}>Registration: {draft.registrationOpen ? 'Open' : 'Closed'} · Attendance: {draft.attendanceEnabled ? 'Enabled' : 'Optional / off'}</Text>
-          {!!draft.description.trim() && <Text style={styles.reviewDescription}>{draft.description.trim()}</Text>}
-          {reviewSchedule && <Text style={styles.hint}>
-            Duration: {organizerDuration52(reviewSchedule.start,reviewSchedule.end)} · Your local time
-          </Text>}
-          <Text style={styles.reviewNote}>Publishing makes this activity visible to other users. Review the location, start time and title.</Text>
+          <OrganizerPublicPreview53 draft={draft}
+            startAt={reviewSchedule?.start??null}
+            endAt={reviewSchedule?.end??null}
+            editing={editing} now={clock}/>
         </View>
         <View style={[styles.scheduleReview,
           needsScheduleAcknowledgement&&styles.scheduleReviewWarning]}>
@@ -1277,11 +1270,9 @@ const styles = StyleSheet.create({
   settingRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'center',
     borderWidth: 1, borderColor: '#e7edf5', borderRadius: 12, padding: 12 },
   settingText: { flex: 1, gap: 4 },
-  reviewCard: { gap: 7, padding: 14, backgroundColor: '#eef6ff', borderRadius: 12 },
+  reviewCard: { gap: 7 },
   reviewHeading: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
-  reviewTitle: { color: '#1d3653', fontSize: 19, fontWeight: '800' },
   reviewNote: { color: '#576e88', fontSize: 12, marginTop: 3 },
-  reviewDescription:{fontSize:12,color:'#365875',lineHeight:18},
   scheduleReview:{backgroundColor:'#eef7f1',borderWidth:1,borderColor:'#d2e6d9',
     borderRadius:13,padding:13,gap:8},
   scheduleReviewWarning:{backgroundColor:'#fff7eb',borderColor:'#f0d5ae'},
