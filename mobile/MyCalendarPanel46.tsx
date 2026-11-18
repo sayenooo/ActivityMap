@@ -30,7 +30,7 @@ export default function MyCalendarPanel46({joined,organized,saved,onOpen}:Props)
       Joined and organized events appear automatically. Saved ★ activities are plans, not bookings.
     </Text>
     <MonthCalendarGrid46 selectedKey={selectedKey} markedKeys={markerKeys}
-      onMonthChange={setMonthKey}
+      onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');}}
       onSelect={day=>{setSelectedKey(day);setMonthKey(day.slice(0,7));}} />
     <Text accessibilityRole="header" style={styles.dayHeading}>
       {new Date(selectedKey+'T12:00:00').toLocaleDateString('en-GB',
