@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildDayTimeline51,timelineDuration51} from './calendarDayTimeline51';
 import {timelineGapChoices57} from './timelineGapChoices57';
+import {calendarVisibleDayRows62,calendarVisibleEventCount62} from './calendarCompact62';
 import CalendarHourGrid58 from './CalendarHourGrid58';
 import type {CalendarDuration59} from './calendarDuration59';
 import type {CalendarEntry} from './activityMapCalendar46';
@@ -33,9 +34,8 @@ export default function DayTimelinePanel51({
   const [dayFocus62,setDayFocus62]=useState<'plan'|'events'>('plan');
   const [showFreeGaps62,setShowFreeGaps62]=useState(false);
   const canPick=schedulesReady&&!!onCreateAt;
-  const visibleRows62=showFreeGaps62?timeline.rows:
-    timeline.rows.filter(row=>row.type==='event');
-  const eventCount62=timeline.bookedCount+timeline.savedCount;
+  const visibleRows62=calendarVisibleDayRows62(timeline,showFreeGaps62);
+  const eventCount62=calendarVisibleEventCount62(timeline);
   return <View style={styles.section}>
     <View style={styles.summary62}>
       <View style={styles.summaryTop62}>
