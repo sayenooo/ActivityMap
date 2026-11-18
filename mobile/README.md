@@ -1,3 +1,59 @@
+### Visual Hourly Planner v58.0 — Touch-select two-hour windows (2026-11-18)
+
+**My Events → Calendar → select a day → Timeline** now shows a
+collapsible **Time grid · 08:00–22:00** above the original detailed
+day agenda. Each of the fourteen hourly rows has two accessible
+30-minute cells (08:00, 08:30, …, 21:30). The compact two-column grid
+works on smaller iPhones without requiring horizontal dragging.
+
+**How to plan:** tap any green **Free start** cell to preview a
+2-hour block. Four consecutive half-hours are highlighted blue; the
+chosen start is dark blue. Review the exact start/end shown beneath
+the grid, then deliberately tap **Create ›** to open the existing
+unpublished three-step organizer draft with the exact selected time.
+Selecting a start never saves or publishes an event. Tapping another
+green cell changes the selection; **Hide / Show** collapses the grid
+without replacing the old v57 expanded-gap list.
+
+**Correctness:** red **Booked** cells correspond to actual ACTIVE
+joined/organized ActivityMap appointments. A Saved ★ event is a
+tentative visual marker and never blocks an otherwise legal start.
+Grey cells are non-actionable past time, intervals shorter than two
+hours, or end-only 20:30–22:00 cells. 20:00–22:00 is the last valid
+two-hour activity window. Every valid green start is sourced from the
+same v57 gap helper and passes v55 10-minute buffer, device-local
+half-hour alignment and 14-day backend publication limits. The
+confirmation button checks against `Date.now()` again, and the
+existing account-scoped organizer handoff, v54 draft protection and
+v52 conflict review revalidate later. No external calendar, native
+permission, new network endpoint or data migration was added.
+
+**Test locally on iPhone**
+1. `My Events → Calendar → Timeline` and a date within 14 days:
+   the grid displays 14 hourly rows and offers green valid starts.
+2. Tap 13:30: **13:30–15:30** is highlighted across four cells.
+   Tap **Create ›** and check the organizer time fields are exact.
+3. Refresh after joining or organizing a 14:00–15:00 event. Cells
+   covered by the appointment become red, with no misleading
+   13:30–15:30 shortcut.
+4. Saved ★ activities show tentative markers without falsely
+   blocking an otherwise free start.
+5. Today near the current clock, past dates, outside the 14-day
+   horizon, and the last three end-only cells offer no invalid start.
+6. **Hide** and **Show** the grid, and verify the original timeline
+   detail cards and v57 clickable gap choices still work.
+7. Confirm a previously saved organizer draft is never overwritten
+   automatically when choosing a calendar start.
+
+**Checks:** `cd mobile && npm run typecheck && npm test`.
+The 20 new cases reside in
+`tests/calendarHourGrid58.test.mjs`; model logic is
+`hourGridModel58.ts`, the UI is `CalendarHourGrid58.tsx`.
+All existing calendar navigation and backend authorization rules
+remain unchanged.
+
+---
+
 ### Interactive Day Timeline v57.0 — Tap free gaps to schedule (2026-11-18)
 
 **My Events → Calendar → select a day → Timeline** now lets you tap a
