@@ -1,6 +1,7 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildDayTimeline51,timelineDuration51} from './calendarDayTimeline51';
+import {timelineGapChoices57} from './timelineGapChoices57';
 import type {CalendarEntry} from './activityMapCalendar46';
 import type {MyEventActivity} from './myEvents';
 
@@ -9,11 +10,20 @@ type Props={
   dayKey:string;
   overlapIds:readonly string[];
   onOpen:(id:string)=>void;
+  now?:number;
+  schedulesReady?:boolean;
+  onCreateAt?:(startMinutes:number)=>void;
 };
 
 /** v51: compact time-based agenda for the authenticated My Calendar. */
-export default function DayTimelinePanel51({entries,dayKey,overlapIds,onOpen}:Props){
+export default function DayTimelinePanel51({
+  entries,dayKey,overlapIds,onOpen,now=Date.now(),
+  schedulesReady=false,onCreateAt,
+}:Props){
   const timeline=buildDayTimeline51(entries,dayKey);
+  const [expandedGap,setExpandedGap]=useState<number|null>(null);
+  const [slotPage,setSlotPage]=useState(0);
+  const canPick=schedulesReady&&!!onCreateAt;
   return <View style={styles.section}>
     <View style={styles.summary}>
       <Text style={styles.summaryTitle}>Day timeline · {timeline.planningWindowLabel}</Text>
@@ -26,18 +36,77 @@ export default function DayTimelinePanel51({entries,dayKey,overlapIds,onOpen}:Pr
       </Text>
     </View>
     {timeline.rows.length===0 ? <Text style={styles.empty}>No valid day selected.</Text> :
-      timeline.rows.map((row,index)=>row.type==='gap' ?
-        <View key={`gap-${row.startMs}-${index}`} style={styles.timelineRow}>
+      timeline.rows.map((row,index)=>row.type==='gap' ? (()=>{
+        const choices=canPick?timelineGapChoices57(row,dayKey,now):[];
+        const expanded=expandedGap===row.startMs;
+        const pageCount=Math.ceil(choices.length/6);
+        const safePage=Math.min(slotPage,Math.max(0,pageCount-1));
+        return <View key={`gap-${row.startMs}-${index}`} style={styles.timelineRow}>
           <View style={styles.timeColumn}>
             <Text style={styles.timeLabel}>{new Date(row.startMs).toLocaleTimeString('en-GB',
               {hour:'2-digit',minute:'2-digit',hour12:false})}</Text>
             <View style={styles.line}/>
           </View>
           <View style={styles.freeCard}>
-            <Text style={styles.freeTitle}>Free on ActivityMap · {timelineDuration51(row.minutes)}</Text>
-            <Text style={styles.freeDetail}>{row.timeLabel} · No confirmed activity</Text>
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={`Choose start time in free gap ${row.timeLabel}`}
+              accessibilityHint={choices.length>0?
+                'Expand the two-hour start times inside this ActivityMap gap':
+                'No eligible two-hour start times are available here'}
+              accessibilityState={{disabled:choices.length===0,expanded}}
+              disabled={choices.length===0}
+              onPress={()=>{
+                setExpandedGap(current=>current===row.startMs?null:row.startMs);
+                setSlotPage(0);
+              }}
+              style={[styles.gapButton57,expanded&&styles.gapButtonSelected57,
+                choices.length===0&&styles.gapUnavailable57]}>
+              <Text style={styles.freeTitle}>Free on ActivityMap · {timelineDuration51(row.minutes)}</Text>
+              <Text style={styles.freeDetail}>{row.timeLabel} · No confirmed activity</Text>
+              <Text style={styles.gapHint57}>
+                {!schedulesReady?'Checking organizer schedule…':
+                  !onCreateAt?'Planning only':
+                  choices.length===0?'No two-hour starts available':
+                  expanded?'Hide start times ▴':`Choose time · ${choices.length} options ▾`}
+              </Text>
+            </Pressable>
+            {expanded&&choices.length>0&&
+              <View style={styles.gapOptions57}>
+                <Text style={styles.gapOptionsHeading57}>
+                  Select a two-hour start · {safePage*6+1}–{Math.min((safePage+1)*6,choices.length)}
+                  {' '}of {choices.length}
+                </Text>
+                <View style={styles.gapSlots57}>
+                  {choices.slice(safePage*6,safePage*6+6).map(choice=>
+                    <Pressable key={choice.startMinutes} accessibilityRole="button"
+                      accessibilityLabel={`Create activity at ${choice.timeLabel}`}
+                      accessibilityHint="Opens an unpublished ActivityMap event editor"
+                      style={styles.gapSlot57}
+                      onPress={()=>onCreateAt?.(choice.startMinutes)}>
+                      <Text style={styles.gapSlotText57}>{choice.timeLabel}</Text>
+                      <Text style={styles.gapSlotAction57}>Create ›</Text>
+                    </Pressable>)}
+                </View>
+                {pageCount>1&&<View style={styles.gapPageRow57}>
+                  <Pressable accessibilityRole="button"
+                    accessibilityLabel="Earlier start times"
+                    disabled={safePage===0}
+                    style={[styles.gapPage57,safePage===0&&styles.gapPageDisabled57]}
+                    onPress={()=>setSlotPage(current=>Math.max(0,current-1))}>
+                    <Text style={styles.gapPageText57}>‹ Earlier</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button"
+                    accessibilityLabel="Later start times"
+                    disabled={safePage>=pageCount-1}
+                    style={[styles.gapPage57,safePage>=pageCount-1&&styles.gapPageDisabled57]}
+                    onPress={()=>setSlotPage(current=>Math.min(pageCount-1,current+1))}>
+                    <Text style={styles.gapPageText57}>Later ›</Text>
+                  </Pressable>
+                </View>}
+              </View>}
           </View>
-        </View> :
+        </View>;
+      })() :
         <View key={`event-${row.entry.activity.id}`} style={styles.timelineRow}>
           <View style={styles.timeColumn}>
             <Text style={styles.timeLabel}>{row.timeLabel.slice(0,5)}</Text>
@@ -92,6 +161,24 @@ const styles=StyleSheet.create({
     borderWidth:1,borderColor:'#dae9df',gap:5},
   freeTitle:{fontSize:13,fontWeight:'800',color:'#26734d'},
   freeDetail:{fontSize:11,color:'#53786c'},
+  gapButton57:{gap:5,minHeight:52,justifyContent:'center'},
+  gapButtonSelected57:{borderBottomWidth:1,borderBottomColor:'#c0ddcb',paddingBottom:9},
+  gapUnavailable57:{opacity:0.76},
+  gapHint57:{fontSize:11,fontWeight:'800',color:'#257a53'},
+  gapOptions57:{gap:9,paddingTop:5},
+  gapOptionsHeading57:{fontSize:11,fontWeight:'700',color:'#4d7562'},
+  gapSlots57:{flexDirection:'row',flexWrap:'wrap',gap:7},
+  gapSlot57:{minHeight:45,flexGrow:1,minWidth:108,
+    paddingHorizontal:11,paddingVertical:8,borderRadius:10,
+    borderColor:'#aed6bd',borderWidth:1,backgroundColor:'#fff',
+    justifyContent:'center',gap:3},
+  gapSlotText57:{fontSize:13,fontWeight:'800',color:'#176342'},
+  gapSlotAction57:{fontSize:10,fontWeight:'800',color:'#28805a'},
+  gapPageRow57:{flexDirection:'row',justifyContent:'space-between',gap:8},
+  gapPage57:{flex:1,minHeight:40,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#e2f2e8',borderRadius:9},
+  gapPageDisabled57:{opacity:0.35},
+  gapPageText57:{fontSize:12,fontWeight:'800',color:'#287456'},
   eventCard:{flex:1,backgroundColor:'#fff',borderWidth:1,borderColor:'#dce6f2',
     borderLeftWidth:3,borderLeftColor:'#1769c2',borderRadius:12,padding:12,gap:6},
   tentativeCard:{borderLeftColor:'#c79a36',backgroundColor:'#fffdf6'},
