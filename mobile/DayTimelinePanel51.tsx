@@ -29,24 +29,69 @@ export default function DayTimelinePanel51({
   const timeline=buildDayTimeline51(entries,dayKey);
   const [expandedGap,setExpandedGap]=useState<number|null>(null);
   const [slotPage,setSlotPage]=useState(0);
+  // v62: a single primary day tool is visible on narrow phones.
+  const [dayFocus62,setDayFocus62]=useState<'plan'|'events'>('plan');
+  const [showFreeGaps62,setShowFreeGaps62]=useState(false);
   const canPick=schedulesReady&&!!onCreateAt;
+  const visibleRows62=showFreeGaps62?timeline.rows:
+    timeline.rows.filter(row=>row.type==='event');
+  const eventCount62=timeline.bookedCount+timeline.savedCount;
   return <View style={styles.section}>
-    <View style={styles.summary}>
-      <Text style={styles.summaryTitle}>Day timeline · {timeline.planningWindowLabel}</Text>
-      <Text style={styles.summaryBody}>
+    <View style={styles.summary62}>
+      <View style={styles.summaryTop62}>
+        <Text style={styles.summaryTitle62}>Your day · {timeline.planningWindowLabel}</Text>
+        <Text style={styles.summaryCount62}>
+          {eventCount62} {eventCount62===1?'event':'events'}
+        </Text>
+      </View>
+      <Text style={styles.summaryBody62}>
         {timelineDuration51(timeline.unbookedMinutes)} with no confirmed ActivityMap event
       </Text>
+    </View>
+    <View style={styles.focusTabs62} accessibilityRole="tablist">
+      <Pressable accessibilityRole="tab" accessibilityLabel="Plan time view"
+        accessibilityState={{selected:dayFocus62==='plan'}}
+        onPress={()=>setDayFocus62('plan')}
+        style={[styles.focusTab62,dayFocus62==='plan'&&styles.focusTabActive62]}>
+        <Text style={[styles.focusText62,dayFocus62==='plan'&&styles.focusTextActive62]}>
+          ◷ Plan time
+        </Text>
+      </Pressable>
+      <Pressable accessibilityRole="tab" accessibilityLabel="My day events view"
+        accessibilityState={{selected:dayFocus62==='events'}}
+        onPress={()=>setDayFocus62('events')}
+        style={[styles.focusTab62,dayFocus62==='events'&&styles.focusTabActive62]}>
+        <Text style={[styles.focusText62,dayFocus62==='events'&&styles.focusTextActive62]}>
+          ☷ My events ({eventCount62})
+        </Text>
+      </Pressable>
+    </View>
+    {dayFocus62==='plan'?<CalendarHourGrid58 key={dayKey} entries={entries} dayKey={dayKey}
+      now={now} schedulesReady={schedulesReady} onCreateAt={onCreateAt}
+      onCreateWithDuration59={onCreateWithDuration59}
+      initialDuration61={initialDuration61} onDurationChange61={onDurationChange61} />:
+    <View style={styles.agenda62}>
+      <View style={styles.agendaHeader62}>
+        <Text style={styles.agendaTitle62}>Event timeline</Text>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel="Show free gaps in event timeline"
+          accessibilityState={{expanded:showFreeGaps62}}
+          onPress={()=>{setShowFreeGaps62(value=>!value);
+            setExpandedGap(null);setSlotPage(0);}}
+          style={styles.gapToggle62}>
+          <Text style={styles.gapToggleText62}>
+            {showFreeGaps62?'Hide free gaps ▴':'Show free gaps ▾'}
+          </Text>
+        </Pressable>
+      </View>
       <Text style={styles.disclaimer}>
         Only joined/organized activities count as booked. Saved plans don't block time.
         Your other calendars and commitments aren't checked.
       </Text>
-    </View>
-    <CalendarHourGrid58 key={dayKey} entries={entries} dayKey={dayKey}
-      now={now} schedulesReady={schedulesReady} onCreateAt={onCreateAt}
-      onCreateWithDuration59={onCreateWithDuration59}
-      initialDuration61={initialDuration61} onDurationChange61={onDurationChange61} />
-    {timeline.rows.length===0 ? <Text style={styles.empty}>No valid day selected.</Text> :
-      timeline.rows.map((row,index)=>row.type==='gap' ? (()=>{
+      {visibleRows62.length===0&&timeline.rows.length>0?
+        <Text style={styles.empty}>No events on this day. Choose Plan time to schedule one.</Text>:
+        timeline.rows.length===0 ? <Text style={styles.empty}>No valid day selected.</Text> :
+      visibleRows62.map((row,index)=>row.type==='gap' ? (()=>{
         const choices=canPick?timelineGapChoices57(row,dayKey,now):[];
         const expanded=expandedGap===row.startMs;
         const pageCount=Math.ceil(choices.length/6);
@@ -151,11 +196,30 @@ export default function DayTimelinePanel51({
           </Pressable>
         </View>
       )}
+    </View>}
   </View>;
 }
 
 const styles=StyleSheet.create({
   section:{gap:9},
+  summary62:{backgroundColor:'#f0f5fb',borderRadius:12,padding:11,gap:5},
+  summaryTop62:{flexDirection:'row',alignItems:'center',gap:7},
+  summaryTitle62:{fontSize:13,fontWeight:'800',color:'#1e3c5a',flex:1},
+  summaryCount62:{fontSize:11,fontWeight:'800',color:'#406a91'},
+  summaryBody62:{fontSize:12,color:'#547390'},
+  focusTabs62:{flexDirection:'row',gap:7,backgroundColor:'#ecf1f7',
+    borderRadius:12,padding:4},
+  focusTab62:{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:9,paddingHorizontal:3},
+  focusTabActive62:{backgroundColor:'#fff',borderWidth:1,borderColor:'#d3e1f0'},
+  focusText62:{fontSize:12,fontWeight:'800',color:'#6f8297'},
+  focusTextActive62:{color:'#1769c2'},
+  agenda62:{gap:9},
+  agendaHeader62:{flexDirection:'row',alignItems:'center',gap:8},
+  agendaTitle62:{fontSize:13,fontWeight:'800',color:'#284765',flex:1},
+  gapToggle62:{minHeight:40,paddingHorizontal:12,justifyContent:'center',
+    alignItems:'center',backgroundColor:'#ecf4fc',borderRadius:9},
+  gapToggleText62:{fontSize:11,fontWeight:'800',color:'#23659f'},
   summary:{backgroundColor:'#eef5ff',borderRadius:13,padding:13,gap:5},
   summaryTitle:{fontSize:14,fontWeight:'800',color:'#1e3c5a'},
   summaryBody:{fontSize:13,fontWeight:'800',color:'#1769c2'},
