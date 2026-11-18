@@ -276,7 +276,6 @@ export default function OrganizerPanel({
       calendarCreateIntent.accountId!==accountId||
       calendarCreateHandledRef55.current===calendarCreateIntent.requestId)return;
     calendarCreateHandledRef55.current=calendarCreateIntent.requestId;
-    onCalendarCreateHandled?.();
     let active=true;
     const selectedDay=calendarCreateIntent.dayKey;
     const openForDay=()=>{
@@ -285,6 +284,7 @@ export default function OrganizerPanel({
       if(!result){
         Alert.alert('Date no longer available',
           'Choose another upcoming calendar day within the next 14 days.');
+        onCalendarCreateHandled?.();
         return;
       }
       setEditing(null);
@@ -292,16 +292,21 @@ export default function OrganizerPanel({
       setRecoverableDraft(null);
       setDraftStorageNotice('');
       onEditorStepChange?.();
+      onCalendarCreateHandled?.();
     };
     if(draft||recoverableDraft){
       Alert.alert('You have an unfinished activity',
         'Keep your existing draft, or replace it with an event on the selected calendar day?',[
-        {text:'Keep saved draft',style:'cancel'},
+        {text:'Keep saved draft',style:'cancel',
+          onPress:()=>onCalendarCreateHandled?.()},
         {text:'Create on selected day',style:'destructive',onPress:()=>{
           void organizerDraftStore54.clear(accountId).then(()=>{
             if(active)openForDay();
           }).catch(()=>{
-            if(active)setDraftStorageNotice('Could not clear the old draft. Please try again.');
+            if(active){
+              setDraftStorageNotice('Could not clear the old draft. Please try again.');
+              onCalendarCreateHandled?.();
+            }
           });
         }},
       ]);
