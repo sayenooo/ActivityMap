@@ -216,3 +216,42 @@ and Organizer preview, especially with an extra-long title or venue. Verify
 an event with registration closed never displays an Open badge, and that
 Show on map and Details open the original validated event without joining.
 These are acceptance steps, not a claim of device testing.
+
+
+## v90 — Quick Discover in Explore (19 November 2026)
+
+Under the existing Explore search bar, the **Quick discover** strip now
+provides one-tap controls for:
+- **Happening now** — only active, discoverable events whose valid
+  `start_at <= current time < end_at` interval contains the device time;
+- **Today** and **Next 7 days** — reuse the original local calendar filters;
+- **Open registration** — independently toggles the existing server-backed
+  `registration_open` filter. It never guarantees remaining capacity.
+
+Tap the selected time chip again to return to **Any time**. Selections
+preserve the current text search, category, Favorites, and sort order.
+A truthful **matching activities** count and a **See matching events in
+List** shortcut are available without replacing Map or the original
+Details route. The list jump is hidden when Map has zero matching events.
+All controls have at least 44pt touch targets and user-triggered actions.
+No new endpoint, GPS permission, background monitoring, persistence,
+automatic Join or server-side preference.
+
+Technical changes:
+- `mobile/exploreFilters.ts`: add `now` with an inclusive start and
+  exclusive end, finite timestamps and safe handling for bad filters.
+- `mobile/compactExploreFilters.ts`: preserve the Now selection visibly.
+- `mobile/App.tsx`: horizontal Quick Discover row, selected-state
+  accessibility, result count, one-tap List navigation.
+- `mobile/tests/exploreQuick90.test.mjs`: **19 new tests** verifying
+  midnight boundaries, expired/invalid events, UI wiring, absence of
+  duplicate API calls, accessibility, and existing filters.
+
+On Windows: from `mobile`, run `npm run typecheck`,
+`node --experimental-strip-types --test tests/exploreQuick90.test.mjs`,
+then `npm test`. For device acceptance: launch Expo, open Explore,
+toggle Now and Today, tap Open registration with a closed event present,
+verify result count and empty state, then tap **See matching events in
+List**, open an actual event, Back to Explore, and check that search and
+category are still selected. These are acceptance steps, not a claim
+that the app was run on an iPhone.
