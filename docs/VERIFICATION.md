@@ -353,6 +353,10 @@ map preview:
 In List, the selected event gets a compact **Selected from map**
 shortcut containing its actual title and place plus three separate
 actions: **Details**, **Map** (return to selected pin), and **Dismiss**.
+After an explicit **Show in List** tap, the existing outer ScrollView
+scrolls once to the selected-event shortcut via a bounded onLayout
+callback, so the selected activity is actually visible on a small
+screen. It does not scroll automatically on unrelated List visits.
 The normal Explore event cards remain present, unchanged. The pinned
 shortcut disappears if current search, category, date, registration
 or Favorites filters no longer include that event; no hidden event
@@ -364,7 +368,7 @@ Files:
   and exact list page calculation.
 - `mobile/App.tsx` — preview duration, safe map/list navigation,
   independent dismiss/reset actions, selected-event list shortcut.
-- `mobile/tests/mapListPreview93.test.mjs` — **20 new tests**.
+- `mobile/tests/mapListPreview93.test.mjs` — **22 new tests**.
 - `mobile/tests/mapPinBrowser40.test.mjs` — updated obsolete
   structural assertion to the v89 display model.
 
