@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
 import DayTimelinePanel51 from './DayTimelinePanel51';
+import WeekPlannerPanel60 from './WeekPlannerPanel60';
 import {calendarEntries,eventsOnCalendarDay,localDayKey,monthCalendarDays} from './activityMapCalendar46';
 import {calendarDayAgenda48,nextCalendarAgendaDay48} from './calendarAgenda48';
 import {nextConfirmedEvent49} from './calendarNextUp49';
@@ -168,6 +169,15 @@ export default function MyCalendarPanel46({
       </View>
       <Text style={styles.weekCaption}>Your phone's local time · ! marks confirmed overlaps</Text>
     </View>}
+    {viewMode==='week'&&
+      <WeekPlannerPanel60 entries={entries} selectedDayKey={selectedKey}
+        now={now} schedulesReady={schedulesReady}
+        onSelectDay={jumpToDate}
+        onCreateTwoHours={onCreateOnDay?
+          (day,startMinutes)=>onCreateOnDay(day,startMinutes):undefined}
+        onCreateDuration={onCreateWithDuration59?
+          (day,startMinutes,durationMinutes)=>
+            onCreateWithDuration59(day,startMinutes,durationMinutes):undefined} />}
     <View style={styles.summaryRow}>
       <Text style={styles.summaryText}>
         {selectedAgenda.total} {selectedAgenda.total===1?'plan':'plans'} ·
