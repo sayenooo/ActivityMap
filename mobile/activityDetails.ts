@@ -30,16 +30,21 @@ export function isJoinedToActivity(participation: ParticipationDetailData | null
 
 export function canJoinActivity(activity: ActivityDetailData, now: number): boolean {
   const end = Date.parse(activity.end_at);
-  return activity.status === 'ACTIVE' && activity.registration_open &&
-    Number.isFinite(end) && end > now;
+  // v96 fail closed for malformed API values and non-finite clocks.
+  return activity.status === 'ACTIVE' && activity.registration_open === true &&
+    Number.isFinite(now) && Number.isFinite(end) && end > now;
 }
 
 export function activityAvailability(activity: ActivityDetailData, now: number): string {
   if (activity.status === 'CANCELLED') return 'Cancelled';
   if (activity.status === 'COMPLETED') return 'Completed';
   const end = Date.parse(activity.end_at);
-  if (!Number.isFinite(end) || end <= now) return 'Ended';
-  return activity.registration_open ? 'Registration open' : 'Registration closed';
+  if (!Number.isFinite(now) || !Number.isFinite(end)) return 'Schedule unavailable';
+  if (end <= now) return 'Ended';
+  if (activity.status !== 'ACTIVE') return 'Registration unavailable';
+  if (activity.registration_open === true) return 'Registration open';
+  if (activity.registration_open === false) return 'Registration closed';
+  return 'Registration unavailable';
 }
 
 export function canShowChat(isMember: boolean, isOrganizer: boolean, chatExists: boolean) {
