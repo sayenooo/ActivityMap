@@ -186,7 +186,13 @@ test('v66 detail navigation retains all four original origins',()=>{
   assert.ok(app.includes("detailsOrigin === 'calendar' ? 'Back to Calendar'"));
   assert.ok(app.includes("detailsOrigin === 'organize' ? 'Back to Organize'"));
   assert.ok(app.includes("detailsOrigin === 'joined' ? 'Back to My Events'"));
-  assert.ok(app.includes('onBack={() => { setSelected(null); setScreen(detailsOrigin); }}'));
+  // v88 returns to the originating private chat when verified; all normal origins remain.
+  const detailsBack=app.slice(
+    app.indexOf('onBack={() => {',app.indexOf('<ActivityDetailsPanel')),
+    app.indexOf('onJoinLeave={joinLeaveSelectedActivity}',app.indexOf('<ActivityDetailsPanel')));
+  assert.ok(detailsBack.includes('canReturnToPrivateChat88(directReturn88,userId,selected.id)'));
+  assert.ok(detailsBack.includes('setSelected(null);'));
+  assert.ok(detailsBack.includes('else setScreen(detailsOrigin);'));
 });
 
 test('v66 one day plus half hour is not mislabeled as one day zero hours',()=>{
