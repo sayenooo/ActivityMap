@@ -139,12 +139,12 @@ test('v66 invitation is voluntary and existing expiry guard still runs',()=>{
   assert.ok(details.includes('canShareActivity(activity, Date.now())'));
   assert.ok(details.includes('buildActivityInvitation(activity, Date.now())'));
 });
-test('v66 new hero shortcuts are separate accessible 48-point buttons',()=>{
+test('v66/v71 hero shortcuts are four distinct accessible buttons in two columns',()=>{
   const row=details.slice(details.indexOf('<View style={styles.heroShortcuts66}>'),
     details.indexOf('<Text style={styles.heroDisclaimer66}>'));
-  assert.equal((row.match(/<Pressable/g)||[]).length,3);
-  assert.equal((row.match(/<\/Pressable>/g)||[]).length,3);
-  assert.ok(details.includes('heroShortcut66:{flexGrow:1,flexBasis:\'28%\',minWidth:88,minHeight:48'));
+  assert.equal((row.match(/<Pressable/g)||[]).length,4);
+  assert.equal((row.match(/<\/Pressable>/g)||[]).length,4);
+  assert.ok(details.includes('heroShortcut66:{flexGrow:1,flexBasis:\'46%\',minWidth:120,minHeight:56'));
 });
 test('v66 protected Join and Leave stay in the sticky bottom panel',()=>{
   assert.ok(details.includes('onPress={joinOrConfirmLeave}'));
