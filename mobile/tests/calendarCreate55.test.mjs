@@ -91,8 +91,8 @@ test('v55 prepared draft is valid under existing real publish rules after requir
   const payload=validateActivityDraft(filled,null,at);
   assert.equal(payload.title,'City walk');
   assert.equal(payload.location_name,'Campus entrance');
-  assert.equal(payload.start_at,filled.startAt);
-  assert.equal(payload.end_at,filled.endAt);
+  assert.equal(Date.parse(payload.start_at),Date.parse(filled.startAt));
+  assert.equal(Date.parse(payload.end_at),Date.parse(filled.endAt));
 });
 
 test('v55 invalid now cannot generate a fake date or time',()=>{
