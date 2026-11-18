@@ -473,3 +473,48 @@ server-authorized membership checks, and confirm closed registration
 shows **View details**. Test **Show on map** independently and check
 the map's compact cards and organizer preview retain their layout.
 These are manual acceptance steps, not completed device validation.
+
+
+## v96 — readable joining readiness in Activity Details (19 Nov 2026)
+
+The **Activity Details** hero now includes a compact, status-aware
+participation guide right below the real date/duration and participation
+summary. It explains the state in plain English for guests, pending
+membership checks, organizers, verified joined members, eligible
+participants, cancelled/completed events, expired/invalid schedules,
+and closed registration. The guide does not pretend that a valid open
+registration flag guarantees a free place.
+
+The existing **sticky bottom Join/Leave area** also displays a short
+read-only state hint. When a request is busy, the guide says
+**Updating participation…** until server confirmation instead of
+immediately declaring success. Joined status is shown only from the
+existing verified `activityJoinJourney` flow; Leave still requires
+the existing explicit destructive-action confirmation. Chat remains
+server-verified, and there are no new tappable actions, network routes,
+GPS permissions or stored preferences.
+
+Additionally, the existing `canJoinActivity` check now strictly
+requires **`registration_open === true`** and a finite clock.
+The detail availability label rejects malformed server values like
+the string `"true"`; neither the UI nor the Join button can treat
+those untrusted values as an actual boolean. Existing valid open,
+closed, cancelled, completed and expired results are unchanged.
+
+Changes:
+- `mobile/activityJoinReadiness96.ts` — pure readable state model.
+- `mobile/ActivityDetailsPanel.tsx` — compact guide + sticky hint.
+- `mobile/activityDetails.ts` — strict boolean/finite-clock guard.
+- `mobile/tests/activityJoinReadiness96.test.mjs` — **25 tests**.
+- `mobile/tests/activityDetails.test.mjs` — **2 additional tests**
+  for malformed flags and invalid clocks.
+
+Windows validation: in `mobile` run `npm run typecheck`,
+`node --experimental-strip-types --test tests/activityJoinReadiness96.test.mjs tests/activityDetails.test.mjs tests/activityJoinJourney39.test.mjs`,
+then `npm test`. Manual Expo acceptance: open Details for a signed-out
+visitor, an open event, a closed event, and an already joined member.
+Confirm the message near the top and under the sticky Join/Leave action
+matches the state, and Join does not fire automatically. Check that
+busy Join shows waiting rather than confirmation, and Leave still asks
+for confirmation. These are manual checks, not a claim that a physical
+iPhone was tested.
