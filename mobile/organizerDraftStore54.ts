@@ -50,7 +50,7 @@ function validateSnapshot(value:unknown):OrganizerDraftSnapshot54|null{
     if(typeof date!=='string'||date.length>10||
       typeof time!=='string'||time.length>5)return null;
   }
-  return record as OrganizerDraftSnapshot54;
+  return record as unknown as OrganizerDraftSnapshot54;
 }
 function utf8Size(c:string):number{
   const cp=c.codePointAt(0)??0;
@@ -109,7 +109,7 @@ export class OrganizerDraftStore54{
         const metadata:unknown=JSON.parse(header);
         if(!metadata||typeof metadata!=='object')return null;
         const {version,count}=metadata as Record<string,unknown>;
-        if(version!==1||!Number.isInteger(count)||typeof count!=='number'||
+        if(version!==1||typeof count!=='number'||!Number.isInteger(count)||
           count<1||count>MAX_CHUNKS)return null;
         const parts:string[]=[];
         for(let i=0;i<count;i++){
