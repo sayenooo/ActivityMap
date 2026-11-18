@@ -18,7 +18,7 @@ const graph=[friend('a','Zoë'),friend('b','Mina'),friend('c','Alex','incoming')
  friend('d','Lee','outgoing'),friend('e','Mia')];
 
 test('v70 only accepted friends can be invited',()=>{
-  assert.deepEqual(inviteFriends70(graph,'').map(x=>x.user_id),['b','e','a']);
+  assert.deepEqual(inviteFriends70(graph,'').map(x=>x.user_id),['e','b','a']);
 });
 test('v70 unaccepted requests and blocked people cannot become recipients',()=>{
   const r=[friend('a','One','incoming'),friend('b','Two','outgoing'),
