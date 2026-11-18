@@ -3,6 +3,7 @@ import type {CalendarEntry} from './activityMapCalendar46.ts';
 import {buildDayTimeline51} from './calendarDayTimeline51.ts';
 import type {TimelineEventActivity51} from './calendarDayTimeline51.ts';
 import {timelineGapChoices57} from './timelineGapChoices57.ts';
+import {calendarDurationChoices59,isCalendarDuration59} from './calendarDuration59.ts';
 import type {TimelineGapChoice57} from './timelineGapChoices57.ts';
 
 export type HourGridCell58={
@@ -25,14 +26,16 @@ const HALF_HOUR_MS=30*60_000;
  * This is ActivityMap membership, not device/external calendar availability.
  */
 export function buildCalendarHourGrid58<T extends TimelineEventActivity51>(
-  entries:readonly CalendarEntry<T>[],dayKey:string,now=Date.now(),
+  entries:readonly CalendarEntry<T>[],dayKey:string,now=Date.now(),durationMinutes=120,
 ):HourGridModel58{
   const empty:HourGridModel58={rows:[],choices:[]};
   const day=localDayFromKey(dayKey);
-  if(!day||!Number.isFinite(now))return empty;
+  if(!day||!Number.isFinite(now)||!isCalendarDuration59(durationMinutes))return empty;
   const timeline=buildDayTimeline51(entries,dayKey);
-  const choices=timeline.rows.flatMap(row=>row.type==='gap'?
-    timelineGapChoices57(row,dayKey,now):[]);
+  const choices=durationMinutes===120?
+    timeline.rows.flatMap(row=>row.type==='gap'?
+      timelineGapChoices57(row,dayKey,now):[]):
+    calendarDurationChoices59(entries,dayKey,now,durationMinutes);
   const byStart=new Map(choices.map(choice=>[choice.startMinutes,choice]));
   const events=timeline.rows.filter(row=>row.type==='event');
   const rows:HourGridHour58[]=[];
@@ -52,7 +55,7 @@ export function buildCalendarHourGrid58<T extends TimelineEventActivity51>(
         row.startMs<timestamp+HALF_HOUR_MS&&row.endMs>timestamp);
       const choice=byStart.get(minutes)??null;
       const status:HourGridCell58['status']=booked?'busy':
-        choice?'available':minutes>20*60?'end-only':
+        choice?'available':minutes>1320-durationMinutes?'end-only':
         timestamp<=now+10*60_000?'past':'short';
       cells.push({minutes,label:pad(hour)+':'+pad(minute),status,saved,choice});
     }
