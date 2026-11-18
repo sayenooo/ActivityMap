@@ -116,7 +116,10 @@ test('v89 accessibility and 44-point map touch target remain',()=>{
 test('v89 no implicit joining or sending and existing card actions work',()=>{
  assert.ok(card.includes('onPress={() => onOpen(activity)}'));
  assert.ok(card.includes('onPress={() => onShowOnMap(activity)}'));
- assert.ok(card.includes('!preview && !compact && onShowOnMap'));
+ assert.ok(card.includes('!preview && !compact && <View style={styles.cardActions95}>'));
+ assert.ok(card.includes('!!onShowOnMap && <Pressable accessibilityRole="button"'));
+ assert.ok(card.includes('onPress={() => onOpen(activity)}'));
+ assert.ok(card.includes('onPress={() => onShowOnMap(activity)}'));
  for(const bad of ['fetch(', 'api(', '/join', 'SecureStore','AsyncStorage','setInterval('])
   assert.ok(!helper.includes(bad),bad);
 });
