@@ -1,3 +1,69 @@
+### Weekly Availability Planner v60.0 — Compare a whole week (2026-11-18)
+
+Open **My Events → Calendar → Week**. The new **Weekly free time**
+panel appears below the Monday-first weekly date strip. It shows
+all **seven days** in the selected week at once, together with the
+number of usable starts in three local-time periods: **Morning
+08:00–12:00, Afternoon 12:00–17:00, Evening 17:00–22:00**.
+Counts are **possible 30-minute-aligned starting instants** for
+the selected event duration, not hours or actual reservations.
+Each period shows the first currently eligible start or a dash if
+none exists.
+
+Pick one of the same **six durations** supported by v59:
+30 min, 1 hour, 1.5 hours, 2 hours (default), 3 hours, 4 hours.
+Each duration recalculates the overview for the whole week.
+Tap a green period to preview its first suitable start, then
+confirm **Create ›** to open the existing **unpublished** organizer
+draft with the correct day, start and end. For all remaining starts
+on any day, use **View ›** to focus the detailed daily Time grid.
+Tapping a period alone never publishes or submits an event.
+
+All calculations reuse the verified ActivityMap calendar feed.
+Only ACTIVE joined and organized activities block a time slot.
+Saved ★ is displayed as tentative; completed/cancelled events
+do not reserve hours. Each complete candidate must pass the
+existing v59 checks for overnight and partial overlaps, the
+10-minute start buffer, the strict 14-day publication window,
+and actual device-local dates. Invalid or past weeks still display
+seven navigable days but do not show usable start times.
+Before a confirmation, the weekly picker recomputes choices
+using the real clock. The account-bound organizer handoff again
+checks exact duration, while v54 protected drafts, v52 conflict
+review, v53 preview and all previous month/week and v55–v59
+controls remain intact. No new backend endpoint, native
+permission, storage or migration was added.
+
+**iPhone acceptance checks**
+1. My Events → Calendar → Week: seven cards Monday through
+   Sunday should appear. Navigate **Previous week / Next week**
+   to check cross-month and cross-year dates.
+2. Compare the numbers for **30 min** versus **4 hours**;
+   longer events must offer fewer possible starts.
+3. Tap a green **Afternoon** slot on a future day, confirm
+   **Create ›**, verify Organize opens with that exact date/time.
+4. Tap **View ›** to switch the selected date without creating.
+   Timeline and the v59 daily duration picker must still work.
+5. Add an ACTIVE joined or organized event, refresh, verify
+   its occupied period loses conflicting starts; Saved ★
+   does not block starts.
+6. Test today close to the current clock, past days, a
+   midnight-spanning booking and dates beyond the 14-day
+   horizon. No invalid start may open a new draft.
+7. Leave an unfinished organizer draft, choose a weekly
+   start, and verify **Keep saved draft / Create on selected
+   day** confirmation still appears.
+8. Switch between Month/Week/Cards/Timeline and confirm
+   previously working controls are unchanged.
+
+**New source:** `weekAvailability60.ts` (pure weekly model),
+`WeekPlannerPanel60.tsx` (accessible weekly UI), and
+`tests/calendarWeekAvailability60.test.mjs` (24 scenarios).
+Run `npm run typecheck && npm test` from `mobile/`, then
+launch Expo Go using the Windows demo script.
+
+---
+
 ### Flexible Duration Picker v59.0 — choose 30 minutes to 4 hours (2026-11-18)
 
 **My Events → Calendar → a future date → Timeline → Time grid**
