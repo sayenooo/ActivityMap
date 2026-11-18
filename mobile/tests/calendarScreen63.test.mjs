@@ -167,3 +167,20 @@ test('v63 My Events remains full list with chat, quick actions, search and filte
   assert.ok(mine.includes('Today'));
   assert.ok(mine.includes('Past'));
 });
+
+test('v63 selected day persists across calendar/details route only in signed-in session',()=>{
+  assert.ok(app.includes('calendarDay63,setCalendarDay63'));
+  assert.ok(app.includes('initialSelectedDay63={calendarDay63?.accountId===userId?calendarDay63.dayKey:null}'));
+  assert.ok(app.includes('onSelectedDayChange63={dayKey=>setCalendarDay63({accountId:userId,dayKey})}'));
+  assert.ok(screen.includes('initialSelectedDay63={initialSelectedDay63}'));
+  assert.ok(screen.includes('onSelectedDayChange63={onSelectedDayChange63}'));
+  assert.ok(calendar.includes('onSelectedDayChange63?.(day)'));
+  assert.ok(calendar.includes("onSelectedDayChange63?.(month+'-01')"));
+});
+
+test('v63 date is not stored persistently and is cleared on account switch',()=>{
+  assert.ok(app.includes('setOrganizedChats([]); setCalendarOrganizedFor(null); setCalendarDay63(null)'));
+  assert.ok(calendar.includes('initialSelectedDay63??localDayKey(Date.now())'));
+  assert.ok(!read('../calendarPreferences61.ts').includes('selectedDayKey'));
+  assert.ok(screen.includes('key={accountId} accountId={accountId}'));
+});
