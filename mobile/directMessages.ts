@@ -29,6 +29,8 @@ export type DirectInboxRow = {
   last_message: string;
   last_sent_at: string;
   unread_count: number;
+  /** Optional until v76 server SQL is deployed. Only the server knows read_at. */
+  unread_invitation_count?: number;
 };
 export type DirectPeer = {user_id: string; display_name: string};
 
@@ -75,6 +77,18 @@ export function mergeDirectMessages(old: DirectMessage[], next: DirectMessage[])
 export function directUnreadTotal(rows: DirectInboxRow[]): number {
   return rows.reduce((sum, row) =>
     sum + (validDirectInbox(row) ? Math.min(999, row.unread_count) : 0), 0);
+}
+
+/** A preview cannot tell if its sender's message was read. Only the server can. */
+export function directUnreadInvitations76(row:DirectInboxRow):number{
+  if(!validDirectInbox(row))return 0;
+  const count=row.unread_invitation_count;
+  return typeof count==='number'&&Number.isSafeInteger(count)&&
+    count>=0&&count<=999&&count<=row.unread_count?count:0;
+}
+
+export function totalUnreadInvitations76(rows:DirectInboxRow[]):number{
+  return rows.reduce((sum,row)=>sum+directUnreadInvitations76(row),0);
 }
 
 /** Local-only search: does not send private names or text in a search request. */
