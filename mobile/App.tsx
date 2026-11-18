@@ -1480,6 +1480,59 @@ export default function App() {
             </Pressable>}
           </View>
 
+          {/* v90 Quick Discover: one-tap local filters, backed by the SAME public list. */}
+          <View style={styles.quickDiscover90}>
+            <View style={styles.quickDiscoverHeading90}>
+              <Text style={styles.quickDiscoverTitle90}>Quick discover</Text>
+              <Text style={styles.quickDiscoverCount90}>
+                {exploreResults.length} matching {exploreResults.length===1?'activity':'activities'}
+              </Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.quickDiscoverChips90}>
+              {([
+                ['now','⚡ Happening now'],
+                ['today','☀ Today'],
+                ['week','🗓 Next 7 days'],
+              ] as const).map(([value,label])=><Pressable key={value}
+                accessibilityRole="button"
+                accessibilityLabel={`Quick filter: ${label}`}
+                accessibilityHint="Tap again to clear this time filter"
+                accessibilityState={{selected:timeFilter===value}}
+                onPress={()=>{
+                  setTimeFilter(current=>current===value?'all':value);
+                  setVisibleLimit(20);setMapFocusId(null);
+                }}
+                style={[styles.quickDiscoverChip90,
+                  timeFilter===value&&styles.quickDiscoverChipActive90]}>
+                <Text style={[styles.quickDiscoverChipText90,
+                  timeFilter===value&&styles.quickDiscoverChipTextActive90]}>{label}</Text>
+              </Pressable>)}
+              <Pressable accessibilityRole="switch"
+                accessibilityLabel="Quick filter: Registration open only"
+                accessibilityHint="Registration does not guarantee a free place"
+                accessibilityState={{checked:registrationOpenOnly}}
+                onPress={()=>{
+                  setRegistrationOpenOnly(current=>!current);
+                  setVisibleLimit(20);setMapFocusId(null);
+                }}
+                style={[styles.quickDiscoverChip90,
+                  registrationOpenOnly&&styles.quickDiscoverChipActive90]}>
+                <Text style={[styles.quickDiscoverChipText90,
+                  registrationOpenOnly&&styles.quickDiscoverChipTextActive90]}>
+                  {registrationOpenOnly?'✓ Open registration':'○ Open registration'}
+                </Text>
+              </Pressable>
+            </ScrollView>
+            {exploreMode==='map'&&exploreResults.length>0&&
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={`View ${exploreResults.length} matching activities in list`}
+                onPress={()=>{setExploreMode('list');setVisibleLimit(20);}}
+                style={styles.quickDiscoverList90}>
+                <Text style={styles.quickDiscoverListText90}>See matching events in List ›</Text>
+              </Pressable>}
+          </View>
+
           {quickMatches.length > 0 && <View style={styles.quickMatches}>
             <Text style={styles.quickMatchesLabel}>Quick matches</Text>
             {quickMatches.map(activity => <Pressable key={activity.id}
@@ -1538,7 +1591,7 @@ export default function App() {
           {filtersExpanded && <View style={styles.compactFiltersPanel}>
             <View style={styles.timeFilterRow}>
               {([
-                ['all', 'Any time'], ['today', 'Today'], ['week', 'Next 7 days'],
+                ['all', 'Any time'], ['today', 'Today'], ['week', 'Next 7 days'], ['now','Happening now'],
               ] as const).map(([value, label]) => (
                 <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Show ${label.toLowerCase()} activities`}
                   accessibilityState={{ selected: timeFilter === value }}
@@ -2002,6 +2055,20 @@ const styles = StyleSheet.create({
   searchGlyph: { fontSize: 25, color: '#6d84a0' },
   exploreSearchInput: { flex: 1, fontSize: 14, color: '#1a2c45', paddingVertical: 10 },
   clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
+  quickDiscover90:{gap:8,backgroundColor:'#fff',borderRadius:13,
+    borderWidth:1,borderColor:'#e2ebf6',paddingVertical:9,paddingHorizontal:10},
+  quickDiscoverHeading90:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:'#25496e'},
+  quickDiscoverCount90:{fontSize:11,color:'#607994',flexShrink:1},
+  quickDiscoverChips90:{gap:7,alignItems:'center',paddingVertical:2,paddingRight:4},
+  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:12,
+    borderRadius:11,borderWidth:1,borderColor:'#e2ebf6',backgroundColor:'#f5f8fc'},
+  quickDiscoverChipActive90:{backgroundColor:'#e4f1ff',borderColor:'#aacdf2'},
+  quickDiscoverChipText90:{fontSize:12,color:'#53718d',fontWeight:'700'},
+  quickDiscoverChipTextActive90:{color:'#1668ae',fontWeight:'800'},
+  quickDiscoverList90:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:10,backgroundColor:'#eef5ff',paddingHorizontal:12},
+  quickDiscoverListText90:{fontSize:12,fontWeight:'800',color:'#1769c2'},
   quickMatches: { backgroundColor: '#fff', borderRadius: 13, padding: 10,
     borderWidth: 1, borderColor: '#dfebfa', gap: 5 },
   quickMatchesLabel: { color: '#4a6d94', fontWeight: '700', fontSize: 12, padding: 3 },
