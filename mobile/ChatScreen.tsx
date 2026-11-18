@@ -9,6 +9,8 @@ import { chatKeyboardOverlap } from './chatKeyboardLayout';
 import { visibleChatMessages, pruneConfirmedOutbox } from './chatOutbox';
 import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
+import {filterActivityPeople68} from './activityPeopleSearch68';
+import type {PeopleRole68} from './activityPeopleSearch68';
 import { hasAvatar } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
@@ -235,6 +237,11 @@ export default function ChatScreen({
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState('');
   const [members, setMembers] = useState<ChatMember[]>([]);
+  const [memberQuery68,setMemberQuery68]=useState('');
+  const [memberRole68,setMemberRole68]=useState<PeopleRole68>('all');
+  const filteredMembers68=useMemo(()=>
+    filterActivityPeople68(members,memberQuery68,memberRole68),
+    [members,memberQuery68,memberRole68]);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [profileFromMessage, setProfileFromMessage] = useState(false);
   const membersRequest = useRef(0);
@@ -420,6 +427,8 @@ export default function ChatScreen({
     membersRequest.current += 1;
     setMembersOpen(false);
     setMembers([]);
+    setMemberQuery68('');
+    setMemberRole68('all');
     setSelectedMemberId(null);
     setProfileFromMessage(false);
     setMembersLoading(false);
@@ -698,7 +707,37 @@ export default function ChatScreen({
       {!membersLoading && !!membersError && <Pressable accessibilityRole="button"
         accessibilityLabel="Retry loading members" onPress={() => void openMembers()}
         style={styles.memberRetry}><Text style={styles.memberRetryText}>Retry</Text></Pressable>}
-      {members.map(member => <Pressable key={member.user_id} accessibilityRole="button"
+      {!membersLoading && !membersError && <>
+        <View style={styles.peopleSearchRow68}>
+          <TextInput accessibilityLabel="Search activity participants"
+            placeholder="Find people by name…" placeholderTextColor="#8b9bab"
+            autoCapitalize="none" autoCorrect={false}
+            maxLength={80} value={memberQuery68} onChangeText={setMemberQuery68}
+            style={styles.peopleSearchInput68}/>
+          {!!memberQuery68 && <Pressable accessibilityRole="button"
+            accessibilityLabel="Clear people search" onPress={()=>setMemberQuery68('')}
+            style={styles.peopleClear68}>
+            <Text style={styles.peopleClearText68}>Clear</Text>
+          </Pressable>}
+        </View>
+        <View style={styles.peopleFilters68} accessibilityRole="tablist">
+          {(['all','Organizer','Participant'] as PeopleRole68[]).map(role=>
+            <Pressable key={role} accessibilityRole="tab"
+              accessibilityLabel={role==='all'?'All people':role==='Organizer'?'Organizers':'Participants'}
+              accessibilityState={{selected:memberRole68===role}}
+              onPress={()=>setMemberRole68(role)}
+              style={[styles.peopleFilter68,memberRole68===role&&styles.peopleFilterActive68]}>
+              <Text style={[styles.peopleFilterText68,
+                memberRole68===role&&styles.peopleFilterActiveText68]}>
+                {role==='all'?'All':role==='Organizer'?'Organizer':'Participants'}
+              </Text>
+            </Pressable>)}
+        </View>
+        <Text style={styles.peopleCount68} accessibilityLiveRegion="polite">
+          {filteredMembers68.length} of {members.length} people
+        </Text>
+      </>}
+      {filteredMembers68.map(member => <Pressable key={member.user_id} accessibilityRole="button"
         accessibilityLabel={`View member: ${member.display_name}`}
         onPress={() => { setSelectedMemberId(member.user_id); setProfileFromMessage(false); }}
         style={styles.memberRow}>
@@ -715,6 +754,16 @@ export default function ChatScreen({
       </Pressable>)}
       {!membersLoading && members.length === 0 && !membersError &&
         <Text style={styles.memberSubtitle}>No active members to display.</Text>}
+      {!membersLoading && !membersError && members.length > 0 &&
+        filteredMembers68.length === 0 &&
+        <View style={styles.peopleEmpty68}>
+          <Text style={styles.memberSubtitle}>No people match these filters.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reset people filters"
+            onPress={()=>{setMemberQuery68('');setMemberRole68('all');}}
+            style={styles.memberRetry}>
+            <Text style={styles.memberRetryText}>Show all people</Text>
+          </Pressable>
+        </View>}
       </>}
     </ScrollView> : <FlatList<ChatViewMessage>
       ref={list}
@@ -1153,6 +1202,22 @@ const styles = StyleSheet.create({
   memberScroll: { flex: 1, backgroundColor: '#f7f9fc' },
   memberContent: { padding: 15, gap: 10, paddingBottom: 36 },
   memberHeading: { fontSize: 20, fontWeight: '700', color: '#172b4d' },
+  peopleSearchRow68:{flexDirection:'row',alignItems:'center',gap:8},
+  peopleSearchInput68:{flex:1,minHeight:46,borderWidth:1,borderColor:'#d5e2f0',
+    borderRadius:11,backgroundColor:'#fff',paddingHorizontal:13,
+    color:'#1c304b',fontSize:14},
+  peopleClear68:{minHeight:44,justifyContent:'center',
+    borderRadius:10,paddingHorizontal:12,backgroundColor:'#eaf2fc'},
+  peopleClearText68:{color:'#1769c2',fontSize:12,fontWeight:'800'},
+  peopleFilters68:{flexDirection:'row',gap:7,flexWrap:'wrap'},
+  peopleFilter68:{minHeight:44,flexGrow:1,alignItems:'center',
+    justifyContent:'center',backgroundColor:'#eef3fa',
+    borderRadius:11,paddingHorizontal:10},
+  peopleFilterActive68:{backgroundColor:'#1769c2'},
+  peopleFilterText68:{fontSize:12,fontWeight:'800',color:'#476a8c'},
+  peopleFilterActiveText68:{color:'#fff'},
+  peopleCount68:{fontSize:12,color:'#617993',fontWeight:'600'},
+  peopleEmpty68:{alignItems:'flex-start',gap:10,paddingVertical:12},
   memberSubtitle: { color: '#5c7088', fontSize: 12 },
   memberError: { color: '#9f2d2d', fontSize: 13 },
   memberRetry: { alignSelf: 'flex-start', backgroundColor: '#e0eefd', borderRadius: 10,
