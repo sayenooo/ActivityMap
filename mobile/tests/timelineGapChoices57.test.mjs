@@ -149,7 +149,10 @@ test('v57 gap is expandable and its chips are clickable, no nested pressable con
   assert.ok(panel.includes('choices.slice(safePage*6,safePage*6+6).map('));
   assert.ok(panel.includes('onPress={()=>onCreateAt?.(choice.startMinutes)}'));
   assert.ok(panel.includes('Create activity at ${choice.timeLabel}'));
-  assert.ok(panel.includes('</Pressable>\n            {expanded&&choices.length>0&&'));
+  // The gap toggle must close before sibling time-slot options begin.
+  // Ignore whitespace/formatting: JSX indentation is not a UI behavior.
+  assert.match(panel,
+    /<\/Pressable>\s*\{expanded&&choices\.length>0&&\s*<View style=\{styles\.gapOptions57\}>/);
 });
 
 test('v57 six-item pagination stays within available 30-minute choices',()=>{
