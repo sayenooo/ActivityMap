@@ -19,9 +19,12 @@ test('direct inbox is separate from existing expiring activity group chats',()=>
  assert.ok(app.includes("<UnifiedChatsPanel key={userId}"));
  assert.ok(app.includes("groups={inboxRows} directs={directInboxRows}"));
  assert.ok(app.includes("<DirectChatPanel key={userId + ':' + directPeer.user_id}"));
- assert.ok(app.includes("onBack={() => { setDirectPeer(null); setScreen('chats');"),
-   'Back must close the DM screen and return to Chats');
- assert.ok(app.includes("setDirectInboxRefreshTick(value => value + 1); }}"),
+ const dmBack=app.slice(app.indexOf('onBack={() => {',app.indexOf('<DirectChatPanel')),
+   app.indexOf('onRead=',app.indexOf('<DirectChatPanel')));
+ assert.ok(dmBack.includes('setDirectPeer(null);'));
+ assert.ok(dmBack.includes("setScreen(returnToDetails?'explore':'chats');"),
+   'Ordinary Back must return to Chats, while a v70 invitation returns to Details');
+ assert.ok(dmBack.includes('setDirectInboxRefreshTick(value => value + 1);'),
    'Back must refresh unread counts after returning to the inbox');
  // Switching accounts must close the DM AND discard any pending forward.
  // Switching accounts clears DM, pending Forward and Saved Messages together.
