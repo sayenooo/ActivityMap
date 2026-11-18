@@ -80,16 +80,6 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
         <Text style={styles.refreshGlyph}>↻</Text>
       </Pressable>
     </View>
-    {onOpenFullCalendar&&<Pressable accessibilityRole="button"
-      accessibilityLabel="Open full Calendar screen"
-      accessibilityHint="Open your personal calendar on its own page"
-      onPress={onOpenFullCalendar} style={styles.openFullCalendar63}>
-      <View style={styles.openCalendarCopy63}>
-        <Text style={styles.openCalendarTitle63}>▦ Open full Calendar</Text>
-        <Text style={styles.openCalendarHint63}>Your week, availability and event planner</Text>
-      </View>
-      <Text style={styles.openCalendarChevron63}>›</Text>
-    </Pressable>}
     <View style={styles.calendarModeRow}>
       <Pressable accessibilityRole="button" accessibilityLabel="My Events list view"
         accessibilityState={{selected:!calendarMode}}
@@ -99,9 +89,10 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="My Calendar view"
         accessibilityState={{selected:calendarMode}}
-        onPress={()=>setCalendarMode(true)}
+        accessibilityHint="Opens the dedicated personal calendar screen"
+        onPress={()=>{if(onOpenFullCalendar)onOpenFullCalendar();else setCalendarMode(true);}}
         style={[styles.calendarModeButton,calendarMode&&styles.calendarModeSelected]}>
-        <Text style={styles.calendarModeText}>▦ Calendar</Text>
+        <Text style={styles.calendarModeText}>▦ Calendar ›</Text>
       </Pressable>
     </View>
     {calendarMode && <MyCalendarPanel46
@@ -291,13 +282,6 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
 }
 
 const styles = StyleSheet.create({
-  openFullCalendar63:{flexDirection:'row',alignItems:'center',gap:9,
-    minHeight:58,paddingHorizontal:13,paddingVertical:10,
-    backgroundColor:'#e8f3ff',borderRadius:14,borderWidth:1,borderColor:'#c8e2fb'},
-  openCalendarCopy63:{flex:1,gap:3},
-  openCalendarTitle63:{fontSize:15,fontWeight:'800',color:'#1769c2'},
-  openCalendarHint63:{fontSize:11,color:'#537492'},
-  openCalendarChevron63:{fontSize:25,fontWeight:'600',color:'#1769c2'},
   section: { gap: 14, paddingVertical: 6 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerText: { flex: 1, gap: 4 },
