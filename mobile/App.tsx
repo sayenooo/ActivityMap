@@ -55,6 +55,7 @@ import { summarizeExploreFilters } from './compactExploreFilters';
 import ExploreActivityCard from './ExploreActivityCard';
 import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, regionForActivity, viewportForVisibleActivities } from './mapNavigation';
 import { mapPinPosition, relativeMapPinId } from './mapPinBrowser40';
+import {mapQuickPage91} from './mapQuickPicker91';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -837,6 +838,7 @@ export default function App() {
   const focusedMapActivity = findVisibleMapFocus(exploreResults, mapFocusId);
   // Pin Browser v40.0: only cycle through currently visible, valid map pins.
   const focusedPinPosition = mapPinPosition(exploreResults, mapFocusId);
+  const quickMapPage91 = mapQuickPage91(exploreResults, mapFocusId);
   // Map v22.0: fit only pins from the same filtered, authorized Explore results.
   const visibleMapViewport = viewportForVisibleActivities(exploreResults);
   const visiblePinCount = exploreResults.filter(hasValidActivityCoordinates).length;
@@ -1680,6 +1682,38 @@ export default function App() {
                 mainScrollRef.current?.scrollTo({ y, animated: true });
               }
             }}>
+            {mapIsReady && quickMapPage91.total > 0 && <View style={styles.mapQuickPicker91}>
+              <View style={styles.mapQuickPickerHeader91}>
+                <Text style={styles.mapQuickPickerTitle91}>Choose an event on the map</Text>
+                <Text style={styles.mapQuickPickerCount91}>
+                  {quickMapPage91.startIndex + 1}–{quickMapPage91.startIndex + quickMapPage91.items.length}
+                  {' of '}{quickMapPage91.total} pins
+                </Text>
+              </View>
+              <ScrollView key={quickMapPage91.page} horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.mapQuickPickerRow91}>
+                {quickMapPage91.items.map(pin => <Pressable key={pin.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Focus map event: ${pin.title}`}
+                  accessibilityHint="Selects this visible event pin and updates its map preview"
+                  accessibilityState={{selected:mapFocusId===pin.id}}
+                  onPress={()=>setMapFocusId(pin.id)}
+                  style={[styles.mapQuickPickerChip91,
+                    mapFocusId===pin.id&&styles.mapQuickPickerSelected91]}>
+                  <Text style={[styles.mapQuickPickerName91,
+                    mapFocusId===pin.id&&styles.mapQuickPickerNameSelected91]}
+                    numberOfLines={1}>{pin.title}</Text>
+                  <Text style={styles.mapQuickPickerPlace91} numberOfLines={1}>
+                    📍 {pin.location_name}
+                  </Text>
+                </Pressable>)}
+              </ScrollView>
+              {quickMapPage91.pages>1&&
+                <Text style={styles.mapQuickPickerHint91}>
+                  Page {quickMapPage91.page} of {quickMapPage91.pages} · Use Browse or Next for other pins
+                </Text>}
+            </View>}
             {focusedMapActivity && <View style={styles.mapFocusBanner}>
               <View style={styles.mapFocusCopy}>
                 <Text style={styles.mapFocusCounter}>
@@ -2049,6 +2083,21 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   refreshDisabled: { opacity: 0.45 },
   refreshText: { fontSize: 27, color: '#1769c2', lineHeight: 30 },
+  mapQuickPicker91:{padding:10,borderRadius:13,borderColor:'#dce8f5',
+    borderWidth:1,backgroundColor:'#fff',gap:8},
+  mapQuickPickerHeader91:{flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',gap:8},
+  mapQuickPickerTitle91:{fontSize:12,fontWeight:'800',color:'#23446c',flexShrink:1},
+  mapQuickPickerCount91:{fontSize:11,fontWeight:'700',color:'#617d99'},
+  mapQuickPickerRow91:{gap:8,paddingVertical:2,paddingRight:5},
+  mapQuickPickerChip91:{minWidth:142,maxWidth:172,minHeight:58,
+    paddingHorizontal:11,paddingVertical:9,borderRadius:11,justifyContent:'center',
+    backgroundColor:'#f4f8fd',borderWidth:1,borderColor:'#e1eaf4',gap:4},
+  mapQuickPickerSelected91:{backgroundColor:'#e1efff',borderColor:'#3488da'},
+  mapQuickPickerName91:{fontSize:12,color:'#34526e',fontWeight:'800'},
+  mapQuickPickerNameSelected91:{color:'#135fa9'},
+  mapQuickPickerPlace91:{fontSize:10,color:'#677e96'},
+  mapQuickPickerHint91:{fontSize:10,color:'#6d8196'},
   exploreSearchRow: { flexDirection: 'row', alignItems: 'center',
     backgroundColor: '#f2f6fc', borderRadius: 14, borderWidth: 1,
     borderColor: '#e2eaf5', minHeight: 48, paddingHorizontal: 11, gap: 8 },
