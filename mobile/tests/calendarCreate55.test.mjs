@@ -117,14 +117,14 @@ test('v55 calendar control is shared across month, week, cards and timeline view
   assert.ok(calendar.includes('DayTimelinePanel51'));
   assert.ok(calendar.includes('dayMode===\'cards\''));
   assert.ok(calendar.includes('calendarCreateAvailability55(selectedKey,now)'));
-  assert.ok(calendar.includes('onCreateOnDay?:(dayKey:string)=>void'));
+  assert.ok(calendar.includes('onCreateOnDay?:(dayKey:string,startMinutes?:number)=>void'));
   assert.ok(calendar.includes('Create event'));
 });
 
 test('v55 My Events to App to Organize flow is account-scoped and one shot',()=>{
-  assert.ok(myEvents.includes('onCreateCalendarEvent?: (dayKey:string) => void'));
+  assert.ok(myEvents.includes('onCreateCalendarEvent?: (dayKey:string,startMinutes?:number) => void'));
   assert.ok(myEvents.includes('onCreateOnDay={onCreateCalendarEvent}'));
-  assert.ok(app.includes('onCreateCalendarEvent={dayKey => {'));
+  assert.ok(app.includes('onCreateCalendarEvent={(dayKey,startMinutes) => {'));
   assert.ok(app.includes('calendarCreateDraft55(dayKey,Date.now())'));
   assert.ok(app.includes("setScreen('organize')"));
   assert.ok(app.includes('accountId:userId,dayKey,requestId:++calendarCreateSequence55.current'));
