@@ -49,7 +49,7 @@ export function organizerPublicPreview53(
     activity:issues.length===0 ? {
       id:editing?.id??'draft-preview',
       status:editing?.status??'ACTIVE',
-      title,description:draft.description.trim(),category:
+      title,description:draft.description.trim(),category,
       location_name:location,
       start_at:startAt!,end_at:endAt!,
       capacity,
