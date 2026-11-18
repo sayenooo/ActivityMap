@@ -79,8 +79,13 @@ test('private chat offers six emoji choices and counts without hijacking edit or
  assert.ok(dm.includes('beginDirectReply(message)'));
 });
 
-test('launcher checks DM v17.0 and keeps existing chat releases',()=>{
- assert.ok(dm.includes('v17.0 · reactions & replies'));
+test('launcher checks real DM reactions and v85 header while retaining release guards',()=>{
+ assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>'));
+ assert.ok(dm.includes('reactToDirectMessage(selectedMessage,emoji)'));
+ assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
+ assert.ok(!dm.includes('v17.0 · reactions & replies'));
+ assert.ok(launcher.includes("$dmSource.Contains('REACTION_EMOJIS.map(emoji=>'"));
+ assert.ok(launcher.includes("$dmSource.Contains('privateChatSubtitle85(messages.length,loading)'"));
  assert.ok(launcher.includes("$expectedDmMarker = 'v17.0'"));
  assert.ok(launcher.includes("$expectedMarker = 'v13.0'"));
  assert.ok(launcher.includes("$expectedInboxMarker = 'v15.0'"));
