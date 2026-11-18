@@ -80,7 +80,10 @@ export default function UnifiedChatsPanel({
   const privateCount=activeRows.length-groupCount;
   const archivedCount=rows.length-activeRows.length;
   const invitationCount75=activeRows.filter(row=>
-    row.kind==='private'&&isInvitationPreview75(row.preview)).length;
+    row.kind==='private'&&
+    (row.unreadInvitations>0||isInvitationPreview75(row.preview))).length;
+  const unreadInvitationCount76=activeRows.reduce(
+    (sum,row)=>sum+row.unreadInvitations,0);
 
   function pin(row:UnifiedChat){
     if(!pinsLoaded)return;
@@ -158,6 +161,7 @@ export default function UnifiedChatsPanel({
       style={styles.invitationShortcut75}>
       <Text style={styles.invitationShortcutTitle75}>✦ Activity invitations</Text>
       <Text style={styles.invitationShortcutHint75}>
+        {unreadInvitationCount76>0?`${unreadInvitationCount76} new · `:''}
         {invitationCount75} conversation{invitationCount75===1?'':'s'} · Review in Chats ›
       </Text>
     </Pressable>}
@@ -205,9 +209,12 @@ export default function UnifiedChatsPanel({
           </View>
           <View style={styles.bottomLine}>
             <Text numberOfLines={1} style={[styles.preview,
-              row.kind==='private'&&isInvitationPreview75(row.preview)&&styles.invitationPreview75]}>
-              {row.kind==='private'&&isInvitationPreview75(row.preview)
-                ?INVITATION_PREVIEW_LABEL75:`${row.kind==='group'?'Group · ':''}${row.preview}`}
+              row.kind==='private'&&
+                (row.unreadInvitations>0||isInvitationPreview75(row.preview))&&styles.invitationPreview75]}>
+              {row.kind==='private'&&row.unreadInvitations>0
+                ?`✦ ${row.unreadInvitations} new invitation${row.unreadInvitations===1?'':'s'} · Open chat`
+                :row.kind==='private'&&isInvitationPreview75(row.preview)
+                  ?INVITATION_PREVIEW_LABEL75:`${row.kind==='group'?'Group · ':''}${row.preview}`}
             </Text>
             {row.unread>0&&<View style={styles.badge}><Text style={styles.badgeText}>
               {row.unread>99?'99+':row.unread}</Text></View>}
@@ -221,7 +228,7 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. Invitations shows chats whose latest private message looks like an invitation, not a count of unread invitations. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
