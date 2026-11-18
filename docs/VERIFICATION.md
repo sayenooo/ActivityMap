@@ -329,3 +329,51 @@ Repeat after filtering to fewer than six pins; the page-navigation
 row must disappear. Details and Save should retain their original
 confirmation and authorization behavior. Source checks are not a
 substitute for a real device test.
+
+
+## v93 — truthful map preview + exact selected event in Explore List (19 Nov 2026)
+
+Map preview continues to use the same filtered, active Explore results and
+existing v40-v92 pin navigation. v93 extends the focused marker banner
+with a duration and registration label from the shared
+`activityCardFacts89` presentation model, rather than relying on the
+raw open-registration flag alone. This is a status hint, **not** proof
+of a remaining place.
+
+Two **independent, accessible 44pt buttons** appear below a selected
+map preview:
+- **Show in List** navigates to the existing Explore List and retains
+  the selected public event. The pure `mapListTarget93` helper checks
+  the exact ID is still in the currently filtered list with usable map
+  coordinates, and computes the number of results required to include
+  even a selection beyond the first 20 cards.
+- **Close preview** clears the selected pin. When Map is ready, it also
+  restores the existing visible-pins map viewport.
+
+In List, the selected event gets a compact **Selected from map**
+shortcut containing its actual title and place plus three separate
+actions: **Details**, **Map** (return to selected pin), and **Dismiss**.
+The normal Explore event cards remain present, unchanged. The pinned
+shortcut disappears if current search, category, date, registration
+or Favorites filters no longer include that event; no hidden event
+can be brought back by its old ID. Actions are explicit and do not
+auto-join, auto-save, auto-share or request new permissions.
+
+Files:
+- `mobile/mapListTarget93.ts` — strict local verified selection
+  and exact list page calculation.
+- `mobile/App.tsx` — preview duration, safe map/list navigation,
+  independent dismiss/reset actions, selected-event list shortcut.
+- `mobile/tests/mapListPreview93.test.mjs` — **20 new tests**.
+- `mobile/tests/mapPinBrowser40.test.mjs` — updated obsolete
+  structural assertion to the v89 display model.
+
+Windows verification: from `mobile` run `npm run typecheck`,
+`node --experimental-strip-types --test tests/mapListPreview93.test.mjs`,
+then `npm test`. On the device, select a map pin past result #20 if
+available, press **Show in List**, open **Details** and return, press
+**Map** and confirm the same pin is highlighted, then **Close preview**.
+Apply search/Favorites filters and confirm a hidden or expired selected
+event no longer appears in List's selected-event shortcut. These are
+manual acceptance steps; they are not claimed as completed by the
+source-level verification.
