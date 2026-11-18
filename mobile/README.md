@@ -1,3 +1,72 @@
+### Standalone Calendar Screen v63.0 — Full-page planning (2026-11-18)
+
+**My Events → Calendar ›** now opens a **dedicated full-page Calendar screen** instead
+of showing a long calendar beneath the membership list. The familiar five bottom
+tabs remain unchanged, preserving readable labels on small phones such as iPhone
+12 mini. While Calendar is open, the existing **My Events** tab stays highlighted;
+the full-page header provides **‹ My Events** to return to the event list, plus
+**↻ Refresh** to reload authenticated memberships and organizer activities.
+
+The new `CalendarScreen63.tsx` composes the **same** `MyCalendarPanel46` component
+used in v46–v62, rather than maintaining a second calendar implementation.
+It retains **Month/Week**, **Plan time/My events**, **Timeline/Cards**, the 30-minute
+to 4-hour duration picker, free start suggestions, event detail cards, and
+all v54–v62 organizer-draft protections. Standalone mode removes the redundant
+inner "My Calendar" heading and keeps touch targets at least 44 points high
+for the new back/refresh controls. The original in-panel calendar code remains
+only as a compatibility fallback for standalone uses of `MyEventsPanel`;
+the normal authenticated App route always opens the dedicated screen.
+
+**Source and authorization:** joined activities are derived solely from the
+existing `groupMyEvents` on the authenticated `/me/activities` feed; it excludes
+left memberships and de-duplicates events. Organizer rows come only from the
+account-verified `/me/organized` request; Saved ★ remains guarded by the current
+account's loaded favorite IDs. Both **My Events** and **Calendar** screen entry
+trigger the existing organizer schedule refresh, and the new Refresh button
+also reloads memberships. No new backend API, permission, database migration,
+or calendar-provider integration was added. Free-time availability still
+reflects **ActivityMap only**, not Google or Apple calendars.
+
+**Navigation safety:** opening a calendar event shows the existing Activity
+Details screen. Its back button reads **Back to Calendar** and returns to the
+dedicated Calendar route, not Explore/My Events. The selected date is preserved
+in in-memory app state while moving between Calendar, Activity Details, and
+Organize. The selected date is **not** persisted to SecureStore: after a fresh
+app launch it starts at today, and switching accounts clears the session date.
+The v61 Month/Week, Timeline/Cards, and duration choices remain securely
+account-scoped and persistent.
+
+Creating from the new screen still calls the original
+`calendarCreateDraft55` validation before setting an account-bound,
+single-use organizer intent. The organizer again verifies the date and
+duration and prompts to protect any existing unfinished draft. Nothing
+is published by opening Calendar, selecting a day or previewing a slot.
+
+**Manual Expo Go acceptance tests**
+1. My Events → **Calendar ›** opens the standalone screen. Check the
+   back and refresh controls. The original My Events search and chat
+   entry remain in the event-list screen.
+2. Try Month, Week, Cards, Timeline, Plan time and a 1.5-hour slot.
+   Confirm the existing v61 duration and view preferences are retained.
+3. Choose a future date with a joined or organized activity. Tap its
+   card, then **Back to Calendar**; the same date should still be selected.
+4. Choose an eligible start and press Create. Check Organize receives
+   the correct day, start and duration and respects any protected draft.
+5. Refresh on Calendar; verify the displayed organizer and joined
+   activities update without showing another account's rows.
+6. Switch accounts; the new account must not display the previous
+   account's organizer schedule, saved activities or selected date.
+7. Switch between bottom tabs; they should remain the original five,
+   legible on iPhone 12 mini.
+
+**New files:** `CalendarScreen63.tsx` and
+`tests/calendarScreen63.test.mjs` (17 scenarios).
+The existing App route, My Events entry point and MyCalendar component
+are updated without changing backend contracts. Verify with
+`cd mobile && npm run typecheck && npm test` and the Windows Expo demo script.
+
+---
+
 ### Compact Calendar v62.0 — Focused day planning for smaller iPhones (2026-11-18)
 
 **My Events → Calendar → Timeline** now uses a focused two-tab layout
