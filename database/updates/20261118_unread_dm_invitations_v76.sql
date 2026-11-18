@@ -23,6 +23,8 @@ begin
       c.user_low,c.user_high
     from public.friend_connections c
     where (c.user_low=v_self or c.user_high=v_self) and c.status='ACCEPTED'
+      -- Preserve the deployed DM inbox's additional blocked-user protection.
+      and not private.blocked_pair(case when c.user_low=v_self then c.user_high else c.user_low end)
   ) v
   join auth.users u on u.id=v.peer
   join lateral (
