@@ -25,6 +25,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
   const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
+  const previewInvite73=invitationDraft70?parseActivityInvitation72(invitationDraft70):null;
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
@@ -472,7 +473,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           <Text style={styles.inviteDismissText70}>✕</Text>
         </Pressable>
       </View>
-      <Text style={styles.invitePreview70} numberOfLines={5}>{invitationDraft70}</Text>
+      {previewInvite73
+        ? <View style={styles.invitationCard73}>
+            <Text style={styles.invitationEyebrow73}>✦ ACTIVITY INVITATION</Text>
+            <Text style={styles.invitationTitle73}>{previewInvite73.title}</Text>
+            <View style={styles.invitationDetails73}>
+              <Text style={styles.invitationDetail73}>📅 {previewInvite73.when}</Text>
+              <Text style={styles.invitationDetail73}>📍 {previewInvite73.location}</Text>
+            </View>
+          </View>
+        : <Text style={styles.invitePreview70} numberOfLines={5}>{invitationDraft70}</Text>}
       <Text style={styles.inviteHint70}>
         Nothing has been sent. Your existing private draft is never replaced automatically.
       </Text>
