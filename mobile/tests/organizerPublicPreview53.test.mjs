@@ -25,7 +25,7 @@ test('v53 builds real Explore-card fields from the current organizer draft',()=>
   const result=preview();
   assert.deepEqual(result.issues,[]);
   assert.deepEqual(result.activity,{
-    id:'draft-preview',title:'Lacrosse meetup',description:'Bring your stick',
+    id:'draft-preview',status:'ACTIVE',title:'Lacrosse meetup',description:'Bring your stick',
     category:'Sports',location_name:'Sejong sports field',
     start_at:start,end_at:end,capacity:12,registration_open:true,
     attendance_enabled:false,
