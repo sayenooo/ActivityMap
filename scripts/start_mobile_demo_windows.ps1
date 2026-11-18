@@ -50,6 +50,7 @@ $expectedQuickActions44Marker = 'My Events Quick Actions v44.0'
 $expectedScheduleConflictsMarker = 'Schedule Conflicts v45.0'
 $expectedMyCalendarMarker = 'My Calendar v46.0'
 $expectedBookingPickerMarker = 'Organizer Booking Picker v47.0'
+$expectedSmartCalendarMarker = 'Smart Calendar v48.0'
 if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }
@@ -61,6 +62,7 @@ $exploreSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'App.tsx'))
 $myEventsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'MyEventsPanel.tsx'))
 $myEventsRules = [System.IO.File]::ReadAllText((Join-Path $mobile 'myEvents.ts'))
 $myCalendarSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'MyCalendarPanel46.tsx'))
+$smartCalendarRules = [System.IO.File]::ReadAllText((Join-Path $mobile 'calendarAgenda48.ts'))
 $bookingPickerSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'OrganizerDateTimePicker47.tsx'))
 $detailsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ActivityDetailsPanel.tsx'))
 $cardsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ExploreActivityCard.tsx'))
@@ -175,6 +177,12 @@ if (-not $organizerSource.Contains($expectedBookingPickerMarker) -or
     -not $organizerSource.Contains('Choose ${label} date from calendar')) {
     throw "STALE ACTIVITYMAP BOOKING PICKER: v47.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
+if (-not $smartCalendarRules.Contains($expectedSmartCalendarMarker) -or
+    -not $myCalendarSource.Contains('Jump to today') -or
+    -not $myCalendarSource.Contains('Jump to next planned event') -or
+    -not $myCalendarSource.Contains('dayCounts={dayCounts} conflictKeys={conflictKeys}')) {
+    throw "STALE ACTIVITYMAP SMART CALENDAR: v48.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
+}
 if (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
@@ -185,7 +193,7 @@ if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, $expectedManageNavMarker, $expectedOrganizerListMarker, $expectedOrganizerCardsMarker, $expectedManageCompactMarker, $expectedRosterMarker, $expectedRosterNamesMarker, $expectedQuickCheckInMarker, $expectedOrganizerHubMarker, $expectedSocialConnectionsMarker, $expectedSocialRequestsMarker, $expectedJoiningJourneyMarker, $expectedPinBrowserMarker, $expectedMapQuickActionsMarker, $expectedTodayAgendaMarker, $expectedMyEventsSearchMarker, $expectedQuickActions44Marker, $expectedScheduleConflictsMarker, $expectedMyCalendarMarker, $expectedBookingPickerMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, $expectedManageNavMarker, $expectedOrganizerListMarker, $expectedOrganizerCardsMarker, $expectedManageCompactMarker, $expectedRosterMarker, $expectedRosterNamesMarker, $expectedQuickCheckInMarker, $expectedOrganizerHubMarker, $expectedSocialConnectionsMarker, $expectedSocialRequestsMarker, $expectedJoiningJourneyMarker, $expectedPinBrowserMarker, $expectedMapQuickActionsMarker, $expectedTodayAgendaMarker, $expectedMyEventsSearchMarker, $expectedQuickActions44Marker, $expectedScheduleConflictsMarker, $expectedMyCalendarMarker, $expectedBookingPickerMarker, $expectedSmartCalendarMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
