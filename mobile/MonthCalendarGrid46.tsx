@@ -8,13 +8,17 @@ type Props = {
   minKey?: string;
   maxKey?: string;
   markedKeys?: readonly string[];
+  /** Smart Calendar v48.0: counts of user's known plans by local day. */
+  dayCounts?: Readonly<Record<string, number>>;
+  conflictKeys?: readonly string[];
   title?: string;
   onMonthChange?: (monthKey: string) => void;
 };
 
 /** Shared ActivityMap Calendar v46.0: tap a date in a native-looking month grid. */
 export default function MonthCalendarGrid46({
-  selectedKey, onSelect, minKey, maxKey, markedKeys = [], title, onMonthChange,
+  selectedKey, onSelect, minKey, maxKey, markedKeys = [], dayCounts, conflictKeys = [],
+  title, onMonthChange,
 }: Props) {
   const selected = selectedKey ? new Date(selectedKey + 'T12:00:00') : new Date();
   const [month,setMonth] = useState(() => new Date(
@@ -26,6 +30,7 @@ export default function MonthCalendarGrid46({
   const canPrev=!minKey || localDayKey(new Date(prevMonth.getFullYear(),prevMonth.getMonth()+1,0))>=minKey;
   const canNext=!maxKey || localDayKey(nextMonth)<=maxKey;
   const marked=new Set(markedKeys);
+  const conflicts=new Set(conflictKeys);
   const days=monthCalendarDays(month);
   return <View style={styles.panel}>
     {!!title && <Text style={styles.heading}>{title}</Text>}
@@ -55,15 +60,24 @@ export default function MonthCalendarGrid46({
         const isSelected=day.key!=='' && selectedKey===day.key;
         const isToday=day.key===nowKey;
         const isMarked=marked.has(day.key);
+        const count=Math.max(0,dayCounts?.[day.key] ?? 0);
+        const hasConflict=conflicts.has(day.key);
         return <View key={i} style={styles.cell}>
           {day.inMonth && <Pressable accessibilityRole="button"
             accessibilityLabel={`Select ${day.key}`}
+            accessibilityHint={hasConflict ? 'Overlapping scheduled events' :
+              count > 0 ? `${count} activities planned` : undefined}
             accessibilityState={{selected:isSelected,disabled}}
             disabled={disabled} onPress={()=>onSelect(day.key)}
             style={[styles.dayButton,isSelected&&styles.selected,isToday&&!isSelected&&styles.today,
               disabled&&styles.disabled]}>
             <Text style={[styles.dayText,isSelected&&styles.selectedText]}>{day.day}</Text>
-            {isMarked && <View style={[styles.dot,isSelected&&styles.selectedDot]}/>}
+            {count > 0 ? <View style={[styles.countDot,
+              hasConflict&&styles.conflictDot,isSelected&&styles.selectedCountDot]}>
+              <Text style={[styles.countText,isSelected&&styles.selectedCountText]}>
+                {hasConflict ? '!' : count > 9 ? '9+' : String(count)}
+              </Text>
+            </View> : isMarked && <View style={[styles.dot,isSelected&&styles.selectedDot]}/>}
           </Pressable>}
         </View>;
       })}
@@ -92,5 +106,11 @@ const styles=StyleSheet.create({
   selectedText:{color:'#fff'},
   dot:{width:5,height:5,borderRadius:3,backgroundColor:'#27a77a',marginTop:1},
   selectedDot:{backgroundColor:'#fff'},
+  countDot:{minWidth:17,height:14,paddingHorizontal:2,borderRadius:7,
+    backgroundColor:'#e3f3eb',alignItems:'center',justifyContent:'center'},
+  conflictDot:{backgroundColor:'#f9ddab'},
+  selectedCountDot:{backgroundColor:'#fff'},
+  countText:{fontSize:9,fontWeight:'800',color:'#28734e',lineHeight:11},
+  selectedCountText:{color:'#1769c2'},
   caption:{textAlign:'center',fontSize:10,color:'#8998a9'},
 });
