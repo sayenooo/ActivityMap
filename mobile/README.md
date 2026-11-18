@@ -1,3 +1,65 @@
+### Invite Friends v70.0 — choose a confirmed friend, review before Send (2026-11-18)
+
+Event Details keeps the original **Invite friends** OS share sheet (including
+for guests). Signed-in accounts now also see **Send to friend** for active
+events with a valid schedule and public location. The new action opens a
+modal listing only *accepted friendships* from the current account's
+authenticated `GET /me/friends`; search is local and case/accent insensitive.
+Pending, outgoing, blocked and malformed account entries never appear.
+The picker has Cancel, retry and honest no-confirmed-friends states.
+
+Picking a friend opens the **existing private chat** with a preview of
+the public event invitation (title, date, location, availability and how
+to find the event in Explore; no invented deep link or private data).
+This does **not send anything or join the friend**. The user must choose
+**Insert invitation** into an **empty, successfully loaded encrypted
+per-friend draft**, then may edit the message, and must independently
+press the existing DM **Send** action. An existing nonempty draft
+disables insertion; **Copy invitation** can be used instead, without
+changing that draft. If SecureStore fails to read, insertion fails
+closed rather than overwriting unreadable draft data. The invitation
+preview can also be dismissed.
+
+The parent holds invitation context **only in memory**, scoped to the
+current account, selected event ID and chosen friend ID. It is cleared
+on account switch and when leaving the invite DM. Back from the
+invitation DM returns directly to the event's Details; ordinary DM Back
+still routes to Chats. Event share eligibility is checked both before
+the picker and again at friend selection / navigation.
+
+No new backend routes, native permissions, auto-send, follower access,
+mass messaging, fake attendee count or invitation delivery claims.
+The original `POST /me/direct-messages/{friend_id}` runs only after
+the user presses the already existing Send button, under the server's
+friendship checks. A rejected friendship or network failure remains
+a normal explicit DM error.
+
+**Files:** `inviteFriends70.ts`, `ActivityInvitePicker70.tsx`,
+`ActivityDetailsPanel.tsx`, `App.tsx`, `DirectChatPanel.tsx`,
+`useChatDraft.ts`, `tests/activityInvite70.test.mjs` (28 tests).
+
+**iPhone acceptance:**
+1. Explore → Details → **Send to friend**. Pick an existing *accepted*
+   friend; your private chat should open with the unsent invitation
+   preview, without a new message in history.
+2. Tap **Insert invitation** after encrypted draft loading finishes;
+   edit the resulting text, then intentionally press **Send**.
+3. Test a friend with a **pre-existing unsent draft**. It must stay
+   intact; use **Copy invitation** without replacing it.
+4. Cancel the picker and Back out of the DM. The originating event
+   Details and existing guest OS Share should still work.
+5. No friends, an incoming-only request, failed friend lookup, an
+   ended/cancelled event and a switched account must not allow an
+   unauthorized invitation or leaked prior-account recipient.
+6. Check normal Friends Hub DMs, chats, My Events, Calendar and
+   block/unblock; group and direct chat behavior must stay unchanged.
+
+Run `cd mobile && npm run typecheck && npm test` before launching
+Expo Go. The 28 v70 test cases passed a focused isolated evaluator;
+full Windows and device acceptance must still be confirmed.
+
+---
+
 ### Friends Hub v69.0 — Quick connections and request triage (2026-11-18)
 
 Profile → **Friends & requests** now begins with a compact
