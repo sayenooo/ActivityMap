@@ -144,7 +144,7 @@ test('v80 input and selected chips are visible only in the opt-in mini list',()=
 test('v80 filter changes reset paging and empty state offers explicit Clear filters',()=>{
   assert.ok(chat.includes('setInvitationSearch80(value.slice(0,80))'));
   assert.ok(chat.includes('setInvitationListPage79(0)'));
-  assert.ok(chat.includes('filteredInvitations80.length===0'));
+  assert.ok(chat.includes('orderedInvitations82.length===0'));
   assert.ok(chat.includes('No invitations match these filters.'));
   assert.ok(chat.includes('accessibilityLabel="Clear invitation filters"'));
   assert.ok(chat.includes("setInvitationSearch80('');"));
