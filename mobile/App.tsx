@@ -1156,6 +1156,26 @@ export default function App() {
               setScreen(returnToDetails?'explore':'chats');
               setDirectInboxRefreshTick(value => value + 1);
             }}
+            onFindActivity72={title=>{
+              // Invitations contain only public search text, never a trusted event ID.
+              // Explore still verifies its own visible active events and Join policy.
+              if(typeof title!=='string'||!title.trim()||title.length>120)return;
+              setInviteIntent70(null);
+              setDirectPeer(null);
+              setSelected(null);
+              setChatOpen(false);
+              setJoinedChatActivity(null);
+              setScreen('explore');
+              setFavoritesOnly(false);
+              setCategory('');
+              setTimeFilter('all');
+              setRegistrationOpenOnly(false);
+              setExploreSortMode('relevance');
+              setExploreMode('list');
+              setVisibleLimit(20);
+              setFiltersExpanded(false);
+              setSearch(title);
+            }}
             onRead={() => setDirectInboxRefreshTick(value => value + 1)} />
         : joinedChatActivity && token && userId
         ? <JoinedChatPanel key={userId + ':' + joinedChatActivity.id}
