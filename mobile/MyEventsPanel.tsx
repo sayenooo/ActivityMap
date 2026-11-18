@@ -38,7 +38,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
     </View>
     <View style={styles.tabs} accessibilityRole="tablist">
       {([
-        ['upcoming', 'Upcoming'], ['past', 'Past'],
+        ['upcoming', 'Upcoming'], ['today', 'Today'], ['past', 'Past'],
       ] as const).map(([key, title]) => <Pressable key={key}
         accessibilityRole="tab" accessibilityLabel={`${title} events`}
         accessibilityState={{ selected: filter === key }}
@@ -50,19 +50,35 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       </Pressable>)}
     </View>
 
+    {filter === 'today' && <View style={styles.todayAgendaInfo}>
+      <Text style={styles.todayAgendaInfoText}>
+        ☀️ Today's agenda · Includes activities already happening
+      </Text>
+    </View>}
     {busy && <ActivityIndicator size="small" />}
     {!visible.length ? <View style={styles.empty}>
-      <Text style={styles.emptyIcon}>{filter === 'upcoming' ? '🗓️' : '🌱'}</Text>
-      <Text style={styles.emptyTitle}>{filter === 'upcoming' ? 'No upcoming activities' : 'No past activities yet'}</Text>
-      <Text style={styles.emptyDescription}>
-        {filter === 'upcoming'
-          ? 'Explore events nearby and join something that interests you.'
-          : 'Ended or cancelled events you still belong to appear here.'}
+      <Text style={styles.emptyIcon}>{filter === 'today' ? '☀️' : filter === 'upcoming' ? '🗓️' : '🌱'}</Text>
+      <Text style={styles.emptyTitle}>
+        {filter === 'today' ? 'Nothing scheduled for today'
+          : filter === 'upcoming' ? 'No upcoming activities' : 'No past activities yet'}
       </Text>
-      {filter === 'upcoming' && <Pressable accessibilityRole="button" accessibilityLabel="Explore activities"
-        style={styles.browseButton} onPress={onBrowse}>
-        <Text style={styles.browseText}>Explore activities</Text>
-      </Pressable>}
+      <Text style={styles.emptyDescription}>
+        {filter === 'today'
+          ? 'No joined events are scheduled for your local calendar day.'
+          : filter === 'upcoming'
+            ? 'Explore events nearby and join something that interests you.'
+            : 'Ended or cancelled events you still belong to appear here.'}
+      </Text>
+      {filter === 'today' && groups.upcoming.length > 0 &&
+        <Pressable accessibilityRole="button" accessibilityLabel="View all upcoming events"
+          style={styles.browseButton} onPress={() => setFilter('upcoming')}>
+          <Text style={styles.browseText}>See upcoming events</Text>
+        </Pressable>}
+      {(filter === 'upcoming' || (filter === 'today' && groups.upcoming.length === 0)) &&
+        <Pressable accessibilityRole="button" accessibilityLabel="Explore activities"
+          style={styles.browseButton} onPress={onBrowse}>
+          <Text style={styles.browseText}>Explore activities</Text>
+        </Pressable>}
     </View> : visible.map(p => {
       const activity = p.activity;
       const unread = Math.max(0, unreadCounts[p.activity_id] ?? 0);
@@ -91,7 +107,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
           {!!unread && canChat && <Text style={styles.unreadBadge}>
             {unread > 99 ? '99+' : unread} new
           </Text>}
-          {activity.attendance_enabled && !checkedIn && filter === 'upcoming' &&
+          {activity.attendance_enabled && !checkedIn && filter !== 'past' &&
             <Text style={styles.checkinHint}>Arrival not confirmed</Text>}
         </View>
         <View style={styles.actions}>
@@ -123,6 +139,9 @@ const styles = StyleSheet.create({
   refreshGlyph: { color: '#1769c2', fontSize: 26 },
   disabled: { opacity: 0.5 },
   tabs: { flexDirection: 'row', padding: 4, gap: 5, backgroundColor: '#eef2f7', borderRadius: 14 },
+  todayAgendaInfo: { backgroundColor: '#fff8e9', borderWidth: 1, borderColor: '#f5e6c3',
+    borderRadius: 11, paddingHorizontal: 13, paddingVertical: 10 },
+  todayAgendaInfoText: { color: '#856227', fontSize: 12, fontWeight: '700' },
   tab: { flex: 1, minHeight: 41, justifyContent: 'center', alignItems: 'center', borderRadius: 11 },
   selectedTab: { backgroundColor: '#fff' },
   tabText: { fontSize: 13, color: '#667b94', fontWeight: '700' },
