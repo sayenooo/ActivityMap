@@ -18,6 +18,7 @@ import type {InvitationSort82,InvitationWindow82} from './invitationSchedule82';
 import {browseInvitationGroups83} from './invitationGroups83';
 import type {InvitationGroupFilter83} from './invitationGroups83';
 import {compactInvitationSummary84} from './invitationCompact84';
+import {eventChatShortcut88} from './eventChatNavigation88';
 import {privateChatSubtitle85,invitationEmptyHint85,canClearMessageSearch85} from './chatPolish85';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
@@ -85,6 +86,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
   // Browse only verified invitation cards from this peer's loaded DM history.
   const invitationCards78=useMemo(()=>listChatInvitations78(messages),[messages]);
+  const eventShortcut88=eventChatShortcut88(invitationDraft70,invitationCards78,messages);
   const activeInvitationIndex78=invitationCards78.findIndex(row=>row.id===focusedInvitationId77);
   const filteredInvitations80=useMemo(()=>filterChatInvitations80(
     invitationCards78,messages,userId,invitationSearch80,invitationDirection80,
@@ -361,6 +363,28 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           <Text style={styles.searchActionText}>↓</Text>
         </Pressable>
       </View>
+    </View>}
+    {!searchOpen&&eventShortcut88&&onOpenActivity74&&<View style={styles.eventReturn88}>
+      <View style={styles.eventReturnText88}>
+        <Text style={styles.eventReturnTitle88} numberOfLines={1}>
+          ✦ {eventShortcut88.title}
+        </Text>
+        <Text style={styles.eventReturnHint88} numberOfLines={1}>
+          Shared event · Verify availability in Explore
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`View shared event: ${eventShortcut88.title}`}
+        accessibilityHint="Checks a fresh public event list; does not join or send a message"
+        style={styles.eventReturnButton88}
+        onPress={()=>{
+          const current88=eventChatShortcut88(
+            invitationDraft70,listChatInvitations78(messages),messages);
+          if(current88?.activityId!==eventShortcut88.activityId)return;
+          onOpenActivity74(current88);
+        }}>
+        <Text style={styles.eventReturnAction88}>View event ›</Text>
+      </Pressable>
     </View>}
     {!searchOpen&&canJumpInvitation77&&<Pressable accessibilityRole="button"
       accessibilityLabel="Jump to recent unread activity invitation"
@@ -887,6 +911,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
 
 const styles=StyleSheet.create({
   root:{flex:1,backgroundColor:'#fff'},
+  eventReturn88:{marginHorizontal:12,marginTop:7,marginBottom:2,
+    paddingVertical:7,paddingHorizontal:11,borderRadius:12,
+    borderWidth:1,borderColor:'#d7e5f5',backgroundColor:'#f1f7ff',
+    flexDirection:'row',gap:8,alignItems:'center'},
+  eventReturnText88:{flex:1,minWidth:0,gap:3},
+  eventReturnTitle88:{color:'#204b77',fontSize:12,fontWeight:'800'},
+  eventReturnHint88:{color:'#637d99',fontSize:10},
+  eventReturnButton88:{minHeight:44,minWidth:94,paddingHorizontal:8,
+    borderRadius:9,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#dfedff'},
+  eventReturnAction88:{fontSize:12,fontWeight:'800',color:'#1769c2'},
   messageActions:{padding:10,backgroundColor:'#eff5fc',gap:6},
   reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:5,alignItems:'center'},
   reactionChoice:{paddingHorizontal:6,paddingVertical:7},
