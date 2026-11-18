@@ -24,6 +24,7 @@ import { directUnreadTotal, validDirectInbox } from './directMessages';
 import type { DirectInboxRow, DirectPeer, DirectMessage } from './directMessages';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
 import MyEventsPanel from './MyEventsPanel';
+import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
@@ -62,6 +63,8 @@ type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string
 type Message = { id: string; sender_id: string; content: string; sent_at: string;
   edited_at?:string|null; deleted_at?:string|null; sender_name?: string | null; reply_to_id?: string | null; media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'}; reactions?: { emoji: string; count: number; mine: boolean }[] };
 type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string; email?: string };
+
+type AppScreen63=MainTab|'calendar';
 
 export default function App() {
   const [email, setEmail] = useState('');
@@ -111,7 +114,7 @@ export default function App() {
   const [favoriteRefresh,setFavoriteRefresh]=useState(0);
   const favoriteLock=useRef(false);
   const [selected, setSelected] = useState<Activity | null>(null);
-  const [detailsOrigin, setDetailsOrigin] = useState<MainTab>('explore');
+  const [detailsOrigin, setDetailsOrigin] = useState<AppScreen63>('explore');
   const [membershipReady, setMembershipReady] = useState(false);
   const [membership, setMembership] = useState<Participation | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
@@ -148,7 +151,7 @@ export default function App() {
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
-  const [screen, setScreen] = useState<MainTab>('explore');
+  const [screen, setScreen] = useState<AppScreen63>('explore');
   const [incomingFriendRequests, setIncomingFriendRequests] = useState<number | null>(null);
   const [friendRequestsRefreshTick, setFriendRequestsRefreshTick] = useState(0);
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
@@ -510,9 +513,10 @@ export default function App() {
   }, [userId]);
 
   // My Calendar v46.0: refresh organizer-owned rows using the existing
-  // authorized endpoint when opening My Events. Do not depend on visiting Chats.
+  // authorized endpoint when opening My Events or the dedicated Calendar tab.
+  // Do not depend on visiting Chats.
   useEffect(() => {
-    if (!token || !userId || !isForeground || screen !== 'joined') return;
+    if (!token || !userId || !isForeground || (screen !== 'joined' && screen !== 'calendar')) return;
     let active = true;
     const generation = sessionEpoch.current.snapshot();
     void api<Activity[]>('/me/organized', token).then(rows => {
@@ -1084,7 +1088,7 @@ export default function App() {
     }
   }
 
-  function openActivityDetails(activity: Activity, origin: MainTab) {
+  function openActivityDetails(activity: Activity, origin: AppScreen63) {
     // Switching directly from event A to B must not briefly display A's
     // membership or chat access, even before React's cleanup effects run.
     setMembership(null); setMembershipReady(false); setChat(null);
@@ -1164,7 +1168,8 @@ export default function App() {
             unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
             connectionError={connection}
             backLabel={detailsOrigin === 'joined' ? 'Back to My Events' :
-              detailsOrigin === 'organize' ? 'Back to Organize' : 'Back to Explore'}
+              detailsOrigin === 'organize' ? 'Back to Organize' :
+              detailsOrigin === 'calendar' ? 'Back to Calendar' : 'Back to Explore'}
             onBack={() => { setSelected(null); setScreen(detailsOrigin); }}
             onJoinLeave={joinLeaveSelectedActivity}
             onLeaveConfirmed={eventId => {
@@ -1630,12 +1635,76 @@ export default function App() {
           busy={busy} chatEnabled={!!userId}
           onRefresh={() => void action(async () => { await loadMine(); })}
           onBrowse={() => { setSelected(null); setScreen('explore'); }}
+          onOpenFullCalendar={()=>{
+            setSelected(null);
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('calendar');
+          }}
           onOpenChat={p => {
             if (!userId || busy || p.left_at !== null) return;
             setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity);
           }}
           onOpenDetails={p => {
             openActivityDetails(p.activity, 'joined'); setScreen('explore');
+          }} />}
+        {token && userId && screen === 'calendar' && <CalendarScreen63
+          key={userId} accountId={userId} participations={mine}
+          organized={calendarOrganizedFor===userId?organizedChats:[]}
+          saved={favoriteReady?items.filter(a=>favoriteIds.includes(a.id)):[]}
+          now={discoveryNow} schedulesReady={calendarOrganizedFor===userId}
+          refreshing={busy}
+          onBack={()=>{
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('joined');
+          }}
+          onRefresh={()=>void action(async()=>{
+            const generation=sessionEpoch.current.snapshot();
+            const account=userId;
+            const [rows]=await Promise.all([
+              api<Activity[]>('/me/organized',token),loadMine(),
+            ]);
+            if(!sessionEpoch.current.isCurrent(generation)||!Array.isArray(rows))return;
+            setOrganizedChats(rows);
+            setCalendarOrganizedFor(account);
+          })}
+          onOpen={activityId=>{
+            const activity=mine.find(p=>p.activity_id===activityId&&p.left_at===null)?.activity
+              ?? (calendarOrganizedFor===userId?organizedChats.find(a=>a.id===activityId):undefined)
+              ?? (favoriteReady&&favoriteIds.includes(activityId)
+                ?items.find(a=>a.id===activityId):undefined);
+            if(!activity)return;
+            openActivityDetails(activity,'calendar');
+            setScreen('explore');
+          }}
+          onCreateOnDay={(dayKey,startMinutes)=>{
+            const prepared=startMinutes===undefined?
+              calendarCreateDraft55(dayKey,Date.now()):
+              calendarCreateDraft55(dayKey,Date.now(),startMinutes);
+            if(calendarOrganizedFor!==userId||!prepared){
+              Alert.alert('Cannot create on this day',
+                'Choose a future time within 14 days once your calendar is ready.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              ...(startMinutes===undefined?{}:{startMinutes}),
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
+          }}
+          onCreateWithDuration59={(dayKey,startMinutes,durationMinutes)=>{
+            const prepared=calendarCreateDraft55(dayKey,Date.now(),startMinutes,durationMinutes);
+            if(calendarOrganizedFor!==userId||!prepared){
+              Alert.alert('Cannot create in this time window',
+                'Choose a valid free time within the next 14 days.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              startMinutes,durationMinutes,
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
           }} />}
         {token && screen === 'chats' && userId && <UnifiedChatsPanel key={userId}
           accountId={userId} groups={inboxRows} directs={directInboxRows}
@@ -1701,7 +1770,7 @@ export default function App() {
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
-      {token && <BottomTabs active={screen} onSelect={setScreen}
+      {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
         profileRequests={incomingFriendRequests} />}
       </>}
