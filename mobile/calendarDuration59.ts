@@ -6,21 +6,14 @@ import {localDayFromKey,localDayKey} from './activityMapCalendar46.ts';
 import type {TimelineGapChoice57} from './timelineGapChoices57.ts';
 
 export type CalendarDuration59=30|60|90|120|180|240;
-export const CALENDAR_DURATIONS59:[
-  {minutes:30;label:'30 min'},
-  {minutes:60;label:'1 hour'},
-  {minutes:90;label:'1.5 hours'},
-  {minutes:120;label:'2 hours'},
-  {minutes:180;label:'3 hours'},
-  {minutes:240;label:'4 hours'},
-]=[
+export const CALENDAR_DURATIONS59=[
   {minutes:30,label:'30 min'},
   {minutes:60,label:'1 hour'},
   {minutes:90,label:'1.5 hours'},
   {minutes:120,label:'2 hours'},
   {minutes:180,label:'3 hours'},
   {minutes:240,label:'4 hours'},
-];
+] as const;
 
 export function isCalendarDuration59(value:number):value is CalendarDuration59{
   return CALENDAR_DURATIONS59.some(option=>option.minutes===value);
