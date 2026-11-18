@@ -5,6 +5,7 @@ import { canOpenMyEventChat, groupMyEvents, myEventStatus, searchMyEvents } from
 import type { MyEventActivity, MyEventParticipation, MyEventRow, MyEventsFilter } from './myEvents';
 import { myEventQuickActions } from './myEventQuickActions44';
 import MyCalendarPanel46 from './MyCalendarPanel46';
+import UpcomingQuickCards65 from './UpcomingQuickCards65';
 import { findMyEventsScheduleConflicts } from './myEventsScheduleConflicts45';
 
 type Props<T extends MyEventParticipation> = {
@@ -17,6 +18,7 @@ type Props<T extends MyEventParticipation> = {
   onRefresh: () => void;
   onBrowse: () => void;
   onOpenFullCalendar?:()=>void;
+  onOpenCalendarDate65?:(dayKey:string)=>void;
   onOpenChat: (participation: MyEventRow<T>) => void;
   onOpenDetails: (participation: MyEventRow<T>) => void;
   calendarOrganized?: MyEventActivity[];
@@ -30,7 +32,8 @@ type Props<T extends MyEventParticipation> = {
 /** My Events remains a section of the app's parent ScrollView and bottom tab route. */
 export default function MyEventsPanel<T extends MyEventParticipation>({
   accountId,participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
-  onOpenChat, onOpenDetails, onOpenFullCalendar, calendarOrganized=[], calendarSaved=[],
+  onOpenChat, onOpenDetails, onOpenFullCalendar, onOpenCalendarDate65,
+  calendarOrganized=[], calendarSaved=[],
   onOpenCalendarEvent,onCreateCalendarEvent,onCreateCalendarDuration59,calendarSchedulesReady=false,
 }: Props<T>) {
   // My Calendar v46.0 sits inside the existing My Events tab.
@@ -105,6 +108,11 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       onCreateWithDuration59={onCreateCalendarDuration59}
       schedulesReady={calendarSchedulesReady} />}
     {!calendarMode && <>
+    {filter==='upcoming'&&!hasSearch&&!conflictsOnly&&onOpenCalendarDate65&&
+      <UpcomingQuickCards65 upcoming={groups.upcoming} now={now}
+        busy={busy} chatEnabled={chatEnabled} unreadCounts={unreadCounts}
+        onOpenChat={onOpenChat} onOpenDetails={onOpenDetails}
+        onOpenCalendarDate={onOpenCalendarDate65}/>}
     <View style={styles.tabs} accessibilityRole="tablist">
       {([
         ['upcoming', 'Upcoming'], ['today', 'Today'], ['past', 'Past'],
