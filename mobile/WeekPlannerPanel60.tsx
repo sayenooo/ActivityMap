@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {calendarWeekAvailability60} from './weekAvailability60';
 import {CALENDAR_DURATIONS59} from './calendarDuration59';
@@ -14,6 +14,8 @@ type Props={
   onSelectDay:(dayKey:string)=>void;
   onCreateTwoHours?:(dayKey:string,startMinutes:number)=>void;
   onCreateDuration?:(dayKey:string,startMinutes:number,durationMinutes:number)=>void;
+  initialDuration61?:CalendarDuration59;
+  onDurationChange61?:(duration:CalendarDuration59)=>void;
 };
 
 type Pending60={dayKey:string;startMinutes:number};
@@ -23,11 +25,17 @@ const periodTitle=(weekday:string,day:number)=>weekday+' '+day;
 export default function WeekPlannerPanel60({
   entries,selectedDayKey,now,schedulesReady,
   onSelectDay,onCreateTwoHours,onCreateDuration,
+  initialDuration61=120,onDurationChange61,
 }:Props){
-  const [duration,setDuration]=useState<CalendarDuration59>(120);
+  const [duration,setDuration]=useState<CalendarDuration59>(initialDuration61);
   const [pending,setPending]=useState<Pending60|null>(null);
   const [expired,setExpired]=useState(false);
   const [expanded,setExpanded]=useState(true);
+  useEffect(()=>{
+    setDuration(initialDuration61);
+    setPending(null);
+    setExpired(false);
+  },[initialDuration61]);
   const model=schedulesReady?
     calendarWeekAvailability60(entries,selectedDayKey,now,duration):null;
   const selectedDay=model?.days.find(day=>day.dayKey===pending?.dayKey);
@@ -74,6 +82,7 @@ export default function WeekPlannerPanel60({
             accessibilityState={{selected:duration===option.minutes}}
             onPress={()=>{
               setDuration(option.minutes);
+              onDurationChange61?.(option.minutes);
               setPending(null);
               setExpired(false);
             }}
