@@ -1,3 +1,73 @@
+### Compact Calendar v62.0 — Focused day planning for smaller iPhones (2026-11-18)
+
+**My Events → Calendar → Timeline** now uses a focused two-tab layout
+inside each selected day: **Plan time** (default) and **My events**.
+Previously the 28-cell time planner was always followed by the entire
+day agenda and all free-gap controls, requiring unnecessary scrolling.
+v62 keeps **only one primary tool visible at a time**, with the original
+v58/59 grid under Plan time and day event cards under My events.
+
+**Plan time** retains the current per-account v61 duration preference
+and requires an explicit **Create ›** confirmation for an unpublished
+new event. **My events** lists actual joined, organized, saved ★ and
+completed activity cards in original chronological order; completed
+activities remain visible even though they no longer block a free
+start. Tap a card for existing activity details, check-in or chat.
+The **Show free gaps ▾** option under My events restores the earlier
+v57 expanded green intervals and all their paginated 2-hour starts.
+This option stays collapsed by default, but no capability has been
+removed. The day summary shows the real number of event cards and
+the 08:00–22:00 ActivityMap-only unbooked minutes. No external
+calendar integration or universal free/busy claim was added.
+
+**Suggested free time** under the main calendar now defaults to a
+short expandable header rather than occupying a block of the page.
+Tap **Show ▾** to reveal all previous v56 Morning / Afternoon /
+Evening suggestions, and **Hide ▴** to collapse again. Every old
+suggestion still creates the existing two-hour unpublished draft.
+
+In **Week** the seven days remain visible as short summary rows.
+Only the currently selected day displays its Morning / Afternoon /
+Evening options by default. Tap **Times ▾** on any other day to
+expand its valid starting times; **Less ▴** collapses it. **View ›**
+still navigates to the selected day, and period previews still
+require a separate Create confirmation. Week duration follows
+the same v61 account-scoped preferences as before.
+
+All new controls use accessible 40–44 px minimum touch targets,
+appropriate for the narrow iPhone 12 mini. No new dependencies,
+backend routes, account permissions, migrations, or storage were
+introduced. The v62-only focus and expanded state are intentionally
+session-local; v61 persists the established Month/Week,
+Timeline/Cards, and preferred duration.
+
+**Manual iPhone checks**
+1. Open My Events → Calendar → Timeline; default is **Plan time**.
+   The full 08:00–22:00 grid is visible, without duplicate event
+   cards following it. Choose a valid start and confirm the draft.
+2. Tap **My events**; verify cards open their existing details.
+   Tap **Show free gaps** and verify the former v57 paginated
+   start-time shortcuts still work. Tap again to hide them.
+3. Return to **Plan time** and check the saved duration is kept.
+4. Tap **Suggested free time → Show** and verify all v56
+   shortcut buttons are still accessible.
+5. Open **Week**; check seven day summaries fit in a more compact
+   list, and **Times** expands only the selected day's periods.
+6. Change dates, durations and accounts, and verify the v61
+   saved settings and v54 organizer draft confirmations are intact.
+
+**New sources:** `calendarCompact62.ts`,
+`tests/calendarCompact62.test.mjs` (18 regression and
+presentation checks). The existing DayTimelinePanel51,
+MyCalendarPanel46 and WeekPlannerPanel60 components are updated
+without changing app navigation or API schemas.
+
+**Local verification:** from `mobile/`, run
+`npm run typecheck && npm test`, then start Expo Go using
+`scripts/start_mobile_demo_windows.ps1`.
+
+---
+
 ### Remember Calendar Preferences v61.0 — restore your personal view (2026-11-18)
 
 **My Events → Calendar** now remembers the user's selected **Month/Week**
