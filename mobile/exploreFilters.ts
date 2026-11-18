@@ -1,7 +1,7 @@
 import { exploreSearchTerms, normalizeExploreText } from './discovery.ts';
 
 /** Explore-only local presentation filters. Server visibility stays authoritative. */
-export type ExploreTimeFilter = 'all' | 'today' | 'week';
+export type ExploreTimeFilter = 'all' | 'now' | 'today' | 'week';
 
 type ScheduledEvent = { id: string; start_at: string; end_at: string };
 
@@ -19,10 +19,15 @@ export function filterExploreTime<T extends ScheduledEvent>(
   return events.filter(event => {
     const starts = Date.parse(event.start_at);
     const ends = Date.parse(event.end_at);
-    if (!Number.isFinite(starts) || !Number.isFinite(ends) || ends <= now) return false;
-    return filter === 'today'
-      ? starts < tomorrow.getTime() && ends > today.getTime()
-      : starts < horizon;
+    if (!Number.isFinite(starts) || !Number.isFinite(ends) ||
+        starts >= ends || ends <= now) return false;
+    // v90: ongoing means the exact event interval contains the current instant.
+    // Registration status is deliberately independent of this time filter.
+    if (filter === 'now') return starts <= now && now < ends;
+    if (filter === 'today')
+      return starts < tomorrow.getTime() && ends > today.getTime();
+    if (filter === 'week') return starts < horizon;
+    return false;
   });
 }
 
