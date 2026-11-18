@@ -106,3 +106,22 @@ test('details include start/end, location pin, arrival status and a guest-safe v
   assert.ok(details.includes("Sign in to join this activity."));
   assert.ok(details.includes('disabled={busy || (!joined && !canJoin)}'));
 });
+
+test('v96 malformed open flags and invalid clocks never enable Join', () => {
+  for (const registration_open of ['true', 1, null, undefined, 'false']) {
+    assert.equal(canJoinActivity(event({ registration_open }), now), false);
+    assert.equal(activityAvailability(event({ registration_open }), now), 'Registration unavailable');
+  }
+  for (const clock of [NaN, Infinity, -Infinity]) {
+    assert.equal(canJoinActivity(event(), clock), false);
+    assert.equal(activityAvailability(event(), clock), 'Schedule unavailable');
+  }
+});
+
+test('v96 active exact boolean flag remains compatible with open and closed UI', () => {
+  assert.equal(canJoinActivity(event({ registration_open: true }), now), true);
+  assert.equal(activityAvailability(event({ registration_open: true }), now), 'Registration open');
+  assert.equal(canJoinActivity(event({ registration_open: false }), now), false);
+  assert.equal(activityAvailability(event({ registration_open: false }), now), 'Registration closed');
+  assert.equal(activityAvailability(event({ status: 'UNKNOWN' }), now), 'Registration unavailable');
+});
