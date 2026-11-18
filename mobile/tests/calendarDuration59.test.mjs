@@ -25,7 +25,7 @@ const activity=(id,day,from,to,status='ACTIVE')=>({
   start_at:new Date(2026,10,day,Math.floor(from),Math.round((from%1)*60)).toISOString(),
   end_at:new Date(2026,10,day,Math.floor(to),Math.round((to%1)*60)).toISOString(),
 });
-const entries=(joined=[],organized=[],saved[])=>
+const entries=(joined=[],organized=[],saved=[])=>
   calendarEntries(joined,organized,saved);
 const choices=(duration,rows=[],day=20,clock=now(18))=>
   calendarDurationChoices59(entries(rows),key(day),clock,duration);
