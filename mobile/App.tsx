@@ -28,6 +28,8 @@ import {canShareActivity,buildActivityInvitation} from './activityShare';
 import {findPublicInvitedActivity74} from './activityInvitation74';
 import MyEventsPanel from './MyEventsPanel';
 import {prepareMyEventInvite87} from './myEventsInvite87';
+import {canReturnToPrivateChat88} from './eventChatNavigation88';
+import type {PrivateChatReturn88} from './eventChatNavigation88';
 import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
@@ -131,6 +133,8 @@ export default function App() {
   const [chatMembersIntent67,setChatMembersIntent67]=useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
+  const [directReturn88,setDirectReturn88]=useState<PrivateChatReturn88|null>(null);
+  const eventOpenRequest88=useRef(0);
   const [inviteIntent70,setInviteIntent70]=useState<{
     accountId:string;peerId:string;activityId:string;text:string;
     origin?:'details'|'my-events'
@@ -148,7 +152,8 @@ export default function App() {
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize' | 'calendar'>('joined');
   useEffect(() => {
     setDirectPeer(null);setForwardText(null);setSavedOpen(false);
-    setInviteIntent70(null);
+    setInviteIntent70(null);setDirectReturn88(null);
+    eventOpenRequest88.current++;
   }, [userId]);
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
@@ -282,7 +287,8 @@ export default function App() {
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
       setJoinedChatActivity(null);
-      setDirectPeer(null); setDirectInboxRows([]); setDirectInboxError('');
+      setDirectPeer(null);setDirectReturn88(null);
+      setDirectInboxRows([]); setDirectInboxError('');
       setJoinedChatOrigin('joined');
       setOrganizedChats([]); setInboxError('');
     }
@@ -739,7 +745,8 @@ export default function App() {
     setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
     setJoinedChatActivity(null);
-    setDirectPeer(null); setDirectInboxRows([]); setDirectInboxError('');
+    setDirectPeer(null);setDirectReturn88(null);
+    setDirectInboxRows([]); setDirectInboxError('');
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
     setCalendarCreateIntent55(null);
     setAuthMode('signin');
@@ -1109,6 +1116,8 @@ export default function App() {
   }
 
   function openActivityDetails(activity: Activity, origin: AppScreen63) {
+    // A new details route must never inherit another private chat's Back target.
+    setDirectReturn88(null);
     // Switching directly from event A to B must not briefly display A's
     // membership or chat access, even before React's cleanup effects run.
     setMembership(null); setMembershipReady(false); setChat(null);
@@ -1156,6 +1165,7 @@ export default function App() {
                 inviteIntent70?.activityId===selected?.id;
               const returnToMyEvents=returningInvite&&inviteIntent70?.origin==='my-events';
               setInviteIntent70(null);
+              eventOpenRequest88.current++;
               setDirectPeer(null);
               setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');
               setDirectInboxRefreshTick(value => value + 1);
@@ -1164,6 +1174,7 @@ export default function App() {
               // Invitations contain only public search text, never a trusted event ID.
               // Explore still verifies its own visible active events and Join policy.
               if(typeof title!=='string'||!title.trim()||title.length>120)return;
+              eventOpenRequest88.current++;
               setInviteIntent70(null);
               setDirectPeer(null);
               setSelected(null);
@@ -1181,12 +1192,16 @@ export default function App() {
               setSearch(title);
             }}
             onOpenActivity74={invitation=>{
-              if(!token||!userId||!invitation.activityId)return;
+              if(!token||!userId||!directPeer||!invitation.activityId)return;
+              const originPeer88=directPeer;
+              const originAccount88=userId;
+              const requestId88=++eventOpenRequest88.current;
               const generation=sessionEpoch.current.snapshot();
               // A chat message is untrusted. Resolve a public UUID from a FRESH
               // discoverable list, not from a private endpoint or cached invite.
               void api<Activity[]>('/activities').then(rows=>{
-                if(!sessionEpoch.current.isCurrent(generation))return;
+                if(!sessionEpoch.current.isCurrent(generation)||
+                  eventOpenRequest88.current!==requestId88)return;
                 if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
                 const now=Date.now();
                 const publicEvents=filterDiscoverableActivities(rows,'','',now);
@@ -1211,8 +1226,12 @@ export default function App() {
                 setFiltersExpanded(false);
                 setScreen('explore');
                 openActivityDetails(found,'explore');
+                // Back from these details returns to the exact verified DM peer.
+                setDirectReturn88({accountId:originAccount88,
+                  activityId:found.id,peer:originPeer88});
               }).catch(reason=>{
-                if(sessionEpoch.current.isCurrent(generation))
+                if(sessionEpoch.current.isCurrent(generation)&&
+                  eventOpenRequest88.current===requestId88)
                   Alert.alert('Unable to open activity',
                     reason instanceof Error?reason.message:'Please try again.');
               });
@@ -1257,10 +1276,19 @@ export default function App() {
             membershipReady={membershipReady} token={token} userId={userId} chat={chat}
             unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
             connectionError={connection}
-            backLabel={detailsOrigin === 'joined' ? 'Back to My Events' :
-              detailsOrigin === 'organize' ? 'Back to Organize' :
-              detailsOrigin === 'calendar' ? 'Back to Calendar' : 'Back to Explore'}
-            onBack={() => { setSelected(null); setScreen(detailsOrigin); }}
+            backLabel={canReturnToPrivateChat88(directReturn88,userId,selected.id)
+              ?'Back to private chat'
+              :detailsOrigin === 'joined' ? 'Back to My Events'
+              :detailsOrigin === 'organize' ? 'Back to Organize'
+              :detailsOrigin === 'calendar' ? 'Back to Calendar' : 'Back to Explore'}
+            onBack={() => {
+              const returning88=canReturnToPrivateChat88(directReturn88,userId,selected.id)
+                ?directReturn88:null;
+              setDirectReturn88(null);
+              setSelected(null);
+              if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}
+              else setScreen(detailsOrigin);
+            }}
             onJoinLeave={joinLeaveSelectedActivity}
             onLeaveConfirmed={eventId => {
               if (selectedEventId.current === eventId) joinLeaveSelectedActivity();
