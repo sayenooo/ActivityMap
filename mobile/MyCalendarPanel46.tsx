@@ -142,12 +142,13 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
               today&&!selected&&styles.weekDayToday]}>
             <Text style={[styles.weekdayText,selected&&styles.weekSelectedText]}>{day.weekday}</Text>
             <Text style={[styles.weekNumber,selected&&styles.weekSelectedText]}>{day.day}</Text>
-            <View style={[styles.weekBadge,summary.overlapPairs>0&&styles.weekBadgeConflict,
+            {summary.total>0 ? <View style={[styles.weekBadge,
+              summary.overlapPairs>0&&styles.weekBadgeConflict,
               selected&&styles.weekBadgeSelected]}>
               <Text style={[styles.weekBadgeText,selected&&styles.weekBadgeSelectedText]}>
-                {summary.overlapPairs>0?'!':summary.total>9?'9+':summary.total>0?String(summary.total):' '}
+                {summary.overlapPairs>0?'!':summary.total>9?'9+':String(summary.total)}
               </Text>
-            </View>
+            </View> : <View style={styles.weekBadgeSpacer}/>}
           </Pressable>;
         })}
       </View>
@@ -235,6 +236,7 @@ const styles=StyleSheet.create({
   weekSelectedText:{color:'#fff'},
   weekBadge:{minWidth:17,minHeight:15,paddingHorizontal:2,borderRadius:8,
     alignItems:'center',justifyContent:'center',backgroundColor:'#e5f5ed'},
+  weekBadgeSpacer:{height:15},
   weekBadgeConflict:{backgroundColor:'#ffe5b8'},
   weekBadgeSelected:{backgroundColor:'#fff'},
   weekBadgeText:{fontSize:9,fontWeight:'800',color:'#26734d'},
