@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
 import {calendarEntries,eventsOnCalendarDay,localDayKey,monthCalendarDays} from './activityMapCalendar46';
 import {calendarDayAgenda48,nextCalendarAgendaDay48} from './calendarAgenda48';
+import {nextConfirmedEvent49} from './calendarNextUp49';
 import { displayEventTime } from './timeUI';
 import type {MyEventActivity} from './myEvents';
 
@@ -10,18 +11,21 @@ type Props={
   joined:MyEventActivity[];
   organized:MyEventActivity[];
   saved:MyEventActivity[];
+  now:number;
   onOpen:(id:string)=>void;
 };
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
-export default function MyCalendarPanel46({joined,organized,saved,onOpen}:Props) {
+export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
   const entries=calendarEntries(joined,organized,saved);
   const selectedEntries=eventsOnCalendarDay(entries,selectedKey);
   const [monthKey,setMonthKey]=useState(()=>localDayKey(Date.now()).slice(0,7));
   // Smart Calendar v48.0: one-tap Today/Next event and a real count per day.
   const todayKey=localDayKey(Date.now());
-  const nextEventKey=nextCalendarAgendaDay48(entries,Date.now());
+  const nextEventKey=nextCalendarAgendaDay48(entries,now);
+  // Next Up v49.0: confirmed Joined/Organizing activities, never a Saved plan.
+  const nextConfirmed=nextConfirmedEvent49(entries,now);
   const selectedAgenda=calendarDayAgenda48(entries,selectedKey);
   const monthAnchor=monthKey+'-01';
   const monthDays=monthCalendarDays(new Date(monthAnchor+'T12:00:00'));
@@ -45,6 +49,33 @@ export default function MyCalendarPanel46({joined,organized,saved,onOpen}:Props)
     <Text style={styles.subheading}>
       Joined and organized events appear automatically. Saved ★ activities are plans, not bookings.
     </Text>
+    {nextConfirmed ? <Pressable accessibilityRole="button"
+      accessibilityLabel={`Open next confirmed event: ${nextConfirmed.entry.activity.title}`}
+      accessibilityHint="Opens the existing activity details and chat options"
+      onPress={()=>onOpen(nextConfirmed.entry.activity.id)}
+      style={styles.nextUp}>
+      <View style={styles.nextUpTop}>
+        <Text style={styles.nextUpOverline}>NEXT UP · IN-APP REMINDER</Text>
+        <Text style={styles.nextUpCategory}>
+          {nextConfirmed.entry.kind==='joined'?'✓ Joined':'★ Organizing'}
+        </Text>
+      </View>
+      <Text style={styles.nextUpTitle} numberOfLines={2}>
+        {nextConfirmed.entry.activity.title}
+      </Text>
+      <Text style={[styles.nextUpTiming,
+        nextConfirmed.phase==='starting-soon'&&styles.nextUpUrgent]}>
+        {nextConfirmed.timing}
+      </Text>
+      <Text style={styles.nextUpMeta}>
+        {displayEventTime(nextConfirmed.entry.activity.start_at)}
+      </Text>
+      <Text style={styles.nextUpLink}>View details ›</Text>
+    </Pressable> : <View style={styles.noNextUp}>
+      <Text style={styles.noNextUpText}>
+        No confirmed upcoming events · Saved plans are not bookings.
+      </Text>
+    </View>}
     <View style={styles.jumpRow}>
       <Pressable accessibilityRole="button" accessibilityLabel="Jump to today"
         style={[styles.jumpButton,selectedKey===todayKey&&styles.jumpSelected]}
@@ -105,6 +136,18 @@ const styles=StyleSheet.create({
   container:{gap:13,paddingBottom:14},
   heading:{fontSize:22,fontWeight:'800',color:'#1c304b'},
   subheading:{fontSize:12,color:'#627b96',lineHeight:19},
+  nextUp:{backgroundColor:'#edf6ff',borderColor:'#c5dff8',
+    borderWidth:1,borderRadius:16,padding:15,gap:7},
+  nextUpTop:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  nextUpOverline:{fontSize:10,fontWeight:'800',color:'#306996'},
+  nextUpCategory:{fontSize:10,fontWeight:'800',color:'#23724e'},
+  nextUpTitle:{fontSize:18,fontWeight:'800',color:'#1e3c5a'},
+  nextUpTiming:{fontSize:14,fontWeight:'800',color:'#1769c2'},
+  nextUpUrgent:{color:'#a45c1c'},
+  nextUpMeta:{fontSize:12,color:'#55728e'},
+  nextUpLink:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  noNextUp:{backgroundColor:'#f4f8fc',padding:12,borderRadius:12},
+  noNextUpText:{color:'#667c92',fontSize:12},
   jumpRow:{flexDirection:'row',gap:8},
   jumpButton:{flex:1,minHeight:43,borderRadius:12,backgroundColor:'#ebf4ff',
     alignItems:'center',justifyContent:'center'},
