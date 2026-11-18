@@ -6,6 +6,7 @@ import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
 import {parseActivityInvitation72} from './activityInvitation72';
 import {findLatestUnreadInvitation77} from './invitationJump77';
+import {listChatInvitations78,navigateChatInvitation78} from './invitationBrowse78';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
@@ -62,6 +63,20 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
+  // Browse only verified invitation cards from this peer's loaded DM history.
+  const invitationCards78=useMemo(()=>listChatInvitations78(messages),[messages]);
+  const activeInvitationIndex78=invitationCards78.findIndex(row=>row.id===focusedInvitationId77);
+  function navigateInvitation78(direction:-1|1){
+    const next=navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction);
+    if(!next)return;
+    followLatest.current=false;setAtBottom(false);
+    setFocusedInvitationId77(next.id);
+    const y=bubbleOffset.current[next.id];
+    if(typeof y==='number'){
+      pendingInvitationJump77.current=null;
+      scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+    }else pendingInvitationJump77.current=next.id;
+  }
   const inviteTarget77=unreadInvitationId77?messageById.get(unreadInvitationId77):undefined;
   const canJumpInvitation77=!!inviteTarget77&&!inviteTarget77.deleted_at&&
     !!parseActivityInvitation72(inviteTarget77.content);
@@ -306,7 +321,30 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       <Text style={styles.jumpInvitationTitle77}>✦ Jump to invitation</Text>
       <Text style={styles.jumpInvitationHint77}>Find the event card in this conversation ›</Text>
     </Pressable>}
-    {!!error&&<Text style={styles.error}>{error}</Text>}
+    {!searchOpen&&invitationCards78.length>1&&<View style={styles.inviteBrowse78}>
+      <View style={styles.inviteBrowseLabel78}>
+        <Text numberOfLines={1} style={styles.inviteBrowseTitle78}>
+          ✦ Invitations · {activeInvitationIndex78>=0?activeInvitationIndex78+1:'–'} / {invitationCards78.length}
+        </Text>
+        <Text numberOfLines={1} style={styles.inviteBrowseHint78}>
+          {activeInvitationIndex78>=0
+            ?invitationCards78[activeInvitationIndex78].title:'Browse loaded event cards'}
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Previous activity invitation"
+        accessibilityHint="Scroll to the previous invitation in this chat"
+        onPress={()=>navigateInvitation78(-1)} style={styles.inviteBrowseButton78}>
+        <Text style={styles.inviteBrowseButtonText78}>‹</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Next activity invitation"
+        accessibilityHint="Scroll to the next invitation in this chat"
+        onPress={()=>navigateInvitation78(1)} style={styles.inviteBrowseButton78}>
+        <Text style={styles.inviteBrowseButtonText78}>›</Text>
+      </Pressable>
+    </View>}
+    {!!error&&<Text style={styles.error}>{error}</Text>
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
       keyboardShouldPersistTaps="handled" scrollEventThrottle={80}
@@ -611,6 +649,16 @@ const styles=StyleSheet.create({
     backgroundColor:'#eaf4ff',paddingVertical:9,paddingHorizontal:13,minHeight:54,gap:3},
   jumpInvitationTitle77:{fontSize:13,color:'#17578c',fontWeight:'800'},
   jumpInvitationHint77:{fontSize:11,color:'#53738f'},
+  inviteBrowse78:{marginHorizontal:12,marginTop:7,marginBottom:3,paddingLeft:12,
+    paddingRight:6,paddingVertical:5,backgroundColor:'#f0f6ff',
+    borderWidth:1,borderColor:'#d5e6f8',borderRadius:12,
+    flexDirection:'row',alignItems:'center',gap:7,minHeight:58},
+  inviteBrowseLabel78:{flex:1,minWidth:0,gap:3},
+  inviteBrowseTitle78:{fontSize:12,color:'#19578b',fontWeight:'800'},
+  inviteBrowseHint78:{fontSize:11,color:'#6a7f92'},
+  inviteBrowseButton78:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:9,backgroundColor:'#fff'},
+  inviteBrowseButtonText78:{fontSize:25,color:'#1769c2',fontWeight:'700'},
   searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,
     borderBottomColor:'#e1e9f3',borderBottomWidth:1},
   searchInput:{borderWidth:1,borderColor:'#ccdbea',backgroundColor:'#f7fafe',
