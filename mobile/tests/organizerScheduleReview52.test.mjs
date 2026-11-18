@@ -111,7 +111,7 @@ test('Real organizer integrates both authorized feeds without external discovery
   assert.ok(organizer.includes('findOrganizerScheduleConflicts52('));
   assert.ok(organizer.includes('reviewSchedule.start,reviewSchedule.end,joinedSchedules,organized'));
   assert.ok(organizer.includes('editing?.id??null'));
-  assert.ok(app.includes("{token && screen === 'organize' && <OrganizerPanel token={token}"));
+  assert.ok(app.includes("{token && userId && screen === 'organize' && <OrganizerPanel key={userId} token={token} accountId={userId}"));
 });
 
 test('Preview is before publish, users acknowledge conflicts and unknown results',()=>{
