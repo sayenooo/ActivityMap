@@ -518,3 +518,54 @@ matches the state, and Join does not fire automatically. Check that
 busy Join shows waiting rather than confirmation, and Leave still asks
 for confirmation. These are manual checks, not a claim that a physical
 iPhone was tested.
+
+
+## v97 — verified post-Join quick chat and My Events (19 Nov 2026)
+
+After the user joins through the **existing server-authorized Join
+endpoint**, Details displays a compact **Your group is ready** shortcut
+directly below the readiness summary, without waiting for the user to
+scroll to the bottom of the page. It only appears after membership for
+the **exact selected activity** is verified (JOINED or CHECKED_IN,
+not departed). The event's authenticated **chat-access** response
+must also confirm ACTIVE or READ_ONLY before a clickable chat action
+can appear. It never assumes chat access from a successful Join POST.
+
+In the post-Join card:
+- **Open group chat** reuses the existing authorized group conversation,
+  preserving unread messages, reactions, attachments and normal Back.
+- **Read group chat** is shown when the server reports READ_ONLY; this
+  does not claim that new messages can be sent.
+- **Chat access pending** is non-clickable while the server access
+  response is missing, a request is busy, or chat status is unknown.
+- **My Events** opens the existing account's own My Events tab from
+  Details. Its parent callback independently rechecks authentication,
+  readiness, selected event ID, JOINED/CHECKED_IN membership and
+  not-departed status, and refuses to navigate during an in-flight
+  request. It never performs an additional Join or adds a favorite.
+
+The shortcut is absent for visitors, organizers, mismatched/invalid
+memberships and departed participants. v39/v96 status, the original
+sticky Open group chat control, explicit Join and confirmed Leave all
+remain unchanged. The new actions have 44-point minimum tap targets
+and wrap on small iPhones. No new backend, persistence, permission or
+dependency is needed.
+
+Changed:
+- `mobile/postJoinChat97.ts` — pure eligibility and chat label model.
+- `mobile/ActivityDetailsPanel.tsx` — optional guided post-Join card.
+- `mobile/App.tsx` — exact-account membership gate for My Events.
+- `mobile/tests/postJoinChat97.test.mjs` — **24 new tests**, including
+  stale event, departed membership, missing chat, READ_ONLY state,
+  accessibility, existing navigation and TSX syntax.
+
+Windows verification from `mobile`: `npm run typecheck`;
+`node --experimental-strip-types --test tests/postJoinChat97.test.mjs tests/activityJoinJourney39.test.mjs tests/activityDetails.test.mjs`;
+`npm test`. On iPhone: sign in, open an event in Explore > List,
+join it, confirm that the new card appears **only after server
+membership confirmation**. While chat-access is loading, check that
+it is not clickable; after access is granted, tap **Open group chat**
+and confirm correct group and Back. Tap **My Events** and confirm the
+joined activity appears there. Repeat with a read-only chat and with
+a former membership. These are manual acceptance instructions, not
+a claim of a completed device test.
