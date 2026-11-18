@@ -1,3 +1,63 @@
+### Flexible Duration Picker v59.0 — choose 30 minutes to 4 hours (2026-11-18)
+
+**My Events → Calendar → a future date → Timeline → Time grid**
+now includes six touch-friendly duration choices: **30 min, 1 hour,
+1.5 hours, 2 hours, 3 hours, 4 hours**. Default is still **2 hours**
+for complete backward compatibility with the v55–v58 calendar flows.
+Pick a duration first, then tap a green half-hour start in the grid.
+The preview highlights the exact selected number of half-hour cells
+(1, 2, 3, 4, 6, or 8), shows the real start and end, and requires an
+explicit **Create ›** tap. Nothing is published automatically.
+
+Each duration is independently checked against the current account's
+ACTIVE joined and organized ActivityMap activities, including intervals
+that overlap the previous day and bookings with minute-level times.
+Saved ★ remains tentative and does not block availability; completed
+and cancelled activities do not reserve time. The latest possible
+start depends on duration within the visible 08:00–22:00 window:
+21:30 for 30 minutes, 21:00 for 1 hour, 20:30 for 1.5 hours,
+20:00 for 2 hours, 19:00 for 3 hours, 18:00 for 4 hours.
+Short gaps support a short activity when they cannot fit a
+two-hour appointment.
+
+v59 forwards the chosen duration as an account-scoped, one-time
+intent through My Events and App to Organize. Validation runs at
+initial selection, again on **Create** with the live clock, and once
+more on organizer handoff; the original organizer 14-day
+publication window, 10-minute start buffer, secure autosaved-draft
+prompt, schedule-conflict review, and public-card preview remain
+unchanged. Users can still adjust the schedule manually in the
+existing native date/time picker. No new API, database migration,
+third-party calendar integration or native permission.
+
+**iPhone acceptance**
+1. Open My Events → Calendar → Timeline → Time grid; switch from the
+   default 2 hours to 30 min, choose 21:30 on a free eligible day.
+   Check the draft shows 21:30–22:00 exactly.
+2. Choose 3 hours, tap 19:00; the selected block must reach 22:00
+   without spilling into the next day.
+3. Create a booked 10:00–11:00 event and refresh. A 30-minute option
+   can fit 09:30–10:00 but not 09:30–10:30. Longer conflicting
+   choices are disabled.
+4. Test a 1-hour slot in a gap too short for a 2-hour event.
+5. Confirm saved ★ plans don't reserve the grid; confirmed
+   joined/organized events do.
+6. Recheck past dates, a start under 10 minutes from now,
+   overnight commitments and dates beyond 14 days. None should
+   create a false valid option.
+7. Verify v57 gap shortcuts and v56 Morning / Afternoon / Evening
+   suggestions still create their original two-hour drafts.
+8. Verify existing unfinished drafts still require explicit
+   Keep saved draft / Create on selected day confirmation.
+
+**Local checks:** run `npm run typecheck && npm test` from `mobile/`
+then test in Expo Go SDK 58. New cases live in
+`tests/calendarDuration59.test.mjs`; new pure helper:
+`calendarDuration59.ts`. Existing v58 model and UI extend without
+replacing the earlier timeline.
+
+---
+
 ### Visual Hourly Planner v58.0 — Touch-select two-hour windows (2026-11-18)
 
 **My Events → Calendar → select a day → Timeline** now shows a
