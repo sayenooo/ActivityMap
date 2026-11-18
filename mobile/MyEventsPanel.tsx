@@ -7,6 +7,9 @@ import { myEventQuickActions } from './myEventQuickActions44';
 import MyCalendarPanel46 from './MyCalendarPanel46';
 import UpcomingQuickCards65 from './UpcomingQuickCards65';
 import { findMyEventsScheduleConflicts } from './myEventsScheduleConflicts45';
+import ActivityInvitePicker70 from './ActivityInvitePicker70';
+import {canInviteMyEvent87} from './myEventsInvite87';
+import type {DirectPeer} from './directMessages';
 
 type Props<T extends MyEventParticipation> = {
   accountId:string;
@@ -21,6 +24,8 @@ type Props<T extends MyEventParticipation> = {
   onOpenCalendarDate65?:(dayKey:string)=>void;
   onOpenChat: (participation: MyEventRow<T>) => void;
   onOpenDetails: (participation: MyEventRow<T>) => void;
+  inviteToken87?:string;
+  onInviteFriend87?:(participation:MyEventRow<T>,peer:DirectPeer)=>void;
   calendarOrganized?: MyEventActivity[];
   calendarSaved?: MyEventActivity[];
   onOpenCalendarEvent?: (activityId:string) => void;
@@ -33,11 +38,13 @@ type Props<T extends MyEventParticipation> = {
 export default function MyEventsPanel<T extends MyEventParticipation>({
   accountId,participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
   onOpenChat, onOpenDetails, onOpenFullCalendar, onOpenCalendarDate65,
+  inviteToken87,onInviteFriend87,
   calendarOrganized=[], calendarSaved=[],
   onOpenCalendarEvent,onCreateCalendarEvent,onCreateCalendarDuration59,calendarSchedulesReady=false,
 }: Props<T>) {
   // My Calendar v46.0 sits inside the existing My Events tab.
   const [calendarMode,setCalendarMode] = useState(false);
+  const [inviteEvent87,setInviteEvent87]=useState<string|null>(null);
   const [filter, setFilter] = useState<MyEventsFilter>('upcoming');
   // My Events Search v43.0 — only private, authenticated membership rows.
   const [query, setQuery] = useState('');
@@ -52,6 +59,8 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
   const shown = conflictFilterActive
     ? visible.filter(row => conflicts.eventIds.has(row.activity_id)) : visible;
   const hasSearch = query.trim().length > 0;
+  // Picker is bound to a verified current membership, not a search result or favorite.
+  const inviteRow87=groups.upcoming.find(row=>row.activity_id===inviteEvent87);
 
   // Recheck on every tap: an event might have ended after the card rendered.
   async function openMyEventQuickAction(activity: MyEventActivity, kind: 'directions' | 'calendar') {
@@ -254,7 +263,9 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
           {activity.attendance_enabled && !checkedIn && filter !== 'past' &&
             <Text style={styles.checkinHint}>Arrival not confirmed</Text>}
         </View>
-        {(quick.directionsUrl || quick.calendarUrl) && <View style={styles.quickActions}>
+        {(quick.directionsUrl || quick.calendarUrl ||
+          (!!onInviteFriend87&&!!inviteToken87&&canInviteMyEvent87(p,Date.now()))) &&
+          <View style={styles.quickActions}>
           {!!quick.directionsUrl && <Pressable accessibilityRole="button"
             accessibilityLabel={`Directions to event: ${activity.title}`}
             accessibilityHint="Opens external maps with the destination only"
@@ -269,6 +280,17 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
             onPress={() => void openMyEventQuickAction(activity, 'calendar')}>
             <Text style={styles.quickActionText}>▣ Calendar</Text>
           </Pressable>}
+          {!!onInviteFriend87&&!!inviteToken87&&canInviteMyEvent87(p,Date.now())&&
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={`Invite friend to event: ${activity.title}`}
+              accessibilityHint="Choose an accepted friend; no message is sent automatically"
+              disabled={busy} style={[styles.quickActionButton,busy&&styles.disabled]}
+              onPress={()=>{
+                if(busy||!canInviteMyEvent87(p,Date.now()))return;
+                setInviteEvent87(p.activity_id);
+              }}>
+              <Text style={styles.quickActionText}>✉ Invite friend</Text>
+            </Pressable>}
         </View>}
         <View style={styles.actions}>
           <Pressable accessibilityRole="button"
@@ -286,6 +308,19 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       </View>;
     })}
     </>}
+    {!!inviteRow87&&!!inviteToken87&&!!onInviteFriend87&&
+      <ActivityInvitePicker70 key={accountId+':'+inviteRow87.activity_id}
+        token={inviteToken87} onClose={()=>setInviteEvent87(null)}
+        onChoose={peer=>{
+          const selected87=groups.upcoming.find(row=>row.activity_id===inviteEvent87);
+          if(!selected87||!canInviteMyEvent87(selected87,Date.now())){
+            setInviteEvent87(null);
+            Alert.alert('Activity unavailable','This event can no longer be shared.');
+            return;
+          }
+          setInviteEvent87(null);
+          onInviteFriend87(selected87,peer);
+        }}/>}
   </View>;
 }
 
