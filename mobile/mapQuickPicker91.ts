@@ -16,14 +16,14 @@ export type MapQuickPage91<T>={
  * discoverable source, map API, favorites, or participation.
  */
 export function mapQuickPage91<T extends ActivityWithCoordinates>(
-  filteredResults:readonly T[]|unknown,
+  filteredResults:readonly T[],
   focusedId:string|null,
   pageSize=5,
 ):MapQuickPage91<T>{
   const empty:MapQuickPage91<T>={items:[],total:0,page:0,pages:0,startIndex:0,focusedIndex:-1};
   if(!Array.isArray(filteredResults)||!Number.isSafeInteger(pageSize)||
     pageSize<1||pageSize>8)return empty;
-  const pins=browsableMapPins(filteredResults as T[]);
+  const pins=browsableMapPins(filteredResults);
   if(!pins.length)return empty;
   const focusedIndex=typeof focusedId==='string'&&focusedId.length>0?
     pins.findIndex(pin=>pin.id===focusedId):-1;
