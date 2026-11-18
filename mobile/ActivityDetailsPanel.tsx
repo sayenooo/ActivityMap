@@ -151,6 +151,19 @@ export default function ActivityDetailsPanel({
         <View style={styles.separator} />
         <Text style={styles.label}>Ends</Text>
         <Text style={styles.value}>{displayEventTime(activity.end_at)}</Text>
+        {!!token && !!userId && calendarUrl && <Pressable accessibilityRole="button"
+          accessibilityLabel={isFavorite ? 'Remove planned activity from My Calendar' : 'Add activity to My Calendar'}
+          accessibilityState={{disabled:favoriteBusy}}
+          disabled={favoriteBusy} onPress={onToggleFavorite}
+          style={[styles.calendarButton,favoriteBusy&&styles.disabledButton]}>
+          <Text style={styles.calendarText}>
+            {isFavorite?'✓ Saved in My Calendar':'▦ Add to My Calendar'}
+          </Text>
+          <Text style={styles.calendarChevron}>›</Text>
+        </Pressable>}
+        {!!token && !!userId && calendarUrl && <Text style={styles.calendarHint}>
+          Saving a plan also adds it to Favorites; joining is a separate action.
+        </Text>}
         {calendarUrl && <Pressable accessibilityRole="button"
           accessibilityLabel="Add activity to Google Calendar"
           accessibilityHint="Opens a Google Calendar draft for review; it does not save automatically"
