@@ -32,7 +32,7 @@ session memory on return. Existing v61 account-specific calendar
 preferences, chats, protected organizer drafts, and the original
 My Events list are unchanged.
 
-**New files:** `upcomingQuickCards65.ts`,
+**New files:** `upcomingQuickCardsModel65.ts`,
 `UpcomingQuickCards65.tsx`,
 `tests/upcomingQuickCards65.test.mjs` (24 checks).
 Integration: `MyEventsPanel.tsx` and `App.tsx`. No new
