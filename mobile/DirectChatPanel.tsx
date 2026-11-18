@@ -344,7 +344,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.inviteBrowseButtonText78}>›</Text>
       </Pressable>
     </View>}
-    {!!error&&<Text style={styles.error}>{error}</Text>
+    {!!error&&<Text style={styles.error}>{error}</Text>}
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
       keyboardShouldPersistTaps="handled" scrollEventThrottle={80}
