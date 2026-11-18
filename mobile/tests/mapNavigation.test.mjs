@@ -59,8 +59,8 @@ test('list cards show map action as independent sibling of details pressable', (
   assert.ok(detailsStart > 0 && detailsEnd > detailsStart && actionsStart > detailsEnd);
   assert.ok(actionsEnd > actionsStart);
   const actions = card.slice(actionsStart, actionsEnd);
-  assert.equal((actions.match(/<Pressable\\b/g) || []).length, 2);
-  assert.equal((actions.match(/<\\/Pressable>/g) || []).length, 2);
+  assert.equal(actions.split('<Pressable ').length - 1, 2);
+  assert.equal(actions.split('</Pressable>').length - 1, 2);
   assert.ok(actions.includes('onPress={() => onOpen(activity)}'),
     'the registration-review button opens Details, not Join');
   assert.ok(actions.includes('!!onShowOnMap && <Pressable'),
