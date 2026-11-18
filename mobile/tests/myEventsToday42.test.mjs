@@ -86,7 +86,8 @@ test('Today tab is accessible and displays real member counts from shared groupi
   assert.ok(panel.includes("['upcoming', 'Upcoming'], ['today', 'Today'], ['past', 'Past']"));
   assert.ok(panel.includes("useState<MyEventsFilter>('upcoming')"));
   assert.ok(panel.includes('const groups = groupMyEvents(participations, now)'));
-  assert.ok(panel.includes('const visible = groups[filter]'));
+  assert.ok(panel.includes('const visible = searchMyEvents(groups[filter], query)'),
+    'v43 only filters the existing authenticated Today/Upcoming/Past rows');
   assert.ok(panel.includes('accessibilityRole="tab"'));
   assert.ok(panel.includes('accessibilityState={{ selected: filter === key }}'));
   assert.ok(panel.includes('{title} ({groups[key].length})'));
