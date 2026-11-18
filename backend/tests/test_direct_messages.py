@@ -99,3 +99,43 @@ def test_direct_message_content_validation():
         with pytest.raises(ValidationError):
             DirectMessageInput(content=content)
     assert DirectMessageInput(content=' hi ').content=='hi'
+
+
+def test_v76_inbox_returns_only_confirmed_unread_invitation_metadata(monkeypatch):
+    signed_in()
+
+    def fake_rpc(name, data, jwt):
+        assert (name, data, jwt) == ('dm_inbox', {}, 'my-jwt')
+        return [
+            {'user_id': PEER, 'display_name': 'Friend', 'last_message': 'hello',
+             'last_sent_at': '2026-11-18T09:00:00Z', 'unread_count': 4,
+             'unread_invitation_count': 2, 'sender_id': USER,
+             'access_token': 'secret-value'},
+            {'user_id': USER, 'display_name': 'Other', 'last_message': 'message',
+             'last_sent_at': '2026-11-18T09:00:00Z', 'unread_count': 1,
+             'unread_invitation_count': 'not-an-integer'},
+        ]
+
+    monkeypatch.setattr(main, 'rpc', fake_rpc)
+    response = client.get('/api/v1/me/direct-messages')
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload[0]['unread_invitation_count'] == 2
+    assert payload[0]['last_message'] == 'hello'
+    assert payload[1].get('unread_invitation_count') is None
+    assert 'access_token' not in response.text
+    assert 'sender_id' not in response.text
+
+
+def test_v76_inbox_rejects_bool_and_negative_invitation_counts(monkeypatch):
+    signed_in()
+    rows = [
+        {'user_id': PEER, 'display_name': 'Friend', 'last_message': 'hi',
+         'last_sent_at': '2026-11-18T09:00:00Z', 'unread_count': 0,
+         'unread_invitation_count': value}
+        for value in (True, -3, None)
+    ]
+    monkeypatch.setattr(main, 'rpc', lambda *_args: rows)
+    response = client.get('/api/v1/me/direct-messages')
+    assert response.status_code == 200
+    assert all('unread_invitation_count' not in row for row in response.json())
