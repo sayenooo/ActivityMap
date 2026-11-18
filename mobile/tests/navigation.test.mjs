@@ -12,7 +12,9 @@ test('five accessible bottom tabs include a dedicated Chats inbox', () => {
   }
   assert.ok(tabs.includes('accessibilityRole="tab"'));
   assert.ok(tabs.includes('accessibilityState={{ selected: active === tab.key }}'));
-  assert.ok(app.includes('<BottomTabs active={screen} onSelect={setScreen}'));
+  // The Calendar subroute keeps the five real tabs and highlights My Events.
+  assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}"));
+  assert.ok(!tabs.includes("key: 'calendar'"));
   assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
   assert.ok(tabs.includes('unreadBadge'));
   assert.ok(tabs.includes("key: 'chats', title: 'Chats'"));
@@ -29,7 +31,7 @@ test('the chat stays full-screen and tabs remain outside the event scroll view',
   // Match its scroll style independently of prop order/optional refs.
   const scrollMatch = /<ScrollView\b[^>]*\bstyle=\{styles\.scroll\}/.exec(app);
   const scrollIndex = scrollMatch?.index ?? -1;
-  const tabsIndex = app.indexOf('<BottomTabs active={screen}');
+  const tabsIndex = app.indexOf('<BottomTabs active={');
   assert.ok(chatIndex !== -1 && scrollIndex !== -1 && tabsIndex > scrollIndex);
   const lastScrollClose = app.lastIndexOf('</ScrollView>');
   assert.ok(lastScrollClose > scrollIndex && tabsIndex > lastScrollClose,
