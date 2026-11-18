@@ -47,8 +47,9 @@ test('Map previews only first three events; List supports paging all results', (
 test('cards use real API category/location/schedule/capacity and open existing details', () => {
   assert.ok(card.includes('displayEventTime(activity.start_at)'));
   assert.ok(card.includes('{activity.location_name}'));
-  assert.ok(card.includes("activity.registration_open ? '● Open to join' : 'Registration closed'"));
-  assert.ok(card.includes("activity.capacity == null ? 'No limit'"));
+  assert.ok(card.includes('activityCardFacts89(activity, now)'));
+  assert.ok(card.includes('facts89.statusLabel'));
+  assert.ok(card.includes('facts89.capacityLabel'));
   assert.ok(card.includes('accessibilityLabel={`View activity: ${activity.title}`}'));
   assert.ok(app.includes("onOpen={() => openActivityDetails(activity, 'explore')}"));
   assert.ok(app.includes('onPress={() => setMapFocusId(a.id)}'),
