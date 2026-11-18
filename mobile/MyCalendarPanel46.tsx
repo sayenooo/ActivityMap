@@ -4,6 +4,7 @@ import MonthCalendarGrid46 from './MonthCalendarGrid46';
 import {calendarEntries,eventsOnCalendarDay,localDayKey,monthCalendarDays} from './activityMapCalendar46';
 import {calendarDayAgenda48,nextCalendarAgendaDay48} from './calendarAgenda48';
 import {nextConfirmedEvent49} from './calendarNextUp49';
+import {calendarWeekDays50,calendarWeekLabel50,shiftCalendarWeek50} from './calendarWeek50';
 import { displayEventTime } from './timeUI';
 import type {MyEventActivity} from './myEvents';
 
@@ -18,6 +19,8 @@ type Props={
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
 export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
+  // Week v50.0 is a compact alternative to the full month on small phones.
+  const [viewMode,setViewMode]=useState<'month'|'week'>('month');
   const entries=calendarEntries(joined,organized,saved);
   const selectedEntries=eventsOnCalendarDay(entries,selectedKey);
   const [monthKey,setMonthKey]=useState(()=>localDayKey(Date.now()).slice(0,7));
@@ -27,6 +30,7 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
   // Next Up v49.0: confirmed Joined/Organizing activities, never a Saved plan.
   const nextConfirmed=nextConfirmedEvent49(entries,now);
   const selectedAgenda=calendarDayAgenda48(entries,selectedKey);
+  const weekDays=calendarWeekDays50(selectedKey);
   const monthAnchor=monthKey+'-01';
   const monthDays=monthCalendarDays(new Date(monthAnchor+'T12:00:00'));
   const markerKeys:string[]=[];
@@ -43,6 +47,10 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
   function jumpToDate(day:string) {
     setSelectedKey(day);
     setMonthKey(day.slice(0,7));
+  }
+  function changeWeek(direction:-1|1) {
+    const next=shiftCalendarWeek50(selectedKey,direction);
+    if(next)jumpToDate(next);
   }
   return <View style={styles.container}>
     <Text style={styles.heading}>My Calendar</Text>
@@ -90,10 +98,61 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
         <Text style={styles.jumpText}>Next event ›</Text>
       </Pressable>
     </View>
-    <MonthCalendarGrid46 key={monthKey} selectedKey={selectedKey}
+    <View style={styles.viewModes}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Month calendar view"
+        accessibilityState={{selected:viewMode==='month'}}
+        onPress={()=>setViewMode('month')}
+        style={[styles.viewModeButton,viewMode==='month'&&styles.viewModeSelected]}>
+        <Text style={[styles.viewModeText,viewMode==='month'&&styles.viewModeTextSelected]}>▦ Month</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Week calendar view"
+        accessibilityState={{selected:viewMode==='week'}}
+        onPress={()=>setViewMode('week')}
+        style={[styles.viewModeButton,viewMode==='week'&&styles.viewModeSelected]}>
+        <Text style={[styles.viewModeText,viewMode==='week'&&styles.viewModeTextSelected]}>◫ Week</Text>
+      </Pressable>
+    </View>
+    {viewMode==='month' ? <MonthCalendarGrid46 key={monthKey} selectedKey={selectedKey}
       markedKeys={markerKeys} dayCounts={dayCounts} conflictKeys={conflictKeys}
       onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');}}
-      onSelect={day=>jumpToDate(day)} />
+      onSelect={day=>jumpToDate(day)} /> : <View style={styles.weekPanel}>
+      <View style={styles.weekHeader}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous week"
+          style={styles.weekNav} onPress={()=>changeWeek(-1)}>
+          <Text style={styles.weekArrow}>‹</Text>
+        </Pressable>
+        <Text style={styles.weekLabel}>{calendarWeekLabel50(selectedKey)}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next week"
+          style={styles.weekNav} onPress={()=>changeWeek(1)}>
+          <Text style={styles.weekArrow}>›</Text>
+        </Pressable>
+      </View>
+      <View style={styles.weekDays}>
+        {weekDays.map(day=>{
+          const summary=calendarDayAgenda48(entries,day.key);
+          const selected=selectedKey===day.key;
+          const today=todayKey===day.key;
+          return <Pressable key={day.key} accessibilityRole="button"
+            accessibilityLabel={`Select ${day.weekday} ${day.key}`}
+            accessibilityHint={summary.overlapPairs>0?'Overlapping confirmed activities':
+              summary.total>0?`${summary.total} activities planned`:'No activities planned'}
+            accessibilityState={{selected}}
+            onPress={()=>jumpToDate(day.key)}
+            style={[styles.weekDay,selected&&styles.weekDaySelected,
+              today&&!selected&&styles.weekDayToday]}>
+            <Text style={[styles.weekdayText,selected&&styles.weekSelectedText]}>{day.weekday}</Text>
+            <Text style={[styles.weekNumber,selected&&styles.weekSelectedText]}>{day.day}</Text>
+            <View style={[styles.weekBadge,summary.overlapPairs>0&&styles.weekBadgeConflict,
+              selected&&styles.weekBadgeSelected]}>
+              <Text style={[styles.weekBadgeText,selected&&styles.weekBadgeSelectedText]}>
+                {summary.overlapPairs>0?'!':summary.total>9?'9+':summary.total>0?String(summary.total):' '}
+              </Text>
+            </View>
+          </Pressable>;
+        })}
+      </View>
+      <Text style={styles.weekCaption}>Your phone's local time · ! marks confirmed overlaps</Text>
+    </View>}
     <View style={styles.summaryRow}>
       <Text style={styles.summaryText}>
         {selectedAgenda.total} {selectedAgenda.total===1?'plan':'plans'} ·
@@ -154,6 +213,33 @@ const styles=StyleSheet.create({
   jumpSelected:{borderWidth:1,borderColor:'#1769c2'},
   jumpDisabled:{opacity:.4},
   jumpText:{fontSize:13,fontWeight:'800',color:'#1769c2'},
+  viewModes:{flexDirection:'row',gap:8,backgroundColor:'#edf3fa',padding:4,borderRadius:12},
+  viewModeButton:{flex:1,minHeight:39,alignItems:'center',justifyContent:'center',borderRadius:9},
+  viewModeSelected:{backgroundColor:'#1769c2'},
+  viewModeText:{fontSize:13,fontWeight:'800',color:'#456884'},
+  viewModeTextSelected:{color:'#fff'},
+  weekPanel:{backgroundColor:'#fff',borderWidth:1,borderColor:'#dfe9f4',
+    borderRadius:16,padding:11,gap:10},
+  weekHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:4},
+  weekNav:{height:39,width:40,borderRadius:10,backgroundColor:'#ebf3fc',
+    alignItems:'center',justifyContent:'center'},
+  weekArrow:{fontSize:25,fontWeight:'600',color:'#1769c2'},
+  weekLabel:{fontSize:14,fontWeight:'800',color:'#203a58',textAlign:'center',flex:1},
+  weekDays:{flexDirection:'row',gap:2},
+  weekDay:{flex:1,alignItems:'center',justifyContent:'center',minHeight:86,
+    borderRadius:10,paddingVertical:7,gap:3},
+  weekDaySelected:{backgroundColor:'#1769c2'},
+  weekDayToday:{borderWidth:1,borderColor:'#1769c2'},
+  weekdayText:{fontSize:10,fontWeight:'700',color:'#74899e'},
+  weekNumber:{fontSize:15,fontWeight:'800',color:'#203a58'},
+  weekSelectedText:{color:'#fff'},
+  weekBadge:{minWidth:17,minHeight:15,paddingHorizontal:2,borderRadius:8,
+    alignItems:'center',justifyContent:'center',backgroundColor:'#e5f5ed'},
+  weekBadgeConflict:{backgroundColor:'#ffe5b8'},
+  weekBadgeSelected:{backgroundColor:'#fff'},
+  weekBadgeText:{fontSize:9,fontWeight:'800',color:'#26734d'},
+  weekBadgeSelectedText:{color:'#1769c2'},
+  weekCaption:{fontSize:10,color:'#8998a9',textAlign:'center'},
   summaryRow:{backgroundColor:'#f0f6fc',borderRadius:10,padding:11},
   summaryText:{color:'#416582',fontSize:12,fontWeight:'700',lineHeight:18},
   overlapBanner:{backgroundColor:'#fff4e6',borderWidth:1,borderColor:'#edcb99',
