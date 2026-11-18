@@ -55,7 +55,9 @@ def build_public_invitation_v86(activity: dict) -> str:
             or title != title.strip() or venue != venue.strip()
             or start.tzinfo is None or activity.get("status") != "ACTIVE"):
         raise JourneyPreflightError("The test activity cannot form a public invitation")
-    when = f"{start.day} {start.strftime('%b %Y, %H:%M')}"
+    months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun",
+              "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    when = f"{start.day} {months[start.month-1]} {start.year}, {start.hour:02d}:{start.minute:02d}"
     lines = [
         "✨ ActivityMap invitation",
         "",
