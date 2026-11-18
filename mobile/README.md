@@ -1,3 +1,55 @@
+### Organizer Schedule Review v52.0 — Account-aware pre-publish warning (2026-11-18)
+
+On **Organize → Create new activity / Edit activity → Step 3: Review & publish**,
+the existing preview now includes the event description and duration, plus a
+**Schedule check · ActivityMap only** panel.
+
+The panel checks the new local date/time against this user's existing
+**active joined and organized** activities using the already-authorized
+`/me/activities` and `/me/organized` endpoints. Conflicts use absolute
+instants and half-open start/end intervals, so back-to-back events are safe,
+overnight activities remain comparable, and events being edited never
+conflict with themselves. Cancelled, completed, departed, malformed and
+duplicate activities do not create warnings. Own organized activities
+win if duplicated in joined memberships.
+
+If both sources load and no confirmed conflict exists, a green confirmation
+states no overlap **with loaded ActivityMap activities only**. Otherwise the
+organizer sees a named list of overlapping commitments (up to four on the
+phone, with an overflow count). If either source fails, the app explicitly
+says it **could not verify** the full schedule. The app never claims to check
+external calendars, personal commitments, or tentative saved plans.
+
+Overlaps are **warnings, not automatically blocked publication**. To publish
+despite conflicts or incomplete schedule loading, the organizer must
+**explicitly acknowledge** the warning. Any draft/date/time change or
+refresh of either schedule list resets this consent. On Publish the app
+reruns the existing authoritative local payload validation and recomputes
+conflicts; the backend remains responsible for enforcing publication rules.
+A duplicate quick tap cannot create two posts.
+
+**Phone acceptance:**
+1. Create an event that overlaps a joined activity. On Step 3 confirm its
+   name, start time, and **Joined** label are shown. Try Publish without
+   acknowledging: it must not send the event.
+2. Acknowledge and publish deliberately. Editing the start time or details
+   must clear the acknowledgment and require it again if still in conflict.
+3. Create an event adjacent to an existing organized event. Both feeds
+   must load and the check should report no overlap; publish works normally.
+4. Edit an existing organized event without changing its own schedule. It
+   must not report itself as a conflict. An unrelated conflicting event
+   should still be named.
+5. Simulate a failed `/me/activities` or `/me/organized` request: no
+   fake success message. Explicit acknowledgment is needed before publish.
+6. Confirm capacity/description/location preview, date/time picker, check-in
+   setup, calendar, and chat all still work.
+
+**Validation:** run `npm run typecheck` and `npm test` in `mobile/`;
+Expo Go acceptance must also be verified on a phone. No new dependencies
+or API endpoints are required.
+
+---
+
 ### Day Timeline v51.0 — Hour-by-hour ActivityMap itinerary (2026-11-18)
 
 Open **My Events → Calendar**, select a date, and use **Timeline / Cards**
