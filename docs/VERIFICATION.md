@@ -459,8 +459,9 @@ Changed:
 - `mobile/tests/activityCardAction95.test.mjs` — **20 new tests** for
   status boundaries, exact Details route, preview behavior and
   independent map action.
-- `mobile/tests/activityCardFacts89.test.mjs` — update obsolete
-  map-action structural assertion without removing v89 guarantees.
+- `mobile/tests/activityCardFacts89.test.mjs` and
+  `mobile/tests/organizerPublicPreview53.test.mjs` — update obsolete
+  map-action structure assertions without removing v89 or v53 guarantees.
 
 Windows verification: in `mobile` run
 `npm run typecheck`,
