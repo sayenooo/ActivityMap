@@ -4,6 +4,7 @@ import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,V
 import {displayEventTime} from './timeUI';
 import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,normalizeArchives,PinnedChatStore,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
+import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {ChatFolder,UnifiedChat} from './unifiedChats';
 import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow,DirectPeer} from './directMessages';
@@ -19,7 +20,8 @@ const pinStore = new PinnedChatStore(SecureStore);
 const archiveStore = new ArchivedChatStore(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
   {value:'all',label:'All'},{value:'archived',label:'Archived'},
-  {value:'unread',label:'Unread'},{value:'groups',label:'Groups'},
+  {value:'unread',label:'Unread'},{value:'invitations',label:'Invitations'},
+  {value:'groups',label:'Groups'},
   {value:'private',label:'Private'},
 ];
 
@@ -77,6 +79,8 @@ export default function UnifiedChatsPanel({
   const groupCount=activeRows.filter(row=>row.kind==='group').length;
   const privateCount=activeRows.length-groupCount;
   const archivedCount=rows.length-activeRows.length;
+  const invitationCount75=activeRows.filter(row=>
+    row.kind==='private'&&isInvitationPreview75(row.preview)).length;
 
   function pin(row:UnifiedChat){
     if(!pinsLoaded)return;
@@ -148,6 +152,15 @@ export default function UnifiedChatsPanel({
       {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
         onPress={()=>setSearch('')}><Text style={styles.clear}>×</Text></Pressable>}
     </View>
+    {invitationCount75>0&&folder!=='invitations'&&<Pressable accessibilityRole="button"
+      accessibilityLabel={`Review ${invitationCount75} activity invitation conversations`}
+      onPress={()=>{setSearch('');setFolder('invitations');}}
+      style={styles.invitationShortcut75}>
+      <Text style={styles.invitationShortcutTitle75}>✦ Activity invitations</Text>
+      <Text style={styles.invitationShortcutHint75}>
+        {invitationCount75} conversation{invitationCount75===1?'':'s'} · Review in Chats ›
+      </Text>
+    </Pressable>}
     <ScrollView horizontal showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.folders} keyboardShouldPersistTaps="handled">
       {folders.map(item=><Pressable key={item.value} accessibilityRole="tab"
@@ -157,6 +170,7 @@ export default function UnifiedChatsPanel({
         style={[styles.folder,folder===item.value&&styles.activeFolder]}>
         <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
           {item.label}{item.value==='unread'?` ${activeUnread}`
+            :item.value==='invitations'?` ${invitationCount75}`
             :item.value==='groups'?` ${groupCount}`
             :item.value==='private'?` ${privateCount}`
             :item.value==='archived'?` ${archivedCount}`:''}
@@ -190,7 +204,11 @@ export default function UnifiedChatsPanel({
             {!!row.timestamp&&<Text style={styles.time}>{displayEventTime(row.timestamp)}</Text>}
           </View>
           <View style={styles.bottomLine}>
-            <Text numberOfLines={1} style={styles.preview}>{row.kind==='group'?'Group · ':''}{row.preview}</Text>
+            <Text numberOfLines={1} style={[styles.preview,
+              row.kind==='private'&&isInvitationPreview75(row.preview)&&styles.invitationPreview75]}>
+              {row.kind==='private'&&isInvitationPreview75(row.preview)
+                ?INVITATION_PREVIEW_LABEL75:`${row.kind==='group'?'Group · ':''}${row.preview}`}
+            </Text>
             {row.unread>0&&<View style={styles.badge}><Text style={styles.badgeText}>
               {row.unread>99?'99+':row.unread}</Text></View>}
           </View>
@@ -221,6 +239,10 @@ const styles=StyleSheet.create({
   searchIcon:{fontSize:21,color:'#758a9d',paddingRight:8},
   search:{fontSize:15,color:'#1b334c',flex:1,paddingVertical:11},
   clear:{fontSize:24,color:'#60788f',paddingHorizontal:7},
+  invitationShortcut75:{borderRadius:13,backgroundColor:'#e9f3ff',borderWidth:1,
+    borderColor:'#c6ddf5',paddingVertical:12,paddingHorizontal:14,gap:3,minHeight:58},
+  invitationShortcutTitle75:{fontSize:13,color:'#18578b',fontWeight:'800'},
+  invitationShortcutHint75:{fontSize:11,color:'#547993'},
   folders:{gap:8,paddingVertical:2},
   folder:{paddingVertical:9,paddingHorizontal:16,borderRadius:21,backgroundColor:'#eef2f7'},
   activeFolder:{backgroundColor:'#247bc7'},
@@ -241,6 +263,7 @@ const styles=StyleSheet.create({
   time:{fontSize:10,color:'#7d8da1',maxWidth:122},
   bottomLine:{flexDirection:'row',alignItems:'center',gap:6},
   preview:{flex:1,fontSize:12,color:'#667b8d'},
+  invitationPreview75:{color:'#186abb',fontWeight:'800'},
   badge:{borderRadius:14,backgroundColor:'#247bc7',paddingHorizontal:8,paddingVertical:3},
   badgeText:{color:'#fff',fontWeight:'800',fontSize:11},
   pin:{paddingHorizontal:10,paddingVertical:19},
