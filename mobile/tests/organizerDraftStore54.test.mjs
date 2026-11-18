@@ -179,3 +179,18 @@ test('New organizer panel mounts only with authenticated account and isolates ac
   assert.ok(!source.includes('refreshToken'));
   assert.ok(!source.includes('password'));
 });
+
+test('Publishing and discarding stop in-flight autosave before storage is cleared',()=>{
+  assert.ok(organizer.includes('const draftWriteSuppressedRef=useRef(false)'));
+  assert.ok(organizer.includes('if(next)draftWriteSuppressedRef.current=false'));
+  assert.ok(organizer.includes('if(!snapshot||draftWriteSuppressedRef.current)return'));
+  assert.ok(organizer.includes('if(latest&&!draftWriteSuppressedRef.current)'));
+  assert.ok(organizer.includes('draftWriteSuppressedRef.current=true'));
+  const publish=organizer.slice(organizer.indexOf('async function save()'),
+    organizer.indexOf('function changeState('));
+  assert.ok(publish.indexOf('draftWriteSuppressedRef.current=true')>=0);
+  assert.ok(publish.indexOf('draftWriteSuppressedRef.current=true')<
+    publish.indexOf('await organizerDraftStore54.clear(accountId)'));
+  assert.ok(publish.indexOf('openEditor(null); setEditing(null);')<
+    publish.indexOf('await organizerDraftStore54.clear(accountId)'));
+});
