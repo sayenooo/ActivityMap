@@ -25,13 +25,18 @@ export default function OrganizerPublicPreview53({draft,startAt,endAt,editing,no
         <Text style={styles.previewFlagText}>PREVIEW ONLY</Text>
       </View>
     </View>
-    {preview.activity ?
+    {preview.activity && (!editing || editing.status==='ACTIVE') ?
       <ExploreActivityCard activity={preview.activity}
         onOpen={()=>undefined} preview now={now}/> :
       <View style={styles.incomplete} accessibilityRole="alert">
-        <Text style={styles.incompleteTitle}>Your card is not ready yet</Text>
+        <Text style={styles.incompleteTitle}>
+          {editing && editing.status!=='ACTIVE'
+            ? 'This activity is not currently in Explore'
+            : 'Your card is not ready yet'}
+        </Text>
         <Text style={styles.incompleteText}>
-          Check {preview.issues.join(', ')}. Fix these fields to see the participant card.
+          {editing && editing.status!=='ACTIVE' ? preview.visibilityNote
+            : `Check ${preview.issues.join(', ')}. Fix these fields to see the participant card.`}
         </Text>
       </View>}
     <View style={styles.details}>
