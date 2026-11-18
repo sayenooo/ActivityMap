@@ -27,6 +27,7 @@ import ActivityDetailsPanel from './ActivityDetailsPanel';
 import {canShareActivity,buildActivityInvitation} from './activityShare';
 import {findPublicInvitedActivity74} from './activityInvitation74';
 import MyEventsPanel from './MyEventsPanel';
+import {prepareMyEventInvite87} from './myEventsInvite87';
 import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
@@ -131,7 +132,8 @@ export default function App() {
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
   const [inviteIntent70,setInviteIntent70]=useState<{
-    accountId:string;peerId:string;activityId:string;text:string
+    accountId:string;peerId:string;activityId:string;text:string;
+    origin?:'details'|'my-events'
   }|null>(null);
   const [forwardText,setForwardText]=useState<string|null>(null);
   const [savedOpen,setSavedOpen]=useState(false);
@@ -1146,15 +1148,16 @@ export default function App() {
             isForeground={isForeground}
             onForwardText={setForwardText}
             invitationDraft70={inviteIntent70?.accountId===userId &&
-              inviteIntent70.peerId===directPeer.user_id &&
-              inviteIntent70.activityId===selected?.id?inviteIntent70.text:undefined}
+              inviteIntent70.peerId===directPeer.user_id?inviteIntent70.text:undefined}
             onBack={() => {
-              const returnToDetails=inviteIntent70?.accountId===userId &&
-                inviteIntent70.peerId===directPeer.user_id &&
-                inviteIntent70.activityId===selected?.id;
+              const returningInvite=inviteIntent70?.accountId===userId &&
+                inviteIntent70.peerId===directPeer.user_id;
+              const returnToDetails=returningInvite&&inviteIntent70?.origin!=='my-events'&&
+                inviteIntent70?.activityId===selected?.id;
+              const returnToMyEvents=returningInvite&&inviteIntent70?.origin==='my-events';
               setInviteIntent70(null);
               setDirectPeer(null);
-              setScreen(returnToDetails?'explore':'chats');
+              setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');
               setDirectInboxRefreshTick(value => value + 1);
             }}
             onFindActivity72={title=>{
@@ -1286,7 +1289,7 @@ export default function App() {
               catch{return;}
               if(!text||text.length>2000)return;
               setInviteIntent70({accountId:userId,peerId:peer.user_id,
-                activityId:selected.id,text});
+                activityId:selected.id,text,origin:'details'});
               setDirectPeer(peer);
               setScreen('chats');
             }} />
@@ -1764,6 +1767,22 @@ export default function App() {
           }}
           onOpenDetails={p => {
             openActivityDetails(p.activity, 'joined'); setScreen('explore');
+          }}
+          inviteToken87={token}
+          onInviteFriend87={(row,peer)=>{
+            if(!userId||!token||busy||
+              !mine.some(p=>p.activity_id===row.activity_id&&p.left_at===null))return;
+            const prepared=prepareMyEventInvite87(row,peer,userId,Date.now());
+            if(!prepared){
+              Alert.alert('Invitation unavailable',
+                'This activity cannot be shared right now. Refresh My Events.');
+              return;
+            }
+            // Only a local unsent composer preview. Sender still taps Send.
+            setInviteIntent70(prepared);
+            setSelected(null);
+            setDirectPeer(peer);
+            setScreen('chats');
           }} />}
         {token && userId && screen === 'calendar' && <CalendarScreen63
           key={userId} accountId={userId} participations={mine}
