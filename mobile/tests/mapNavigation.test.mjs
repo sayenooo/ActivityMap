@@ -48,16 +48,27 @@ test('list cards show map action as independent sibling of details pressable', (
   assert.ok(card.includes('onShowOnMap?: (activity: ExploreCardEvent) => void'));
   assert.ok(card.includes('accessibilityLabel={`Show ${activity.title} on map`}'));
   assert.ok(card.includes('onPress={() => onShowOnMap(activity)}'));
-  assert.ok(card.includes('!compact && onShowOnMap'));
   assert.ok(card.includes('onPress={() => onOpen(activity)}'));
-  // Check the sibling boundary without depending on indentation or CRLF/LF.
-  // Each action has its own Pressable, so map taps do not trigger Details.
-  // v53 adds a read-only preview branch. The map button remains a sibling
-  // of the REAL details Pressable and is suppressed in the preview.
-  assert.match(card, /<\/Pressable>\}\s*\{!preview && !compact && onShowOnMap && <Pressable\b/,
-    'map action must be a sibling of details and absent in draft preview');
+
+  // v95 wraps two independent action buttons below the details body.
+  // Verify actual sibling boundaries rather than the removed v53 JSX shape.
+  const detailsStart = card.indexOf('accessibilityLabel={`View activity: ${activity.title}`}');
+  const detailsEnd = card.indexOf('</Pressable>}', detailsStart);
+  const actionsStart = card.indexOf('{!preview && !compact && <View style={styles.cardActions95}>');
+  const actionsEnd = card.indexOf('</View>}', actionsStart);
+  assert.ok(detailsStart > 0 && detailsEnd > detailsStart && actionsStart > detailsEnd);
+  assert.ok(actionsEnd > actionsStart);
+  const actions = card.slice(actionsStart, actionsEnd);
+  assert.equal((actions.match(/<Pressable\\b/g) || []).length, 2);
+  assert.equal((actions.match(/<\\/Pressable>/g) || []).length, 2);
+  assert.ok(actions.includes('onPress={() => onOpen(activity)}'),
+    'the registration-review button opens Details, not Join');
+  assert.ok(actions.includes('!!onShowOnMap && <Pressable'),
+    'the map button only appears when a map callback is supplied');
+  assert.ok(actions.includes('onPress={() => onShowOnMap(activity)}'),
+    'the map button has its own callback, separate from Details');
   assert.ok(card.includes('preview ? <View style={styles.cardBody}>{cardContent}</View>'),
-    'draft previews must not offer an interactive Details pressable');
+    'draft previews must remain non-interactive');
 });
 
 test('Explore map focuses selected visible event, scrolls to it and retains safe markers', () => {
