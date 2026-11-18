@@ -41,8 +41,12 @@ test('v66 multi-day activity duration never reports only one-hour time',()=>{
   assert.equal(summary({end_at:'2026-11-19T12:00:00Z'}).durationLabel,'1d 2h');
 });
 test('v66 time labels respect actual timestamps including overnight',()=>{
-  const data=summary({start_at:'2026-11-18T23:30:00Z',
-    end_at:'2026-11-19T01:30:00Z'});
+  // Cross midnight on the DEVICE's local calendar, not only in UTC.
+  // In Seoul, 23:30Z to 01:30Z is 08:30–10:30 on the same local day.
+  const localStart=new Date(2026,10,18,23,30);
+  const localEnd=new Date(2026,10,19,1,30);
+  const data=summary({start_at:localStart.toISOString(),
+    end_at:localEnd.toISOString()});
   assert.equal(data.durationLabel,'2h');
   assert.ok(data.dateLabel.length>5);
   assert.ok(data.timeLabel.includes('ends '),'overnight events show end day');
