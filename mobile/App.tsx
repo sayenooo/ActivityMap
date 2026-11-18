@@ -1553,7 +1553,7 @@ export default function App() {
               </Pressable>}
           </>}
         </View>}
-        {token && screen === 'joined' && <MyEventsPanel
+        {token && screen === 'joined' && <MyEventsPanel key={userId}
           participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
           busy={busy} chatEnabled={!!userId}
           onRefresh={() => void action(async () => { await loadMine(); })}
