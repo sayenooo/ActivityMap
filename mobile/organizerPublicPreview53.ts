@@ -30,7 +30,7 @@ export function organizerPublicPreview53(
   if(!category || category.length>60)issues.push('category');
   if(!location || location.length>200)issues.push('location');
   if(draft.description.length>3000)issues.push('description');
-  if(capacityInput && (!Number.isSafeInteger(capacity) || capacity===null || capacity<=0))
+  if(capacityInput && (capacity===null || !Number.isSafeInteger(capacity) || capacity<=0))
     issues.push('capacity');
 
   const startMs=startAt ? Date.parse(startAt) : Number.NaN;
