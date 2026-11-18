@@ -1,3 +1,71 @@
+### Smart Free Time Suggestions v56.0 — Find a window from My Calendar (2026-11-18)
+
+**My Events → Calendar → select a day → Suggested free time** now
+offers up to three independent, two-hour openings: **Morning**,
+**Afternoon** and **Evening**. Each green choice shows its real
+phone-local start and end (e.g. 10:00–12:00) and a **Use time** action.
+Tap one to open the existing three-step organizer editor with **that
+exact day and time already filled in**. The ordinary blue **Create
+event** button still defaults to v55's 17:00/next-half-hour suggestion.
+
+**What is considered booked:** only ACTIVE joined and organizer-owned
+events from the user's loaded ActivityMap calendar. Cancelled,
+completed and tentative Saved ★ plans do not block free slots. Active
+bookings intersecting a candidate window make it unavailable,
+including events crossing midnight. Touching endpoints are allowed:
+an event ending at 14:00 does not conflict with a new 14:00 start.
+Recommendations cover local 08:00–22:00, start on a half-hour
+boundary, last exactly two hours, and honor the 10-minute preparation
+buffer and the backend's strict **14-day** publication horizon.
+Invalid dates and past starts cannot be selected.
+
+To avoid misleading recommendations while the user's schedule is
+loading, **Suggested free time** shows a loading explanation until
+the organizer-owned events feed has completed successfully. Once
+loaded, the screen explicitly says **only ActivityMap events** are
+checked: private external calendars, personal obligations, and other
+unloaded or newly changed data are not guaranteed. The v52 organizer
+schedule conflict check runs again before publication, and any
+required acknowledgment must still be given.
+
+v56 reuses v55's one-shot account-scoped navigation and v54's
+encrypted draft recovery. If you already have a local unfinished
+draft, the app presents **Keep saved draft** or **Create on selected
+day** before replacing it; nothing is auto-published or discarded.
+The chosen precise slot is revalidated at navigation and organizer
+handoff time, without silently reverting to 17:00 or moving days.
+All existing date/time picker controls remain editable. No new
+server endpoint, native permission, app dependency or external
+calendar sync is introduced.
+
+**Test on your iPhone (Expo Go):**
+1. From My Events select **Calendar**, then a future date within
+   14 days. Find green morning/afternoon/evening openings after the
+   organizer schedule finishes loading.
+2. Tap **Use time** for e.g. 14:00–16:00. In Organize → Step 2,
+   verify the selected date, 14:00 start and 16:00 end are retained.
+   Return to Calendar and confirm that the regular **Create event**
+   still opens at the default v55 time.
+3. Create a test organizer event spanning one candidate window,
+   reload My Events / Calendar, and check the overlapping two-hour
+   option is no longer offered. A Saved ★ plan alone should not
+   block suggestions.
+4. Save a partially completed draft using v54 **Save & close**.
+   Choose a different green slot: select **Keep saved draft** to
+   preserve it, then repeat choosing to replace it after explicit
+   confirmation.
+5. Try a past day, a day more than 14 days out, and late today.
+   No time choice should pretend an invalid or expired date is
+   available. The app still validates the final publishing time.
+
+**Validation:** run `npm run typecheck` and `npm test` in
+`mobile/`. The new unit/regression suite is
+`tests/calendarFreeSlots56.test.mjs`. All calculations are local,
+in the device timezone; none are availability claims about external
+services.
+
+---
+
 ### Calendar-to-Organize Quick Create v55.0 (2026-11-18)
 
 **My Events → Calendar → choose a day → ＋ Create event** opens the
