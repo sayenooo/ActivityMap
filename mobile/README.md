@@ -1,3 +1,45 @@
+### Today Agenda 42.0 — My Events: Upcoming / Today / Past (2026-11-18)
+
+The existing account-owned **My Events** view now includes a third
+**Today** tab, showing actual current memberships that overlap the
+**device's local calendar day** and have not yet ended. This includes
+live events that started yesterday and still run today, as well as
+meetings starting later before tomorrow's local midnight. Tomorrow's
+events do not appear until their local day; cancelled, completed,
+expired, departed, invalid-schedule and missing-membership rows are
+excluded. The Today count is a subset of the existing upcoming
+memberships, preserving their original date order and event IDs.
+The tab does not query public Explore events or assume that an
+unregistered user has a place.
+
+The same verified **✓ Joined / ✓ Checked in** participation state,
+**Happening now** status, unread messages, and direct **Open chat**
+and **Event details** actions remain available inside Today, subject
+to their original backend authorization and 20-hour closure rules.
+The arrival-not-confirmed hint also appears for eligible Today rows.
+The default tab remains Upcoming, while Past and Refresh are unchanged.
+
+If Today is empty but the account has future memberships, **See
+upcoming events** switches back to Upcoming without navigating away;
+if the account has no future memberships, **Explore activities**
+opens discovery. The UI never fabricates an event or a check-in.
+Local day boundaries are computed with `setHours(0,0,0,0)`
+and `setDate(... + 1)`, so they follow the device's timezone and
+daylight-saving rules rather than assuming that a day is always 24h.
+No new database schema, device location permission, API endpoint or
+dependency is necessary.
+
+**iPhone acceptance:** Sign in and open **My Events → Today**. Check
+events scheduled for the current local day, an event currently
+in progress, and an event scheduled for tomorrow. Verify that
+Today's list shows only account memberships overlapping today,
+that the count is correct and that the existing Chat/Details
+shortcuts work. With no today events, use **See upcoming events**;
+with no future events, use **Explore activities**. Check the
+**Upcoming** and **Past** tabs, manual Refresh and chat expiry.
+Run TypeScript, mobile Node tests and Expo compatibility checks
+before opening the app in Expo Go.
+
 ### Map Quick Actions 41.0 — Browse and save without leaving Explore (2026-11-17)
 
 The **Explore → Map** toolbar now has an accessible **Browse ›** button
