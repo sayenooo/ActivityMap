@@ -7,6 +7,9 @@ import {copyableMessage,forwardableMessage} from './messageForward';
 import {parseActivityInvitation72} from './activityInvitation72';
 import {findLatestUnreadInvitation77} from './invitationJump77';
 import {listChatInvitations78,navigateChatInvitation78} from './invitationBrowse78';
+import type {ChatInvitation78} from './invitationBrowse78';
+import {invitationPage79} from './invitationList79';
+import {displayEventTime} from './timeUI';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
@@ -47,6 +50,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [activeMatchId,setActiveMatchId]=useState<string|null>(null);
   const [unreadInvitationId77,setUnreadInvitationId77]=useState<string|null>(null);
   const [focusedInvitationId77,setFocusedInvitationId77]=useState<string|null>(null);
+  const [invitationListOpen79,setInvitationListOpen79]=useState(false);
+  const [invitationListPage79,setInvitationListPage79]=useState(0);
   const bubbleOffset=useRef<Record<string,number>>({});
   const pendingInvitationJump77=useRef<string|null>(null);
   const followLatest=useRef(true);
@@ -66,9 +71,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // Browse only verified invitation cards from this peer's loaded DM history.
   const invitationCards78=useMemo(()=>listChatInvitations78(messages),[messages]);
   const activeInvitationIndex78=invitationCards78.findIndex(row=>row.id===focusedInvitationId77);
+  const invitationListSlice79=invitationPage79(invitationCards78,invitationListPage79);
   function navigateInvitation78(direction:-1|1){
     const next=navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction);
     if(!next)return;
+    focusInvitation79(next);
+  }
+  function focusInvitation79(next:ChatInvitation78){
+    // The selected card must come from the latest validated local DM list.
+    if(!invitationCards78.some(card=>card.id===next.id))return;
     followLatest.current=false;setAtBottom(false);
     setFocusedInvitationId77(next.id);
     const y=bubbleOffset.current[next.id];
@@ -107,6 +118,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   useEffect(()=>{
     bubbleOffset.current={};pendingInvitationJump77.current=null;
     setUnreadInvitationId77(null);setFocusedInvitationId77(null);
+    setInvitationListOpen79(false);setInvitationListPage79(0);
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
@@ -332,6 +344,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Text>
       </View>
       <Pressable accessibilityRole="button"
+        accessibilityLabel="Show invitation list"
+        accessibilityState={{expanded:invitationListOpen79}}
+        onPress={()=>{
+          setInvitationListOpen79(open=>!open);
+          setInvitationListPage79(0);
+        }} style={styles.inviteListToggle79}>
+        <Text style={styles.inviteListToggleText79}>{invitationListOpen79?'Hide':'List'}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button"
         accessibilityLabel="Previous activity invitation"
         accessibilityHint="Scroll to the previous invitation in this chat"
         onPress={()=>navigateInvitation78(-1)} style={styles.inviteBrowseButton78}>
@@ -344,6 +365,56 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.inviteBrowseButtonText78}>›</Text>
       </Pressable>
     </View>}
+    {!searchOpen&&invitationCards78.length>1&&invitationListOpen79&&
+      <View style={styles.invitationList79}>
+        <View style={styles.invitationListHeader79}>
+          <Text style={styles.invitationListHeading79}>
+            ✦ Activity invitations · {invitationListSlice79.total}
+          </Text>
+          <Text style={styles.invitationListNote79}>
+            From the latest 100 messages in this chat
+          </Text>
+        </View>
+        {invitationListSlice79.rows.map(item=>{
+          const mine=messageById.get(item.id)?.sender_id===userId;
+          const selected=focusedInvitationId77===item.id;
+          return <Pressable key={item.id} accessibilityRole="button"
+            accessibilityLabel={`Jump to invitation: ${item.title}`}
+            accessibilityState={{selected}}
+            onPress={()=>{
+              focusInvitation79(item);
+              setInvitationListOpen79(false);
+            }}
+            style={[styles.invitationListRow79,selected&&styles.invitationListSelected79]}>
+            <View style={styles.invitationListRowText79}>
+              <Text numberOfLines={1} style={styles.invitationListRowTitle79}>
+                {item.title}
+              </Text>
+              <Text numberOfLines={1} style={styles.invitationListRowMeta79}>
+                {mine?'You sent':'Received'} · {displayEventTime(item.sentAt)}
+              </Text>
+            </View>
+            <Text style={styles.invitationListArrow79}>{selected?'✓':'›'}</Text>
+          </Pressable>;
+        })}
+        {invitationListSlice79.pages>1&&<View style={styles.invitationListPagination79}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Newer invitation list page"
+            disabled={invitationListSlice79.page===0}
+            onPress={()=>setInvitationListPage79(page=>Math.max(0,page-1))}
+            style={styles.invitationListPageButton79}>
+            <Text style={styles.invitationListPageText79}>‹ Newer</Text>
+          </Pressable>
+          <Text style={styles.invitationListPageCount79}>
+            {invitationListSlice79.page+1} / {invitationListSlice79.pages}
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Older invitation list page"
+            disabled={invitationListSlice79.page>=invitationListSlice79.pages-1}
+            onPress={()=>setInvitationListPage79(page=>Math.min(invitationListSlice79.pages-1,page+1))}
+            style={styles.invitationListPageButton79}>
+            <Text style={styles.invitationListPageText79}>Older ›</Text>
+          </Pressable>
+        </View>}
+      </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
@@ -659,6 +730,27 @@ const styles=StyleSheet.create({
   inviteBrowseButton78:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
     borderRadius:9,backgroundColor:'#fff'},
   inviteBrowseButtonText78:{fontSize:25,color:'#1769c2',fontWeight:'700'},
+  inviteListToggle79:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:9,backgroundColor:'#dceafb',paddingHorizontal:6},
+  inviteListToggleText79:{fontSize:12,color:'#1769c2',fontWeight:'800'},
+  invitationList79:{marginHorizontal:12,marginTop:3,marginBottom:4,padding:9,gap:6,
+    borderRadius:12,backgroundColor:'#f5f9ff',borderWidth:1,borderColor:'#dce7f2'},
+  invitationListHeader79:{paddingHorizontal:3,gap:2,marginBottom:3},
+  invitationListHeading79:{fontSize:12,color:'#174f80',fontWeight:'800'},
+  invitationListNote79:{fontSize:10,color:'#688197'},
+  invitationListRow79:{minHeight:50,flexDirection:'row',alignItems:'center',gap:7,
+    borderRadius:9,paddingHorizontal:10,paddingVertical:8,backgroundColor:'#fff'},
+  invitationListSelected79:{backgroundColor:'#dcecff',borderWidth:1,borderColor:'#a6cdf1'},
+  invitationListRowText79:{flex:1,gap:4,minWidth:0},
+  invitationListRowTitle79:{fontSize:13,color:'#1b3753',fontWeight:'700'},
+  invitationListRowMeta79:{fontSize:10,color:'#6e8194'},
+  invitationListArrow79:{fontSize:18,color:'#1769c2'},
+  invitationListPagination79:{flexDirection:'row',justifyContent:'space-between',
+    alignItems:'center',marginTop:4},
+  invitationListPageButton79:{minHeight:44,minWidth:65,alignItems:'center',
+    justifyContent:'center',borderRadius:9,backgroundColor:'#e6f1ff'},
+  invitationListPageText79:{color:'#1769c2',fontSize:11,fontWeight:'800'},
+  invitationListPageCount79:{fontSize:11,color:'#60778d'},
   searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,
     borderBottomColor:'#e1e9f3',borderBottomWidth:1},
   searchInput:{borderWidth:1,borderColor:'#ccdbea',backgroundColor:'#f7fafe',
