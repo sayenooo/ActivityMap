@@ -145,7 +145,8 @@ test('Step 3 uses live draft and validated local calendar inputs, not stale snap
 test('Read-only preview does not change real Explore routes, card actions or API paths',()=>{
   assert.ok(card.includes('accessibilityLabel={`View activity: ${activity.title}`}'));
   assert.ok(card.includes('onPress={() => onShowOnMap(activity)}'));
-  assert.ok(card.includes('activity.registration_open ? \'● Open to join\' : \'Registration closed\''));
+  assert.ok(card.includes('activityCardFacts89(activity, now)'));
+  assert.ok(card.includes('facts89.statusLabel'));
   assert.ok(!visual.includes('Alert.alert('));
   assert.ok(!visual.includes('onPress='));
 });
