@@ -425,3 +425,50 @@ the v92 page buttons when 6+ pins exist, then collapse it again.
 Verify that map pins, Browse, Details/Save and Show in List still work
 while the strip is collapsed, and search/time/Favorites filters remain
 selected. This describes manual acceptance, not a completed device test.
+
+
+## v95 — clear registration-review CTA on Explore cards (19 Nov 2026)
+
+Full-size **Explore List** cards now have a prominent separate
+**Check registration** action beside the existing **Show on map** button
+when the latter is available. The first action opens the **same existing
+Activity Details page** as tapping the card: it does not register, save,
+send, or silently accept anything. Details still checks current
+membership, authentication, organizer identity, availability and the
+server response before confirming Join. The CTA's hint explicitly says
+that joining is a separate action.
+
+The action's honest label is derived using
+`activityCardFacts89`: **Check registration** appears only while
+registration is declared open by an active, valid, not-ended event;
+cancelled, completed, closed, expired or uncertain events instead get
+**View details**. Even an open-registration label does **not** guarantee
+a free place. The existing v89 status, capacity and duration labels,
+event date, location, category and schedule remain visible.
+
+On narrow screens the row can wrap, and both controls have independent
+44–46pt minimum targets. Compact map-preview cards keep their original
+main tap-to-Details route without the extra row; organizer draft public
+preview remains non-interactive. The map button is still a *sibling*
+with its existing original callback. No new image assets, ratings,
+GPS permissions, backend endpoints, dependency, or persistence.
+
+Changed:
+- `mobile/activityCardAction95.ts` — pure safe CTA label from v89.
+- `mobile/ExploreActivityCard.tsx` — distinct action row, card styling.
+- `mobile/tests/activityCardAction95.test.mjs` — **20 new tests** for
+  status boundaries, exact Details route, preview behavior and
+  independent map action.
+- `mobile/tests/activityCardFacts89.test.mjs` — update obsolete
+  map-action structural assertion without removing v89 guarantees.
+
+Windows verification: in `mobile` run
+`npm run typecheck`,
+`node --experimental-strip-types --test tests/activityCardAction95.test.mjs tests/activityCardFacts89.test.mjs`
+and `npm test`. On iPhone open **Explore → List** and check
+**Check registration** on a confirmed open event; tapping it should
+open Details and **not** join. Verify Join is offered only after
+server-authorized membership checks, and confirm closed registration
+shows **View details**. Test **Show on map** independently and check
+the map's compact cards and organizer preview retain their layout.
+These are manual acceptance steps, not completed device validation.
