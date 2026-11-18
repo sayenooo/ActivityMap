@@ -117,7 +117,9 @@ test('v70 preview is scoped to signed-in account, friend and event',()=>{
   assert.ok(app.includes('accountId:string;peerId:string;activityId:string;text:string'));
   assert.ok(app.includes('inviteIntent70?.accountId===userId'));
   assert.ok(app.includes('inviteIntent70.peerId===directPeer.user_id'));
-  assert.ok(app.includes('inviteIntent70.activityId===selected?.id'));
+  assert.ok(app.includes("inviteIntent70?.activityId===selected?.id"));
+  assert.ok(app.includes("inviteIntent70?.origin!=='my-events'"));
+  assert.ok(app.includes("inviteIntent70.peerId===directPeer.user_id?inviteIntent70.text:undefined"));
 });
 test('v70 App opens existing private chat rather than another messenger',()=>{
   assert.ok(app.includes('setDirectPeer(peer)'));
@@ -126,7 +128,8 @@ test('v70 App opens existing private chat rather than another messenger',()=>{
   assert.ok(app.includes('onInviteFriend70={peer=>'));
 });
 test('v70 Back from invite returns to Details and clears context',()=>{
-  assert.ok(app.includes("setScreen(returnToDetails?'explore':'chats')"));
+  assert.ok(app.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats')"));
+  assert.ok(app.includes("inviteIntent70?.origin==='my-events'"));
   assert.ok(app.includes('setInviteIntent70(null)'));
   assert.ok(app.includes('setDirectInboxRefreshTick(value => value + 1)'));
 });
