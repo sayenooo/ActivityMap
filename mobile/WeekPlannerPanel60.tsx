@@ -31,6 +31,12 @@ export default function WeekPlannerPanel60({
   const [pending,setPending]=useState<Pending60|null>(null);
   const [expired,setExpired]=useState(false);
   const [expanded,setExpanded]=useState(true);
+  const [expandedDay62,setExpandedDay62]=useState<string|null>(selectedDayKey);
+  useEffect(()=>{
+    setExpandedDay62(selectedDayKey);
+    setPending(null);
+    setExpired(false);
+  },[selectedDayKey]);
   useEffect(()=>{
     setDuration(initialDuration61);
     setPending(null);
@@ -110,6 +116,7 @@ export default function WeekPlannerPanel60({
         </View>
         {model.days.map(day=>{
           const selected=day.dayKey===selectedDayKey;
+          const dayExpanded62=expandedDay62===day.dayKey;
           return <View key={day.dayKey}
             style={[styles.dayCard60,selected&&styles.activeDayCard60]}>
             <View style={styles.dayHeader60}>
@@ -126,6 +133,17 @@ export default function WeekPlannerPanel60({
                 </Text>
               </View>
               <Pressable accessibilityRole="button"
+                accessibilityLabel={`Expand time periods for ${day.dayKey}`}
+                accessibilityState={{expanded:dayExpanded62}}
+                onPress={()=>{
+                  setExpandedDay62(value=>value===day.dayKey?null:day.dayKey);
+                  setPending(null);setExpired(false);
+                }} style={styles.expandDay62}>
+                <Text style={styles.expandDayText62}>
+                  {dayExpanded62?'Less ▴':'Times ▾'}
+                </Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
                 accessibilityLabel={`Open day ${day.dayKey}`}
                 onPress={()=>{setPending(null);setExpired(false);
                   onSelectDay(day.dayKey);}}
@@ -133,7 +151,7 @@ export default function WeekPlannerPanel60({
                 <Text style={styles.openDayText60}>View ›</Text>
               </Pressable>
             </View>
-            <View style={styles.periodRow60}>
+            {dayExpanded62&&<View style={styles.periodRow60}>
               {day.periods.map(period=>{
                 const active=!!pending&&pending.dayKey===day.dayKey&&
                   pending.startMinutes===period.first?.startMinutes;
@@ -166,7 +184,7 @@ export default function WeekPlannerPanel60({
                     active&&styles.chosenText60]}>{firstTime}</Text>
                 </Pressable>;
               })}
-            </View>
+            </View>}
           </View>;
         })}
         {chosen&&selectedDay?<View style={styles.confirm60}>
@@ -227,6 +245,9 @@ const styles=StyleSheet.create({
   dayDescription60:{flex:1,gap:2},
   dayTitle60:{fontSize:13,fontWeight:'800',color:'#264363'},
   daySub60:{fontSize:10,color:'#68839d'},
+  expandDay62:{minHeight:39,minWidth:52,borderRadius:8,
+    backgroundColor:'#e8f6ed',justifyContent:'center',alignItems:'center'},
+  expandDayText62:{fontSize:11,fontWeight:'800',color:'#227654'},
   openDay60:{minHeight:39,minWidth:54,borderRadius:8,
     backgroundColor:'#e8f0fa',justifyContent:'center',alignItems:'center'},
   openDayText60:{fontSize:11,fontWeight:'800',color:'#2265a7'},
