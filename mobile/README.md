@@ -1,3 +1,51 @@
+### Schedule Conflicts 45.0 — overlapping joined activities (2026-11-18)
+
+**My Events → Upcoming / Today** now warns when two or more *joined*
+active, unexpired activities overlap in time. A local, account-scoped
+interval checker analyzes already-authorized `/me/activities` rows
+before applying the v43 title/category/location search. It computes
+conflict pairs and the distinct event IDs involved, and shows a
+non-alarmist **⚠ Schedule overlap** banner, each affected card's
+**⚠ Time overlaps with [event title]** badge and an optional
+**Only overlaps / Show all** toggle. The cards keep their existing
+details, chat, calendar and directions actions; it never cancels an
+event, drops a participation, or modifies server records.
+
+The interval convention is `[start_at, end_at)`, so one event
+ending at exactly the moment another begins is **not** counted as a
+conflict. Simultaneous, nested, overlapping and multi-event
+combinations are detected across midnight and across time zones,
+using actual ISO instants. The checker ignores invalid schedules,
+cancelled, completed, ended and left memberships, and deduplicates
+event IDs defensively. For example, three simultaneous joined
+activities yield three conflicting *pairs* and three affected
+*events*. Only an Upcoming/Today event with a genuine overlapping
+partner is marked. Past never shows conflict indicators or a
+conflict filter.
+
+The warning is derived from the **complete Upcoming membership list**,
+not the visible search subset, so searching for just one of two
+overlapping events does not hide that event's warning. Existing
+Upcoming/Today/Past membership counts remain unmodified, while
+the conflict-only view filters just the currently displayed tab
+and search results. If the current tab has no affected events,
+the normal view remains available. There are no new endpoints,
+GPS/calendar permissions, storage changes or background processes.
+
+**iPhone acceptance:** Join two active overlapping events and one
+that starts exactly as another ends, open **My Events → Upcoming**,
+and confirm the two overlapping cards show a warning with each
+other's names, but the back-to-back one does not. Tap **Only
+overlaps**, verify only conflicting joined events remain, then
+**Show all** and ensure the original list returns. Search for
+one event: its warning should still refer to the other joined
+event even if the other title does not match the search.
+Check the Today tab and Past (no conflicts in Past). Test
+**Event details**, **Open chat**, **Directions**, **Calendar** and
+Refresh as usual. Account switching must not leak another
+account's overlap information. Run mobile TypeScript and all Node
+tests through the Windows launcher before opening Expo Go.
+
 ### My Events Quick Actions 44.0 — Directions and Calendar from joined cards (2026-11-18)
 
 The existing **My Events → Upcoming / Today** membership cards now
