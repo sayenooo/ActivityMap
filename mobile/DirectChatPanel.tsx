@@ -9,6 +9,8 @@ import {findLatestUnreadInvitation77} from './invitationJump77';
 import {listChatInvitations78,navigateChatInvitation78} from './invitationBrowse78';
 import type {ChatInvitation78} from './invitationBrowse78';
 import {invitationPage79} from './invitationList79';
+import {filterChatInvitations80} from './invitationFilter80';
+import type {InvitationDirection80} from './invitationFilter80';
 import {displayEventTime} from './timeUI';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
@@ -52,6 +54,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [focusedInvitationId77,setFocusedInvitationId77]=useState<string|null>(null);
   const [invitationListOpen79,setInvitationListOpen79]=useState(false);
   const [invitationListPage79,setInvitationListPage79]=useState(0);
+  const [invitationSearch80,setInvitationSearch80]=useState('');
+  const [invitationDirection80,setInvitationDirection80]=useState<InvitationDirection80>('all');
   const bubbleOffset=useRef<Record<string,number>>({});
   const pendingInvitationJump77=useRef<string|null>(null);
   const followLatest=useRef(true);
@@ -71,7 +75,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // Browse only verified invitation cards from this peer's loaded DM history.
   const invitationCards78=useMemo(()=>listChatInvitations78(messages),[messages]);
   const activeInvitationIndex78=invitationCards78.findIndex(row=>row.id===focusedInvitationId77);
-  const invitationListSlice79=invitationPage79(invitationCards78,invitationListPage79);
+  const filteredInvitations80=useMemo(()=>filterChatInvitations80(
+    invitationCards78,messages,userId,invitationSearch80,invitationDirection80,
+  ),[invitationCards78,messages,userId,invitationSearch80,invitationDirection80]);
+  const invitationListSlice79=invitationPage79(filteredInvitations80,invitationListPage79);
   function navigateInvitation78(direction:-1|1){
     const next=navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction);
     if(!next)return;
@@ -119,6 +126,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     bubbleOffset.current={};pendingInvitationJump77.current=null;
     setUnreadInvitationId77(null);setFocusedInvitationId77(null);
     setInvitationListOpen79(false);setInvitationListPage79(0);
+    setInvitationSearch80('');setInvitationDirection80('all');
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
@@ -369,12 +377,48 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       <View style={styles.invitationList79}>
         <View style={styles.invitationListHeader79}>
           <Text style={styles.invitationListHeading79}>
-            ✦ Activity invitations · {invitationListSlice79.total}
+            ✦ Activity invitations · {invitationListSlice79.total} / {invitationCards78.length}
           </Text>
           <Text style={styles.invitationListNote79}>
-            From the latest 100 messages in this chat
+            Search titles from the latest 100 messages in this chat
           </Text>
         </View>
+        <TextInput accessibilityLabel="Search activity invitations by title"
+          placeholder="Find an activity…" autoCapitalize="none" autoCorrect={false}
+          maxLength={80} value={invitationSearch80}
+          onChangeText={value=>{
+            setInvitationSearch80(value.slice(0,80));
+            setInvitationListPage79(0);
+          }} style={styles.invitationSearchInput80}/>
+        <View style={styles.invitationFilters80}>
+          {(['all','received','sent'] as const).map(mode=>
+            <Pressable key={mode} accessibilityRole="button"
+              accessibilityLabel={`Filter invitations: ${mode}`}
+              accessibilityState={{selected:invitationDirection80===mode}}
+              onPress={()=>{
+                setInvitationDirection80(mode);
+                setInvitationListPage79(0);
+              }} style={[styles.invitationFilterChip80,
+                invitationDirection80===mode&&styles.invitationFilterActive80]}>
+              <Text style={[styles.invitationFilterLabel80,
+                invitationDirection80===mode&&styles.invitationFilterLabelActive80]}>
+                {mode==='all'?'All':mode==='received'?'Received':'Sent'}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        {filteredInvitations80.length===0&&
+          <View style={styles.invitationEmpty80}>
+            <Text style={styles.invitationEmptyText80}>No invitations match these filters.</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear invitation filters"
+              style={styles.invitationClear80} onPress={()=>{
+                setInvitationSearch80('');
+                setInvitationDirection80('all');
+                setInvitationListPage79(0);
+              }}>
+              <Text style={styles.invitationClearText80}>Clear filters</Text>
+            </Pressable>
+          </View>}
         {invitationListSlice79.rows.map(item=>{
           const mine=messageById.get(item.id)?.sender_id===userId;
           const selected=focusedInvitationId77===item.id;
@@ -751,6 +795,21 @@ const styles=StyleSheet.create({
     justifyContent:'center',borderRadius:9,backgroundColor:'#e6f1ff'},
   invitationListPageText79:{color:'#1769c2',fontSize:11,fontWeight:'800'},
   invitationListPageCount79:{fontSize:11,color:'#60778d'},
+  invitationSearchInput80:{borderRadius:10,borderWidth:1,borderColor:'#c9dbed',
+    backgroundColor:'#fff',paddingHorizontal:11,paddingVertical:8,
+    color:'#1b3753',fontSize:13,minHeight:44},
+  invitationFilters80:{flexDirection:'row',alignItems:'center',gap:7,flexWrap:'wrap'},
+  invitationFilterChip80:{flex:1,minWidth:73,minHeight:44,borderRadius:10,
+    borderColor:'#d1e0ef',borderWidth:1,backgroundColor:'#fff',
+    alignItems:'center',justifyContent:'center',paddingHorizontal:6},
+  invitationFilterActive80:{backgroundColor:'#dcecff',borderColor:'#75b4ed'},
+  invitationFilterLabel80:{fontSize:12,color:'#56728d',fontWeight:'700'},
+  invitationFilterLabelActive80:{color:'#175c9d',fontWeight:'800'},
+  invitationEmpty80:{alignItems:'center',paddingVertical:10,gap:8},
+  invitationEmptyText80:{fontSize:12,color:'#6a7e92',textAlign:'center'},
+  invitationClear80:{minHeight:44,paddingHorizontal:14,justifyContent:'center',
+    backgroundColor:'#e1efff',borderRadius:9},
+  invitationClearText80:{fontSize:12,color:'#1769c2',fontWeight:'800'},
   searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,
     borderBottomColor:'#e1e9f3',borderBottomWidth:1},
   searchInput:{borderWidth:1,borderColor:'#ccdbea',backgroundColor:'#f7fafe',
