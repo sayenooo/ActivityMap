@@ -8,17 +8,25 @@ const drafts=new ChatDraftStore(SecureStore);
 /** Persistent, per-account composer shared by group and private chat screens. */
 export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string) {
   const [draft,setLocalDraft]=useState('');
+  const [draftReady70,setDraftReady70]=useState(false);
   const touched=useRef(false);
   useEffect(()=>{
     let active=true;
     touched.current=false;
     setLocalDraft('');
+    setDraftReady70(false);
     // Root navigation is mounted even before sign-in or activity selection.
-    if(!accountId||!threadId)return ()=>{active=false;};
+    if(!accountId||!threadId){
+      setDraftReady70(true);
+      return ()=>{active=false;};
+    }
     void drafts.load(accountId,kind,threadId).then(value=>{
       // A late read may never replace characters typed during the fetch.
       if(active&&!touched.current)setLocalDraft(value);
-    }).catch(()=>{});
+    }).catch(()=>{}).finally(()=>{
+      // Never insert an invitation over an encrypted draft still loading.
+      if(active)setDraftReady70(true);
+    });
     return ()=>{active=false;};
   },[accountId,kind,threadId]);
   function setDraft(value:string){
@@ -28,5 +36,5 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     // A successful send saves an empty value and deletes the stored draft.
     void drafts.save(accountId,kind,threadId,value).catch(()=>{});
   }
-  return [draft,setDraft] as const;
+  return [draft,setDraft,draftReady70] as const;
 }
