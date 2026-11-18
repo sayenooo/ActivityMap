@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildDayTimeline51,timelineDuration51} from './calendarDayTimeline51';
 import {timelineGapChoices57} from './timelineGapChoices57';
+import CalendarHourGrid58 from './CalendarHourGrid58';
 import type {CalendarEntry} from './activityMapCalendar46';
 import type {MyEventActivity} from './myEvents';
 
@@ -35,6 +36,8 @@ export default function DayTimelinePanel51({
         Your other calendars and commitments aren't checked.
       </Text>
     </View>
+    <CalendarHourGrid58 key={dayKey} entries={entries} dayKey={dayKey}
+      now={now} schedulesReady={schedulesReady} onCreateAt={onCreateAt} />
     {timeline.rows.length===0 ? <Text style={styles.empty}>No valid day selected.</Text> :
       timeline.rows.map((row,index)=>row.type==='gap' ? (()=>{
         const choices=canPick?timelineGapChoices57(row,dayKey,now):[];
