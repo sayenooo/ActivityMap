@@ -20,6 +20,30 @@ export type MyEventParticipation = {
 export type MyEventRow<T extends MyEventParticipation = MyEventParticipation> = T & { activity: MyEventActivity };
 export type MyEventsFilter = 'upcoming' | 'today' | 'past';
 
+/** My Events Search v43.0 — filter only the caller's already grouped memberships. */
+function normalizeMyEventSearch(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value.normalize('NFKD').replace(/\p{M}/gu, '')
+    .toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** Every word may match any visible public activity field, in any order. */
+export function searchMyEvents<T extends MyEventParticipation>(
+  rows: readonly MyEventRow<T>[],
+  query: string,
+): MyEventRow<T>[] {
+  const terms = normalizeMyEventSearch(query.slice(0, 100)).split(' ').filter(Boolean);
+  if (!terms.length) return rows.slice();
+  return rows.filter(row => {
+    const activity = row.activity;
+    if (!activity) return false;
+    const searchable = normalizeMyEventSearch([
+      activity.title, activity.category, activity.location_name,
+    ].filter(value => typeof value === 'string').join(' '));
+    return terms.every(term => searchable.includes(term));
+  });
+}
+
 /** Today Agenda v42.0: local-day intersection, not a hard-coded UTC/KST calendar. */
 export function isMyEventToday(event: MyEventActivity, now = Date.now()): boolean {
   if (!Number.isFinite(now) || event.status !== 'ACTIVE') return false;
