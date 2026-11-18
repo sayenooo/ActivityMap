@@ -125,6 +125,7 @@ export default function App() {
   const [draft, setDraft] = useChatDraft(userId ?? '', 'group', selected?.id ?? '');
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [chatMembersIntent67,setChatMembersIntent67]=useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
   const [forwardText,setForwardText]=useState<string|null>(null);
@@ -672,6 +673,12 @@ export default function App() {
 
   selectedEventId.current = selected?.id ?? null;
 
+  // Reset the one-shot People deep link whenever the chat closes or the
+  // selected activity changes. It must never follow another account or event.
+  useEffect(() => {
+    if(!chatOpen) setChatMembersIntent67(false);
+  }, [chatOpen,selected?.id]);
+
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
@@ -1157,6 +1164,7 @@ export default function App() {
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');
             }}
             onBack={() => setChatOpen(false)}
+            initialMembersOpen67={chatMembersIntent67}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
             activityId={selected.id} authToken={token}
             onLoadFriendStatus={memberId => api<Friendship>(
@@ -1182,7 +1190,17 @@ export default function App() {
             isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
             favoriteBusy={favoriteBusy||!favoriteReady}
             onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
-            onOpenChat={() => setChatOpen(true)} />
+            onOpenChat={() => setChatOpen(true)}
+            onOpenMembers67={() => {
+              // A People shortcut must never grant membership, discover a
+              // private roster or bypass the authenticated chat-access guard.
+              if(!selected||!token||!userId||busy||!membershipReady||!chat)return;
+              const isMember=membership!==null&&membership.left_at===null;
+              const isOrganizer=selected.organizer_id===userId;
+              if(!isMember&&!isOrganizer)return;
+              setChatMembersIntent67(true);
+              setChatOpen(true);
+            }} />
         : <>
         <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
