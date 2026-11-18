@@ -22,10 +22,14 @@ import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 import { canOpenOrganizerChat, summarizeOrganizerHub } from './organizerHub36';
 import { findOrganizerScheduleConflicts52 } from './organizerScheduleReview52';
 import OrganizerPublicPreview53 from './OrganizerCardReview53';
+import * as SecureStore from 'expo-secure-store';
+import {OrganizerDraftStore54} from './organizerDraftStore54';
+import type {OrganizerDraftSnapshot54} from './organizerDraftStore54';
 import type { JoinedSchedule52 } from './organizerScheduleReview52';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
+const organizerDraftStore54=new OrganizerDraftStore54(SecureStore);
 function toTimeInputs(draft: Draft): TimeInputs {
   return {
     startAt: dateTimeParts(draft.startAt),
@@ -54,6 +58,7 @@ type Station = {
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
 type Props = {
   token: string;
+  accountId: string;
   isForeground: boolean;
   request: Request;
   onSaved: (activity: ManagedActivity, openAfterSave?: boolean) => Promise<void> | void;
@@ -64,7 +69,7 @@ type Props = {
 };
 
 export default function OrganizerPanel({
-  token, isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages, onEditorStepChange,
+  token, accountId, isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages, onEditorStepChange,
   onManagementOpen,
 }: Props) {
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
@@ -96,6 +101,12 @@ export default function OrganizerPanel({
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [timeInputs, setTimeInputs] = useState<TimeInputs | null>(null);
+  // v54: only explicit, scoped drafts; never restore an edit automatically.
+  const [recoverableDraft,setRecoverableDraft]=useState<OrganizerDraftSnapshot54|null>(null);
+  const [draftStorageReady,setDraftStorageReady]=useState(false);
+  const [draftSaveStatus,setDraftSaveStatus]=useState<'pending'|'saved'|'error'>('pending');
+  const [draftStorageNotice,setDraftStorageNotice]=useState('');
+  const draftSnapshotRef=useRef<OrganizerDraftSnapshot54|null>(null);
   // Organizer Booking Picker v47.0: touch-first date and time, optional manual fallback.
   const [openSchedulePicker,setOpenSchedulePicker] = useState<{
     key:TimeKey;mode:'date'|'time'
@@ -152,6 +163,47 @@ export default function OrganizerPanel({
     joinedSchedulesLoaded&&!joinedSchedulesFailed;
   const needsScheduleAcknowledgement=!scheduleSourcesReady||reviewConflicts.length>0;
 
+  // Keep latest render in a ref for tab-switch flush. This is never stored on
+  // the server. Do not persist acknowledgement or account credentials.
+  draftSnapshotRef.current=draft&&timeInputs?{
+    version:1,savedAt:Date.now(),editingId:editing?.id??null,
+    step:wizardStep,draft,timeInputs,
+  }:null;
+  useEffect(()=>{
+    let active=true;
+    setDraftStorageReady(false);
+    setRecoverableDraft(null);
+    void organizerDraftStore54.load(accountId).then(saved=>{
+      if(!active)return;
+      if(saved&&!draftSnapshotRef.current)setRecoverableDraft(saved);
+      setDraftStorageReady(true);
+    }).catch(()=>{
+      if(!active)return;
+      setDraftStorageNotice('Could not read the saved draft on this device.');
+      setDraftStorageReady(true);
+    });
+    return ()=>{active=false;};
+  },[accountId]);
+  useEffect(()=>{
+    if(!draftStorageReady||!draftSnapshotRef.current)return;
+    let active=true;
+    const timer=setTimeout(()=>{
+      const snapshot=draftSnapshotRef.current;
+      if(!snapshot)return;
+      void organizerDraftStore54.save(accountId,snapshot)
+        .then(()=>{if(active&&draftSnapshotRef.current===snapshot)setDraftSaveStatus('saved');})
+        .catch(()=>{if(active)setDraftSaveStatus('error');});
+    },450);
+    setDraftSaveStatus('pending');
+    return ()=>{active=false;clearTimeout(timer);};
+  },[accountId,draft,timeInputs,wizardStep,editing?.id,draftStorageReady]);
+  useEffect(()=>()=> {
+    // Switching away from Organize unmounts this panel. Flush the most recent
+    // unsaved change rather than relying on a scheduled timer to run.
+    const latest=draftSnapshotRef.current;
+    if(latest)void organizerDraftStore54.save(accountId,latest).catch(()=>{});
+  },[accountId]);
+
   // A rotated access token represents the SAME account. Reload the organizer
   // list without destroying an open form or a selected activity.
   useEffect(() => {
@@ -197,6 +249,7 @@ export default function OrganizerPanel({
 
   function openEditor(next: Draft | null, resetStep = true) {
     setDraft(next);
+    setDraftSaveStatus('pending');
     setTimeInputs(next ? toTimeInputs(next) : null);
     setOpenSchedulePicker(null);
     setManualScheduleEntry(false);
@@ -206,10 +259,23 @@ export default function OrganizerPanel({
   }
 
   function startNewActivity() {
+    if(!draft&&recoverableDraft){
+      Alert.alert('Saved draft found','Start a new event instead of resuming your saved draft?',[
+        {text:'Keep saved draft',style:'cancel'},
+        {text:'Start over',style:'destructive',onPress:()=>{
+          setRecoverableDraft(null);
+          void organizerDraftStore54.clear(accountId).catch(()=>
+            setDraftStorageNotice('Could not remove the old saved draft.'));
+          setEditing(null);openEditor(blankDraft());setError('');
+          onEditorStepChange?.();
+        }},
+      ]);
+      return;
+    }
     if (draft) {
       Alert.alert('Discard unsaved changes?', 'The draft has not been published.',
         [{ text: 'Keep editing', style: 'cancel' },
-          { text: 'Discard', style: 'destructive', onPress: () => { setEditing(null); openEditor(null); } }]);
+          { text: 'Discard', style: 'destructive', onPress: () => { void discardOrganizerDraft54(); } }]);
       return;
     }
     setEditing(null); openEditor(blankDraft()); setError('');
@@ -218,14 +284,83 @@ export default function OrganizerPanel({
 
   function startEditingActivity(activity: ManagedActivity) {
     const open = () => {
+      setRecoverableDraft(null);
       setEditing(activity); openEditor(draftFromActivity(activity)); setError('');
       onEditorStepChange?.();
     };
+    if(!draft&&recoverableDraft){
+      Alert.alert('Saved draft found','Editing this event replaces the saved local draft.',[
+        {text:'Keep saved draft',style:'cancel'},
+        {text:'Edit event',style:'destructive',onPress:()=>{
+          void organizerDraftStore54.clear(accountId).catch(()=>
+            setDraftStorageNotice('Could not remove the old saved draft.'));
+          open();
+        }},
+      ]);
+      return;
+    }
     if (draft) {
       Alert.alert('Discard unsaved changes?', 'Switching events replaces the current draft.',
         [{ text: 'Keep editing', style: 'cancel' },
           { text: 'Switch event', style: 'destructive', onPress: open }]);
     } else open();
+  }
+
+  function resumeOrganizerDraft54(){
+    const saved=recoverableDraft;
+    if(!saved)return;
+    let event:ManagedActivity|null=null;
+    if(saved.editingId){
+      if(!organizedLoaded||organizedLoadFailed){
+        setDraftStorageNotice('Refresh your organized events before restoring an edit.');
+        return;
+      }
+      event=organized.find(item=>item.id===saved.editingId)??null;
+      if(!event){
+        setDraftStorageNotice('The original event is no longer available. Discard this saved edit.');
+        return;
+      }
+    }
+    setEditing(event);
+    openEditor(saved.draft);
+    setTimeInputs(saved.timeInputs);
+    setWizardStep(saved.step);
+    setRecoverableDraft(null);
+    setDraftStorageNotice('');
+    onEditorStepChange?.();
+  }
+  async function discardOrganizerDraft54(){
+    draftSnapshotRef.current=null;
+    setRecoverableDraft(null);
+    setEditing(null);
+    openEditor(null);
+    try{
+      await organizerDraftStore54.clear(accountId);
+      setDraftStorageNotice('');
+    }catch{
+      setDraftStorageNotice('Could not delete the encrypted draft. Try again.');
+    }
+  }
+  function confirmDiscardOrganizerDraft54(){
+    Alert.alert('Discard this draft?','This permanently removes the saved local event draft.',[
+      {text:'Keep editing',style:'cancel'},
+      {text:'Discard draft',style:'destructive',onPress:()=>{void discardOrganizerDraft54();}},
+    ]);
+  }
+  async function saveAndCloseOrganizerDraft54(){
+    const snapshot=draftSnapshotRef.current;
+    if(!snapshot)return;
+    try{
+      await organizerDraftStore54.save(accountId,snapshot);
+      draftSnapshotRef.current=null;
+      setRecoverableDraft(snapshot);
+      setEditing(null);
+      openEditor(null);
+      setDraftStorageNotice('');
+    }catch{
+      setDraftSaveStatus('error');
+      setDraftStorageNotice('Draft could not be saved. Keep editing and try again.');
+    }
   }
 
   function nextWizardStep() {
@@ -485,6 +620,14 @@ export default function OrganizerPanel({
       // A temporary discovery-network error must not invite a duplicate publish.
       setOrganized(previous => [saved, ...previous.filter(item => item.id !== saved.id)]
         .sort((left, right) => left.start_at.localeCompare(right.start_at)));
+      draftSnapshotRef.current=null;
+      setRecoverableDraft(null);
+      try{
+        await organizerDraftStore54.clear(accountId);
+        setDraftStorageNotice('');
+      }catch{
+        setDraftStorageNotice('Event saved, but an old local draft may remain on this device.');
+      }
       openEditor(null); setEditing(null);
       Alert.alert('Saved', editing ? 'Activity updated.' : 'Your activity is published.');
       await onSaved(saved, true);
@@ -771,10 +914,49 @@ export default function OrganizerPanel({
         </>}
       </View>}
     </View>}
+    {!!draftStorageNotice&&<Text style={styles.draftStorageWarning}>{draftStorageNotice}</Text>}
+    {!draft&&recoverableDraft&&<View style={styles.draftRecovery}>
+      <Text style={styles.draftRecoveryTitle}>📝 Unfinished event saved on this device</Text>
+      <Text style={styles.draftRecoveryInfo} numberOfLines={2}>
+        {recoverableDraft.draft.title.trim()||'Untitled activity'} ·
+        {' '}Step {recoverableDraft.step+1} of 3
+        {recoverableDraft.editingId?' · Edit draft':' · New event'}
+      </Text>
+      <Text style={styles.draftRecoveryInfo}>
+        Private to this account and this device. Nothing is published.
+      </Text>
+      <View style={styles.draftActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Resume saved event draft"
+          onPress={resumeOrganizerDraft54} style={styles.draftPrimaryButton}>
+          <Text style={styles.draftPrimaryText}>Resume draft</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Discard saved event draft"
+          onPress={confirmDiscardOrganizerDraft54} style={styles.draftSecondaryButton}>
+          <Text style={styles.draftSecondaryText}>Discard</Text>
+        </Pressable>
+      </View>
+    </View>}
     {draft && <View style={styles.editor}>
       <View style={styles.editorTop}>
         <Text style={styles.heading}>{editing ? 'Edit activity' : 'Create new activity'}</Text>
         <Text style={styles.hint}>Step {wizardStep + 1} of 3 · {ORGANIZER_STEPS[wizardStep]}</Text>
+        <Text style={draftSaveStatus==='error'?styles.draftStorageWarning:styles.draftSaveHint}>
+          {draftSaveStatus==='saved'?'✓ Draft saved privately on this device':
+            draftSaveStatus==='error'?'⚠ Autosave failed; try Save & close':
+            '◷ Autosaving draft on this device…'}
+        </Text>
+        <View style={styles.draftActions}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Save event draft and close editor"
+            disabled={busy} onPress={()=>{void saveAndCloseOrganizerDraft54();}}
+            style={styles.draftSecondaryButton}>
+            <Text style={styles.draftSecondaryText}>Save & close</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Discard current event draft"
+            disabled={busy} onPress={confirmDiscardOrganizerDraft54}
+            style={styles.draftSecondaryButton}>
+            <Text style={styles.draftSecondaryText}>Discard</Text>
+          </Pressable>
+        </View>
       </View>
       <View style={styles.stepTrack}>
         {ORGANIZER_STEPS.map((name, index) => <View key={name}
@@ -1098,6 +1280,20 @@ export default function OrganizerPanel({
 const styles = StyleSheet.create({
   section: { padding: 12, borderWidth: 1, borderColor: '#dce4ed', borderRadius: 12, gap: 10 },
   editor: { padding: 12, borderRadius: 10, borderColor: '#e2e8f0', borderWidth: 1, gap: 10 },
+  draftRecovery:{padding:13,gap:7,borderRadius:14,borderWidth:1,
+    borderColor:'#bdd9ef',backgroundColor:'#edf6ff'},
+  draftRecoveryTitle:{fontSize:14,fontWeight:'800',color:'#1d4770'},
+  draftRecoveryInfo:{fontSize:12,color:'#527394',lineHeight:18},
+  draftActions:{flexDirection:'row',flexWrap:'wrap',gap:7,marginTop:5},
+  draftPrimaryButton:{minHeight:42,borderRadius:10,backgroundColor:'#1769c2',
+    paddingHorizontal:14,alignItems:'center',justifyContent:'center'},
+  draftPrimaryText:{fontSize:12,fontWeight:'800',color:'#fff'},
+  draftSecondaryButton:{minHeight:42,borderRadius:10,backgroundColor:'#e7f0fa',
+    paddingHorizontal:12,alignItems:'center',justifyContent:'center'},
+  draftSecondaryText:{fontSize:12,fontWeight:'800',color:'#2e618f'},
+  draftSaveHint:{fontSize:11,color:'#347855'},
+  draftStorageWarning:{fontSize:12,color:'#9a472a',backgroundColor:'#fff3e7',
+    borderRadius:10,padding:10},
   hubContainer: { borderRadius: 15, padding: 13, borderWidth: 1,
     borderColor: '#d9e7f7', backgroundColor: '#f5f9ff', gap: 10 },
   hubHeading: { fontSize: 17, fontWeight: '800', color: '#203d64' },
