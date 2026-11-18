@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildCalendarHourGrid58} from './hourGridModel58';
 import {CALENDAR_DURATIONS59} from './calendarDuration59';
@@ -13,16 +13,24 @@ type Props={
   schedulesReady:boolean;
   onCreateAt?:(minutes:number)=>void;
   onCreateWithDuration59?:(minutes:number,durationMinutes:CalendarDuration59)=>void;
+  initialDuration61?:CalendarDuration59;
+  onDurationChange61?:(duration:CalendarDuration59)=>void;
 };
 
 /** V58 compact 08–22 half-hour grid; tap a start, then explicitly confirm. */
 export default function CalendarHourGrid58({
   entries,dayKey,now,schedulesReady,onCreateAt,onCreateWithDuration59,
+  initialDuration61=120,onDurationChange61,
 }:Props){
-  const [durationMinutes,setDurationMinutes]=useState<CalendarDuration59>(120);
+  const [durationMinutes,setDurationMinutes]=useState<CalendarDuration59>(initialDuration61);
   const [expanded,setExpanded]=useState(true);
   const [selectedStart,setSelectedStart]=useState<number|null>(null);
   const [expired,setExpired]=useState(false);
+  useEffect(()=>{
+    setDurationMinutes(initialDuration61);
+    setSelectedStart(null);
+    setExpired(false);
+  },[initialDuration61]);
   // Never label unverified organizer time as available.
   const model=schedulesReady?buildCalendarHourGrid58(entries,dayKey,now,durationMinutes):
     {rows:[],choices:[]};
@@ -72,6 +80,7 @@ export default function CalendarHourGrid58({
             accessibilityState={{selected:durationMinutes===option.minutes}}
             onPress={()=>{
               setDurationMinutes(option.minutes);
+              onDurationChange61?.(option.minutes);
               setSelectedStart(null);
               setExpired(false);
             }}
