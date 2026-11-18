@@ -12,7 +12,8 @@ export function summarizeExploreFilters(
   sortMode: ExploreSortMode,
 ): CompactFilterSummary {
   const parts: string[] = [];
-  if (timeFilter === 'today') parts.push('Today');
+  if (timeFilter === 'now') parts.push('Happening now');
+  else if (timeFilter === 'today') parts.push('Today');
   else if (timeFilter === 'week') parts.push('Next 7 days');
   if (registrationOpenOnly) parts.push('Registration open');
   if (sortMode === 'soonest') parts.push('Soonest');
