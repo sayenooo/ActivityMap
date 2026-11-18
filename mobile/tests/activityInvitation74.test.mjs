@@ -43,7 +43,7 @@ test('v74 preserves the exact old eight-line invitation format when ID is absent
 
 test('v74 invalid IDs never get appended to invitations',()=>{
   for(const id of ['../../secret','token: abc','a'.repeat(100),'a\nb',null,undefined]){
-    const value=buildActivityInvitation(event(id),NOW);
+    const value=buildActivityInvitation(event(id,{id}),NOW);
     assert.equal(value.split('\n').length,8);
     assert.equal(parseActivityInvitation72(value)?.activityId,undefined);
   }
