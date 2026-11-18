@@ -148,7 +148,8 @@ test('v70 encrypted DM drafts are never automatically overwritten',()=>{
   assert.ok(direct.includes('if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return'));
   assert.ok(hook.includes('if(active&&!touched.current)setLocalDraft(value)'));
   assert.ok(hook.includes('if(active)setDraftReady70(true)'));
-  assert.ok(hook.includes('return [draft,setDraft,draftReady70] as const;'));
+  assert.ok(hook.includes('if(active)setDraftLoadError70(true)'));
+  assert.ok(hook.includes('return [draft,setDraft,draftReady70,draftLoadError70] as const;'));
 });
 test('v70 Copy works even if a private draft already exists',()=>{
   assert.ok(direct.includes('accessibilityLabel="Copy activity invitation"'));
@@ -167,4 +168,13 @@ test('v70 no new backend endpoints or device permissions',()=>{
     assert.ok(!helper.includes(forbidden),forbidden);
   }
   assert.ok(!picker.includes('requestPermissionsAsync'));
+});
+
+test('v70 unavailable encrypted storage never enables invitation insertion',()=>{
+  assert.ok(hook.includes('setDraftReady70(false)'));
+  assert.ok(hook.includes('setDraftLoadError70(false)'));
+  assert.ok(hook.includes('if(active)setDraftLoadError70(true)'));
+  assert.ok(!hook.includes('.finally(()=>{\n      // Never insert an invitation'));
+  assert.ok(direct.includes("draftLoadError70?'Draft unavailable'"));
+  assert.ok(direct.includes('disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}'));
 });
