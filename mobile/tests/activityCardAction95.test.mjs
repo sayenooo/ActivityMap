@@ -89,7 +89,7 @@ test('v95 action agrees with the existing v89 status presentation source',()=>{
 test('v95 full list card adds a separate prominent review CTA',()=>{
  assert.ok(card.includes('const action95 = activityCardAction95(activity, now);'));
  assert.ok(card.includes('!preview && !compact && <View style={styles.cardActions95}>'));
- assert.ok(card.includes('accessibilityLabel={\`\${action95.label}: \${activity.title}\`}'));
+ assert.ok(card.includes('accessibilityLabel={`${action95.label}: ${activity.title}`}'));
  assert.ok(card.includes('accessibilityHint={action95.hint}'));
  assert.ok(card.includes('onPress={() => onOpen(activity)}'));
 });
