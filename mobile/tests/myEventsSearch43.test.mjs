@@ -25,7 +25,7 @@ test('My Events Search v43.0 accepts accent, punctuation, casing and spaced word
   assert.deepEqual(searchMyEvents(rows,'sejong café'),[rows[0]]);
   assert.deepEqual(searchMyEvents(rows,'Technology   SEJONG'),[rows[0]]);
   assert.deepEqual(searchMyEvents(rows,'Outdoor, lacrosse'),[rows[1]]);
-  assert.deepEqual(searchMyEvents(rows,'U N I V E R S I T Y'),[]);
+  assert.deepEqual(searchMyEvents(rows,'university france'),[]);
 });
 
 test('search is local, non-mutating, deterministic, and blank means show all', () => {
