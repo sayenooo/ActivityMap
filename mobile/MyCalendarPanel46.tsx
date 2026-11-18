@@ -7,6 +7,7 @@ import {calendarDayAgenda48,nextCalendarAgendaDay48} from './calendarAgenda48';
 import {nextConfirmedEvent49} from './calendarNextUp49';
 import {calendarWeekDays50,calendarWeekLabel50,shiftCalendarWeek50} from './calendarWeek50';
 import { displayEventTime } from './timeUI';
+import {calendarCreateAvailability55} from './calendarCreate55';
 import type {MyEventActivity} from './myEvents';
 
 type Props={
@@ -15,10 +16,11 @@ type Props={
   saved:MyEventActivity[];
   now:number;
   onOpen:(id:string)=>void;
+  onCreateOnDay?:(dayKey:string)=>void;
 };
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
-export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Props) {
+export default function MyCalendarPanel46({joined,organized,saved,now,onOpen,onCreateOnDay}:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
   // Week v50.0 is a compact alternative to the full month on small phones.
   const [viewMode,setViewMode]=useState<'month'|'week'>('month');
@@ -33,6 +35,7 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
   // Next Up v49.0: confirmed Joined/Organizing activities, never a Saved plan.
   const nextConfirmed=nextConfirmedEvent49(entries,now);
   const selectedAgenda=calendarDayAgenda48(entries,selectedKey);
+  const createAvailability=calendarCreateAvailability55(selectedKey,now);
   const weekDays=calendarWeekDays50(selectedKey);
   const monthAnchor=monthKey+'-01';
   const monthDays=monthCalendarDays(new Date(monthAnchor+'T12:00:00'));
@@ -170,10 +173,25 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
         {' · '}Saved plans aren't bookings
       </Text>
     </View>}
-    <Text accessibilityRole="header" style={styles.dayHeading}>
-      {new Date(selectedKey+'T12:00:00').toLocaleDateString('en-GB',
-        {weekday:'long',day:'numeric',month:'long'})}
-    </Text>
+    <View style={styles.selectedDayRow}>
+      <Text accessibilityRole="header" style={styles.dayHeading}>
+        {new Date(selectedKey+'T12:00:00').toLocaleDateString('en-GB',
+          {weekday:'long',day:'numeric',month:'long'})}
+      </Text>
+      {onCreateOnDay&&<Pressable accessibilityRole="button"
+        accessibilityLabel={`Create activity on ${selectedKey}`}
+        accessibilityHint={createAvailability.reason}
+        accessibilityState={{disabled:!createAvailability.enabled}}
+        disabled={!createAvailability.enabled}
+        onPress={()=>onCreateOnDay(selectedKey)}
+        style={[styles.createOnDayButton,
+          !createAvailability.enabled&&styles.createOnDayDisabled]}>
+        <Text style={styles.createOnDayText}>＋ Create event</Text>
+      </Pressable>}
+    </View>
+    {onCreateOnDay&&<Text style={styles.createOnDayHint}>
+      {createAvailability.reason}
+    </Text>}
     <View style={styles.dayModes}>
       <Pressable accessibilityRole="button" accessibilityLabel="Day timeline view"
         accessibilityState={{selected:dayMode==='timeline'}}
@@ -273,7 +291,13 @@ const styles=StyleSheet.create({
   overlapBanner:{backgroundColor:'#fff4e6',borderWidth:1,borderColor:'#edcb99',
     borderRadius:10,padding:11},
   overlapText:{fontSize:12,fontWeight:'700',color:'#8d581d'},
-  dayHeading:{fontSize:16,fontWeight:'800',color:'#223b59'},
+  dayHeading:{flex:1,fontSize:16,fontWeight:'800',color:'#223b59'},
+  selectedDayRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:9},
+  createOnDayButton:{minHeight:43,paddingHorizontal:13,borderRadius:11,
+    backgroundColor:'#1769c2',alignItems:'center',justifyContent:'center'},
+  createOnDayDisabled:{backgroundColor:'#92a7bd'},
+  createOnDayText:{fontSize:12,fontWeight:'800',color:'#fff'},
+  createOnDayHint:{fontSize:11,lineHeight:17,color:'#617e99'},
   empty:{backgroundColor:'#f4f8fc',padding:20,borderRadius:15,gap:6},
   emptyTitle:{fontSize:14,fontWeight:'700',color:'#294461'},
   emptyText:{fontSize:12,color:'#667f99'},
