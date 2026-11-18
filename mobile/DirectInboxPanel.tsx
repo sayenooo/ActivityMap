@@ -1,6 +1,7 @@
 import React, {useState} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {directUnreadTotal,filterDirectInbox} from './directMessages';
+import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {DirectInboxRow, DirectPeer} from './directMessages';
 
 type Props = {
@@ -58,7 +59,10 @@ export default function DirectInboxPanel({
         {row.display_name.charAt(0).toUpperCase()||'•'}</Text></View>
       <View style={styles.info}>
         <Text numberOfLines={1} style={styles.name}>{row.display_name}</Text>
-        <Text numberOfLines={1} style={styles.preview}>{row.last_message}</Text>
+        <Text numberOfLines={1} style={[styles.preview,
+          isInvitationPreview75(row.last_message)&&styles.invitePreview75]}>
+          {isInvitationPreview75(row.last_message)?INVITATION_PREVIEW_LABEL75:row.last_message}
+        </Text>
       </View>
       {row.unread_count>0&&<View style={styles.count}>
         <Text style={styles.countText}>{row.unread_count>99?'99+':row.unread_count}</Text>
@@ -91,6 +95,7 @@ const styles=StyleSheet.create({
   info:{flex:1,gap:4},
   name:{fontSize:14,color:'#223a56',fontWeight:'700'},
   preview:{fontSize:12,color:'#66798e'},
+  invitePreview75:{color:'#186abb',fontWeight:'800'},
   count:{backgroundColor:'#d63a57',borderRadius:12,paddingVertical:4,paddingHorizontal:8},
   countText:{color:'#fff',fontSize:11,fontWeight:'800'},
   chevron:{fontSize:20,color:'#7a91a8'},
