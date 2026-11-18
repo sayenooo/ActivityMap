@@ -1,3 +1,49 @@
+### Day Timeline v51.0 — Hour-by-hour ActivityMap itinerary (2026-11-18)
+
+Open **My Events → Calendar**, select a date, and use **Timeline / Cards**
+under the day heading. **Timeline** is the default view of the selected
+day; **Cards** restores the previous simple agenda list. Both work alongside
+the existing **Month / Week** calendar modes and **Today / Next event**
+shortcuts.
+
+Timeline shows joined, organized, and saved-only activities in local
+chronological order with each event's scheduled time, venue, and an
+**Open details** action. Overnight activities remain visible on both days,
+clipped to midnight with a continuation note. It also highlights **Free on
+ActivityMap** gaps **within the explicit 08:00–22:00 planning window**.
+An overlapping booking is counted once when calculating those gaps.
+Back-to-back events do not create imaginary free intervals.
+
+**Important accuracy boundary:** these gaps mean **no confirmed joined or
+organized ActivityMap events** during the interval. ActivityMap does not
+know your lectures, personal appointments, other apps, or whether you're
+actually free. Tentative **Saved plans** appear in the timeline but never
+block a gap or trigger a confirmed overlap warning. The gap summary is
+not a device calendar availability lookup.
+
+**iPhone acceptance:**
+1. Open **My Events → Calendar → Timeline** for a day with two separated
+   joined/organized activities. Confirm the gaps show correct start/end
+   clock times and opening a card still opens Activity Details.
+2. Check overlapping confirmed events: both stay visible, but no free
+   time is shown inside their combined occupied interval. Adjacent
+   events should not produce a false gap.
+3. Save an event without joining: it appears as **Saved plan** while the
+   same interval still counts as unbooked.
+4. Check an overnight event (e.g. 23:00–02:00) on both dates; switch
+   **Timeline → Cards** and **Month ↔ Week** without losing the date.
+5. Test a day without events, time-zone/calendar boundaries, and
+   account switching. Events and gaps must remain account-scoped.
+
+**Validation:** on Windows, in `mobile/`, run `npm test` and
+`npm run typecheck` after updating the branch. Live Expo Go acceptance
+is separate; GitHub commits alone do not prove runtime success.
+
+**Scope:** no new backend endpoints, system calendar permissions,
+notifications, network requests, storage, or scheduling tasks.
+
+---
+
 ### My Calendar Week v50.0 — Seven-day planner (2026-11-18)
 
 **My Events → Calendar** now has **Month / Week** view controls. Week mode
