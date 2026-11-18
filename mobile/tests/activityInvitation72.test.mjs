@@ -109,5 +109,10 @@ test('v72 original v70 preview and protected manual Send remain intact',()=>{
   assert.ok(chat.includes('Activity invitation · preview only'));
   assert.ok(chat.includes('Existing private draft')||chat.includes('existing private draft'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
-  assert.ok(app.includes('setScreen(returnToDetails?\'explore\':\'chats\')'));
+  // v87 adds My Events as a third Back destination without changing manual Send.
+  const back=app.slice(app.indexOf('onBack={() => {',app.indexOf('<DirectChatPanel')),
+    app.indexOf('onFindActivity72=',app.indexOf('<DirectChatPanel')));
+  assert.ok(back.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');"));
+  assert.ok(back.includes("inviteIntent70?.origin==='my-events'"));
+  assert.ok(back.includes("inviteIntent70?.activityId===selected?.id"));
 });
