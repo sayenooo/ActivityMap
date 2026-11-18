@@ -159,7 +159,7 @@ test('v82 combines existing sender/title filters before event date ordering',()=
   assert.ok(chat.includes('const orderedInvitations82=organizeChatInvitations82('));
   assert.ok(chat.includes('filteredInvitations80,messageById,invitationSort82,invitationWindow82,now82'));
   assert.ok(chat.includes('invitationPage79(invitationGroups83.rows,invitationListPage79)'));
-  assert.ok(chat.includes('orderedInvitations82.length===0'));
+  assert.ok(chat.includes('invitationGroups83.rows.length===0'));
 });
 
 test('v82 controls reset with account or peer and clear filters stays complete',()=>{
