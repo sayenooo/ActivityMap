@@ -1644,6 +1644,13 @@ export default function App() {
             mainScrollRef.current?.scrollTo({y:0,animated:false});
             setScreen('calendar');
           }}
+          onOpenCalendarDate65={dayKey=>{
+            if(!userId)return;
+            setCalendarDay63({accountId:userId,dayKey});
+            setSelected(null);
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('calendar');
+          }}
           onOpenChat={p => {
             if (!userId || busy || p.left_at !== null) return;
             setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity);
