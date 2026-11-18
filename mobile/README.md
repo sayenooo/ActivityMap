@@ -1,3 +1,42 @@
+### Smart Calendar 48.0 — Today, Next event, day counts and overlap signals (2026-11-18)
+
+The in-app **My Events → Calendar** now makes daily planning faster.
+**◷ Today** jumps straight back to the device-local current date;
+**Next event ›** jumps to the nearest remaining event or ongoing
+activity from the account-owned calendar (including saved plans).
+If no future/ongoing event is known, the next-event button is disabled.
+Navigation synchronizes both the displayed month and selected agenda,
+including after jumping across years. Selected-day entries still open
+the existing Activity Details/Join flow.
+
+Dates with a known scheduled item display a **count** instead of a
+generic dot (capped as **9+** for legibility on a small iPhone);
+a **!** mark means two or more confirmed commitments overlap that day.
+The selected-day summary shows separate **Joined**, **Organizing**
+and **Saved** counts, with a more detailed overlap notice when
+relevant. Saved plans are useful for consideration but **do not**
+count as joined activities and never create false confirmed-booking
+conflict warnings. Day overlap uses the device's local midnight
+boundaries and half-open intervals, so activities ending precisely
+as another begins do not conflict. Overnight events are counted on
+each day they occupy.
+
+The app reuses the private joined/organized/favorites calendar sources
+from v46, adds no server endpoints, queries no native device calendar
+and accesses no GPS. Existing list, chat, organizer booking pickers
+and Google Calendar export remain unchanged.
+
+**Test on iPhone:** Open My Events → Calendar; advance to another
+month, then tap **Today** and check the displayed month and day match.
+With an upcoming joined/saved event, tap **Next event** and verify
+it selects that event's day. Confirm counts on busy days and zero
+events on empty days. With two overlapping joined or organized events,
+expect a **!** mark, summary and card hints. An overlapping **Saved
+plan** should not cause a confirmed conflict by itself. Verify
+**List**, **Open event**, **Join**, **Organize**, **Chat**, **Calendar
+date/time selection**, and account switching still work. Run the
+full mobile Node and TypeScript checks through the Windows launcher.
+
 ### ActivityMap My Calendar v46.0 + Booking Picker v47.0 (2026-11-18)
 
 ActivityMap now has an **in-app My Calendar**. In the existing
