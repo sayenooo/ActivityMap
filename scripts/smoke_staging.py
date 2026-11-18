@@ -9,6 +9,9 @@ Required environment:
   ACTIVITYMAP_PARTICIPANT_EMAIL=...
   ACTIVITYMAP_PARTICIPANT_PASSWORD=...
 
+Optional private invitation leg (explicit opt-in; users must already be friends):
+  ACTIVITYMAP_INVITATION_SMOKE=YES
+
 Runs only against a separate TEST Supabase/Auth installation. Creates and
 cancels its own activity. No secrets or participant details are printed.
 """
@@ -17,6 +20,8 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from journey_invitation_v86 import (preflight_mutual_friends_v86,
+                                    verify_invitation_journey_v86)
 from urllib.parse import urlsplit
 from datetime import datetime, timedelta, timezone
 
@@ -110,6 +115,14 @@ def main() -> None:
     owner_token = rotated["access_token"]
     participant_token = request(base, "POST", "/auth/login",
                                 data={"email": participant, "password": participant_pw})["access_token"]
+    invitation_flag = os.getenv("ACTIVITYMAP_INVITATION_SMOKE", "NO")
+    if invitation_flag not in ("YES", "NO", ""):
+        raise RuntimeError("ACTIVITYMAP_INVITATION_SMOKE accepts only YES or NO")
+    invitation_enabled = invitation_flag == "YES"
+    # Account IDs and accepted friendship are checked BEFORE any event or DM write.
+    if invitation_enabled:
+        owner_id, guest_id = preflight_mutual_friends_v86(
+            request, base, owner_token, participant_token)
     now = datetime.now(timezone.utc)
     start = now + timedelta(minutes=10)
     end = now + timedelta(hours=1)
@@ -128,6 +141,11 @@ def main() -> None:
         activity_id = activity["id"]
         discovered = request(base, "GET", "/activities")
         assert any(x["id"] == activity_id for x in discovered), "Activity not discoverable"
+        if invitation_enabled:
+            verify_invitation_journey_v86(
+                request, base, owner_token, participant_token,
+                owner_id, guest_id, activity)
+            print("PASS: private invitation delivery, public event ID and no automatic join")
         request(base, "POST", f"/activities/{activity_id}/join", token=participant_token)
         participation = request(base, "GET", f"/activities/{activity_id}/participation",
                                 token=participant_token)
