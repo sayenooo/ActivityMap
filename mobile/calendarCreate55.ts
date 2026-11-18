@@ -20,16 +20,27 @@ export type CalendarCreateAvailability55={
  * Device local 17:00 defaults to two hours; for today after 17:00 snap the
  * start to the next 30-minute slot. Never silently move to another day.
  */
-export function calendarCreateDraft55(dayKey:string,now=Date.now()):CalendarCreateResult55|null{
+export function calendarCreateDraft55(
+  dayKey:string,now=Date.now(),startMinutes?:number,
+):CalendarCreateResult55|null{
   const day=localDayFromKey(dayKey);
   if(!day||!Number.isFinite(now))return null;
-  const start=new Date(day.getFullYear(),day.getMonth(),day.getDate(),17,0,0,0);
-  // Leave at least ten minutes for the organizer to fill in the wizard.
-  if(start.getTime()<now+10*60_000){
+  // v56 accepts a deliberate 30-minute-aligned slot only in the 08–20
+  // planning window. v55's normal Create event shortcut stays unchanged.
+  if(startMinutes!==undefined&&
+    (!Number.isSafeInteger(startMinutes)||startMinutes<480||
+      startMinutes>1200||startMinutes%30!==0))return null;
+  const minutes=startMinutes??17*60;
+  const start=new Date(day.getFullYear(),day.getMonth(),day.getDate(),
+    Math.floor(minutes/60),minutes%60,0,0);
+  if(startMinutes===undefined&&start.getTime()<now+10*60_000){
     const soon=new Date(Math.ceil((now+10*60_000)/1_800_000)*1_800_000);
     if(localDayKey(soon)!==dayKey)return null;
     start.setTime(soon.getTime());
   }
+  if(startMinutes!==undefined&&
+    (start.getHours()!==Math.floor(minutes/60)||start.getMinutes()!==minutes%60||
+      start.getTime()<=now+10*60_000))return null;
   if(localDayKey(start)!==dayKey||start.getTime()<=now||
     start.getTime()>now+14*24*60*60*1000)return null;
   const end=new Date(start.getTime()+2*60*60*1000);
