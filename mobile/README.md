@@ -1,3 +1,37 @@
+### My Calendar Week v50.0 — Seven-day planner (2026-11-18)
+
+**My Events → Calendar** now has **Month / Week** view controls. Week mode
+shows one compact **Monday–Sunday** row, with **‹ / ›** navigation that keeps
+the selected weekday when moving to a different week. This works across month
+and year boundaries. Tap any weekday to see that day's usual agenda immediately
+below, with the same **Joined**, **Organizing** and **Saved plan** labels and
+the same event-details action.
+
+Each week cell shows the day's number of planned activities (9+ for larger
+counts); **!** means two or more confirmed joined/organized activities
+overlap. A saved-only plan never raises a booked-event conflict. **Today**
+and **Next event** shortcuts work in either view and also update the visible
+week. The Month grid, Next Up card and organizer booking date/time picker
+are unchanged. Dates respect the phone's local calendar days, including
+overnight events and daylight-saving transitions.
+
+**iPhone acceptance:** Open **My Events → Calendar → Week**. Tap a weekday
+with one joined activity, one organized activity and a saved-only plan.
+Verify their labels and action paths. Check that a day with overlapping joined
+and organized activities shows **!**, but a saved-only day does not. Go to
+the next/previous week and cross the November–December and December–January
+boundary. Use **Today** and **Next event**, switch back to **Month**, and
+confirm the same selected day is shown. Sign out / switch accounts and
+verify no other account's events remain. From `mobile/`, run
+`npm test` and `npm run typecheck` on your Windows development machine.
+
+**Scope:** In-app local week navigation only. No background reminders, device
+calendar permissions, server writes or new notification services. These
+changes were committed through GitHub; device acceptance must still be done
+in Expo Go.
+
+---
+
 ### Next Up 49.0 — Confirmed events and in-app timing heads-up (2026-11-18)
 
 The personal **My Events → Calendar** now displays a prominent
