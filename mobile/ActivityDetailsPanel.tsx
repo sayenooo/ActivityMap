@@ -7,6 +7,7 @@ import { buildActivityInvitation, canShareActivity } from './activityShare';
 import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
 import { activityJoinJourney } from './activityJoinJourney39';
 import { activityOverview66 } from './activityOverview66';
+import { activityJoinReadiness96 } from './activityJoinReadiness96';
 import { directionsUrlForActivity } from './activityDirections';
 import { calendarDraftUrlForActivity } from './activityCalendar';
 import ActivityInvitePicker70 from './ActivityInvitePicker70';
@@ -51,6 +52,7 @@ export default function ActivityDetailsPanel({
   const journey = activityJoinJourney(activity, membership, membershipReady,
     !!token, organizer, Date.now());
   const overview66 = activityOverview66(activity,journey.status,Date.now());
+  const readiness96 = activityJoinReadiness96(activity,journey,busy,Date.now());
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
@@ -166,6 +168,15 @@ export default function ActivityDetailsPanel({
               style={[styles.peopleShortcut67,busy&&styles.disabledButton]}>
               <Text style={styles.peopleText67}>♧ People ›</Text>
             </Pressable>}
+        </View>
+        {/* v96: explain Join eligibility near the event facts without changing
+            the v39 server-verified membership or Join/Leave actions. */}
+        <View style={[styles.joinReadiness96,
+          readiness96.tone==='ready'&&styles.joinReadinessReady96,
+          readiness96.tone==='confirmed'&&styles.joinReadinessConfirmed96,
+          readiness96.tone==='warning'&&styles.joinReadinessWarning96]}>
+          <Text style={styles.joinReadinessTitle96}>{readiness96.title}</Text>
+          <Text style={styles.joinReadinessBody96}>{readiness96.description}</Text>
         </View>
         <View style={styles.heroShortcuts66}>
           {hasCoordinates && <Pressable accessibilityRole="button"
@@ -333,6 +344,8 @@ export default function ActivityDetailsPanel({
             {busy ? 'Working…' : joined ? 'Leave activity' : 'Join activity'}
           </Text>
         </Pressable>}
+      {!!token && !!userId && <Text accessibilityLiveRegion="polite"
+        style={styles.joinFooterHint96}>{readiness96.footerHint}</Text>}
       {!token && <Text style={styles.signInHint}>Return to Explore to sign in.</Text>}
     </View>
   </View>;
@@ -375,6 +388,13 @@ const styles = StyleSheet.create({
   heroShortcutIcon66:{color:'#1769c2',fontSize:18,fontWeight:'800'},
   heroShortcutLabel66:{color:'#20649f',fontSize:11,fontWeight:'800'},
   heroDisclaimer66:{color:'#6c7e91',fontSize:10,lineHeight:15},
+  joinReadiness96:{padding:11,borderRadius:12,borderWidth:1,
+    borderColor:'#e0e9f3',backgroundColor:'#f6f8fc',gap:4},
+  joinReadinessReady96:{backgroundColor:'#edf7ff',borderColor:'#cfe5fa'},
+  joinReadinessConfirmed96:{backgroundColor:'#edf8f1',borderColor:'#ccead6'},
+  joinReadinessWarning96:{backgroundColor:'#fff6ed',borderColor:'#f3e1c8'},
+  joinReadinessTitle96:{fontSize:12,fontWeight:'800',color:'#274767'},
+  joinReadinessBody96:{fontSize:11,lineHeight:17,color:'#536f88'},
   badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   category: { color: '#1769c2', fontSize: 12, fontWeight: '700',
     backgroundColor: '#eaf3ff', paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden', borderRadius: 14 },
@@ -427,4 +447,5 @@ const styles = StyleSheet.create({
   chatText: { color: '#1769c2', fontWeight: '700', fontSize: 14, flex: 1 },
   chatHint: { color: '#4775a8', fontWeight: '700', fontSize: 13 },
   signInHint: { color: '#60728a', fontSize: 13, textAlign: 'center' },
+  joinFooterHint96:{fontSize:11,lineHeight:16,color:'#5f738b',textAlign:'center'},
 });
