@@ -184,16 +184,18 @@ export default function ActivityDetailsPanel({
           </Pressable>}
           {canShareActivity(activity, Date.now()) && <Pressable
             accessibilityRole="button" accessibilityLabel="Share activity invitation"
+            accessibilityHint="Opens the system share sheet; no invitation is sent automatically"
             onPress={() => void shareInvitation()} style={styles.heroShortcut66}>
             <Text style={styles.heroShortcutIcon66}>↗</Text>
-            <Text style={styles.heroShortcutLabel66}>Invite friends</Text>
+            <Text style={styles.heroShortcutLabel66}>Share invite</Text>
           </Pressable>}
           {canShareActivity(activity,Date.now()) && !!token && !!userId &&
             onInviteFriend70 && <Pressable accessibilityRole="button"
               accessibilityLabel="Invite an ActivityMap friend"
+              accessibilityHint="Choose an accepted friend and review an unsent direct message"
               onPress={()=>setInvitePicker70(true)} style={styles.heroShortcut66}>
               <Text style={styles.heroShortcutIcon66}>✉</Text>
-              <Text style={styles.heroShortcutLabel66}>Send to friend</Text>
+              <Text style={styles.heroShortcutLabel66}>Message friend</Text>
             </Pressable>}
         </View>
         <Text style={styles.heroDisclaimer66}>
@@ -367,7 +369,7 @@ const styles = StyleSheet.create({
     paddingHorizontal:13,alignItems:'center',justifyContent:'center'},
   peopleText67:{color:'#1769c2',fontSize:12,fontWeight:'800'},
   heroShortcuts66:{flexDirection:'row',flexWrap:'wrap',gap:8},
-  heroShortcut66:{flexGrow:1,flexBasis:'28%',minWidth:88,minHeight:48,
+  heroShortcut66:{flexGrow:1,flexBasis:'46%',minWidth:120,minHeight:56,
     backgroundColor:'#f0f5fc',borderRadius:11,paddingHorizontal:6,
     alignItems:'center',justifyContent:'center',gap:3},
   heroShortcutIcon66:{color:'#1769c2',fontSize:18,fontWeight:'800'},
