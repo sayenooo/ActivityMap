@@ -120,7 +120,9 @@ test('Preview renders the exact Explore card, not a second outdated design',()=>
   assert.ok(card.includes('const cardContent = <>'));
   assert.ok(card.includes('preview ? <View style={styles.cardBody}>{cardContent}</View>'));
   assert.ok(card.includes('onPress={() => onOpen(activity)}'));
-  assert.ok(card.includes('!preview && !compact && onShowOnMap'));
+  assert.ok(card.includes('!preview && !compact && <View style={styles.cardActions95}>'));
+  assert.ok(card.includes('!!onShowOnMap && <Pressable accessibilityRole="button"'));
+  assert.ok(card.includes('preview ? <View style={styles.cardBody}>{cardContent}</View>'));
   assert.ok(card.includes('activityTimeBadge(activity, now)'));
   assert.ok(card.includes('displayEventTime(activity.start_at)'));
   assert.ok(visual.includes('PREVIEW ONLY'));
