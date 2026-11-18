@@ -3,6 +3,7 @@ import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildDayTimeline51,timelineDuration51} from './calendarDayTimeline51';
 import {timelineGapChoices57} from './timelineGapChoices57';
 import {calendarVisibleDayRows62,calendarVisibleEventCount62} from './calendarCompact62';
+import {calendarChatEligible64} from './calendarChatShortcut64';
 import CalendarHourGrid58 from './CalendarHourGrid58';
 import type {CalendarDuration59} from './calendarDuration59';
 import type {CalendarEntry} from './activityMapCalendar46';
@@ -13,6 +14,7 @@ type Props={
   dayKey:string;
   overlapIds:readonly string[];
   onOpen:(id:string)=>void;
+  onOpenChat64?:(id:string)=>void;
   now?:number;
   schedulesReady?:boolean;
   onCreateAt?:(startMinutes:number)=>void;
@@ -23,7 +25,7 @@ type Props={
 
 /** v51: compact time-based agenda for the authenticated My Calendar. */
 export default function DayTimelinePanel51({
-  entries,dayKey,overlapIds,onOpen,now=Date.now(),
+  entries,dayKey,overlapIds,onOpen,onOpenChat64,now=Date.now(),
   schedulesReady=false,onCreateAt,onCreateWithDuration59,
   initialDuration61=120,onDurationChange61,
 }:Props){
@@ -168,6 +170,7 @@ export default function DayTimelinePanel51({
             <View style={[styles.dot,row.entry.kind==='saved'&&styles.dotTentative]}/>
             <View style={styles.line}/>
           </View>
+          <View style={styles.eventActionColumn64}>
           <Pressable accessibilityRole="button"
             accessibilityLabel={`Open calendar event: ${row.entry.activity.title}`}
             onPress={()=>onOpen(row.entry.activity.id)}
@@ -194,6 +197,16 @@ export default function DayTimelinePanel51({
                 <Text style={styles.conflict}>⚠ Overlaps another confirmed event</Text>:null}
             <Text style={styles.open}>View details ›</Text>
           </Pressable>
+          {onOpenChat64&&calendarChatEligible64(
+              row.entry.kind,row.entry.activity,now)&&
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={`Open chat for ${row.entry.activity.title}`}
+              accessibilityHint="Opens existing authorized activity group chat"
+              onPress={()=>onOpenChat64(row.entry.activity.id)}
+              style={styles.chatShortcut64}>
+              <Text style={styles.chatShortcutText64}>◌ Open chat ›</Text>
+            </Pressable>}
+          </View>
         </View>
       )}
     </View>}
@@ -202,6 +215,10 @@ export default function DayTimelinePanel51({
 
 const styles=StyleSheet.create({
   section:{gap:9},
+  eventActionColumn64:{flex:1,gap:6,minWidth:0},
+  chatShortcut64:{minHeight:44,alignItems:'center',
+    justifyContent:'center',borderRadius:10,backgroundColor:'#e8f5ee'},
+  chatShortcutText64:{color:'#22724d',fontSize:12,fontWeight:'800'},
   summary62:{backgroundColor:'#f0f5fb',borderRadius:12,padding:11,gap:5},
   summaryTop62:{flexDirection:'row',alignItems:'center',gap:7},
   summaryTitle62:{fontSize:13,fontWeight:'800',color:'#1e3c5a',flex:1},
