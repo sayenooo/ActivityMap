@@ -62,3 +62,60 @@ Set the following environment variables *locally* (never commit values):
 - `ACTIVITYMAP_PARTICIPANT_EMAIL` and `ACTIVITYMAP_PARTICIPANT_PASSWORD`
 
 Then run `python scripts/smoke_staging.py` from the repository root. The script tests token rotation, discovery, join/leave, chat visibility, manual check-in, cancellation and the 20-hour expiry metadata. It does **not** verify actual Android map rendering, RFID UID pairing, physical device timings, role security for all endpoints or the 20-hour expiry by waiting 20 real hours. Those remain separate checks.
+
+
+## v86 — two-account invitation → registration → chat journey (18 November 2026)
+
+The existing guarded staging smoke already tests event publication, public Explore
+discovery, explicit registration, group messaging, manual check-in, leave, access
+revocation, cancellation, and read-only chat closure metadata. **v86 adds an optional
+private invitation stage before Join, between two authorized test friends.**
+
+### Offline preflight (safe; no passwords, network or real DMs)
+
+From the repository root run:
+
+    py -3.12 -m unittest discover -s scripts/tests -v
+
+The new test_journey_v86.py uses a fake API to check nine-line public invitations,
+both-sided accepted-friendship gating, a recipient's exact message, no implicit
+registration, invalid/tampered responses, and safe cleanup ordering.
+This does not prove real Supabase access, iPhone UI, or production readiness.
+
+### Optional isolated-staging journey (creates and cancels test data)
+
+Only use a separate, disposable FastAPI/Supabase/Auth TEST project and TWO
+email-verified test users who are **already mutually accepted friends**.
+Never point this script at a real-user database. Set locally and do not commit:
+
+- ACTIVITYMAP_TEST_ONLY=YES (mandatory test-data mutation gate)
+- ACTIVITYMAP_API_BASE_URL=https://your-isolated-staging-api.example
+- ACTIVITYMAP_ORGANIZER_EMAIL and ACTIVITYMAP_ORGANIZER_PASSWORD
+- ACTIVITYMAP_PARTICIPANT_EMAIL and ACTIVITYMAP_PARTICIPANT_PASSWORD
+- ACTIVITYMAP_INVITATION_SMOKE=YES (extra opt-in for a private test DM)
+
+From the repository root execute:
+
+    py -3.12 scripts\smoke_staging.py
+
+The extended acceptance path is:
+**Publish → Explore discover → test-only DM invitation → recipient receives
+the exact public event UUID → no implicit participation → explicit Join →
+My Events → group chat → manual arrival → Leave revokes group chat →
+organizer cancellation / read-only chat closure metadata.**
+
+The friendship status on BOTH accounts is checked before creating an event
+or sending any private text. The invitation contains only public event
+details; it is not an invite token or proof of current registration status.
+No friendship requests are sent. The script cancels its activity in a
+finally block, but cancelled test events remain in staging history.
+If cleanup fails, investigate the isolated project.
+
+Set ACTIVITYMAP_INVITATION_SMOKE=NO or leave it unset to preserve the old
+smoke behavior without direct messages. The HTTP client rejects redirects,
+redacts error responses and requires HTTPS except for loopback development.
+
+**Not yet verified by this script:** an actual iPhone/Android organizer wizard,
+map rendering, share UI, small-screen touch targets, network/keyboard behavior,
+cross-account UI isolation, expiry after 20 real hours, or physical RFID tapping.
+Those require a supervised end-to-end device test and real user acceptance.
