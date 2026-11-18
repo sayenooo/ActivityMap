@@ -4,6 +4,7 @@ import { displayEventTime } from './timeUI';
 import { canOpenMyEventChat, groupMyEvents, myEventStatus, searchMyEvents } from './myEvents';
 import type { MyEventActivity, MyEventParticipation, MyEventRow, MyEventsFilter } from './myEvents';
 import { myEventQuickActions } from './myEventQuickActions44';
+import { findMyEventsScheduleConflicts } from './myEventsScheduleConflicts45';
 
 type Props<T extends MyEventParticipation> = {
   participations: T[];
@@ -25,8 +26,16 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
   const [filter, setFilter] = useState<MyEventsFilter>('upcoming');
   // My Events Search v43.0 — only private, authenticated membership rows.
   const [query, setQuery] = useState('');
+  // Schedule Conflicts v45.0: compare real current memberships, not search matches.
+  const [conflictsOnly, setConflictsOnly] = useState(false);
   const groups = groupMyEvents(participations, now);
+  const conflicts = findMyEventsScheduleConflicts(groups.upcoming, now);
+  const conflictsInTab = filter === 'past' ? 0 :
+    groups[filter].filter(row => conflicts.eventIds.has(row.activity_id)).length;
+  const conflictFilterActive = conflictsOnly && conflictsInTab > 0 && filter !== 'past';
   const visible = searchMyEvents(groups[filter], query);
+  const shown = conflictFilterActive
+    ? visible.filter(row => conflicts.eventIds.has(row.activity_id)) : visible;
   const hasSearch = query.trim().length > 0;
 
   // Recheck on every tap: an event might have ended after the card rendered.
@@ -96,6 +105,27 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
     {hasSearch && <Text style={styles.searchCount}>
       {visible.length} of {groups[filter].length} matching {filter} events
     </Text>}
+    {filter !== 'past' && conflictsInTab > 0 && <View style={styles.conflictBanner}>
+      <View style={styles.conflictBannerCopy}>
+        <Text style={styles.conflictBannerTitle}>⚠ Schedule overlap</Text>
+        <Text style={styles.conflictBannerDetail}>
+          {conflictsInTab} {conflictsInTab === 1 ? 'event' : 'events'} here overlap
+          {' · '}{conflicts.pairCount} {conflicts.pairCount === 1 ? 'conflicting pair' : 'conflicting pairs'} overall
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={conflictFilterActive ? 'Show all my events' : 'Show only overlapping events'}
+        accessibilityState={{ selected: conflictFilterActive }}
+        style={[styles.conflictFilterButton, conflictFilterActive && styles.conflictFilterActive]}
+        onPress={() => setConflictsOnly(current => !current)}>
+        <Text style={styles.conflictFilterText}>
+          {conflictFilterActive ? 'Show all' : 'Only overlaps'}
+        </Text>
+      </Pressable>
+    </View>}
+    {conflictFilterActive && <Text style={styles.conflictFilterCount}>
+      Showing {shown.length} overlapping {filter} events
+    </Text>}
 
     {filter === 'today' && <View style={styles.todayAgendaInfo}>
       <Text style={styles.todayAgendaInfoText}>
@@ -103,21 +133,28 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       </Text>
     </View>}
     {busy && <ActivityIndicator size="small" />}
-    {!visible.length ? <View style={styles.empty}>
-      <Text style={styles.emptyIcon}>{hasSearch ? '🔎' : filter === 'today' ? '☀️' : filter === 'upcoming' ? '🗓️' : '🌱'}</Text>
+    {!shown.length ? <View style={styles.empty}>
+      <Text style={styles.emptyIcon}>{conflictFilterActive && !hasSearch ? '⚠️' : hasSearch ? '🔎' : filter === 'today' ? '☀️' : filter === 'upcoming' ? '🗓️' : '🌱'}</Text>
       <Text style={styles.emptyTitle}>
-        {hasSearch ? 'No matching events'
+        {conflictFilterActive && !hasSearch ? 'No overlapping events found'
+          : hasSearch ? 'No matching events'
           : filter === 'today' ? 'Nothing scheduled for today'
           : filter === 'upcoming' ? 'No upcoming activities' : 'No past activities yet'}
       </Text>
       <Text style={styles.emptyDescription}>
         {hasSearch ? 'Try a different title, category or place, or clear your search.'
+          : conflictFilterActive ? 'The overlap filter has no matching memberships.'
           : filter === 'today'
           ? 'No joined events are scheduled for your local calendar day.'
           : filter === 'upcoming'
             ? 'Explore events nearby and join something that interests you.'
             : 'Ended or cancelled events you still belong to appear here.'}
       </Text>
+      {conflictFilterActive && !hasSearch && <Pressable accessibilityRole="button"
+        accessibilityLabel="Show all events instead of conflicts"
+        style={styles.browseButton} onPress={() => setConflictsOnly(false)}>
+        <Text style={styles.browseText}>Show all events</Text>
+      </Pressable>}
       {hasSearch && <Pressable accessibilityRole="button" accessibilityLabel="Clear search filters"
         style={styles.browseButton} onPress={() => setQuery('')}>
         <Text style={styles.browseText}>Clear search</Text>
@@ -132,12 +169,14 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
           style={styles.browseButton} onPress={onBrowse}>
           <Text style={styles.browseText}>Explore activities</Text>
         </Pressable>}
-    </View> : visible.map(p => {
+    </View> : shown.map(p => {
       const activity = p.activity;
       const unread = Math.max(0, unreadCounts[p.activity_id] ?? 0);
       const status = myEventStatus(activity, now);
       const canChat = chatEnabled && canOpenMyEventChat(p, now);
       const checkedIn = p.attendance_status === 'CHECKED_IN';
+      const overlappingWith = filter === 'past' ? [] :
+        conflicts.overlappingTitles.get(p.activity_id) ?? [];
       // My Events Quick Actions v44.0: only real membership data and valid URLs.
       const quick = myEventQuickActions(activity, now);
       return <View key={p.activity_id} style={styles.card}>
@@ -155,6 +194,11 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
         </Pressable>
         <Text style={styles.detailsLine}>📅 {displayEventTime(activity.start_at)}</Text>
         <Text style={styles.detailsLine} numberOfLines={2}>📍 {activity.location_name}</Text>
+        {overlappingWith.length > 0 && <View style={styles.conflictCardHint}>
+          <Text style={styles.conflictCardText} numberOfLines={2}>
+            ⚠ Time overlaps with {overlappingWith.join(', ')}
+          </Text>
+        </View>}
         <View style={styles.statusLine}>
           <Text style={[styles.participation, checkedIn && styles.checkedIn]}>
             {checkedIn ? '✓ Checked in' : '✓ Joined'}
@@ -225,6 +269,19 @@ const styles = StyleSheet.create({
   searchClear: { minHeight: 38, minWidth: 38, alignItems: 'center', justifyContent: 'center' },
   searchClearText: { fontSize: 15, fontWeight: '700', color: '#59728e' },
   searchCount: { color: '#5f7693', fontSize: 12, paddingHorizontal: 3 },
+  conflictBanner: { flexDirection: 'row', gap: 8, alignItems: 'center',
+    backgroundColor: '#fff7e9', borderRadius: 12, borderWidth: 1,
+    borderColor: '#eecf96', padding: 11 },
+  conflictBannerCopy: { flex: 1, gap: 4 },
+  conflictBannerTitle: { color: '#925720', fontWeight: '800', fontSize: 13 },
+  conflictBannerDetail: { color: '#8b6c43', fontSize: 11 },
+  conflictFilterButton: { minHeight: 43, paddingHorizontal: 12,
+    borderRadius: 10, backgroundColor: '#f9e6c4', justifyContent: 'center' },
+  conflictFilterActive: { backgroundColor: '#e8c57d' },
+  conflictFilterText: { color: '#75471e', fontWeight: '800', fontSize: 11 },
+  conflictFilterCount: { color: '#986125', fontWeight: '700', fontSize: 12 },
+  conflictCardHint: { backgroundColor: '#fff7e9', padding: 9, borderRadius: 9 },
+  conflictCardText: { color: '#91551f', fontSize: 12, fontWeight: '700' },
   empty: { padding: 24, alignItems: 'center', backgroundColor: '#f6f9fd',
     borderRadius: 16, gap: 10 },
   emptyIcon: { fontSize: 36 },
