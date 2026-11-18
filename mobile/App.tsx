@@ -1323,6 +1323,15 @@ export default function App() {
             favoriteBusy={favoriteBusy||!favoriteReady}
             onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
             onOpenChat={() => setChatOpen(true)}
+            onOpenMyEvents97={() => {
+              // v97: only the currently authenticated, verified member can
+              // navigate to their own private My Events account section.
+              if(!token||!userId||!selected||!membershipReady||busy)return;
+              if(membership?.activity_id!==selected.id||membership.left_at!==null||
+                 !['JOINED','CHECKED_IN'].includes(membership.attendance_status))return;
+              setSelected(null);
+              setScreen('joined');
+            }}
             onOpenMembers67={() => {
               // A People shortcut must never grant membership, discover a
               // private roster or bypass the authenticated chat-access guard.
