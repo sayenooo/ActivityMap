@@ -1,3 +1,63 @@
+### Calendar to Chat Quick Navigation v64.0 — One-tap event conversations (2026-11-18)
+
+Go to **My Events → Calendar ›**. The standalone Calendar page now offers
+two distinct shortcuts:
+
+- **◌ Chats ›** in its header opens the existing authenticated Chats inbox,
+  leaving the five bottom tabs unchanged for narrow iPhones.
+- **◌ Open chat ›** directly beneath an eligible event's **View details**
+  card in both the **Cards** and **Timeline → My events** day agendas.
+  Opening an event's details still works on its separate, accessible tap target.
+
+Only genuine **Joined** or **Organizing** events from the current account's
+verified data can advertise the new group-chat action. **Saved ★** tentative
+plans do not provide chat access; canceled/completed/invalid events and
+conversations whose **20-hour post-event window** has ended do not show
+the shortcut. The helper `calendarChatEligible64.ts` only determines
+whether to show a convenience action. It **never authorizes a chat**.
+On every tap the parent checks current user, active membership or the
+account-verified organizer list, validity of schedule and expiry using
+`Date.now()`, then opens the existing `JoinedChatPanel` with the
+original bearer-token `/activities/{id}/chat-access` and messages
+queries. Backend rules remain authoritative and can reject access.
+
+When the chat is opened from Calendar, its **Back to Calendar** button
+returns directly to the selected date without cycling through My Events,
+Explore, or details. Existing Chats inbox, My Events, and Organize origins
+still return to their original destinations. Choosing a user in chat
+continues to use the existing authenticated direct-message route.
+No new APIs, backend data, native permissions, storage, or migrations
+are required. Account isolation, protected organizer drafts, unread
+tracking, and 20-hour chat expiry semantics remain intact.
+
+**iPhone acceptance**
+1. My Events → Calendar ›. See **‹ My Events** and **◌ Chats ›**
+   side by side. Tap Chats and confirm the existing inbox appears.
+2. Return via My Events → Calendar. Choose a day with a Joined or
+   Organizing ACTIVE event and switch to **Cards**. Check that
+   **View details** and **Open chat** are independent touch targets.
+3. Open chat, then **Back to Calendar**. The same date should remain
+   selected. Check messages/replies still use the existing chat.
+4. Switch to **Timeline → My events**. The same authorized chat
+   shortcut should appear beneath its event details card.
+5. Saved ★ plans and canceled/completed events should have no
+   Open chat action. A group whose end was more than 20 hours ago
+   should also have no action.
+6. Confirm unjoined events cannot open a chat by switching to
+   another account; the server must still reject unauthorized access.
+7. Check My Events chat entry, Organize messages, Chats inbox,
+   creation via time slot, and v61 Calendar preferences remain working.
+
+**Files:** `calendarChatShortcut64.ts` (pure visibility guard),
+`tests/calendarChatShortcut64.test.mjs` (19 scenarios), and updated
+`CalendarScreen63.tsx`, `MyCalendarPanel46.tsx`,
+`DayTimelinePanel51.tsx` and `App.tsx`.
+
+Verify locally with `cd mobile && npm run typecheck && npm test`.
+Use the existing Windows Expo Go launcher to check the actual iPhone UI.
+
+---
+
 ### Standalone Calendar Screen v63.0 — Full-page planning (2026-11-18)
 
 **My Events → Calendar ›** now opens a **dedicated full-page Calendar screen** instead
