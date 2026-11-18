@@ -18,12 +18,13 @@ type Props={
   now:number;
   onOpen:(id:string)=>void;
   onCreateOnDay?:(dayKey:string,startMinutes?:number)=>void;
+  onCreateWithDuration59?:(dayKey:string,startMinutes:number,durationMinutes:number)=>void;
   schedulesReady?:boolean;
 };
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
 export default function MyCalendarPanel46({
-  joined,organized,saved,now,onOpen,onCreateOnDay,schedulesReady=false,
+  joined,organized,saved,now,onOpen,onCreateOnDay,onCreateWithDuration59,schedulesReady=false,
 }:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
   // Week v50.0 is a compact alternative to the full month on small phones.
@@ -246,7 +247,10 @@ export default function MyCalendarPanel46({
       overlapIds={selectedAgenda.overlapIds} onOpen={onOpen}
       now={now} schedulesReady={schedulesReady}
       onCreateAt={onCreateOnDay?
-        minutes=>onCreateOnDay(selectedKey,minutes):undefined}/> :
+        minutes=>onCreateOnDay(selectedKey,minutes):undefined}
+      onCreateWithDuration59={onCreateWithDuration59?
+        (minutes,durationMinutes)=>onCreateWithDuration59(selectedKey,minutes,durationMinutes):
+        undefined}/> :
     !selectedEntries.length ? <View style={styles.empty}>
       <Text style={styles.emptyTitle}>No activities on this day</Text>
       <Text style={styles.emptyText}>Join an activity, organize one, or save ★ from Explore to plan ahead.</Text>
