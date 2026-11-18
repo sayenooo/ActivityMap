@@ -6,6 +6,7 @@ import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
+import {calendarCreateDraft55} from './calendarCreate55';
 import ChatScreen from './ChatScreen';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
@@ -80,6 +81,11 @@ export default function App() {
   const [mine, setMine] = useState<Participation[]>([]);
   const [organizedChats, setOrganizedChats] = useState<Activity[]>([]);
   const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
+  // v55 navigation request is scoped to the authenticated account and consumed once.
+  const [calendarCreateIntent55,setCalendarCreateIntent55]=useState<{
+    accountId:string;dayKey:string;requestId:number
+  }|null>(null);
+  const calendarCreateSequence55=useRef(0);
   const [inboxLoading, setInboxLoading] = useState(false);
   const [inboxError, setInboxError] = useState('');
   const [inboxRefreshTick, setInboxRefreshTick] = useState(0);
@@ -711,6 +717,7 @@ export default function App() {
     setJoinedChatActivity(null);
     setDirectPeer(null); setDirectInboxRows([]); setDirectInboxError('');
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
+    setCalendarCreateIntent55(null);
     setAuthMode('signin');
     setScreen('explore');
   }
@@ -1577,6 +1584,18 @@ export default function App() {
           participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
           calendarOrganized={calendarOrganizedFor === userId ? organizedChats : []}
           calendarSaved={favoriteReady ? items.filter(a => favoriteIds.includes(a.id)) : []}
+          onCreateCalendarEvent={dayKey => {
+            if(!userId || !calendarCreateDraft55(dayKey,Date.now())){
+              Alert.alert('Cannot create on this day',
+                'Choose an upcoming day within the next 14 days.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
+          }}
           onOpenCalendarEvent={activityId => {
             const activity = mine.find(p => p.activity_id === activityId && p.left_at === null)?.activity
               ?? organizedChats.find(a => a.id === activityId)
@@ -1635,6 +1654,8 @@ export default function App() {
           onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && userId && screen === 'organize' && <OrganizerPanel key={userId} token={token} accountId={userId}
+          calendarCreateIntent={calendarCreateIntent55?.accountId===userId?calendarCreateIntent55:null}
+          onCalendarCreateHandled={()=>setCalendarCreateIntent55(null)}
           onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
           onManagementOpen={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
