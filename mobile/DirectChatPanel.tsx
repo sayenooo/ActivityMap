@@ -18,6 +18,7 @@ import type {InvitationSort82,InvitationWindow82} from './invitationSchedule82';
 import {browseInvitationGroups83} from './invitationGroups83';
 import type {InvitationGroupFilter83} from './invitationGroups83';
 import {compactInvitationSummary84} from './invitationCompact84';
+import {privateChatSubtitle85,invitationEmptyHint85,canClearMessageSearch85} from './chatPolish85';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
@@ -319,12 +320,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
-        <Text style={styles.subtitle}>v17.0 · reactions & replies</Text>
+        <Text style={styles.subtitle}>{privateChatSubtitle85(messages.length,loading)}</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
         accessibilityState={{expanded:searchOpen}}
         onPress={()=>{
           setSearchOpen(value=>!value);setSearchText('');setActiveMatchId(null);
+          setInvitationListOpen79(false);setInvitationAdvanced84(false);
         }} style={styles.refresh}>
         <Text style={styles.refreshText}>{searchOpen?'×':'⌕'}</Text>
       </Pressable>
@@ -344,6 +346,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           {searchText.trim()?searchMatches.length===0?'No matches':`${activeMatchIndex>=0?activeMatchIndex+1:0} / ${searchMatches.length} matches`
             :'Search only the latest 100 loaded messages'}
         </Text>
+        {canClearMessageSearch85(searchText)&&
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear private message search"
+            onPress={()=>{setSearchText('');setActiveMatchId(null);}}
+            style={styles.searchClear85}>
+            <Text style={styles.searchClearLabel85}>Clear</Text>
+          </Pressable>}
         <Pressable accessibilityRole="button" accessibilityLabel="Previous private message match"
           disabled={searchMatches.length===0} onPress={()=>navigateSearch(-1)} style={styles.searchAction}>
           <Text style={styles.searchActionText}>↑</Text>
@@ -507,6 +515,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         {invitationGroups83.rows.length===0&&
           <View style={styles.invitationEmpty80}>
             <Text style={styles.invitationEmptyText80}>No invitations match these filters.</Text>
+            <Text style={styles.invitationEmptyHint85}>
+              {invitationEmptyHint85(invitationGroup83,invitationGroups83.counts[0]?.count??0)}
+            </Text>
+            {invitationGroup83!=='all'&&
+              <Pressable accessibilityRole="button" accessibilityLabel="Show all invitation date groups"
+                onPress={()=>{setInvitationGroup83('all');setInvitationListPage79(0);}}
+                style={styles.invitationAllGroups85}>
+                <Text style={styles.invitationAllGroupsText85}>Show all dates</Text>
+              </Pressable>}
             <Pressable accessibilityRole="button" accessibilityLabel="Clear invitation filters"
               style={styles.invitationClear80} onPress={()=>{
                 setInvitationSearch80('');
@@ -606,9 +623,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       onContentSizeChange={()=>{
         if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
       }}>
-      {messages.length===0&&!loading&&<Text style={styles.empty}>
-        Say hello! Only you and your friend can read this conversation.
-      </Text>}
+      {messages.length===0&&!loading&&<View style={styles.emptyChat85}>
+        <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
+        <Text style={styles.empty}>
+          Say hello! Only you and your friend can read this conversation.
+        </Text>
+        <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
+      </View>}
       {messages.map(message=>{
         const mine=message.sender_id===userId;
         const invitation72=!message.deleted_at?parseActivityInvitation72(message.content):null;
@@ -892,6 +913,10 @@ const styles=StyleSheet.create({
   back:{padding:8},backText:{fontSize:15,fontWeight:'700',color:'#1769c2'},
   title:{fontSize:18,fontWeight:'800',color:'#1b3250'},
   subtitle:{fontSize:11,color:'#75869a'},
+  emptyChat85:{alignSelf:'center',maxWidth:290,alignItems:'center',
+    gap:6,paddingHorizontal:16,paddingVertical:22},
+  emptyChatTitle85:{fontSize:16,fontWeight:'800',color:'#1b3250'},
+  emptyChatHint85:{fontSize:12,color:'#75869a',textAlign:'center'},
   refresh:{padding:9},refreshText:{fontSize:21,color:'#1769c2'},
   error:{color:'#a23c45',paddingHorizontal:14,fontSize:12},
   jumpInvitation77:{marginHorizontal:12,marginTop:7,marginBottom:3,
@@ -980,6 +1005,10 @@ const styles=StyleSheet.create({
   invitationFilterLabelActive80:{color:'#175c9d',fontWeight:'800'},
   invitationEmpty80:{alignItems:'center',paddingVertical:10,gap:8},
   invitationEmptyText80:{fontSize:12,color:'#6a7e92',textAlign:'center'},
+  invitationEmptyHint85:{fontSize:11,color:'#71869b',textAlign:'center'},
+  invitationAllGroups85:{minHeight:44,minWidth:125,alignItems:'center',
+    justifyContent:'center',borderRadius:9,backgroundColor:'#e4f1ff'},
+  invitationAllGroupsText85:{fontSize:12,fontWeight:'800',color:'#1769c2'},
   invitationClear80:{minHeight:44,paddingHorizontal:14,justifyContent:'center',
     backgroundColor:'#e1efff',borderRadius:9},
   invitationClearText80:{fontSize:12,color:'#1769c2',fontWeight:'800'},
@@ -989,7 +1018,11 @@ const styles=StyleSheet.create({
     paddingHorizontal:12,paddingVertical:9,borderRadius:10,color:'#1b3450',fontSize:13},
   searchFooter:{flexDirection:'row',alignItems:'center',gap:8},
   searchCount:{fontSize:11,color:'#71859a',flex:1},
-  searchAction:{backgroundColor:'#e8f2ff',borderRadius:8,minWidth:34,alignItems:'center',padding:7},
+  searchAction:{backgroundColor:'#e8f2ff',borderRadius:8,minWidth:44,
+    minHeight:44,alignItems:'center',justifyContent:'center',padding:7},
+  searchClear85:{minHeight:44,minWidth:52,paddingHorizontal:8,
+    alignItems:'center',justifyContent:'center',backgroundColor:'#e8f2ff',borderRadius:8},
+  searchClearLabel85:{fontSize:12,fontWeight:'700',color:'#1769c2'},
   searchActionText:{color:'#1769c2',fontSize:17,fontWeight:'800'},
   activeMatch:{borderWidth:2,borderColor:'#f59c1b'},
   activeInvitation77:{borderWidth:3,borderColor:'#f59c1b'},
@@ -997,7 +1030,7 @@ const styles=StyleSheet.create({
   myHighlight:{color:'#1d3f69'},
   list:{flex:1},
   listContent:{padding:14,gap:10,flexGrow:1,justifyContent:'flex-end'},
-  empty:{alignSelf:'center',marginVertical:35,color:'#7c8b9a',fontSize:13,textAlign:'center'},
+  empty:{alignSelf:'center',marginVertical:4,color:'#7c8b9a',fontSize:13,textAlign:'center'},
   bubble:{maxWidth:'86%',paddingVertical:10,paddingHorizontal:13,borderRadius:16,gap:5},
   mine:{alignSelf:'flex-end',backgroundColor:'#1769c2',borderBottomRightRadius:4},
   theirs:{alignSelf:'flex-start',backgroundColor:'#edf3fa',borderBottomLeftRadius:4},
