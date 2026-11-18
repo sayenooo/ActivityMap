@@ -497,6 +497,19 @@ export default function App() {
     return () => { active = false; clearInterval(timer); };
   }, [token, userId, screen, isForeground, inboxRefreshTick]);
 
+  // My Calendar v46.0: refresh organizer-owned rows using the existing
+  // authorized endpoint when opening My Events. Do not depend on visiting Chats.
+  useEffect(() => {
+    if (!token || !userId || !isForeground || screen !== 'joined') return;
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    void api<Activity[]>('/me/organized', token).then(rows => {
+      if (active && sessionEpoch.current.isCurrent(generation) && Array.isArray(rows))
+        setOrganizedChats(rows);
+    }).catch(() => { /* Keep the last verified list; never invent activities. */ });
+    return () => { active = false; };
+  }, [token, userId, isForeground, screen]);
+
   // One authenticated inbox feed powers the Chats tab and in-app DM badges.
   // No background polling, persistent plaintext storage or cross-account cache.
   useEffect(() => {
@@ -1555,6 +1568,16 @@ export default function App() {
         </View>}
         {token && screen === 'joined' && <MyEventsPanel key={userId}
           participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
+          calendarOrganized={organizedChats}
+          calendarSaved={favoriteReady ? items.filter(a => favoriteIds.includes(a.id)) : []}
+          onOpenCalendarEvent={activityId => {
+            const activity = mine.find(p => p.activity_id === activityId && p.left_at === null)?.activity
+              ?? organizedChats.find(a => a.id === activityId)
+              ?? (favoriteReady && favoriteIds.includes(activityId)
+                ? items.find(a => a.id === activityId) : undefined);
+            if (!activity) return;
+            openActivityDetails(activity, 'joined'); setScreen('explore');
+          }}
           busy={busy} chatEnabled={!!userId}
           onRefresh={() => void action(async () => { await loadMine(); })}
           onBrowse={() => { setSelected(null); setScreen('explore'); }}
