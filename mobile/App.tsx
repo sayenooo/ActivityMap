@@ -83,7 +83,7 @@ export default function App() {
   const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
   // v55 navigation request is scoped to the authenticated account and consumed once.
   const [calendarCreateIntent55,setCalendarCreateIntent55]=useState<{
-    accountId:string;dayKey:string;requestId:number;startMinutes?:number
+    accountId:string;dayKey:string;requestId:number;startMinutes?:number;durationMinutes?:number
   }|null>(null);
   const calendarCreateSequence55=useRef(0);
   const [inboxLoading, setInboxLoading] = useState(false);
@@ -1597,6 +1597,23 @@ export default function App() {
             setCalendarCreateIntent55({
               accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
               ...(startMinutes===undefined?{}:{startMinutes}),
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
+          }}
+          onCreateCalendarDuration59={(dayKey,startMinutes,durationMinutes)=>{
+            // v59 uses a separately validated, account-bound duration intent.
+            // The existing two-hour shortcut above remains backward compatible.
+            const prepared=calendarCreateDraft55(
+              dayKey,Date.now(),startMinutes,durationMinutes);
+            if(!userId||calendarOrganizedFor!==userId||!prepared){
+              Alert.alert('Cannot create in this time window',
+                'Choose a valid free time within the next 14 days.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              startMinutes,durationMinutes,
             });
             mainScrollRef.current?.scrollTo({y:0,animated:false});
             setScreen('organize');
