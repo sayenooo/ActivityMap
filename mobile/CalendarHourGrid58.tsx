@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
-import {buildCalendarHourGrid58} from './calendarHourGrid58';
+import {buildCalendarHourGrid58} from './hourGridModel58';
 import type {CalendarEntry} from './activityMapCalendar46';
 import type {MyEventActivity} from './myEvents';
 
