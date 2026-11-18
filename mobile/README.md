@@ -1,3 +1,67 @@
+### Calendar-to-Organize Quick Create v55.0 (2026-11-18)
+
+**My Events → Calendar → choose a day → ＋ Create event** opens the
+existing three-step **Organize** activity wizard with the chosen local
+day prefilled. This works from the Month or Week calendar and from
+Timeline or Cards on the chosen day. The suggested start is **17:00
+local time** on a future day; for today, when 17:00 is too close or has
+passed, the shortcut chooses the next half-hour slot with at least a
+ten-minute preparation buffer. The proposed end is two hours later.
+Check-in default timestamps follow the proposed start, although
+attendance remains off until intentionally enabled. All four times can
+still be adjusted through the existing date/time picker.
+
+**Eligibility matches backend creation rules:** the proposed start must
+be strictly in the future and no more than 14 × 24 hours away. Past
+days, impossible dates, too-distant future days, and today after the
+last usable time have a disabled shortcut with an explanation. The
+target is revalidated on tap and again when opening the editor, so an
+old calendar screen cannot silently create tomorrow instead of today.
+
+**v54 protected drafts:** After tapping the calendar shortcut, the
+Organize screen waits for account-specific SecureStore loading before
+opening the wizard. If there is an unfinished event or saved local
+draft, it explicitly offers **Keep saved draft** or **Create on selected
+day**. Replacement clears the stored draft **before** creating the
+new one; if encrypted storage deletion fails, no replacement opens.
+The request is account-bound and handled only once. Editing an event
+is still distinct from creating one, and v54 autosave/restore remains
+available after the new wizard opens.
+
+The shortcut only fills a local draft. It **does not publish an event**,
+reserve a place, add an external calendar entry, or bypass validation.
+The normal v52 schedule-conflict review and v53 public-card preview
+remain in the final review step. No new backend calls, native modules,
+permissions, additional app dependencies or background jobs.
+
+**iPhone acceptance**
+1. My Events → Calendar → select tomorrow in **Month** → **Create
+   event**. Check that Organize opens **Step 1** with start/end on
+   tomorrow (suggested local start 17:00), then continue to
+   When & where and adjust via touch date/time pickers.
+2. Return to My Events → Calendar → **Week**. Select another day
+   and verify it opens the same existing wizard. Check both
+   Timeline and Cards selection.
+3. Save & close a partially written v54 draft. Tap Create event on
+   another calendar day; choose **Keep saved draft**, then resume it.
+   Repeat choosing **Create on selected day**, confirming replacement
+   only after you accept it.
+4. Pick yesterday or a date more than 14 days ahead: the action must
+   be disabled and display a reason. Near the end of today it must
+   never silently shift to tomorrow.
+5. Complete title, place and map location, verify the v53 preview and
+   v52 schedule warning/acknowledgment, then publish using the
+   existing authenticated action. No event is published from the
+   calendar shortcut itself.
+6. Switch between test accounts: a pending calendar shortcut for one
+   account must never open the other account's editor.
+
+**Validation:** from `mobile/` run `npm run typecheck` and
+`npm test`; then test date/time selections on your iPhone with
+Expo Go SDK 58. Dates use the device's local timezone.
+
+---
+
 ### Organizer Draft Autosave v54.0 — Resume instead of retyping (2026-11-18)
 
 **Organize** now offers private, on-device autosave for its existing
