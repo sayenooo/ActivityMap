@@ -18,11 +18,26 @@ export type MyEventParticipation = {
   activity?: MyEventActivity | null;
 };
 export type MyEventRow<T extends MyEventParticipation = MyEventParticipation> = T & { activity: MyEventActivity };
-export type MyEventsFilter = 'upcoming' | 'past';
+export type MyEventsFilter = 'upcoming' | 'today' | 'past';
+
+/** Today Agenda v42.0: local-day intersection, not a hard-coded UTC/KST calendar. */
+export function isMyEventToday(event: MyEventActivity, now = Date.now()): boolean {
+  if (!Number.isFinite(now) || event.status !== 'ACTIVE') return false;
+  const startsAt = Date.parse(event.start_at);
+  const endsAt = Date.parse(event.end_at);
+  if (!Number.isFinite(startsAt) || !Number.isFinite(endsAt) ||
+      endsAt <= startsAt || endsAt <= now) return false;
+  const localStart = new Date(now);
+  localStart.setHours(0, 0, 0, 0);
+  const nextDay = new Date(localStart);
+  nextDay.setDate(nextDay.getDate() + 1);
+  // An ongoing activity that began yesterday is still part of today's agenda.
+  return startsAt < nextDay.getTime() && endsAt > localStart.getTime();
+}
 
 export function groupMyEvents<T extends MyEventParticipation>(
   participations: T[], now = Date.now(),
-): { upcoming: MyEventRow<T>[]; past: MyEventRow<T>[] } {
+): { upcoming: MyEventRow<T>[]; today: MyEventRow<T>[]; past: MyEventRow<T>[] } {
   const upcoming: MyEventRow<T>[] = [];
   const past: MyEventRow<T>[] = [];
   const seen = new Set<string>();
@@ -43,7 +58,10 @@ export function groupMyEvents<T extends MyEventParticipation>(
     a.activity_id.localeCompare(b.activity_id));
   past.sort((a, b) => getStart(b) - getStart(a) ||
     a.activity_id.localeCompare(b.activity_id));
-  return { upcoming, past };
+  // Today is a subset of authenticated upcoming memberships. It never
+  // includes departed, expired, cancelled, or non-member activities.
+  const today = upcoming.filter(row => isMyEventToday(row.activity, now));
+  return { upcoming, today, past };
 }
 
 export function myEventStatus(event: MyEventActivity, now = Date.now()): string {
