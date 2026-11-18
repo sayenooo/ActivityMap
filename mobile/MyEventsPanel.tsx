@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { displayEventTime } from './timeUI';
-import { canOpenMyEventChat, groupMyEvents, myEventStatus } from './myEvents';
+import { canOpenMyEventChat, groupMyEvents, myEventStatus, searchMyEvents } from './myEvents';
 import type { MyEventParticipation, MyEventRow, MyEventsFilter } from './myEvents';
 
 type Props<T extends MyEventParticipation> = {
@@ -22,8 +22,11 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
   onOpenChat, onOpenDetails,
 }: Props<T>) {
   const [filter, setFilter] = useState<MyEventsFilter>('upcoming');
+  // My Events Search v43.0 — only private, authenticated membership rows.
+  const [query, setQuery] = useState('');
   const groups = groupMyEvents(participations, now);
-  const visible = groups[filter];
+  const visible = searchMyEvents(groups[filter], query);
+  const hasSearch = query.trim().length > 0;
 
   return <View style={styles.section}>
     <View style={styles.header}>
@@ -50,6 +53,30 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       </Pressable>)}
     </View>
 
+    <View style={styles.searchRow}>
+      <Text style={styles.searchGlyph}>⌕</Text>
+      <TextInput
+        style={styles.searchInput}
+        accessibilityLabel="Search my events"
+        placeholder="Search your events or places"
+        placeholderTextColor="#8999ac"
+        value={query}
+        onChangeText={setQuery}
+        maxLength={100}
+        autoCorrect={false}
+        autoCapitalize="none"
+        returnKeyType="search"
+      />
+      {hasSearch && <Pressable accessibilityRole="button"
+        accessibilityLabel="Clear my events search" onPress={() => setQuery('')}
+        style={styles.searchClear}>
+        <Text style={styles.searchClearText}>✕</Text>
+      </Pressable>}
+    </View>
+    {hasSearch && <Text style={styles.searchCount}>
+      {visible.length} of {groups[filter].length} matching {filter} events
+    </Text>}
+
     {filter === 'today' && <View style={styles.todayAgendaInfo}>
       <Text style={styles.todayAgendaInfoText}>
         ☀️ Today's agenda · Includes activities already happening
@@ -57,24 +84,30 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
     </View>}
     {busy && <ActivityIndicator size="small" />}
     {!visible.length ? <View style={styles.empty}>
-      <Text style={styles.emptyIcon}>{filter === 'today' ? '☀️' : filter === 'upcoming' ? '🗓️' : '🌱'}</Text>
+      <Text style={styles.emptyIcon}>{hasSearch ? '🔎' : filter === 'today' ? '☀️' : filter === 'upcoming' ? '🗓️' : '🌱'}</Text>
       <Text style={styles.emptyTitle}>
-        {filter === 'today' ? 'Nothing scheduled for today'
+        {hasSearch ? 'No matching events'
+          : filter === 'today' ? 'Nothing scheduled for today'
           : filter === 'upcoming' ? 'No upcoming activities' : 'No past activities yet'}
       </Text>
       <Text style={styles.emptyDescription}>
-        {filter === 'today'
+        {hasSearch ? 'Try a different title, category or place, or clear your search.'
+          : filter === 'today'
           ? 'No joined events are scheduled for your local calendar day.'
           : filter === 'upcoming'
             ? 'Explore events nearby and join something that interests you.'
             : 'Ended or cancelled events you still belong to appear here.'}
       </Text>
-      {filter === 'today' && groups.upcoming.length > 0 &&
+      {hasSearch && <Pressable accessibilityRole="button" accessibilityLabel="Clear search filters"
+        style={styles.browseButton} onPress={() => setQuery('')}>
+        <Text style={styles.browseText}>Clear search</Text>
+      </Pressable>}
+      {!hasSearch && filter === 'today' && groups.upcoming.length > 0 &&
         <Pressable accessibilityRole="button" accessibilityLabel="View all upcoming events"
           style={styles.browseButton} onPress={() => setFilter('upcoming')}>
           <Text style={styles.browseText}>See upcoming events</Text>
         </Pressable>}
-      {(filter === 'upcoming' || (filter === 'today' && groups.upcoming.length === 0)) &&
+      {!hasSearch && (filter === 'upcoming' || (filter === 'today' && groups.upcoming.length === 0)) &&
         <Pressable accessibilityRole="button" accessibilityLabel="Explore activities"
           style={styles.browseButton} onPress={onBrowse}>
           <Text style={styles.browseText}>Explore activities</Text>
@@ -146,6 +179,14 @@ const styles = StyleSheet.create({
   selectedTab: { backgroundColor: '#fff' },
   tabText: { fontSize: 13, color: '#667b94', fontWeight: '700' },
   selectedTabText: { color: '#1769c2', fontWeight: '800' },
+  searchRow: { flexDirection: 'row', alignItems: 'center', minHeight: 48,
+    borderWidth: 1, borderColor: '#dce7f3', backgroundColor: '#fff',
+    borderRadius: 13, paddingHorizontal: 12, gap: 9 },
+  searchGlyph: { color: '#7088a4', fontSize: 25 },
+  searchInput: { color: '#1a2c45', fontSize: 14, flex: 1, paddingVertical: 9 },
+  searchClear: { minHeight: 38, minWidth: 38, alignItems: 'center', justifyContent: 'center' },
+  searchClearText: { fontSize: 15, fontWeight: '700', color: '#59728e' },
+  searchCount: { color: '#5f7693', fontSize: 12, paddingHorizontal: 3 },
   empty: { padding: 24, alignItems: 'center', backgroundColor: '#f6f9fd',
     borderRadius: 16, gap: 10 },
   emptyIcon: { fontSize: 36 },
