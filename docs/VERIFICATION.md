@@ -181,3 +181,38 @@ invitation and a regular Explore details page. Verify deleted and expired
 invitation events cannot grant access; the latter may show an unavailable
 alert after the public refresh. Native navigation and backend acceptance
 are not claimed based on source-level tests alone.
+
+
+## v89 — truthful, phone-first Explore activity cards (19 November 2026)
+
+The **same ExploreActivityCard** is used by Explore Map previews, Explore
+List, and the organizer's read-only pre-publish preview. v89 introduces
+`activityCardFacts89.ts` as a pure presentation model:
+
+- Registration is shown as **open** only for a valid active event with the
+  exact server-supplied `registration_open: true` and an end time later
+  than the supplied clock. Closed, cancelled, completed, ended, unknown and
+  malformed records do not imply registration is available.
+- Duration is computed from timestamp instants and displayed as compact
+  days/hours/minutes. Invalid or sub-minute schedules are not advertised.
+- Capacity explicitly shows the configured **limit**, not participants or
+  remaining spaces. Unknown/invalid limits do not become fake availability.
+- Date and venue may wrap to two lines instead of being truncated on small
+  devices. A 44pt Show on map action remains separate from View activity.
+- Open registration includes a disclosure that a place is **not confirmed**:
+  the backend remains authoritative for capacity and explicit Join.
+
+Source files: `mobile/activityCardFacts89.ts`,
+`mobile/ExploreActivityCard.tsx`.
+Regression suite: `mobile/tests/activityCardFacts89.test.mjs` (**18 tests**).
+The existing card, Explore and organizer-preview source assertions were also
+updated to check the new model rather than the obsolete literal text.
+No image permissions, new third-party SDKs, GPS access or backend mutation.
+
+**Local verification (Windows):**
+From the `mobile` directory run `npm run typecheck`, then `npm test`.
+On the device, compare a public upcoming event in Explore Map, Explore List,
+and Organizer preview, especially with an extra-long title or venue. Verify
+an event with registration closed never displays an Open badge, and that
+Show on map and Details open the original validated event without joining.
+These are acceptance steps, not a claim of device testing.
