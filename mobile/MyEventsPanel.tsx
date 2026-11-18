@@ -4,6 +4,7 @@ import { displayEventTime } from './timeUI';
 import { canOpenMyEventChat, groupMyEvents, myEventStatus, searchMyEvents } from './myEvents';
 import type { MyEventActivity, MyEventParticipation, MyEventRow, MyEventsFilter } from './myEvents';
 import { myEventQuickActions } from './myEventQuickActions44';
+import MyCalendarPanel46 from './MyCalendarPanel46';
 import { findMyEventsScheduleConflicts } from './myEventsScheduleConflicts45';
 
 type Props<T extends MyEventParticipation> = {
@@ -16,13 +17,19 @@ type Props<T extends MyEventParticipation> = {
   onBrowse: () => void;
   onOpenChat: (participation: MyEventRow<T>) => void;
   onOpenDetails: (participation: MyEventRow<T>) => void;
+  calendarOrganized?: MyEventActivity[];
+  calendarSaved?: MyEventActivity[];
+  onOpenCalendarEvent?: (activityId:string) => void;
 };
 
 /** My Events remains a section of the app's parent ScrollView and bottom tab route. */
 export default function MyEventsPanel<T extends MyEventParticipation>({
   participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
-  onOpenChat, onOpenDetails,
+  onOpenChat, onOpenDetails, calendarOrganized=[], calendarSaved=[],
+  onOpenCalendarEvent,
 }: Props<T>) {
+  // My Calendar v46.0 sits inside the existing My Events tab.
+  const [calendarMode,setCalendarMode] = useState(false);
   const [filter, setFilter] = useState<MyEventsFilter>('upcoming');
   // My Events Search v43.0 — only private, authenticated membership rows.
   const [query, setQuery] = useState('');
@@ -68,6 +75,26 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
         <Text style={styles.refreshGlyph}>↻</Text>
       </Pressable>
     </View>
+    <View style={styles.calendarModeRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel="My Events list view"
+        accessibilityState={{selected:!calendarMode}}
+        onPress={()=>setCalendarMode(false)}
+        style={[styles.calendarModeButton,!calendarMode&&styles.calendarModeSelected]}>
+        <Text style={styles.calendarModeText}>☷ List</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="My Calendar view"
+        accessibilityState={{selected:calendarMode}}
+        onPress={()=>setCalendarMode(true)}
+        style={[styles.calendarModeButton,calendarMode&&styles.calendarModeSelected]}>
+        <Text style={styles.calendarModeText}>▦ Calendar</Text>
+      </Pressable>
+    </View>
+    {calendarMode && <MyCalendarPanel46
+      joined={[...groups.upcoming,...groups.past].map(row=>row.activity)}
+      organized={calendarOrganized}
+      saved={calendarSaved}
+      onOpen={activityId=>onOpenCalendarEvent?.(activityId)} />}
+    {!calendarMode && <>
     <View style={styles.tabs} accessibilityRole="tablist">
       {([
         ['upcoming', 'Upcoming'], ['today', 'Today'], ['past', 'Past'],
@@ -240,6 +267,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
         </View>
       </View>;
     })}
+    </>}
   </View>;
 }
 
@@ -253,6 +281,10 @@ const styles = StyleSheet.create({
     borderRadius: 13, justifyContent: 'center', alignItems: 'center' },
   refreshGlyph: { color: '#1769c2', fontSize: 26 },
   disabled: { opacity: 0.5 },
+  calendarModeRow:{flexDirection:'row',gap:7,backgroundColor:'#eef2f7',borderRadius:14,padding:4},
+  calendarModeButton:{flex:1,minHeight:43,alignItems:'center',justifyContent:'center',borderRadius:11},
+  calendarModeSelected:{backgroundColor:'#fff'},
+  calendarModeText:{fontSize:13,fontWeight:'800',color:'#1769c2'},
   tabs: { flexDirection: 'row', padding: 4, gap: 5, backgroundColor: '#eef2f7', borderRadius: 14 },
   todayAgendaInfo: { backgroundColor: '#fff8e9', borderWidth: 1, borderColor: '#f5e6c3',
     borderRadius: 11, paddingHorizontal: 13, paddingVertical: 10 },
