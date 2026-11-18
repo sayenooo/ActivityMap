@@ -119,7 +119,7 @@ test('v97 My Events navigation verifies current account and event membership',()
  assert.ok(start>0&&end>start);
  const actions=app.slice(start,end);
  for(const value of ['!token||!userId||!selected||!membershipReady||busy',
-  'membership?.activity_id!==selected.id','membership.left_at!==null',
+  '!membership||membership.activity_id!==selected.id','membership.left_at!==null',
   "'JOINED','CHECKED_IN'",'setSelected(null);',"setScreen('joined');"])
   assert.ok(actions.includes(value),value);
  assert.ok(!actions.includes('/join'));
