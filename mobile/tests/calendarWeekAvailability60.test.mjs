@@ -151,7 +151,9 @@ test('v60 shortened slots work inside a gap too short for two hours',()=>{
   const long=week(events,18,now(16,6),120);
   assert.ok(short.days[2].total>0);
   assert.equal(long.days[2].total,0);
-  assert.equal(period(short.days[2],'morning').first.startMinutes,660);
+  assert.equal(period(short.days[2],'morning').first.startMinutes,480);
+  assert.ok(calendarDurationChoices59(events,key(18),now(16,6),60)
+    .some(slot=>slot.startMinutes===660));
 });
 
 test('v60 week near the strict 14-day horizon disables far-out days',()=>{
