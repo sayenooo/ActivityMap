@@ -5,6 +5,7 @@ import {api} from './api';
 import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
 import {parseActivityInvitation72} from './activityInvitation72';
+import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
@@ -18,10 +19,11 @@ type Props={
   onForwardText?: (text:string)=>void;
   invitationDraft70?:string;
   onFindActivity72?:(title:string)=>void;
+  onOpenActivity74?:(invitation:ActivityInvitation72)=>void;
 };
 
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
-  invitationDraft70,onFindActivity72}:Props) {
+  invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
   const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
@@ -369,10 +371,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             accessibilityHint="Searches current public activities; does not reserve or join"
             onPress={event=>{
               event.stopPropagation();
-              onFindActivity72(invitation72.title);
+              if(invitation72.activityId&&onOpenActivity74)onOpenActivity74(invitation72);
+              else onFindActivity72(invitation72.title);
             }} style={[styles.invitationSearch72,mine&&styles.invitationSearchMine72]}>
             <Text style={[styles.invitationSearchText72,mine&&styles.invitationSearchTextMine72]}>
-              ⌕ Find in Explore ›
+              {invitation72.activityId?'View invited activity ›':'⌕ Find in Explore ›'}
             </Text>
           </Pressable>}
           <Text style={mine?styles.myTime:styles.theirTime}>
