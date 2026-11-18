@@ -3,7 +3,7 @@ import {Alert,Pressable,StyleSheet,Text,View} from 'react-native';
 import {displayEventTime} from './timeUI';
 import {canOpenMyEventChat,myEventStatus} from './myEvents';
 import type {MyEventParticipation,MyEventRow} from './myEvents';
-import {upcomingCalendarDay65,upcomingQuickCards65} from './upcomingQuickCards65';
+import {upcomingCalendarDay65,upcomingQuickCards65} from './upcomingQuickCardsModel65';
 
 type Props<T extends MyEventParticipation>={
   upcoming:readonly MyEventRow<T>[];
