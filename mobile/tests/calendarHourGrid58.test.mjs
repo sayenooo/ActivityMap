@@ -2,12 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {calendarEntries,localDayKey} from '../activityMapCalendar46.ts';
-import {buildCalendarHourGrid58} from '../calendarHourGrid58.ts';
+import {buildCalendarHourGrid58} from '../hourGridModel58.ts';
 import {buildDayTimeline51} from '../calendarDayTimeline51.ts';
 import {calendarCreateDraft55} from '../calendarCreate55.ts';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const helper=read('../calendarHourGrid58.ts');
+const helper=read('../hourGridModel58.ts');
 const ui=read('../CalendarHourGrid58.tsx');
 const dayPanel=read('../DayTimelinePanel51.tsx');
 const calendar=read('../MyCalendarPanel46.tsx');
