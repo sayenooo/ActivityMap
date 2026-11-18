@@ -62,8 +62,11 @@ test('cards show concise local schedule labels without inventing attendance or s
   assert.ok(card.includes('schedule.tone === \'live\' && styles.scheduleLive'));
   assert.ok(card.includes('schedule.tone === \'soon\' && styles.scheduleSoon'));
   assert.ok(card.includes('displayEventTime(activity.start_at)'));
-  assert.ok(card.includes('activity.registration_open ? \'● Open to join\' : \'Registration closed\''));
-  assert.ok(card.includes("activity.capacity == null ? 'No limit'"));
+  assert.ok(card.includes('activityCardFacts89(activity, now)'));
+  assert.ok(card.includes('facts89.statusLabel'));
+  assert.ok(card.includes('facts89.showAvailabilityNote'));
+  assert.ok(card.includes('facts89.capacityLabel'));
+  assert.ok(card.includes('facts89.durationLabel'));
   assert.ok(!card.includes('spots left'));
   const renderSource = card.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\brating\b/i.test(renderSource), 'card must not invent ratings');
