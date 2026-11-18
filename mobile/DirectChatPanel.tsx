@@ -341,15 +341,28 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                :messageById.get(message.reply_to_id)?.content??'Original message unavailable'}
             </Text>
           </Pressable>}
-          <Text style={mine?styles.myText:styles.theirText}>
-            {searchOpen&&searchText.trim()
-              ?highlightSegments(message.content,searchText).map((segment,index)=>
-                <Text key={index}
-                  style={segment.match?[styles.highlight,mine&&styles.myHighlight]:undefined}>
-                  {segment.text}
-                </Text>)
-              :message.content}
-          </Text>
+          {invitation72&&!searchOpen
+            ? <View style={styles.invitationCard73}
+                accessibilityLabel={`Activity invitation: ${invitation72.title}. ${invitation72.when}. ${invitation72.location}. Check availability in Explore.`}>
+                <Text style={styles.invitationEyebrow73}>✦ ACTIVITY INVITATION</Text>
+                <Text style={styles.invitationTitle73}>{invitation72.title}</Text>
+                <View style={styles.invitationDetails73}>
+                  <Text style={styles.invitationDetail73}>📅 {invitation72.when}</Text>
+                  <Text style={styles.invitationDetail73}>📍 {invitation72.location}</Text>
+                </View>
+                <Text style={styles.invitationDisclaimer73}>
+                  Preview only · Check current availability in Explore
+                </Text>
+              </View>
+            : <Text style={mine?styles.myText:styles.theirText}>
+                {searchOpen&&searchText.trim()
+                  ?highlightSegments(message.content,searchText).map((segment,index)=>
+                    <Text key={index}
+                      style={segment.match?[styles.highlight,mine&&styles.myHighlight]:undefined}>
+                      {segment.text}
+                    </Text>)
+                  :message.content}
+              </Text>}
           {invitation72&&onFindActivity72&&<Pressable accessibilityRole="button"
             accessibilityLabel="Find invited activity in Explore"
             accessibilityHint="Searches current public activities; does not reserve or join"
@@ -578,6 +591,13 @@ const styles=StyleSheet.create({
   replyCancelText:{fontSize:22,color:'#326fa9'},
   composer:{borderTopWidth:1,borderTopColor:'#e2eaf4',padding:12,
     flexDirection:'row',alignItems:'flex-end',gap:10},
+  invitationCard73:{backgroundColor:'#fff',borderRadius:12,padding:12,
+    borderWidth:1,borderColor:'#d9e5f2',gap:8,minWidth:175},
+  invitationEyebrow73:{fontSize:10,fontWeight:'800',letterSpacing:.7,color:'#457aaf'},
+  invitationTitle73:{color:'#183954',fontSize:16,fontWeight:'800',lineHeight:22},
+  invitationDetails73:{gap:5,paddingTop:5,borderTopWidth:1,borderTopColor:'#e4edf5'},
+  invitationDetail73:{color:'#365c7d',fontSize:12,lineHeight:18},
+  invitationDisclaimer73:{fontSize:10,lineHeight:15,color:'#6b7e91'},
   invitationSearch72:{minHeight:44,alignItems:'center',justifyContent:'center',
     paddingHorizontal:12,backgroundColor:'#d7eafa',borderRadius:11,marginTop:3},
   invitationSearchMine72:{backgroundColor:'#fff'},
