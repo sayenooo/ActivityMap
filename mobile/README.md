@@ -1,3 +1,60 @@
+### Find People v68.0 — searchable authorized group directory (2026-11-18)
+
+Inside a real joined or organized event, open **Details → People**.
+The existing server-authorized group-member directory now includes a
+compact **Find people by name…** field and three accessible filters:
+**All**, **Organizer** and **Participants**. The current search and
+role filter combine, and results update locally without a request.
+Organizers appear at the beginning of the **All** list; participants
+are alphabetized deterministically. Case, accents, excess spacing,
+punctuation and word order do not prevent matching a shared public
+display name. The UI shows an honest **N of M people** result counter
+and a **Show all people** action when filters match nobody. The
+original server 100-member cap remains explicit (first 100, not
+pretended full roster pagination); never claim a global member count.
+
+**Privacy and authorization:** only the current activity's existing
+authenticated `GET /activities/{id}/members` rows are eligible.
+The pure `filterActivityPeople68` helper whitelists the already verified
+public user ID, display name and role, ignoring emails, phone numbers,
+JWTs, contact information, message sender snapshots, and malformed
+records. It does not query private IDs, rank by popularity, infer
+friendship, fetch cross-activity profiles or make a global user index.
+The existing member-profile screen rechecks member identity against
+the same authorized directory before showing optional friend,
+accepted-friend DM, shared bio or moderation actions.
+
+**Navigation:** Tap a matching person to open the existing member
+profile, then Back to return with search/filter choices intact.
+Closing People clears the local query/filter; opening it again starts
+at All. Guest, nonparticipant, unverified account and expired group
+chat still cannot use this directory. Loading, retry and explicit
+no-members states are preserved.
+
+**Files:** `activityPeopleSearch68.ts`, `ChatScreen.tsx`,
+`tests/activityPeopleSearch68.test.mjs` (25 cases).
+No new backend endpoints, device permissions, dependencies,
+database migrations or storage.
+
+**iPhone QA**
+1. Join an event with multiple members, open Details → People.
+   Verify name search and All/Organizer/Participants role chips.
+2. Search two names (including accented spelling), tap profile,
+   then Back. Confirm the list retains the entered filter.
+3. Choose a nonexistent name; confirm **Show all people** resets
+   the filters. Tap **Chat** and reopen People; search should reset.
+4. Try a group with no members or a failed member request:
+   confirm the distinct loading/empty/error/retry messages.
+5. Check guest and unjoined events cannot see private People.
+   The directory never shows emails or phone numbers.
+6. Verify group chat, friend request, profile, direct-message,
+   organizer, event details and in-app calendar navigation.
+
+Run `cd mobile && npm run typecheck && npm test` before Expo Go.
+Local isolated tests are not a substitute for full Windows test pass.
+
+---
+
 ### People Shortcut v67.0 — Details → verified participants (2026-11-18)
 
 **Activity Details** now contains a compact **♧ People ›** action beside
