@@ -3,15 +3,15 @@
  * chat closing, message previews, unread counts and private friend access.
  * Search and pin sorting are entirely on-device; no message bodies are stored.
  */
-import { validDirectInbox } from './directMessages.ts';
+import { directUnreadInvitations76,validDirectInbox } from './directMessages.ts';
 import {isInvitationPreview75} from './invitationInbox75.ts';
 import type { DirectInboxRow, DirectPeer } from './directMessages.ts';
 import type { InboxRow } from './chatInbox';
 
 export type ChatFolder = 'all' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived';
 export type UnifiedChat =
-  | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;group:InboxRow}
-  | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;peer:DirectPeer};
+  | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;group:InboxRow}
+  | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;peer:DirectPeer};
 
 export const MAX_PINNED_CHATS = 20;
 // SecureStore values should stay well under the iOS keychain size guidance.
@@ -65,6 +65,7 @@ export function buildUnifiedChats(
     rows.set(key, {
       key, kind:'group', title:row.activity.title, group:row, pinned:pins.includes(key),
       unread:Number.isFinite(row.unread) ? Math.max(0,row.unread) : 0,
+      unreadInvitations:0,
       timestamp: row.lastIncomingAt && safeTime(row.lastIncomingAt) ? row.lastIncomingAt : null,
       preview:row.lastIncomingAt ? 'Recent activity in group' : `${row.role} · Event group`,
     });
@@ -74,7 +75,8 @@ export function buildUnifiedChats(
     const key = 'private:' + row.user_id;
     rows.set(key, {
       key, kind:'private', title:row.display_name, pinned:pins.includes(key),
-      unread:row.unread_count, timestamp:safeTime(row.last_sent_at) ? row.last_sent_at : null,
+      unread:row.unread_count, unreadInvitations:directUnreadInvitations76(row),
+      timestamp:safeTime(row.last_sent_at) ? row.last_sent_at : null,
       preview:row.last_message, peer:{user_id:row.user_id,display_name:row.display_name},
     });
   }
@@ -97,7 +99,8 @@ export function filterUnifiedChats(
    (folder==='archived'?archive.has(row.key):!archive.has(row.key))
    && (folder !== 'unread' || row.unread > 0)
    && (folder !== 'invitations' ||
-     (row.kind === 'private' && isInvitationPreview75(row.preview)))
+     (row.kind === 'private' &&
+       (row.unreadInvitations>0||isInvitationPreview75(row.preview))))
    && (folder !== 'groups' || row.kind === 'group')
    && (folder !== 'private' || row.kind === 'private')
     && (!needle || row.title.toLocaleLowerCase().includes(needle)
