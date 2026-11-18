@@ -38,6 +38,7 @@ export default function MyCalendarPanel46({
   // Day Timeline v51.0 keeps the existing event-card agenda as an option.
   const [dayMode,setDayMode]=useState<'timeline'|'cards'>('timeline');
   const [duration61,setDuration61]=useState<CalendarDuration59>(120);
+  const [showSuggestions62,setShowSuggestions62]=useState(false);
   const [preferencesReady61,setPreferencesReady61]=useState(false);
   const [preferencesNotice61,setPreferencesNotice61]=useState('');
   const preferencesRef61=useRef<CalendarPreferences61>(
@@ -267,7 +268,17 @@ export default function MyCalendarPanel46({
       {createAvailability.reason}
     </Text>}
     {onCreateOnDay&&<View style={styles.freeSlotsSection56}>
-      <Text style={styles.freeSlotsHeading56}>✨ Suggested free time</Text>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Toggle suggested free time"
+        accessibilityState={{expanded:showSuggestions62}}
+        onPress={()=>setShowSuggestions62(value=>!value)}
+        style={styles.suggestionsHeader62}>
+        <Text style={styles.freeSlotsHeading56}>✨ Suggested free time</Text>
+        <Text style={styles.suggestionsToggle62}>
+          {showSuggestions62?'Hide ▴':'Show ▾'}
+        </Text>
+      </Pressable>
+      {showSuggestions62&&<>
       <Text style={styles.freeSlotsInfo56}>
         Two-hour openings based on loaded ActivityMap joined and organized
         activities only. Saved ★ plans and other calendars do not block time.
@@ -293,6 +304,7 @@ export default function MyCalendarPanel46({
             <Text style={styles.freeSlotAction56}>Use time ›</Text>
           </Pressable>)}
         </View>}
+      </>}
     </View>}
     <View style={styles.dayModes}>
       <Pressable accessibilityRole="button" accessibilityLabel="Day timeline view"
@@ -345,6 +357,9 @@ export default function MyCalendarPanel46({
 }
 const styles=StyleSheet.create({
   preferenceNotice61:{fontSize:11,color:'#a05b25',lineHeight:16},
+  suggestionsHeader62:{flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',gap:8,minHeight:42},
+  suggestionsToggle62:{fontSize:11,fontWeight:'800',color:'#2369a6'},
   container:{gap:13,paddingBottom:14},
   heading:{fontSize:22,fontWeight:'800',color:'#1c304b'},
   subheading:{fontSize:12,color:'#627b96',lineHeight:19},
