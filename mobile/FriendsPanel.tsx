@@ -6,6 +6,7 @@ import type { FriendAction, FriendEntry, Friendship } from './friends';
 import type { DirectPeer } from './directMessages';
 import { memberAvatarInitial } from './memberProfile';
 import { connectionCounts, filterFriendConnections } from './friendConnections37';
+import { friendsHub69 } from './friendsHub69';
 import type { ConnectionView } from './friendConnections37';
 import { isBlockedMember } from './blocks';
 import type { BlockedMember } from './blocks';
@@ -130,6 +131,7 @@ export default function FriendsPanel({ token, userId, onMessage,
   // Social Connections v37.0. Only filter verified /me/friends entries.
   // No public name search, profiles lookup or inference from chat members.
   const counts = connectionCounts(rows);
+  const highlights69 = friendsHub69(rows);
   const visibleFriends = filterFriendConnections(rows, friendSearch, connectionView);
   const groups = friendGroups(visibleFriends);
   function renderGroup(title: string, entries: FriendEntry[]) {
@@ -207,6 +209,96 @@ export default function FriendsPanel({ token, userId, onMessage,
           <Text style={styles.connectionMetricLabel}>Sent</Text>
         </View>
       </View>
+      {connectionView === 'all' && !friendSearch.trim() &&
+        (highlights69.incomingTotal > 0 || highlights69.friendsTotal > 0) &&
+        <View style={styles.quickHub69}>
+          <View style={styles.quickHubHeader69}>
+            <Text style={styles.quickHubHeading69}>Quick connections</Text>
+            <Text style={styles.quickHubHint69}>
+              Requests to review and friends to message
+            </Text>
+          </View>
+          {highlights69.incomingTotal > 0 && <View style={styles.quickHubSection69}>
+            <View style={styles.quickHubSectionHeader69}>
+              <Text style={styles.quickHubSectionTitle69}>Requests waiting for you</Text>
+              <Text style={styles.quickHubCount69}>{highlights69.incomingTotal} incoming</Text>
+            </View>
+            {highlights69.incoming.map(entry => <View key={entry.user_id}
+              style={styles.quickHubPerson69}>
+              <View style={styles.quickHubIdentity69}>
+                <View style={styles.quickHubAvatar69}>
+                  <Text style={styles.quickHubAvatarText69}>
+                    {memberAvatarInitial(entry.display_name)}
+                  </Text>
+                </View>
+                <View style={styles.quickHubPersonCopy69}>
+                  <Text numberOfLines={1} style={styles.quickHubName69}>{entry.display_name}</Text>
+                  <Text style={styles.quickHubSub69}>Sent you a friend request</Text>
+                </View>
+              </View>
+              <View style={styles.quickHubActions69}>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={`Accept request from ${entry.display_name}`}
+                  disabled={!!workingId}
+                  onPress={() => confirmAction(entry.user_id,'accept')}
+                  style={[styles.quickHubAction69,styles.quickHubPrimary69,
+                    !!workingId&&styles.disabled]}>
+                  <Text style={styles.quickHubPrimaryText69}>Accept</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={`Decline request from ${entry.display_name}`}
+                  disabled={!!workingId}
+                  onPress={() => confirmAction(entry.user_id,'decline')}
+                  style={[styles.quickHubAction69,!!workingId&&styles.disabled]}>
+                  <Text style={styles.quickHubActionText69}>Decline</Text>
+                </Pressable>
+              </View>
+            </View>)}
+            {highlights69.incomingTotal > highlights69.incoming.length &&
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Review all friend requests"
+                onPress={()=>setConnectionView('requests')}
+                style={styles.quickHubMore69}>
+                <Text style={styles.quickHubMoreText69}>
+                  Review all {highlights69.incomingTotal} requests ›
+                </Text>
+              </Pressable>}
+          </View>}
+          {highlights69.friendsTotal > 0 && <View style={styles.quickHubSection69}>
+            <View style={styles.quickHubSectionHeader69}>
+              <Text style={styles.quickHubSectionTitle69}>Quick message</Text>
+              <Text style={styles.quickHubCount69}>{highlights69.friendsTotal} friends</Text>
+            </View>
+            {highlights69.quickChats.map(entry => <View key={entry.user_id}
+              style={styles.quickHubChatRow69}>
+              <View style={styles.quickHubAvatar69}>
+                <Text style={styles.quickHubAvatarText69}>
+                  {memberAvatarInitial(entry.display_name)}
+                </Text>
+              </View>
+              <Text numberOfLines={1} style={[styles.quickHubName69,styles.quickHubChatName69]}>
+                {entry.display_name}
+              </Text>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={`Message ${entry.display_name} from quick connections`}
+                disabled={!!workingId}
+                onPress={()=>onMessage({user_id:entry.user_id,display_name:entry.display_name})}
+                style={[styles.quickHubAction69,styles.quickHubPrimary69,
+                  !!workingId&&styles.disabled]}>
+                <Text style={styles.quickHubPrimaryText69}>Message</Text>
+              </Pressable>
+            </View>)}
+            {highlights69.friendsTotal > highlights69.quickChats.length &&
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="View all friends"
+                onPress={()=>setConnectionView('friends')}
+                style={styles.quickHubMore69}>
+                <Text style={styles.quickHubMoreText69}>
+                  View all {highlights69.friendsTotal} friends ›
+                </Text>
+              </Pressable>}
+          </View>}
+        </View>}
       <View style={styles.connectionTabs}>
         {([['all', 'All'], ['requests', 'Requests'], ['friends', 'Friends']] as const).map(([view, label]) =>
           <Pressable key={view} accessibilityRole="button"
@@ -283,6 +375,35 @@ const styles = StyleSheet.create({
     paddingVertical: 11, alignItems: 'center', gap: 4 },
   connectionNumber: { color: '#1769c2', fontSize: 21, fontWeight: '800' },
   connectionMetricLabel: { color: '#55708c', fontSize: 11, fontWeight: '700' },
+  quickHub69:{gap:11,borderRadius:14,padding:13,backgroundColor:'#f3f8ff',
+    borderWidth:1,borderColor:'#d8e9fc'},
+  quickHubHeader69:{gap:3},
+  quickHubHeading69:{fontSize:16,fontWeight:'800',color:'#174573'},
+  quickHubHint69:{fontSize:11,color:'#55728f'},
+  quickHubSection69:{gap:8},
+  quickHubSectionHeader69:{flexDirection:'row',flexWrap:'wrap',
+    justifyContent:'space-between',gap:5,alignItems:'center'},
+  quickHubSectionTitle69:{fontSize:13,fontWeight:'800',color:'#1c3856'},
+  quickHubCount69:{fontSize:11,color:'#536e8b'},
+  quickHubPerson69:{gap:8,backgroundColor:'#fff',padding:10,borderRadius:12},
+  quickHubIdentity69:{flexDirection:'row',gap:9,alignItems:'center'},
+  quickHubAvatar69:{width:35,height:35,borderRadius:18,backgroundColor:'#dfeafb',
+    justifyContent:'center',alignItems:'center'},
+  quickHubAvatarText69:{color:'#1769c2',fontSize:15,fontWeight:'800'},
+  quickHubPersonCopy69:{flex:1,gap:2},
+  quickHubName69:{fontSize:13,fontWeight:'800',color:'#213c5a'},
+  quickHubSub69:{fontSize:11,color:'#607993'},
+  quickHubActions69:{flexDirection:'row',gap:8,flexWrap:'wrap'},
+  quickHubAction69:{minHeight:44,paddingHorizontal:14,borderRadius:10,
+    backgroundColor:'#e5edf7',justifyContent:'center',alignItems:'center'},
+  quickHubPrimary69:{backgroundColor:'#1769c2'},
+  quickHubPrimaryText69:{fontSize:12,fontWeight:'800',color:'#fff'},
+  quickHubActionText69:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  quickHubMore69:{minHeight:44,justifyContent:'center',alignSelf:'flex-start'},
+  quickHubMoreText69:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  quickHubChatRow69:{flexDirection:'row',alignItems:'center',gap:9,
+    backgroundColor:'#fff',padding:8,borderRadius:11},
+  quickHubChatName69:{flex:1,minWidth:0},
   connectionTabs: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   connectionTab: { minHeight: 43, paddingHorizontal: 11, borderRadius: 10,
     justifyContent: 'center', backgroundColor: '#eef3fa' },
