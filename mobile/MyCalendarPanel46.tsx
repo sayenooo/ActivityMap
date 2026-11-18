@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
 import DayTimelinePanel51 from './DayTimelinePanel51';
 import WeekPlannerPanel60 from './WeekPlannerPanel60';
+import {DEFAULT_CALENDAR_PREFERENCES61} from './calendarPreferences61';
+import type {CalendarPreferences61} from './calendarPreferences61';
+import type {CalendarDuration59} from './calendarDuration59';
+import {loadCalendarSettings61,saveCalendarSettings61} from './calendarPreferencesSecure61';
 import {calendarEntries,eventsOnCalendarDay,localDayKey,monthCalendarDays} from './activityMapCalendar46';
 import {calendarDayAgenda48,nextCalendarAgendaDay48} from './calendarAgenda48';
 import {nextConfirmedEvent49} from './calendarNextUp49';
@@ -13,6 +17,7 @@ import {calendarFreeSlots56} from './calendarFreeSlots56';
 import type {MyEventActivity} from './myEvents';
 
 type Props={
+  accountId:string;
   joined:MyEventActivity[];
   organized:MyEventActivity[];
   saved:MyEventActivity[];
@@ -25,13 +30,52 @@ type Props={
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
 export default function MyCalendarPanel46({
-  joined,organized,saved,now,onOpen,onCreateOnDay,onCreateWithDuration59,schedulesReady=false,
+  accountId,joined,organized,saved,now,onOpen,onCreateOnDay,onCreateWithDuration59,schedulesReady=false,
 }:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
   // Week v50.0 is a compact alternative to the full month on small phones.
   const [viewMode,setViewMode]=useState<'month'|'week'>('month');
   // Day Timeline v51.0 keeps the existing event-card agenda as an option.
   const [dayMode,setDayMode]=useState<'timeline'|'cards'>('timeline');
+  const [duration61,setDuration61]=useState<CalendarDuration59>(120);
+  const [preferencesReady61,setPreferencesReady61]=useState(false);
+  const [preferencesNotice61,setPreferencesNotice61]=useState('');
+  const preferencesRef61=useRef<CalendarPreferences61>(
+    {...DEFAULT_CALENDAR_PREFERENCES61});
+
+  useEffect(()=>{
+    let alive=true;
+    setPreferencesReady61(false);
+    setPreferencesNotice61('');
+    void loadCalendarSettings61(accountId).then(saved=>{
+      if(!alive)return;
+      preferencesRef61.current=saved;
+      setViewMode(saved.viewMode);
+      setDayMode(saved.dayMode);
+      setDuration61(saved.duration);
+    }).catch(()=>{
+      if(!alive)return;
+      preferencesRef61.current={...DEFAULT_CALENDAR_PREFERENCES61};
+      setViewMode('month');
+      setDayMode('timeline');
+      setDuration61(120);
+      setPreferencesNotice61('Calendar settings could not be restored on this device.');
+    }).finally(()=>{
+      if(alive)setPreferencesReady61(true);
+    });
+    return ()=>{alive=false;};
+  },[accountId]);
+
+  function changeCalendarPreference61(patch:Partial<CalendarPreferences61>){
+    if(!preferencesReady61)return;
+    const updated={...preferencesRef61.current,...patch};
+    preferencesRef61.current=updated;
+    setPreferencesNotice61('');
+    void saveCalendarSettings61(accountId,updated).catch(()=>{
+      setPreferencesNotice61('Calendar settings could not be saved on this device.');
+    });
+  }
+
   const entries=calendarEntries(joined,organized,saved);
   const selectedEntries=eventsOnCalendarDay(entries,selectedKey);
   const [monthKey,setMonthKey]=useState(()=>localDayKey(Date.now()).slice(0,7));
@@ -67,8 +111,15 @@ export default function MyCalendarPanel46({
     const next=shiftCalendarWeek50(selectedKey,direction);
     if(next)jumpToDate(next);
   }
+  if(!preferencesReady61)return <View style={styles.container}>
+    <Text style={styles.heading}>My Calendar</Text>
+    <Text style={styles.subheading}>Loading your calendar settings…</Text>
+  </View>;
   return <View style={styles.container}>
     <Text style={styles.heading}>My Calendar</Text>
+    {preferencesNotice61!==''&&<Text style={styles.preferenceNotice61}>
+      {preferencesNotice61}
+    </Text>}
     <Text style={styles.subheading}>
       Joined and organized events appear automatically. Saved ★ activities are plans, not bookings.
     </Text>
@@ -116,13 +167,13 @@ export default function MyCalendarPanel46({
     <View style={styles.viewModes}>
       <Pressable accessibilityRole="button" accessibilityLabel="Month calendar view"
         accessibilityState={{selected:viewMode==='month'}}
-        onPress={()=>setViewMode('month')}
+        onPress={()=>{setViewMode('month');changeCalendarPreference61({viewMode:'month'});}}
         style={[styles.viewModeButton,viewMode==='month'&&styles.viewModeSelected]}>
         <Text style={[styles.viewModeText,viewMode==='month'&&styles.viewModeTextSelected]}>▦ Month</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Week calendar view"
         accessibilityState={{selected:viewMode==='week'}}
-        onPress={()=>setViewMode('week')}
+        onPress={()=>{setViewMode('week');changeCalendarPreference61({viewMode:'week'});}}
         style={[styles.viewModeButton,viewMode==='week'&&styles.viewModeSelected]}>
         <Text style={[styles.viewModeText,viewMode==='week'&&styles.viewModeTextSelected]}>◫ Week</Text>
       </Pressable>
@@ -172,6 +223,11 @@ export default function MyCalendarPanel46({
     {viewMode==='week'&&
       <WeekPlannerPanel60 entries={entries} selectedDayKey={selectedKey}
         now={now} schedulesReady={schedulesReady}
+        initialDuration61={duration61}
+        onDurationChange61={value=>{
+          setDuration61(value);
+          changeCalendarPreference61({duration:value});
+        }}
         onSelectDay={jumpToDate}
         onCreateTwoHours={onCreateOnDay?
           (day,startMinutes)=>onCreateOnDay(day,startMinutes):undefined}
@@ -241,13 +297,13 @@ export default function MyCalendarPanel46({
     <View style={styles.dayModes}>
       <Pressable accessibilityRole="button" accessibilityLabel="Day timeline view"
         accessibilityState={{selected:dayMode==='timeline'}}
-        onPress={()=>setDayMode('timeline')}
+        onPress={()=>{setDayMode('timeline');changeCalendarPreference61({dayMode:'timeline'});}}
         style={[styles.dayModeButton,dayMode==='timeline'&&styles.dayModeSelected]}>
         <Text style={[styles.dayModeText,dayMode==='timeline'&&styles.dayModeTextSelected]}>◷ Timeline</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Day cards view"
         accessibilityState={{selected:dayMode==='cards'}}
-        onPress={()=>setDayMode('cards')}
+        onPress={()=>{setDayMode('cards');changeCalendarPreference61({dayMode:'cards'});}}
         style={[styles.dayModeButton,dayMode==='cards'&&styles.dayModeSelected]}>
         <Text style={[styles.dayModeText,dayMode==='cards'&&styles.dayModeTextSelected]}>☷ Cards</Text>
       </Pressable>
@@ -256,6 +312,11 @@ export default function MyCalendarPanel46({
       entries={entries} dayKey={selectedKey}
       overlapIds={selectedAgenda.overlapIds} onOpen={onOpen}
       now={now} schedulesReady={schedulesReady}
+      initialDuration61={duration61}
+      onDurationChange61={value=>{
+        setDuration61(value);
+        changeCalendarPreference61({duration:value});
+      }}
       onCreateAt={onCreateOnDay?
         minutes=>onCreateOnDay(selectedKey,minutes):undefined}
       onCreateWithDuration59={onCreateWithDuration59?
@@ -283,6 +344,7 @@ export default function MyCalendarPanel46({
   </View>;
 }
 const styles=StyleSheet.create({
+  preferenceNotice61:{fontSize:11,color:'#a05b25',lineHeight:16},
   container:{gap:13,paddingBottom:14},
   heading:{fontSize:22,fontWeight:'800',color:'#1c304b'},
   subheading:{fontSize:12,color:'#627b96',lineHeight:19},
