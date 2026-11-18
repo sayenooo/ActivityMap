@@ -5,7 +5,7 @@ import {organizerPublicPreview53} from '../organizerPublicPreview53.ts';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const helper=read('../organizerPublicPreview53.ts');
-const visual=read('../OrganizerPublicPreview53.tsx');
+const visual=read('../OrganizerCardReview53.tsx');
 const card=read('../ExploreActivityCard.tsx');
 const organizer=read('../OrganizerPanel.tsx');
 const scheduleReview=read('../organizerScheduleReview52.ts');
