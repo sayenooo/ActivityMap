@@ -1,3 +1,70 @@
+### Organizer Draft Autosave v54.0 — Resume instead of retyping (2026-11-18)
+
+**Organize** now offers private, on-device autosave for its existing
+three-step activity wizard. In a new event or an edit, unsaved title,
+description, category, location, map coordinates, capacity, registration,
+attendance, exact date/time picker entries and current step are preserved.
+Saved drafts are **not published**, are never synchronized to the server,
+and never bypass the existing publish-time validation.
+
+When the editor is open, it saves shortly after input changes. **Save &
+close** flushes immediately and returns to the organizer hub. Switching
+tabs unmounts Organize, so v54 also flushes the most recent draft to
+SecureStore during unmount. On reopening Organize the app offers an
+**Unfinished event saved on this device** banner with **Resume draft**
+and **Discard**. Restoration is explicitly opt-in; it does not silently
+overwrite a live edit. For saved edits, the event must still exist in
+the current authenticated `/me/organized` list before restoring. Date
+picker inputs and the exact last wizard step are restored. An expired
+date might need correction; ordinary validation still applies.
+
+The data is encrypted using existing Expo SecureStore and is scoped to
+the authenticated user UUID; another account cannot read it. Long text
+is divided into UTF-8-safe chunks below a conservative per-item byte
+limit, with a versioned metadata record written last. Saves, clears
+and reads are serialized per account, so quick typing and explicit
+clearing are not reordered. No additional npm packages, API endpoints
+or cloud storage are involved. Passwords and session tokens are never
+stored in organizer drafts.
+
+**Discard** requires a confirmation and deletes the local draft.
+Successful server-confirmed publication also deletes it. A storage
+failure is shown honestly; the app never claims a failed save succeeded.
+The existing v52 conflict acknowledgement is **not** persisted and
+must be rechecked after restoring. v53 public-card preview remains
+read-only.
+
+**Acceptance test (Expo Go, one account):**
+1. Open Organize → Create new activity. Fill title, description,
+   location, capacity and choose start/end using calendar and time
+   controls. Continue to Step 3.
+2. Tap **Save & close**, then tap **Resume draft**: all values, picker
+   selections and step should be restored without publishing.
+3. Edit a description and switch to My Events. Return to Organize and
+   resume the recovered draft. Confirm the latest text is present.
+4. On the restored Step 3, verify **v52 Schedule check** still works
+   and requires acknowledgment again for a conflict. Check v53
+   preview still shows the exact unsaved values.
+5. Publish one valid event. After returning to Organize, no recovery
+   banner should remain for that published draft.
+6. Start a new draft, press **Discard**, confirm, switch tabs and
+   return. Nothing should be restored.
+7. Sign in as another account on the same device; the first
+   account's saved draft must never appear. Sign back into the first
+   account to confirm its own separate recovery state.
+
+**Limitations:** Autosave is on this device only. App deletion or
+device data removal deletes drafts. Very sudden force-kill or OS
+termination before the most recent local write completes may lose
+the last few keystrokes; use **Save & close** when important.
+No external calendar synchronization, background execution or
+unrestricted remote draft recovery is implied.
+
+**Validation:** From `mobile/` run `npm run typecheck` and
+`npm test`, then test tab switches and app reopening on iPhone.
+
+---
+
 ### Organizer Public Card Preview v53.0 — See it before you publish (2026-11-18)
 
 **Organize → Create/Edit activity → Step 3: Review & publish** now shows the
