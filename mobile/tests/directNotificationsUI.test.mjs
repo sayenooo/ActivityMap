@@ -61,7 +61,10 @@ test('private inbox searches on-device and offers actual unread filter',()=>{
 
 test('read receipts refresh global badges without remount loops',()=>{
  assert.ok(app.includes('onRead={() => setDirectInboxRefreshTick(value => value + 1)}'));
- assert.ok(app.includes('setDirectInboxRefreshTick(value => value + 1); }}'));
+ const dmBack=app.slice(app.indexOf('onBack={() => {',app.indexOf('<DirectChatPanel')),
+    app.indexOf('onRead=',app.indexOf('<DirectChatPanel')));
+ assert.ok(dmBack.includes('setDirectInboxRefreshTick(value => value + 1);'));
+ assert.ok(dmBack.includes("setScreen(returnToDetails?'explore':'chats');"));
  assert.ok(chat.includes('if(instance.current===current) onReadRef.current?.();'));
  assert.ok(chat.includes('onReadRef.current=onRead'));
  assert.ok(!chat.includes('refresh,onRead]'), 'changing callback must not reinitialize DM history');
