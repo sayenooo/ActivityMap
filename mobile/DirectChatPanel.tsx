@@ -5,6 +5,7 @@ import {api} from './api';
 import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
 import {parseActivityInvitation72} from './activityInvitation72';
+import {findLatestUnreadInvitation77} from './invitationJump77';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
@@ -43,7 +44,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [atBottom,setAtBottom]=useState(true);
   const [searchText,setSearchText]=useState('');
   const [activeMatchId,setActiveMatchId]=useState<string|null>(null);
+  const [unreadInvitationId77,setUnreadInvitationId77]=useState<string|null>(null);
+  const [focusedInvitationId77,setFocusedInvitationId77]=useState<string|null>(null);
   const bubbleOffset=useRef<Record<string,number>>({});
+  const pendingInvitationJump77=useRef<string|null>(null);
   const followLatest=useRef(true);
   const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
@@ -58,6 +62,21 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
+  const inviteTarget77=unreadInvitationId77?messageById.get(unreadInvitationId77):undefined;
+  const canJumpInvitation77=!!inviteTarget77&&!inviteTarget77.deleted_at&&
+    !!parseActivityInvitation72(inviteTarget77.content);
+  function jumpToInvitation77(){
+    if(!canJumpInvitation77||!unreadInvitationId77)return;
+    followLatest.current=false;setAtBottom(false);
+    setFocusedInvitationId77(unreadInvitationId77);
+    const y=bubbleOffset.current[unreadInvitationId77];
+    if(typeof y==='number'){
+      pendingInvitationJump77.current=null;
+      scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+    }else{
+      pendingInvitationJump77.current=unreadInvitationId77;
+    }
+  }
   const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
   const currentMatch=activeMatchIndex>=0?searchMatches[activeMatchIndex]:null;
   function navigateSearch(direction:-1|1) {
@@ -71,7 +90,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     if(typeof y==='number')scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
   }
   useEffect(()=>{
-    bubbleOffset.current={};setSearchOpen(false);setSearchText('');
+    bubbleOffset.current={};pendingInvitationJump77.current=null;
+    setUnreadInvitationId77(null);setFocusedInvitationId77(null);
+    setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
     reactionLock.current=false;setReactionBusyId(null);
@@ -88,6 +109,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         const data=await api<unknown>(`/me/direct-messages/${encodeURIComponent(peerId)}`,token);
         if(instance.current!==current)return;
         const rows=Array.isArray(data)?data.filter(validDirectMessage):[];
+        // Capture the unread target BEFORE the existing read receipt POST.
+        // Refreshes after read_at changes must not erase this in-chat shortcut.
+        const unreadInvite77=findLatestUnreadInvitation77(rows,userId);
+        if(unreadInvite77)setUnreadInvitationId77(unreadInvite77);
         setMessages(before=>mergeDirectMessages(before,rows));
         setError('');
         if(rows.some(row=>row.sender_id!==userId&&!row.read_at)){
@@ -274,6 +299,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Pressable>
       </View>
     </View>}
+    {!searchOpen&&canJumpInvitation77&&<Pressable accessibilityRole="button"
+      accessibilityLabel="Jump to recent unread activity invitation"
+      accessibilityHint="Scrolls to an invitation that was unread when loaded; does not join"
+      onPress={jumpToInvitation77} style={styles.jumpInvitation77}>
+      <Text style={styles.jumpInvitationTitle77}>✦ Jump to invitation</Text>
+      <Text style={styles.jumpInvitationHint77}>Find the event card in this conversation ›</Text>
+    </Pressable>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
@@ -323,9 +355,18 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             dmLongPressHandled.current=true;
             if(!message.deleted_at)setSelectedMessage(message);
           }}
-          onLayout={event=>{bubbleOffset.current[message.id]=event.nativeEvent.layout.y;}}
+          onLayout={event=>{
+            const y=event.nativeEvent.layout.y;
+            bubbleOffset.current[message.id]=y;
+            if(pendingInvitationJump77.current===message.id){
+              pendingInvitationJump77.current=null;
+              followLatest.current=false;
+              scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+            }
+          }}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
-            currentMatch?.id===message.id&&styles.activeMatch]}>
+            currentMatch?.id===message.id&&styles.activeMatch,
+            focusedInvitationId77===message.id&&styles.activeInvitation77]}>
           {!!message.reply_to_id&&<Pressable accessibilityRole="button"
             accessibilityLabel="Jump to replied private message"
             onPress={event=>{
@@ -565,6 +606,11 @@ const styles=StyleSheet.create({
   subtitle:{fontSize:11,color:'#75869a'},
   refresh:{padding:9},refreshText:{fontSize:21,color:'#1769c2'},
   error:{color:'#a23c45',paddingHorizontal:14,fontSize:12},
+  jumpInvitation77:{marginHorizontal:12,marginTop:7,marginBottom:3,
+    borderWidth:1,borderColor:'#b8d7f4',borderRadius:12,
+    backgroundColor:'#eaf4ff',paddingVertical:9,paddingHorizontal:13,minHeight:54,gap:3},
+  jumpInvitationTitle77:{fontSize:13,color:'#17578c',fontWeight:'800'},
+  jumpInvitationHint77:{fontSize:11,color:'#53738f'},
   searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,
     borderBottomColor:'#e1e9f3',borderBottomWidth:1},
   searchInput:{borderWidth:1,borderColor:'#ccdbea',backgroundColor:'#f7fafe',
@@ -574,6 +620,7 @@ const styles=StyleSheet.create({
   searchAction:{backgroundColor:'#e8f2ff',borderRadius:8,minWidth:34,alignItems:'center',padding:7},
   searchActionText:{color:'#1769c2',fontSize:17,fontWeight:'800'},
   activeMatch:{borderWidth:2,borderColor:'#f59c1b'},
+  activeInvitation77:{borderWidth:3,borderColor:'#f59c1b'},
   highlight:{backgroundColor:'#ffe08a',color:'#223c59',fontWeight:'800'},
   myHighlight:{color:'#1d3f69'},
   list:{flex:1},
