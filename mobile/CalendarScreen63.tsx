@@ -55,6 +55,7 @@ export default function CalendarScreen63({
     </Pressable>
     <View style={styles.rule63}/>
     <MyCalendarPanel46 key={accountId} accountId={accountId}
+      standalone63
       joined={joined} organized={organized} saved={saved} now={now}
       schedulesReady={schedulesReady}
       onOpen={onOpen} onCreateOnDay={onCreateOnDay}
