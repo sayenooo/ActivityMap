@@ -26,11 +26,13 @@ type Props={
   onCreateOnDay?:(dayKey:string,startMinutes?:number)=>void;
   onCreateWithDuration59?:(dayKey:string,startMinutes:number,durationMinutes:number)=>void;
   schedulesReady?:boolean;
+  standalone63?:boolean;
 };
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
 export default function MyCalendarPanel46({
   accountId,joined,organized,saved,now,onOpen,onCreateOnDay,onCreateWithDuration59,schedulesReady=false,
+  standalone63=false,
 }:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
   // Week v50.0 is a compact alternative to the full month on small phones.
@@ -113,11 +115,11 @@ export default function MyCalendarPanel46({
     if(next)jumpToDate(next);
   }
   if(!preferencesReady61)return <View style={styles.container}>
-    <Text style={styles.heading}>My Calendar</Text>
+    {!standalone63&&<Text style={styles.heading}>My Calendar</Text>}
     <Text style={styles.subheading}>Loading your calendar settings…</Text>
   </View>;
   return <View style={styles.container}>
-    <Text style={styles.heading}>My Calendar</Text>
+    {!standalone63&&<Text style={styles.heading}>My Calendar</Text>}
     {preferencesNotice61!==''&&<Text style={styles.preferenceNotice61}>
       {preferencesNotice61}
     </Text>}
