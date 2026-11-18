@@ -128,7 +128,9 @@ test('Today and Next event buttons sync selected day and remount month on naviga
   assert.ok(panel.includes('onPress={()=>jumpToDate(localDayKey(Date.now()))}'));
   assert.ok(panel.includes('onPress={()=>{if(nextEventKey)jumpToDate(nextEventKey);}}'));
   assert.ok(panel.includes('onSelect={day=>jumpToDate(day)}'));
-  assert.ok(panel.includes("onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');}}"));
+  // v63: month navigation also preserves the selected date when returning from details.
+  assert.ok(panel.includes("onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');"));
+  assert.ok(panel.includes("onSelectedDayChange63?.(month+'-01');"));
 });
 
 test('Day summary and per-card warning are truthful and do not mark Saved plans',()=>{
