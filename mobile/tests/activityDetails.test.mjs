@@ -64,7 +64,11 @@ test('activity details opens directly from Explore markers, list cards and My Ev
 });
 
 test('Back respects origin, and switching events resets old chat and participation', () => {
-  assert.ok(app.includes("onBack={() => { setSelected(null); setScreen(detailsOrigin); }}"));
+  assert.ok(app.includes('onBack={() => {'));
+  assert.ok(app.includes('canReturnToPrivateChat88(directReturn88,userId,selected.id)'));
+  assert.ok(app.includes("if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}"));
+  assert.ok(app.includes('else setScreen(detailsOrigin);'));
+  assert.ok(app.includes('setDirectReturn88(null);'));
   assert.ok(app.includes("detailsOrigin === 'joined' ? 'Back to My Events'"));
   assert.ok(app.includes("detailsOrigin === 'organize' ? 'Back to Organize'"));
   const opening = app.slice(app.indexOf('function openActivityDetails('), app.indexOf('function joinLeaveSelectedActivity()'));
