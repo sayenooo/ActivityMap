@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { displayEventTime } from './timeUI';
 import { activityTimeBadge } from './activityCardPresentation';
 import { activityCardFacts89 } from './activityCardFacts89';
+import { activityCardAction95 } from './activityCardAction95';
 
 export type ExploreCardEvent = {
   id: string; title: string; description: string; category: string;
@@ -40,6 +41,7 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
   // Activity Card v23.0: schedule labels are based on event instants, not guesses about open spots.
   const schedule = activityTimeBadge(activity, now);
   const facts89 = activityCardFacts89(activity, now);
+  const action95 = activityCardAction95(activity, now);
   // Preview and Explore share the exact same content and styles. A draft
   // renders inside View, never a dummy clickable Pressable.
   const cardContent = <>
@@ -89,12 +91,26 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
         onPress={() => onOpen(activity)} style={styles.cardBody}>
         {cardContent}
       </Pressable>}
-    {!preview && !compact && onShowOnMap && <Pressable accessibilityRole="button"
-      accessibilityLabel={`Show ${activity.title} on map`}
-      onPress={() => onShowOnMap(activity)} style={styles.showOnMapButton}>
-      <Text style={styles.showOnMapText}>⌖ Show on map</Text>
-      <Text style={styles.showOnMapArrow}>›</Text>
-    </Pressable>}
+    {!preview && !compact && <View style={styles.cardActions95}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`${action95.label}: ${activity.title}`}
+        accessibilityHint={action95.hint}
+        onPress={() => onOpen(activity)}
+        style={[styles.primaryAction95,
+          action95.tone === 'available' && styles.primaryActionAvailable95]}>
+        <Text style={[styles.primaryActionText95,
+          action95.tone === 'available' && styles.primaryActionTextAvailable95]}
+          numberOfLines={2}>{action95.label}</Text>
+        <Text style={styles.primaryActionArrow95}>›</Text>
+      </Pressable>
+      {!!onShowOnMap && <Pressable accessibilityRole="button"
+        accessibilityLabel={`Show ${activity.title} on map`}
+        onPress={() => onShowOnMap(activity)}
+        style={[styles.showOnMapButton,styles.showOnMapInline95]}>
+        <Text style={styles.showOnMapText}>⌖ Show on map</Text>
+        <Text style={styles.showOnMapArrow}>›</Text>
+      </Pressable>}
+    </View>}
   </View>;
 }
 
@@ -103,8 +119,18 @@ const styles = StyleSheet.create({
     borderColor: '#e0e8f2', padding: 14, gap: 10 },
   compact: { padding: 12, gap: 8 },
   cardBody: { gap: 10, minHeight: 44 },
+  cardActions95: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8 },
+  primaryAction95: { flex: 1.35, minWidth: 126, minHeight: 46,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    borderRadius: 11, paddingHorizontal: 11, borderWidth: 1,
+    borderColor: '#d6e7fa', backgroundColor: '#e9f3ff' },
+  primaryActionAvailable95: { borderColor: '#b7e2cc', backgroundColor: '#e5f6ec' },
+  primaryActionText95: { fontSize: 12, fontWeight: '800', color: '#1769c2', flexShrink: 1 },
+  primaryActionTextAvailable95: { color: '#176746' },
+  primaryActionArrow95: { fontSize: 23, color: '#467caa', marginLeft: 4 },
   showOnMapButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#eef5ff' },
+  showOnMapInline95: { flex: 1, minWidth: 112, paddingHorizontal: 9 },
   showOnMapText: { color: '#1769c2', fontSize: 13, fontWeight: '700' },
   showOnMapArrow: { color: '#1769c2', fontSize: 23 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
