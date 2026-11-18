@@ -8,6 +8,7 @@ import MyCalendarPanel46 from './MyCalendarPanel46';
 import { findMyEventsScheduleConflicts } from './myEventsScheduleConflicts45';
 
 type Props<T extends MyEventParticipation> = {
+  accountId:string;
   participations: T[];
   unreadCounts: Record<string, number>;
   now: number;
@@ -27,7 +28,7 @@ type Props<T extends MyEventParticipation> = {
 
 /** My Events remains a section of the app's parent ScrollView and bottom tab route. */
 export default function MyEventsPanel<T extends MyEventParticipation>({
-  participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
+  accountId,participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
   onOpenChat, onOpenDetails, calendarOrganized=[], calendarSaved=[],
   onOpenCalendarEvent,onCreateCalendarEvent,onCreateCalendarDuration59,calendarSchedulesReady=false,
 }: Props<T>) {
@@ -93,6 +94,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       </Pressable>
     </View>
     {calendarMode && <MyCalendarPanel46
+      accountId={accountId}
       joined={[...groups.upcoming,...groups.past].map(row=>row.activity)}
       organized={calendarOrganized}
       saved={calendarSaved} now={now}
