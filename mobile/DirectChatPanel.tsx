@@ -13,6 +13,8 @@ import {filterChatInvitations80} from './invitationFilter80';
 import type {InvitationDirection80} from './invitationFilter80';
 import {displayEventTime} from './timeUI';
 import {invitationCardDetails81,invitationQuickAction81} from './invitationCard81';
+import {organizeChatInvitations82,invitationTimeHint82} from './invitationSchedule82';
+import type {InvitationSort82,InvitationWindow82} from './invitationSchedule82';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
@@ -57,6 +59,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [invitationListPage79,setInvitationListPage79]=useState(0);
   const [invitationSearch80,setInvitationSearch80]=useState('');
   const [invitationDirection80,setInvitationDirection80]=useState<InvitationDirection80>('all');
+  const [invitationSort82,setInvitationSort82]=useState<InvitationSort82>('recent');
+  const [invitationWindow82,setInvitationWindow82]=useState<InvitationWindow82>('all');
   const bubbleOffset=useRef<Record<string,number>>({});
   const pendingInvitationJump77=useRef<string|null>(null);
   const followLatest=useRef(true);
@@ -79,7 +83,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const filteredInvitations80=useMemo(()=>filterChatInvitations80(
     invitationCards78,messages,userId,invitationSearch80,invitationDirection80,
   ),[invitationCards78,messages,userId,invitationSearch80,invitationDirection80]);
-  const invitationListSlice79=invitationPage79(filteredInvitations80,invitationListPage79);
+  const now82=Date.now();
+  const orderedInvitations82=organizeChatInvitations82(
+    filteredInvitations80,messageById,invitationSort82,invitationWindow82,now82,
+  );
+  const invitationListSlice79=invitationPage79(orderedInvitations82,invitationListPage79);
   function navigateInvitation78(direction:-1|1){
     const next=navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction);
     if(!next)return;
@@ -128,6 +136,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setUnreadInvitationId77(null);setFocusedInvitationId77(null);
     setInvitationListOpen79(false);setInvitationListPage79(0);
     setInvitationSearch80('');setInvitationDirection80('all');
+    setInvitationSort82('recent');setInvitationWindow82('all');
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
@@ -408,13 +417,47 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             </Pressable>
           )}
         </View>
-        {filteredInvitations80.length===0&&
+        <View style={styles.invitationSort82}>
+          {(['recent','event-soonest'] as const).map(mode=>
+            <Pressable key={mode} accessibilityRole="button"
+              accessibilityLabel={mode==='recent'
+                ?'Sort invitations by message recency':'Sort invitations by event date'}
+              accessibilityState={{selected:invitationSort82===mode}}
+              onPress={()=>{
+                setInvitationSort82(mode);
+                setInvitationListPage79(0);
+              }} style={[styles.invitationSortButton82,
+                invitationSort82===mode&&styles.invitationSortSelected82]}>
+              <Text style={styles.invitationSortLabel82}>
+                {mode==='recent'?'Recent messages':'Event date ↑'}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel="Show upcoming invitation dates only"
+          accessibilityState={{selected:invitationWindow82==='upcoming'}}
+          onPress={()=>{
+            setInvitationWindow82(old=>old==='all'?'upcoming':'all');
+            setInvitationListPage79(0);
+          }} style={[styles.invitationUpcoming82,
+            invitationWindow82==='upcoming'&&styles.invitationUpcomingSelected82]}>
+          <Text style={styles.invitationUpcomingText82}>
+            {invitationWindow82==='upcoming'?'✓ Upcoming dates only':'○ All invitation dates'}
+          </Text>
+        </Pressable>
+        <Text style={styles.invitationDateNote82}>
+          Dates come from shared invitation text (local time); verify the event in Explore.
+        </Text>
+        {orderedInvitations82.length===0&&
           <View style={styles.invitationEmpty80}>
             <Text style={styles.invitationEmptyText80}>No invitations match these filters.</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Clear invitation filters"
               style={styles.invitationClear80} onPress={()=>{
                 setInvitationSearch80('');
                 setInvitationDirection80('all');
+                setInvitationSort82('recent');
+                setInvitationWindow82('all');
                 setInvitationListPage79(0);
               }}>
               <Text style={styles.invitationClearText80}>Clear filters</Text>
@@ -449,6 +492,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                   </Text>
                   <Text numberOfLines={1} style={styles.invitationInfoText81}>
                     📍 {details81.location}
+                  </Text>
+                  <Text style={styles.invitationStatusHint82}>
+                    {invitationTimeHint82(details81.when,now82)} · verify in Explore
                   </Text>
                 </View>}
               </View>
@@ -834,6 +880,17 @@ const styles=StyleSheet.create({
     justifyContent:'center',borderRadius:9,backgroundColor:'#e6f1ff'},
   invitationListPageText79:{color:'#1769c2',fontSize:11,fontWeight:'800'},
   invitationListPageCount79:{fontSize:11,color:'#60778d'},
+  invitationSort82:{flexDirection:'row',gap:7},
+  invitationSortButton82:{flex:1,minHeight:44,borderRadius:9,alignItems:'center',
+    justifyContent:'center',backgroundColor:'#fff',borderWidth:1,borderColor:'#d1e0ef'},
+  invitationSortSelected82:{backgroundColor:'#e2efff',borderColor:'#75b4ed'},
+  invitationSortLabel82:{fontSize:11,fontWeight:'800',color:'#1769c2'},
+  invitationUpcoming82:{minHeight:44,borderRadius:9,paddingHorizontal:12,
+    backgroundColor:'#fff',borderWidth:1,borderColor:'#d1e0ef',justifyContent:'center'},
+  invitationUpcomingSelected82:{backgroundColor:'#e2efff',borderColor:'#75b4ed'},
+  invitationUpcomingText82:{fontSize:12,fontWeight:'700',color:'#1769c2'},
+  invitationDateNote82:{fontSize:10,color:'#728499',paddingHorizontal:3},
+  invitationStatusHint82:{fontSize:10,color:'#607f99',fontWeight:'700'},
   invitationSearchInput80:{borderRadius:10,borderWidth:1,borderColor:'#c9dbed',
     backgroundColor:'#fff',paddingHorizontal:11,paddingVertical:8,
     color:'#1b3753',fontSize:13,minHeight:44},
