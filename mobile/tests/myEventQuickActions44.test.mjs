@@ -93,8 +93,12 @@ test('Buttons are separate from Details and chat, and render only for valid link
   assert.ok(panel.includes('onPress={() => onOpenDetails(p)}'));
   assert.ok(panel.includes('onPress={() => onOpenChat(p)}'));
   assert.ok(panel.includes('const canChat = chatEnabled && canOpenMyEventChat(p, now)'));
-  const actions=panel.slice(panel.indexOf('{(quick.directionsUrl || quick.calendarUrl)'),
-    panel.indexOf('        <View style={styles.actions}>'));
+  // v87 extends this same row with Invite friend; do not slice at the old exact condition.
+  const start=panel.indexOf('{(quick.directionsUrl || quick.calendarUrl');
+  const end=panel.indexOf('        <View style={styles.actions}>',start);
+  assert.ok(start>=0&&end>start,'Quick Actions must precede separate Details/Chat actions');
+  const actions=panel.slice(start,end);
+  assert.ok(actions.includes('quick.directionsUrl || quick.calendarUrl'));
   assert.ok(actions.includes('Directions to event:'));
   assert.ok(actions.includes('Add event to Google Calendar:'));
   assert.ok(actions.includes("onPress={() => void openMyEventQuickAction(activity, 'directions')}"));
