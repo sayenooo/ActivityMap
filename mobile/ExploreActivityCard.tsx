@@ -14,6 +14,8 @@ type Props = {
   activity: ExploreCardEvent;
   onOpen: (activity: ExploreCardEvent) => void;
   compact?: boolean;
+  /** v53: identical card visuals but no navigation when shown as a draft preview. */
+  preview?: boolean;
   /** Caller clock is shared with Explore's 30-second freshness tick. */
   now?: number;
   onShowOnMap?: (activity: ExploreCardEvent) => void;
@@ -30,14 +32,14 @@ function categoryEmoji(value: string): string {
 }
 
 /** A lightweight card: real activity data only, with no invented rating/image. */
-export default function ExploreActivityCard({ activity, onOpen, compact = false, now = Date.now(), onShowOnMap }: Props) {
+export default function ExploreActivityCard({ activity, onOpen, compact = false, preview = false, now = Date.now(), onShowOnMap }: Props) {
   const category = activity.category.trim() || 'Activity';
   const description = activity.description?.trim();
   // Activity Card v23.0: schedule labels are based on event instants, not guesses about open spots.
   const schedule = activityTimeBadge(activity, now);
-  return <View style={[styles.card, compact && styles.compact]}>
-    <Pressable accessibilityRole="button" accessibilityLabel={`View activity: ${activity.title}`}
-      onPress={() => onOpen(activity)} style={styles.cardBody}>
+  // Preview and Explore share the exact same content and styles. A draft
+  // renders inside View, never a dummy clickable Pressable.
+  const cardContent = <>
     <View style={styles.topRow}>
       <View style={styles.emojiCircle}><Text style={styles.emoji}>{categoryEmoji(category)}</Text></View>
       <View style={styles.titleGroup}>
@@ -67,8 +69,15 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
         {activity.capacity == null ? 'No limit' : `Capacity ${activity.capacity}`}
       </Text>
     </View>
-    </Pressable>
-    {!compact && onShowOnMap && <Pressable accessibilityRole="button"
+  </>;
+  return <View style={[styles.card, compact && styles.compact]}>
+    {preview ? <View style={styles.cardBody}>{cardContent}</View> :
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`View activity: ${activity.title}`}
+        onPress={() => onOpen(activity)} style={styles.cardBody}>
+        {cardContent}
+      </Pressable>}
+    {!preview && !compact && onShowOnMap && <Pressable accessibilityRole="button"
       accessibilityLabel={`Show ${activity.title} on map`}
       onPress={() => onShowOnMap(activity)} style={styles.showOnMapButton}>
       <Text style={styles.showOnMapText}>⌖ Show on map</Text>
