@@ -8,6 +8,7 @@ import {nextConfirmedEvent49} from './calendarNextUp49';
 import {calendarWeekDays50,calendarWeekLabel50,shiftCalendarWeek50} from './calendarWeek50';
 import { displayEventTime } from './timeUI';
 import {calendarCreateAvailability55} from './calendarCreate55';
+import {calendarFreeSlots56} from './calendarFreeSlots56';
 import type {MyEventActivity} from './myEvents';
 
 type Props={
@@ -16,11 +17,14 @@ type Props={
   saved:MyEventActivity[];
   now:number;
   onOpen:(id:string)=>void;
-  onCreateOnDay?:(dayKey:string)=>void;
+  onCreateOnDay?:(dayKey:string,startMinutes?:number)=>void;
+  schedulesReady?:boolean;
 };
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
-export default function MyCalendarPanel46({joined,organized,saved,now,onOpen,onCreateOnDay}:Props) {
+export default function MyCalendarPanel46({
+  joined,organized,saved,now,onOpen,onCreateOnDay,schedulesReady=false,
+}:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
   // Week v50.0 is a compact alternative to the full month on small phones.
   const [viewMode,setViewMode]=useState<'month'|'week'>('month');
@@ -36,6 +40,9 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen,onC
   const nextConfirmed=nextConfirmedEvent49(entries,now);
   const selectedAgenda=calendarDayAgenda48(entries,selectedKey);
   const createAvailability=calendarCreateAvailability55(selectedKey,now);
+  // Only present "free" slots once organizer-owned commitments were fetched.
+  const freeSlots56=schedulesReady?
+    calendarFreeSlots56(entries,selectedKey,now):[];
   const weekDays=calendarWeekDays50(selectedKey);
   const monthAnchor=monthKey+'-01';
   const monthDays=monthCalendarDays(new Date(monthAnchor+'T12:00:00'));
@@ -192,6 +199,34 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen,onC
     {onCreateOnDay&&<Text style={styles.createOnDayHint}>
       {createAvailability.reason}
     </Text>}
+    {onCreateOnDay&&<View style={styles.freeSlotsSection56}>
+      <Text style={styles.freeSlotsHeading56}>✨ Suggested free time</Text>
+      <Text style={styles.freeSlotsInfo56}>
+        Two-hour openings based on loaded ActivityMap joined and organized
+        activities only. Saved ★ plans and other calendars do not block time.
+      </Text>
+      {!schedulesReady?
+        <Text style={styles.freeSlotsEmpty56}>
+          Loading your organized schedule before suggesting free time…
+        </Text>:
+        freeSlots56.length===0?
+        <Text style={styles.freeSlotsEmpty56}>
+          No 2-hour opening between 08:00 and 22:00 on this day.
+          You can still pick another time manually.
+        </Text>:
+        <View style={styles.freeSlotsRow56}>
+          {freeSlots56.map(slot=><Pressable key={slot.startMinutes}
+            accessibilityRole="button"
+            accessibilityLabel={`Create event ${slot.period.toLowerCase()} ${slot.label}`}
+            accessibilityHint="Opens an unpublished event draft. Schedule is rechecked before publishing."
+            onPress={()=>onCreateOnDay(selectedKey,slot.startMinutes)}
+            style={styles.freeSlotButton56}>
+            <Text style={styles.freeSlotPeriod56}>{slot.period}</Text>
+            <Text style={styles.freeSlotTime56}>{slot.label}</Text>
+            <Text style={styles.freeSlotAction56}>Use time ›</Text>
+          </Pressable>)}
+        </View>}
+    </View>}
     <View style={styles.dayModes}>
       <Pressable accessibilityRole="button" accessibilityLabel="Day timeline view"
         accessibilityState={{selected:dayMode==='timeline'}}
@@ -292,6 +327,18 @@ const styles=StyleSheet.create({
     borderRadius:10,padding:11},
   overlapText:{fontSize:12,fontWeight:'700',color:'#8d581d'},
   dayHeading:{flex:1,fontSize:16,fontWeight:'800',color:'#223b59'},
+  freeSlotsSection56:{gap:7,padding:12,borderRadius:14,borderWidth:1,
+    borderColor:'#d8e7ee',backgroundColor:'#f5fafc'},
+  freeSlotsHeading56:{fontSize:14,fontWeight:'800',color:'#254c68'},
+  freeSlotsInfo56:{fontSize:11,lineHeight:17,color:'#637d93'},
+  freeSlotsEmpty56:{fontSize:12,lineHeight:19,color:'#607a91'},
+  freeSlotsRow56:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  freeSlotButton56:{flexGrow:1,minWidth:95,paddingHorizontal:11,paddingVertical:11,
+    borderRadius:11,backgroundColor:'#e6f7ef',borderWidth:1,
+    borderColor:'#b9e2cc',gap:3},
+  freeSlotPeriod56:{fontSize:10,fontWeight:'700',color:'#4d8068'},
+  freeSlotTime56:{fontSize:13,fontWeight:'800',color:'#176342'},
+  freeSlotAction56:{fontSize:11,fontWeight:'800',color:'#217d5b'},
   selectedDayRow:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:9},
   createOnDayButton:{minHeight:43,paddingHorizontal:13,borderRadius:11,
     backgroundColor:'#1769c2',alignItems:'center',justifyContent:'center'},
