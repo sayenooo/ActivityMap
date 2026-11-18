@@ -1,3 +1,43 @@
+### My Events Search 43.0 — Find your joined activities instantly (2026-11-18)
+
+**My Events → Upcoming / Today / Past** now includes one account-scoped,
+local search input for the user's already verified activity membership
+rows. Search by **activity title, category or venue**, regardless of case
+or accent marks, using multiple words in any order. For example,
+`sejong cafe` matches an event named *Café & Code* at Sejong.
+Punctuation and extra spaces are ignored; search is limited to 100
+characters in the input. Nothing is queried from public Explore,
+personal messages, other accounts or a new search API.
+
+The three tab numbers still report the original authenticated
+membership totals, while a separate line shows **N of M matching**
+within the currently selected tab. Switching tabs preserves the
+search, while navigating away and returning resets it; changing
+accounts remounts the panel using the authenticated user ID. When
+search has no results, the screen explains that the filter matched
+nothing and offers **Clear search**, rather than claiming the user
+has no joined events. Without a search, Today continues offering
+**See upcoming events** and Explore shortcuts exactly as before.
+All matching cards retain their real Join/Checked-in status, unread
+counts, chat authorization and Event details navigation.
+
+The implementation filters `groupMyEvents(...)` results on-device,
+retaining the original order, deduplication, participant-only
+access, and 20-hour chat closure rules. There are no new requests,
+Supabase changes, GPS permissions, packages or stored query histories.
+
+**iPhone acceptance:** Sign in and open My Events. Search by a term
+from the event title, category, then location. Try mixed case,
+extra spaces, accented words and two query words in reverse order.
+Check that the tab counts do not change while the matching count
+and visible cards do. Switch to Today and Past to confirm the same
+query only searches events within the selected tab. Enter nonsense,
+tap **Clear search**, and confirm the original events return.
+Verify direct Chat and Event details for a matching event, and test
+account switching to confirm the previous account's search and
+memberships do not carry over. Run TypeScript and all mobile tests
+before scanning the Expo QR.
+
 ### Today Agenda 42.0 — My Events: Upcoming / Today / Past (2026-11-18)
 
 The existing account-owned **My Events** view now includes a third
