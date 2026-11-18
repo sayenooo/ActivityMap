@@ -1,0 +1,61 @@
+import {activityAvailability} from './activityDetails.ts';
+import type {ActivityDetailData} from './activityDetails.ts';
+import type {JoinJourney} from './activityJoinJourney39.ts';
+
+export type ActivityOverview66={
+  dateLabel:string;
+  timeLabel:string;
+  durationLabel:string;
+  capacityLabel:string;
+  participationLabel:string;
+  phaseLabel:string;
+};
+
+/**
+ * v66: summary of existing verified fields only. Capacity is NOT
+ * an attendee count. No network, invented members, device GPS, or permissions.
+ */
+export function activityOverview66(
+  activity:ActivityDetailData,
+  journeyStatus:JoinJourney['status'],
+  now:number,
+):ActivityOverview66{
+  const start=Date.parse(activity.start_at);
+  const end=Date.parse(activity.end_at);
+  const valid=Number.isFinite(start)&&Number.isFinite(end)&&end>start;
+  const dateLabel=valid?new Intl.DateTimeFormat('en-GB',{
+    weekday:'short',day:'numeric',month:'short',year:'numeric',
+  }).format(new Date(start)):'Date unavailable';
+  const timeLabel=valid?new Intl.DateTimeFormat('en-GB',{
+    hour:'2-digit',minute:'2-digit',hour12:false,
+  }).format(new Date(start))+'–'+new Intl.DateTimeFormat('en-GB',{
+    hour:'2-digit',minute:'2-digit',hour12:false,
+  }).format(new Date(end)):'Time unavailable';
+  const minutes=valid?Math.round((end-start)/60_000):0;
+  const durationLabel=!valid||minutes<1?'Duration unavailable':
+    minutes>=24*60?`${Math.floor(minutes/1440)}d${minutes%1440?
+      ` ${Math.floor(minutes%1440/60)}h`:''}`:
+    minutes>=60?`${Math.floor(minutes/60)}h${minutes%60?
+      ` ${minutes%60}m`:''}`:`${minutes}m`;
+
+  const cap=activity.capacity;
+  const capacityLabel=cap===null?'No capacity limit':
+    typeof cap==='number'&&Number.isSafeInteger(cap)&&cap>0?
+    `Up to ${cap} participants`:'Capacity unavailable';
+  const labels:Record<JoinJourney['status'],string>={
+    guest:'Sign in to join',
+    loading:'Checking your registration',
+    organizer:'You organize this',
+    joined:'You are attending',
+    available:'Not joined',
+    unavailable:'Registration unavailable',
+  };
+  // The server-supplied activity status and clock always take precedence.
+  const phaseLabel=activity.status!=='ACTIVE'?
+    activityAvailability(activity,now):
+    !valid||!Number.isFinite(now)?'Schedule unavailable':
+    now>=end?'Ended':
+    now>=start?'Happening now':activityAvailability(activity,now);
+  return {dateLabel,timeLabel,durationLabel,capacityLabel,
+    participationLabel:labels[journeyStatus],phaseLabel};
+}
