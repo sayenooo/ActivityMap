@@ -7,10 +7,10 @@ import type {CalendarPreferences61} from './calendarPreferences61.ts';
  */
 const store61=new CalendarPreferencesStore61(SecureStore);
 export function loadCalendarSettings61(accountId:string):Promise<CalendarPreferences61>{
-  return store61.load(accountId);
+  return Promise.resolve().then(()=>store61.load(accountId));
 }
 export function saveCalendarSettings61(
   accountId:string,value:CalendarPreferences61,
 ):Promise<void>{
-  return store61.save(accountId,value);
+  return Promise.resolve().then(()=>store61.save(accountId,value));
 }
