@@ -1634,7 +1634,7 @@ export default function App() {
           onOpenDirectMessage={peer => {setDirectPeer(peer);setScreen('chats');}}
           onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
-        {token && screen === 'organize' && <OrganizerPanel token={token}
+        {token && userId && screen === 'organize' && <OrganizerPanel key={userId} token={token} accountId={userId}
           onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
           onManagementOpen={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
