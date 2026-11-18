@@ -1,3 +1,42 @@
+### My Events Quick Actions 44.0 — Directions and Calendar from joined cards (2026-11-18)
+
+The existing **My Events → Upcoming / Today** membership cards now
+offer small, independent **⌖ Directions** and **▣ Calendar** shortcuts
+above the existing **Event details / Open chat** buttons.
+Both reuse the same verified, existing event helpers from Details:
+`directionsUrlForActivity` creates a Google Maps HTTPS destination
+from genuine latitude/longitude coordinates, without guessing or
+transmitting the user's origin; `calendarDraftUrlForActivity`
+constructs an encoded Google Calendar draft with event title, venue,
+start and end UTC instants. The calendar form opens only after a
+deliberate tap and the user still needs to review and save it.
+No native location or calendar permission is requested.
+
+Shortcuts appear only for **ACTIVE, unexpired** activities from
+the authenticated `/me/activities` membership list. Directions
+requires valid coordinates; when a pin is unavailable, Calendar
+can still be offered. Cancelled, completed and past events do not
+receive either shortcut. Both URLs are revalidated at tap time in
+case the event expires while it is on screen. Errors launching
+a Maps or browser app result in a visible error rather than a claim
+of success. This makes meeting up easier while preserving
+the previous **Joined / Checked in**, event details, direct chat,
+20-hour closure, search, Today and Upcoming/Past behaviors.
+No backend changes, database migration, SDK dependency or new data
+sharing have been introduced.
+
+**iPhone acceptance:** Sign in, join an active event with
+valid coordinates, go to **My Events → Upcoming**, and verify
+**Directions** opens an external maps destination with no specified
+origin. **Calendar** should open a draft with the correct event
+title and scheduled time, without silently adding an event.
+Verify direct **Open chat** and **Event details** still work.
+Check **Today** (including an event already in progress), and
+**Past** (no shortcut buttons). Test an activity with no coordinates:
+only Calendar should appear if its schedule is valid. Finally,
+test search to ensure filtered results still show the correct
+shortcuts, and sign-out to ensure private memberships are cleared.
+
 ### My Events Search 43.0 — Find your joined activities instantly (2026-11-18)
 
 **My Events → Upcoming / Today / Past** now includes one account-scoped,
