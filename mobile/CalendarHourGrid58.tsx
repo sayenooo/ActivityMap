@@ -92,10 +92,12 @@ export default function CalendarHourGrid58({
                     selected&&styles.start58]}>
                   <Text style={[styles.cellTime58,
                     cell.status==='busy'&&styles.busyText58,
-                    inBlock&&styles.selectedText58]}>{cell.label}</Text>
+                    inBlock&&styles.blockText58,
+                    selected&&styles.selectedText58]}>{cell.label}</Text>
                   <Text numberOfLines={1} style={[styles.cellStatus58,
                     cell.status==='busy'&&styles.busyText58,
-                    inBlock&&styles.selectedText58]}>{statusLabel}</Text>
+                    inBlock&&styles.blockText58,
+                    selected&&styles.selectedText58]}>{statusLabel}</Text>
                 </Pressable>;
               })}
             </View>)}
@@ -157,6 +159,7 @@ const styles=StyleSheet.create({
   cellTime58:{fontSize:12,fontWeight:'800',color:'#25405d'},
   cellStatus58:{fontSize:10,color:'#537b68',fontWeight:'700'},
   busyText58:{color:'#a25d43'},
+  blockText58:{color:'#1d4d8b'},
   selectedText58:{color:'#fff'},
   confirmPanel58:{flexDirection:'row',gap:9,alignItems:'center',
     backgroundColor:'#eaf3ff',borderRadius:10,padding:10},
