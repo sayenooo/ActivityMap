@@ -92,7 +92,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
     {calendarMode && <MyCalendarPanel46
       joined={[...groups.upcoming,...groups.past].map(row=>row.activity)}
       organized={calendarOrganized}
-      saved={calendarSaved}
+      saved={calendarSaved} now={now}
       onOpen={activityId=>onOpenCalendarEvent?.(activityId)} />}
     {!calendarMode && <>
     <View style={styles.tabs} accessibilityRole="tablist">
