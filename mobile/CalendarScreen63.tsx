@@ -17,6 +17,8 @@ type Props={
   onCreateOnDay:(dayKey:string,startMinutes?:number)=>void;
   onCreateWithDuration59:(dayKey:string,startMinutes:number,durationMinutes:number)=>void;
   refreshing:boolean;
+  initialSelectedDay63?:string|null;
+  onSelectedDayChange63?:(dayKey:string)=>void;
 };
 
 /**
@@ -30,6 +32,7 @@ type Props={
 export default function CalendarScreen63({
   accountId,participations,organized,saved,schedulesReady,now,
   onBack,onRefresh,onOpen,onCreateOnDay,onCreateWithDuration59,refreshing,
+  initialSelectedDay63=null,onSelectedDayChange63,
 }:Props){
   const groups=groupMyEvents(participations,now);
   const joined=[...groups.upcoming,...groups.past]
@@ -56,6 +59,8 @@ export default function CalendarScreen63({
     <View style={styles.rule63}/>
     <MyCalendarPanel46 key={accountId} accountId={accountId}
       standalone63
+      initialSelectedDay63={initialSelectedDay63}
+      onSelectedDayChange63={onSelectedDayChange63}
       joined={joined} organized={organized} saved={saved} now={now}
       schedulesReady={schedulesReady}
       onOpen={onOpen} onCreateOnDay={onCreateOnDay}
