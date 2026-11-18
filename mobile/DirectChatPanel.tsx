@@ -12,6 +12,7 @@ import {invitationPage79} from './invitationList79';
 import {filterChatInvitations80} from './invitationFilter80';
 import type {InvitationDirection80} from './invitationFilter80';
 import {displayEventTime} from './timeUI';
+import {invitationCardDetails81,invitationQuickAction81} from './invitationCard81';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
@@ -419,28 +420,59 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               <Text style={styles.invitationClearText80}>Clear filters</Text>
             </Pressable>
           </View>}
+        <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
+          style={styles.invitationListScroll81}>
         {invitationListSlice79.rows.map(item=>{
           const mine=messageById.get(item.id)?.sender_id===userId;
           const selected=focusedInvitationId77===item.id;
-          return <Pressable key={item.id} accessibilityRole="button"
-            accessibilityLabel={`Jump to invitation: ${item.title}`}
-            accessibilityState={{selected}}
-            onPress={()=>{
-              focusInvitation79(item);
-              setInvitationListOpen79(false);
-            }}
+          const details81=invitationCardDetails81(item,messageById.get(item.id));
+          const action81=invitationQuickAction81(details81,!!onOpenActivity74,!!onFindActivity72);
+          return <View key={item.id}
             style={[styles.invitationListRow79,selected&&styles.invitationListSelected79]}>
-            <View style={styles.invitationListRowText79}>
-              <Text numberOfLines={1} style={styles.invitationListRowTitle79}>
-                {item.title}
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={`Jump to invitation: ${item.title}`}
+              accessibilityState={{selected}}
+              onPress={()=>{
+                focusInvitation79(item);
+                setInvitationListOpen79(false);
+              }} style={styles.invitationMessageButton81}>
+              <View style={styles.invitationListRowText79}>
+                <Text numberOfLines={1} style={styles.invitationListRowTitle79}>
+                  {item.title}
+                </Text>
+                <Text numberOfLines={1} style={styles.invitationListRowMeta79}>
+                  {mine?'You sent':'Received'} · {displayEventTime(item.sentAt)}
+                </Text>
+                {details81&&<View style={styles.invitationInfo81}>
+                  <Text numberOfLines={1} style={styles.invitationInfoText81}>
+                    📅 {details81.when}
+                  </Text>
+                  <Text numberOfLines={1} style={styles.invitationInfoText81}>
+                    📍 {details81.location}
+                  </Text>
+                </View>}
+              </View>
+              <Text style={styles.invitationListArrow79}>{selected?'✓':'›'}</Text>
+            </Pressable>
+            {action81&&<Pressable accessibilityRole="button"
+              accessibilityLabel={action81==='view'
+                ?`View invited event: ${item.title}`:`Find invited event: ${item.title}`}
+              accessibilityHint="Checks public Explore; does not reserve or join"
+              onPress={()=>{
+                // Revalidate against the freshest loaded message at tap time.
+                const current=invitationCardDetails81(item,messageById.get(item.id));
+                const nextAction=invitationQuickAction81(current,!!onOpenActivity74,!!onFindActivity72);
+                if(nextAction==='view'&&current&&onOpenActivity74)onOpenActivity74(current);
+                else if(nextAction==='find'&&current&&onFindActivity72)
+                  onFindActivity72(current.title);
+              }} style={styles.invitationEventButton81}>
+              <Text style={styles.invitationEventButtonText81}>
+                {action81==='view'?'View event in Explore ›':'Find in Explore ›'}
               </Text>
-              <Text numberOfLines={1} style={styles.invitationListRowMeta79}>
-                {mine?'You sent':'Received'} · {displayEventTime(item.sentAt)}
-              </Text>
-            </View>
-            <Text style={styles.invitationListArrow79}>{selected?'✓':'›'}</Text>
-          </Pressable>;
+            </Pressable>}
+          </View>;
         })}
+        </ScrollView>
         {invitationListSlice79.pages>1&&<View style={styles.invitationListPagination79}>
           <Pressable accessibilityRole="button" accessibilityLabel="Newer invitation list page"
             disabled={invitationListSlice79.page===0}
@@ -782,8 +814,15 @@ const styles=StyleSheet.create({
   invitationListHeader79:{paddingHorizontal:3,gap:2,marginBottom:3},
   invitationListHeading79:{fontSize:12,color:'#174f80',fontWeight:'800'},
   invitationListNote79:{fontSize:10,color:'#688197'},
-  invitationListRow79:{minHeight:50,flexDirection:'row',alignItems:'center',gap:7,
+  invitationListRow79:{minHeight:50,gap:5,
     borderRadius:9,paddingHorizontal:10,paddingVertical:8,backgroundColor:'#fff'},
+  invitationListScroll81:{maxHeight:288},
+  invitationMessageButton81:{minHeight:44,flexDirection:'row',alignItems:'center',gap:7},
+  invitationInfo81:{gap:2,marginTop:3},
+  invitationInfoText81:{fontSize:11,color:'#55748d'},
+  invitationEventButton81:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:8,backgroundColor:'#e4f1ff'},
+  invitationEventButtonText81:{color:'#1769c2',fontSize:12,fontWeight:'800'},
   invitationListSelected79:{backgroundColor:'#dcecff',borderWidth:1,borderColor:'#a6cdf1'},
   invitationListRowText79:{flex:1,gap:4,minWidth:0},
   invitationListRowTitle79:{fontSize:13,color:'#1b3753',fontWeight:'700'},
