@@ -1,3 +1,70 @@
+### Interactive Day Timeline v57.0 — Tap free gaps to schedule (2026-11-18)
+
+**My Events → Calendar → select a day → Timeline** now lets you tap a
+green **Free on ActivityMap** interval directly in the day itinerary.
+Tapping expands a compact **Select a two-hour start** chooser with
+half-hour-aligned start/end buttons. Each choice calls the same secure
+v55/v56 calendar-to-Organize flow and opens a new **unpublished**
+three-step draft with the precise selected day and time already set.
+A full free 08:00–22:00 day has 25 possible two-hour starts.
+Choices are paginated in groups of six with **Earlier / Later** for
+comfortable tapping on smaller iPhones. Tap the green gap again to
+collapse. Actual activity cards still open their details.
+
+**What counts as free:** the timeline uses the authenticated in-app
+calendar. Only ACTIVE joined and organizer-owned ActivityMap events
+block a start. Tentative Saved ★ plans, completed history and cancelled
+activities do not occupy the booking window. Half-open intervals
+allow a 14:00 start when a booked event ends at 14:00.
+Overnight events are correctly clipped to the selected day's
+08:00–22:00 planning window. Gaps shorter than two hours offer
+no creation shortcuts.
+
+To avoid claiming availability before organizer schedule loading,
+gap buttons cannot open a time picker until the current account's
+organizer list has loaded successfully. Every suggested start must
+be in the same selected device-local day, on a 30-minute boundary
+between 08:00 and 20:00, and at least ten minutes in the future.
+The existing v55/v56 validation also checks the strict backend
+14-day publication horizon, daylight-saving date normalization and
+exact 2-hour length. Expired options are checked again at the
+calendar click and organizer handoff; an invalid selection never
+silently falls back to another time.
+
+**Previous features remain intact:** v56 Morning / Afternoon /
+Evening suggestions, the blue v55 Create event button, v51 event
+timeline and card view, Month and Week navigation, v54 protected
+local drafts, v52 schedule conflict warnings and v53 public card
+preview. If a saved unfinished draft exists, you still explicitly
+choose whether to keep or replace it. The user can edit the
+proposed start and end with the existing time picker before
+publishing. No new API, data store, native library, permission,
+external-calendar integration or automatic publishing.
+
+**iPhone acceptance**
+1. Update and open My Events → Calendar → a future day within the
+   next 14 days → Timeline. Tap a green Free on ActivityMap interval.
+   Verify the two-hour choices and tap the desired interval.
+2. On Organize → When & where, check the exact start/end were
+   prefilled. A 13:30–15:30 shortcut must not become 17:00–19:00.
+3. For a long free gap use Later / Earlier to see additional
+   half-hour choices; tap the same gap again to collapse.
+4. Join or organize an activity that blocks part of the day.
+   Refresh the schedule and verify the corresponding start times
+   disappear. Check that saved ★ plans alone do not block.
+5. Attempt a short gap, past day, late today and >14-day date.
+   None may offer a misleading valid two-hour shortcut.
+6. Save an unfinished v54 draft, select another timeline start and
+   verify the Keep saved draft / Create on selected day confirmation.
+   Recheck v52 conflict acknowledgement before publishing.
+
+**Validation:** in `mobile/` run `npm run typecheck` and `npm
+test` and then verify the same behaviors in Expo Go SDK 58 on
+iPhone. New pure-function tests are in
+`tests/timelineGapChoices57.test.mjs`.
+
+---
+
 ### Smart Free Time Suggestions v56.0 — Find a window from My Calendar (2026-11-18)
 
 **My Events → Calendar → select a day → Suggested free time** now
