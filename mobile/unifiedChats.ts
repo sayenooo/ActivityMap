@@ -4,10 +4,11 @@
  * Search and pin sorting are entirely on-device; no message bodies are stored.
  */
 import { validDirectInbox } from './directMessages.ts';
+import {isInvitationPreview75} from './invitationInbox75.ts';
 import type { DirectInboxRow, DirectPeer } from './directMessages.ts';
 import type { InboxRow } from './chatInbox';
 
-export type ChatFolder = 'all' | 'unread' | 'groups' | 'private' | 'archived';
+export type ChatFolder = 'all' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived';
 export type UnifiedChat =
   | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;group:InboxRow}
   | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;pinned:boolean;peer:DirectPeer};
@@ -95,6 +96,8 @@ export function filterUnifiedChats(
  return rows.filter(row=>
    (folder==='archived'?archive.has(row.key):!archive.has(row.key))
    && (folder !== 'unread' || row.unread > 0)
+   && (folder !== 'invitations' ||
+     (row.kind === 'private' && isInvitationPreview75(row.preview)))
    && (folder !== 'groups' || row.kind === 'group')
    && (folder !== 'private' || row.kind === 'private')
     && (!needle || row.title.toLocaleLowerCase().includes(needle)
