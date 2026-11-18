@@ -84,6 +84,8 @@ export default function App() {
   const [mine, setMine] = useState<Participation[]>([]);
   const [organizedChats, setOrganizedChats] = useState<Activity[]>([]);
   const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
+  // v63 remembers the selected day only for this signed-in session.
+  const [calendarDay63,setCalendarDay63]=useState<{accountId:string;dayKey:string}|null>(null);
   // v55 navigation request is scoped to the authenticated account and consumed once.
   const [calendarCreateIntent55,setCalendarCreateIntent55]=useState<{
     accountId:string;dayKey:string;requestId:number;startMinutes?:number;durationMinutes?:number
@@ -509,7 +511,7 @@ export default function App() {
 
   useEffect(() => {
     // Never render previously cached organizer events when switching accounts.
-    setOrganizedChats([]); setCalendarOrganizedFor(null);
+    setOrganizedChats([]); setCalendarOrganizedFor(null); setCalendarDay63(null);
   }, [userId]);
 
   // My Calendar v46.0: refresh organizer-owned rows using the existing
@@ -1649,6 +1651,8 @@ export default function App() {
           }} />}
         {token && userId && screen === 'calendar' && <CalendarScreen63
           key={userId} accountId={userId} participations={mine}
+          initialSelectedDay63={calendarDay63?.accountId===userId?calendarDay63.dayKey:null}
+          onSelectedDayChange63={dayKey=>setCalendarDay63({accountId:userId,dayKey})}
           organized={calendarOrganizedFor===userId?organizedChats:[]}
           saved={favoriteReady?items.filter(a=>favoriteIds.includes(a.id)):[]}
           now={discoveryNow} schedulesReady={calendarOrganizedFor===userId}
