@@ -243,7 +243,10 @@ export default function MyCalendarPanel46({
     </View>
     {dayMode==='timeline' ? <DayTimelinePanel51
       entries={entries} dayKey={selectedKey}
-      overlapIds={selectedAgenda.overlapIds} onOpen={onOpen}/> :
+      overlapIds={selectedAgenda.overlapIds} onOpen={onOpen}
+      now={now} schedulesReady={schedulesReady}
+      onCreateAt={onCreateOnDay?
+        minutes=>onCreateOnDay(selectedKey,minutes):undefined}/> :
     !selectedEntries.length ? <View style={styles.empty}>
       <Text style={styles.emptyTitle}>No activities on this day</Text>
       <Text style={styles.emptyText}>Join an activity, organize one, or save ★ from Explore to plan ahead.</Text>
