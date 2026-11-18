@@ -122,6 +122,7 @@ test('v76 SQL counts only incoming, unread, nondeleted invitation-shaped message
 
 test('v76 SQL preserves friend access and correct data API privileges',()=>{
   assert.ok(sql.includes("c.status='ACCEPTED'"));
+  assert.ok(sql.includes('and not private.blocked_pair('));
   assert.ok(sql.includes('join auth.users u on u.id=v.peer'));
   assert.ok(sql.includes('v_self uuid := (select auth.uid())'));
   assert.ok(sql.includes("set search_path = ''"));
