@@ -29,7 +29,7 @@ test('v68 Participants excludes organizers, even when query is empty',()=>{
 test('v68 matching is case and accent insensitive without leaking IDs',()=>{
   assert.deepEqual(ids('EMILE'),['b']);
   assert.deepEqual(ids('zoe'),['a']);
-  assert.deepEqual(ids('c'),[],'search does not target hidden IDs');
+  assert.deepEqual(ids('hidden-user-uuid'),[],'search does not target hidden IDs');
 });
 test('v68 whitespace and punctuation normalize without new backend calls',()=>{
   assert.deepEqual(ids('   mina---park  '),['d']);
