@@ -20,13 +20,14 @@ type Props<T extends MyEventParticipation> = {
   calendarOrganized?: MyEventActivity[];
   calendarSaved?: MyEventActivity[];
   onOpenCalendarEvent?: (activityId:string) => void;
+  onCreateCalendarEvent?: (dayKey:string) => void;
 };
 
 /** My Events remains a section of the app's parent ScrollView and bottom tab route. */
 export default function MyEventsPanel<T extends MyEventParticipation>({
   participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
   onOpenChat, onOpenDetails, calendarOrganized=[], calendarSaved=[],
-  onOpenCalendarEvent,
+  onOpenCalendarEvent,onCreateCalendarEvent,
 }: Props<T>) {
   // My Calendar v46.0 sits inside the existing My Events tab.
   const [calendarMode,setCalendarMode] = useState(false);
@@ -93,7 +94,8 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       joined={[...groups.upcoming,...groups.past].map(row=>row.activity)}
       organized={calendarOrganized}
       saved={calendarSaved} now={now}
-      onOpen={activityId=>onOpenCalendarEvent?.(activityId)} />}
+      onOpen={activityId=>onOpenCalendarEvent?.(activityId)}
+      onCreateOnDay={onCreateCalendarEvent} />}
     {!calendarMode && <>
     <View style={styles.tabs} accessibilityRole="tablist">
       {([
