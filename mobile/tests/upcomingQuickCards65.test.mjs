@@ -175,3 +175,12 @@ test('v65 remains integrated with original five bottom tabs and v63 preferences'
   assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen}"));
   assert.ok(app.includes('calendarDay63?.accountId===userId?calendarDay63.dayKey:null'));
 });
+
+test('v65 Windows resolves selector model and TSX view as distinct module basenames',()=>{
+  const modelBasename='upcomingQuickCardsModel65'.toLowerCase();
+  const viewBasename='UpcomingQuickCards65'.toLowerCase();
+  assert.notEqual(modelBasename,viewBasename);
+  assert.ok(cards.includes("from './upcomingQuickCardsModel65'"));
+  assert.ok(mine.includes("import UpcomingQuickCards65 from './UpcomingQuickCards65'"));
+  assert.ok(model.includes('export function upcomingQuickCards65'));
+});
