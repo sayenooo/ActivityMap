@@ -25,6 +25,7 @@ import { directUnreadTotal, validDirectInbox } from './directMessages';
 import type { DirectInboxRow, DirectPeer, DirectMessage } from './directMessages';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
 import {canShareActivity,buildActivityInvitation} from './activityShare';
+import {findPublicInvitedActivity74} from './activityInvitation74';
 import MyEventsPanel from './MyEventsPanel';
 import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
@@ -1175,6 +1176,43 @@ export default function App() {
               setVisibleLimit(20);
               setFiltersExpanded(false);
               setSearch(title);
+            }}
+            onOpenActivity74={invitation=>{
+              if(!token||!userId||!invitation.activityId)return;
+              const generation=sessionEpoch.current.snapshot();
+              // A chat message is untrusted. Resolve a public UUID from a FRESH
+              // discoverable list, not from a private endpoint or cached invite.
+              void api<Activity[]>('/activities').then(rows=>{
+                if(!sessionEpoch.current.isCurrent(generation))return;
+                if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
+                const now=Date.now();
+                const publicEvents=filterDiscoverableActivities(rows,'','',now);
+                const found=findPublicInvitedActivity74(publicEvents,invitation.activityId,now);
+                if(!found){
+                  Alert.alert('Activity unavailable',
+                    'This event is no longer discoverable. Ask your friend for an updated invitation.');
+                  return;
+                }
+                setItems(rows);
+                setInviteIntent70(null);
+                setDirectPeer(null);
+                setJoinedChatActivity(null);
+                setFavoritesOnly(false);
+                setCategory('');
+                setSearch('');
+                setTimeFilter('all');
+                setRegistrationOpenOnly(false);
+                setExploreSortMode('relevance');
+                setExploreMode('list');
+                setVisibleLimit(20);
+                setFiltersExpanded(false);
+                setScreen('explore');
+                openActivityDetails(found,'explore');
+              }).catch(reason=>{
+                if(sessionEpoch.current.isCurrent(generation))
+                  Alert.alert('Unable to open activity',
+                    reason instanceof Error?reason.message:'Please try again.');
+              });
             }}
             onRead={() => setDirectInboxRefreshTick(value => value + 1)} />
         : joinedChatActivity && token && userId
