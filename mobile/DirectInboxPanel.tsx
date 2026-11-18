@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import {ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
-import {directUnreadTotal,filterDirectInbox} from './directMessages';
+import {directUnreadTotal,directUnreadInvitations76,filterDirectInbox} from './directMessages';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {DirectInboxRow, DirectPeer} from './directMessages';
 
@@ -60,8 +60,10 @@ export default function DirectInboxPanel({
       <View style={styles.info}>
         <Text numberOfLines={1} style={styles.name}>{row.display_name}</Text>
         <Text numberOfLines={1} style={[styles.preview,
-          isInvitationPreview75(row.last_message)&&styles.invitePreview75]}>
-          {isInvitationPreview75(row.last_message)?INVITATION_PREVIEW_LABEL75:row.last_message}
+          (directUnreadInvitations76(row)>0||isInvitationPreview75(row.last_message))&&styles.invitePreview75]}>
+          {directUnreadInvitations76(row)>0
+            ?`✦ ${directUnreadInvitations76(row)} new invitation${directUnreadInvitations76(row)===1?'':'s'} · Open chat`
+            :isInvitationPreview75(row.last_message)?INVITATION_PREVIEW_LABEL75:row.last_message}
         </Text>
       </View>
       {row.unread_count>0&&<View style={styles.count}>
