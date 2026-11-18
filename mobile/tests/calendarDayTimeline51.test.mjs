@@ -14,7 +14,7 @@ const activity=(id,day,start,end,overrides={})=>({
   id,title:'Activity '+id,location_name:'Campus',status:'ACTIVE',
   start_at:at(day,start),end_at:at(day,end),...overrides,
 });
-const make=(joined=[],organized=[],saved[])=>
+const make=(joined=[],organized=[],saved=[])=>
   calendarEntries(joined,organized,saved);
 const gaps=timeline=>timeline.rows.filter(row=>row.type==='gap');
 const events=timeline=>timeline.rows.filter(row=>row.type==='event');
