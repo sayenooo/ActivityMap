@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
 import DayTimelinePanel51 from './DayTimelinePanel51';
 import WeekPlannerPanel60 from './WeekPlannerPanel60';
+import {calendarChatEligible64} from './calendarChatShortcut64';
 import {DEFAULT_CALENDAR_PREFERENCES61} from './calendarPreferences61';
 import type {CalendarPreferences61} from './calendarPreferences61';
 import type {CalendarDuration59} from './calendarDuration59';
@@ -23,6 +24,7 @@ type Props={
   saved:MyEventActivity[];
   now:number;
   onOpen:(id:string)=>void;
+  onOpenChat64?:(id:string)=>void;
   onCreateOnDay?:(dayKey:string,startMinutes?:number)=>void;
   onCreateWithDuration59?:(dayKey:string,startMinutes:number,durationMinutes:number)=>void;
   schedulesReady?:boolean;
@@ -33,7 +35,7 @@ type Props={
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
 export default function MyCalendarPanel46({
-  accountId,joined,organized,saved,now,onOpen,onCreateOnDay,onCreateWithDuration59,schedulesReady=false,
+  accountId,joined,organized,saved,now,onOpen,onOpenChat64,onCreateOnDay,onCreateWithDuration59,schedulesReady=false,
   standalone63=false,initialSelectedDay63=null,onSelectedDayChange63,
 }:Props) {
   const [selectedKey,setSelectedKey]=useState(()=>initialSelectedDay63??localDayKey(Date.now()));
@@ -329,6 +331,7 @@ export default function MyCalendarPanel46({
     {dayMode==='timeline' ? <DayTimelinePanel51
       entries={entries} dayKey={selectedKey}
       overlapIds={selectedAgenda.overlapIds} onOpen={onOpen}
+      onOpenChat64={onOpenChat64}
       now={now} schedulesReady={schedulesReady}
       initialDuration61={duration61}
       onDurationChange61={value=>{
@@ -343,10 +346,11 @@ export default function MyCalendarPanel46({
     !selectedEntries.length ? <View style={styles.empty}>
       <Text style={styles.emptyTitle}>No activities on this day</Text>
       <Text style={styles.emptyText}>Join an activity, organize one, or save ★ from Explore to plan ahead.</Text>
-    </View> : selectedEntries.map(({activity,kind})=><Pressable key={activity.id}
-      accessibilityRole="button"
-      accessibilityLabel={`Open calendar event: ${activity.title}`}
-      onPress={()=>onOpen(activity.id)} style={styles.event}>
+    </View> : selectedEntries.map(({activity,kind})=><View key={activity.id}
+      style={styles.event}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`Open calendar event: ${activity.title}`}
+        onPress={()=>onOpen(activity.id)} style={styles.eventDetailButton64}>
       <View style={styles.top}>
         <Text numberOfLines={2} style={styles.title}>{activity.title}</Text>
         <Text style={[styles.kind,kind==='joined'?styles.joined:kind==='organized'?styles.organized:styles.saved]}>
@@ -358,11 +362,25 @@ export default function MyCalendarPanel46({
       {kind!=='saved' && selectedAgenda.overlapIds.includes(activity.id) &&
         <Text style={styles.notice}>⚠ Overlaps with another scheduled event</Text>}
       {kind==='saved' && <Text style={styles.notice}>Not registered · Open details to join</Text>}
-    </Pressable>)}
+      </Pressable>
+      {onOpenChat64&&calendarChatEligible64(kind,activity,now)&&
+        <Pressable accessibilityRole="button"
+          accessibilityLabel={`Open chat for ${activity.title}`}
+          accessibilityHint="Opens the existing server-authorized group chat"
+          onPress={()=>onOpenChat64(activity.id)}
+          style={styles.chatShortcut64}>
+          <Text style={styles.chatShortcutText64}>◌ Open chat ›</Text>
+        </Pressable>}
+    </View>)}
   </View>;
 }
 const styles=StyleSheet.create({
   preferenceNotice61:{fontSize:11,color:'#a05b25',lineHeight:16},
+  eventDetailButton64:{gap:7},
+  chatShortcut64:{alignSelf:'flex-start',minHeight:44,
+    paddingHorizontal:14,justifyContent:'center',borderRadius:10,
+    backgroundColor:'#e8f5ee',marginTop:4},
+  chatShortcutText64:{color:'#22724d',fontSize:12,fontWeight:'800'},
   suggestionsHeader62:{flexDirection:'row',alignItems:'center',
     justifyContent:'space-between',gap:8,minHeight:42},
   suggestionsToggle62:{fontSize:11,fontWeight:'800',color:'#2369a6'},
