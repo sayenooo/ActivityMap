@@ -4,6 +4,7 @@ import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
 import {api} from './api';
 import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
+import {parseActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
@@ -16,10 +17,11 @@ type Props={
   onRead?:()=>void;
   onForwardText?: (text:string)=>void;
   invitationDraft70?:string;
+  onFindActivity72?:(title:string)=>void;
 };
 
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
-  invitationDraft70}:Props) {
+  invitationDraft70,onFindActivity72}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
   const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
@@ -286,6 +288,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Text>}
       {messages.map(message=>{
         const mine=message.sender_id===userId;
+        const invitation72=!message.deleted_at?parseActivityInvitation72(message.content):null;
         return <React.Fragment key={message.id}>
          <Pressable
           accessibilityRole="button"
@@ -347,6 +350,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                 </Text>)
               :message.content}
           </Text>
+          {invitation72&&onFindActivity72&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Find invited activity in Explore"
+            accessibilityHint="Searches current public activities; does not reserve or join"
+            onPress={event=>{
+              event.stopPropagation();
+              onFindActivity72(invitation72.title);
+            }} style={[styles.invitationSearch72,mine&&styles.invitationSearchMine72]}>
+            <Text style={[styles.invitationSearchText72,mine&&styles.invitationSearchTextMine72]}>
+              ⌕ Find in Explore ›
+            </Text>
+          </Pressable>}
           <Text style={mine?styles.myTime:styles.theirTime}>
             {Number.isFinite(Date.parse(message.sent_at))
               ?new Date(message.sent_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
@@ -564,6 +578,11 @@ const styles=StyleSheet.create({
   replyCancelText:{fontSize:22,color:'#326fa9'},
   composer:{borderTopWidth:1,borderTopColor:'#e2eaf4',padding:12,
     flexDirection:'row',alignItems:'flex-end',gap:10},
+  invitationSearch72:{minHeight:44,alignItems:'center',justifyContent:'center',
+    paddingHorizontal:12,backgroundColor:'#d7eafa',borderRadius:11,marginTop:3},
+  invitationSearchMine72:{backgroundColor:'#fff'},
+  invitationSearchText72:{color:'#175d9b',fontSize:12,fontWeight:'800'},
+  invitationSearchTextMine72:{color:'#1769c2'},
   invitePanel70:{backgroundColor:'#eef5ff',borderRadius:12,marginHorizontal:12,
     marginBottom:9,padding:12,gap:9,borderWidth:1,borderColor:'#cddff2'},
   inviteHeader70:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
