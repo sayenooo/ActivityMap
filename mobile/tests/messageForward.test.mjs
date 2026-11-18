@@ -85,7 +85,8 @@ test('both group entry points and private chat support long-press forward and cl
  assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
  assert.ok(dm.includes('accessibilityLabel="Forward private message"'));
  assert.ok(group.includes('v13.0 · tap to edit · hold to save'));
- assert.ok(dm.includes('v17.0 · reactions & replies'));
+ assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
+ assert.ok(dm.includes('onForwardText(selectedMessage.content)'));
  assert.ok(group.includes('Clipboard.setStringAsync(message.content'));
  assert.ok(dm.includes('Clipboard.setStringAsync(message.content'));
  assert.ok(group.includes("android:{isSensitive:true}"));
