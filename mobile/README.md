@@ -1,3 +1,44 @@
+### Next Up 49.0 — Confirmed events and in-app timing heads-up (2026-11-18)
+
+The personal **My Events → Calendar** now displays a prominent
+**NEXT UP · IN-APP REMINDER** card above the month grid. It selects
+an upcoming, active and authenticated **Joined** or **Organizing**
+activity. It never treats a **Saved plan** as a booked activity.
+If an event is already underway, the banner shows **Happening now**
+and the approximate time remaining; otherwise it shows **Starts
+soon** when the start is within 30 minutes, or a readable count of
+minutes, hours or days until its start. The card opens the app's
+existing Activity Details on a deliberate tap so the member can
+see the actual venue, event status and chat options.
+
+The selection prioritizes ongoing activities before events that
+have not started. Among simultaneous ongoing events it shows the
+one that ends soonest, and among upcoming ones it shows the earliest
+start. Expired, completed, cancelled, malformed, and invalid events
+are ignored. If there is no confirmed remaining event, the card
+states this clearly and explains that tentative saved plans are
+not bookings. The separate v48 **Next event ›** day-jump may still
+include saved plans to aid planning.
+
+Timing is calculated locally using the same existing foreground
+`discoveryNow` value that updates while the app is open
+(approximately every 30 seconds). **This is an in-app cue only**:
+there are no operating-system push notifications, scheduled alerts,
+new background tasks, calendar permissions or new backend endpoints.
+The content is restricted to the user's existing verified
+calendar entries.
+
+**iPhone acceptance:** With an upcoming joined activity, open
+**My Events → Calendar** and look for NEXT UP, title and countdown.
+Tap the card to open the existing Details screen and return. For
+an event within 30 minutes verify **Starts soon**, and for an
+ongoing event check **Happening now**. An event saved only via
+Favorites should not appear in NEXT UP; it can still be visible in
+the calendar grid and Next event day-jump. Check the no-bookings
+message, Today/Next shortcuts, search/list, chat, calendar picker
+and sign-out/account switching. Run the Windows mobile Node tests
+and TypeScript check before accepting the release.
+
 ### Smart Calendar 48.0 — Today, Next event, day counts and overlap signals (2026-11-18)
 
 The in-app **My Events → Calendar** now makes daily planning faster.
