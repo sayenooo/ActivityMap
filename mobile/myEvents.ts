@@ -10,6 +10,8 @@ export type MyEventActivity = {
   latitude?: number | null;
   longitude?: number | null;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  /** Actual public registration flag when supplied by the server. Never guess it. */
+  registration_open?: boolean;
   attendance_enabled: boolean;
 };
 export type MyEventParticipation = {
