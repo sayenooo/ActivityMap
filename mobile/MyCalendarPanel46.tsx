@@ -27,14 +27,16 @@ type Props={
   onCreateWithDuration59?:(dayKey:string,startMinutes:number,durationMinutes:number)=>void;
   schedulesReady?:boolean;
   standalone63?:boolean;
+  initialSelectedDay63?:string|null;
+  onSelectedDayChange63?:(dayKey:string)=>void;
 };
 
 /** My Calendar v46.0: join / organize / save = one personal planning view. */
 export default function MyCalendarPanel46({
   accountId,joined,organized,saved,now,onOpen,onCreateOnDay,onCreateWithDuration59,schedulesReady=false,
-  standalone63=false,
+  standalone63=false,initialSelectedDay63=null,onSelectedDayChange63,
 }:Props) {
-  const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
+  const [selectedKey,setSelectedKey]=useState(()=>initialSelectedDay63??localDayKey(Date.now()));
   // Week v50.0 is a compact alternative to the full month on small phones.
   const [viewMode,setViewMode]=useState<'month'|'week'>('month');
   // Day Timeline v51.0 keeps the existing event-card agenda as an option.
@@ -81,7 +83,7 @@ export default function MyCalendarPanel46({
 
   const entries=calendarEntries(joined,organized,saved);
   const selectedEntries=eventsOnCalendarDay(entries,selectedKey);
-  const [monthKey,setMonthKey]=useState(()=>localDayKey(Date.now()).slice(0,7));
+  const [monthKey,setMonthKey]=useState(()=>(initialSelectedDay63??localDayKey(Date.now())).slice(0,7));
   // Smart Calendar v48.0: one-tap Today/Next event and a real count per day.
   const todayKey=localDayKey(Date.now());
   const nextEventKey=nextCalendarAgendaDay48(entries,now);
@@ -109,6 +111,7 @@ export default function MyCalendarPanel46({
   function jumpToDate(day:string) {
     setSelectedKey(day);
     setMonthKey(day.slice(0,7));
+    onSelectedDayChange63?.(day);
   }
   function changeWeek(direction:-1|1) {
     const next=shiftCalendarWeek50(selectedKey,direction);
@@ -183,7 +186,8 @@ export default function MyCalendarPanel46({
     </View>
     {viewMode==='month' ? <MonthCalendarGrid46 key={monthKey} selectedKey={selectedKey}
       markedKeys={markerKeys} dayCounts={dayCounts} conflictKeys={conflictKeys}
-      onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');}}
+      onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');
+        onSelectedDayChange63?.(month+'-01');}}
       onSelect={day=>jumpToDate(day)} /> : <View style={styles.weekPanel}>
       <View style={styles.weekHeader}>
         <Pressable accessibilityRole="button" accessibilityLabel="Previous week"
