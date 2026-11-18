@@ -6,6 +6,9 @@ export type MyEventActivity = {
   location_name: string;
   start_at: string;
   end_at: string;
+  /** Coordinates are supplied only when the API returns a real event pin. */
+  latitude?: number | null;
+  longitude?: number | null;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
   attendance_enabled: boolean;
 };
