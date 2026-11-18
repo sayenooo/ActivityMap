@@ -79,6 +79,7 @@ export default function App() {
   const [items, setItems] = useState<Activity[]>([]);
   const [mine, setMine] = useState<Participation[]>([]);
   const [organizedChats, setOrganizedChats] = useState<Activity[]>([]);
+  const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
   const [inboxLoading, setInboxLoading] = useState(false);
   const [inboxError, setInboxError] = useState('');
   const [inboxRefreshTick, setInboxRefreshTick] = useState(0);
@@ -497,6 +498,11 @@ export default function App() {
     return () => { active = false; clearInterval(timer); };
   }, [token, userId, screen, isForeground, inboxRefreshTick]);
 
+  useEffect(() => {
+    // Never render previously cached organizer events when switching accounts.
+    setOrganizedChats([]); setCalendarOrganizedFor(null);
+  }, [userId]);
+
   // My Calendar v46.0: refresh organizer-owned rows using the existing
   // authorized endpoint when opening My Events. Do not depend on visiting Chats.
   useEffect(() => {
@@ -504,8 +510,9 @@ export default function App() {
     let active = true;
     const generation = sessionEpoch.current.snapshot();
     void api<Activity[]>('/me/organized', token).then(rows => {
-      if (active && sessionEpoch.current.isCurrent(generation) && Array.isArray(rows))
-        setOrganizedChats(rows);
+      if (active && sessionEpoch.current.isCurrent(generation) && Array.isArray(rows)) {
+        setOrganizedChats(rows); setCalendarOrganizedFor(userId);
+      }
     }).catch(() => { /* Keep the last verified list; never invent activities. */ });
     return () => { active = false; };
   }, [token, userId, isForeground, screen]);
@@ -1568,7 +1575,7 @@ export default function App() {
         </View>}
         {token && screen === 'joined' && <MyEventsPanel key={userId}
           participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
-          calendarOrganized={organizedChats}
+          calendarOrganized={calendarOrganizedFor === userId ? organizedChats : []}
           calendarSaved={favoriteReady ? items.filter(a => favoriteIds.includes(a.id)) : []}
           onOpenCalendarEvent={activityId => {
             const activity = mine.find(p => p.activity_id === activityId && p.left_at === null)?.activity
