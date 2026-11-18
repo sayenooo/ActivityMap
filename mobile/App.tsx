@@ -57,6 +57,8 @@ import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, re
 import { mapPinPosition, relativeMapPinId } from './mapPinBrowser40';
 import {mapQuickPage91} from './mapQuickPicker91';
 import {mapPickerPageTarget92} from './mapPickerPage92';
+import {mapListTarget93} from './mapListTarget93';
+import {activityCardFacts89} from './activityCardFacts89';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -837,6 +839,9 @@ export default function App() {
   const quickMatches = search.trim().length >= 2 ? exploreResults.slice(0, 3) : [];
   // Map v21.0: never focus a hidden/expired/filtered event or invalid coordinates.
   const focusedMapActivity = findVisibleMapFocus(exploreResults, mapFocusId);
+  // v93 uses the same truthful fact model as public Explore cards.
+  const focusedMapFacts93 = focusedMapActivity
+    ? activityCardFacts89(focusedMapActivity, discoveryNow) : null;
   // Pin Browser v40.0: only cycle through currently visible, valid map pins.
   const focusedPinPosition = mapPinPosition(exploreResults, mapFocusId);
   const quickMapPage91 = mapQuickPage91(exploreResults, mapFocusId);
@@ -877,6 +882,14 @@ export default function App() {
     // no wrap, auto-join, navigation away, or unfiltered map lookup.
     const id = mapPickerPageTarget92(exploreResults, mapFocusId, direction);
     if (id) setMapFocusId(id);
+  }
+  function showFocusedInList93() {
+    const target=mapListTarget93(exploreResults,mapFocusId);
+    if(!target)return;
+    // Ensure events beyond the first 20 are in the List; the selected
+    // result also receives a visible shortcut above the list cards.
+    setVisibleLimit(current=>Math.max(current,target.visibleLimit));
+    setExploreMode('list');
   }
   function showAllVisiblePins() {
     // A cancelled/expired/filtered activity never enters this current viewport.
@@ -1747,12 +1760,15 @@ export default function App() {
               <View style={styles.mapFocusCopy}>
                 <Text style={styles.mapFocusCounter}>
                   Pin {focusedPinPosition.index + 1} of {focusedPinPosition.total}
-                  {' · '}{focusedMapActivity.registration_open ? 'Registration open' : 'Registration closed'}
+                  {' · '}{focusedMapFacts93?.statusLabel ?? 'Registration unavailable'}
                 </Text>
                 <Text style={styles.mapFocusTitle} numberOfLines={2}>📍 {focusedMapActivity.title}</Text>
                 <Text style={styles.mapFocusLocation} numberOfLines={1}>{focusedMapActivity.location_name}</Text>
                 <Text style={styles.mapFocusLocation} numberOfLines={1}>
                   📅 {displayEventTime(focusedMapActivity.start_at)}
+                </Text>
+                <Text style={styles.mapFocusLocation93} numberOfLines={1}>
+                  ⏱ {focusedMapFacts93?.durationLabel ?? 'Duration unavailable'}
                 </Text>
               </View>
               <View style={styles.mapFocusActions}>
@@ -1785,6 +1801,20 @@ export default function App() {
                 </Pressable>}
               </View>
             </View>}
+            {focusedMapActivity && <View style={styles.mapFocusShortcuts93}>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Show selected map activity in list"
+                onPress={showFocusedInList93}
+                style={styles.mapFocusShortcutButton93}>
+                <Text style={styles.mapFocusShortcutText93}>☷ Show in List</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Close selected map preview"
+                onPress={()=>{setMapFocusId(null);if(mapIsReady)showAllVisiblePins();}}
+                style={styles.mapFocusShortcutButton93}>
+                <Text style={styles.mapFocusShortcutText93}>✕ Close preview</Text>
+              </Pressable>
+            </View>}
             {focusedMapActivity && focusedPinPosition.total > 1 && <View style={styles.mapPinBrowseRow}>
               <Pressable accessibilityRole="button" accessibilityLabel="Previous map activity"
                 style={styles.mapPinBrowseButton} onPress={() => browseMapPin(-1)}>
@@ -1809,6 +1839,38 @@ export default function App() {
                 onPress={() => setMapFocusId(a.id)} />)}
             </MapView>
             {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+          </View>}
+
+          {exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}>
+            <View style={styles.mapListReturnCopy93}>
+              <Text style={styles.mapListReturnOverline93}>Selected from map</Text>
+              <Text style={styles.mapListReturnTitle93} numberOfLines={2}>
+                {focusedMapActivity.title}
+              </Text>
+              <Text style={styles.mapListReturnMeta93} numberOfLines={1}>
+                📍 {focusedMapActivity.location_name}
+              </Text>
+            </View>
+            <View style={styles.mapListReturnActions93}>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Open selected list activity details"
+                onPress={()=>openActivityDetails(focusedMapActivity,'explore')}
+                style={styles.mapListReturnButton93}>
+                <Text style={styles.mapListReturnButtonText93}>Details</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Return to selected event on map"
+                onPress={()=>showActivityOnMap(focusedMapActivity)}
+                style={styles.mapListReturnButton93}>
+                <Text style={styles.mapListReturnButtonText93}>⌖ Map</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Dismiss selected event from list"
+                onPress={()=>setMapFocusId(null)}
+                style={styles.mapListReturnDismiss93}>
+                <Text style={styles.mapListReturnButtonText93}>✕</Text>
+              </Pressable>
+            </View>
           </View>}
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
@@ -2127,6 +2189,25 @@ const styles = StyleSheet.create({
   mapQuickPickerNameSelected91:{color:'#135fa9'},
   mapQuickPickerPlace91:{fontSize:10,color:'#677e96'},
   mapQuickPickerHint91:{fontSize:10,color:'#6d8196',textAlign:'center'},
+  mapFocusLocation93:{fontSize:11,color:'#587391',fontWeight:'700'},
+  mapFocusShortcuts93:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:10,paddingVertical:8,backgroundColor:'#f5f9ff'},
+  mapFocusShortcutButton93:{flex:1,minHeight:44,alignItems:'center',
+    justifyContent:'center',backgroundColor:'#e4f0ff',borderRadius:10,
+    paddingHorizontal:6},
+  mapFocusShortcutText93:{color:'#1769c2',fontWeight:'800',fontSize:12},
+  mapListReturn93:{backgroundColor:'#eef5ff',borderRadius:13,
+    padding:12,borderWidth:1,borderColor:'#cfe1f7',gap:8},
+  mapListReturnCopy93:{gap:3},
+  mapListReturnOverline93:{fontSize:10,color:'#4d7ca8',fontWeight:'800'},
+  mapListReturnTitle93:{fontSize:14,color:'#163c66',fontWeight:'800'},
+  mapListReturnMeta93:{fontSize:11,color:'#536f8a'},
+  mapListReturnActions93:{flexDirection:'row',alignItems:'center',gap:8},
+  mapListReturnButton93:{flex:1,minHeight:44,justifyContent:'center',
+    alignItems:'center',backgroundColor:'#dcecff',borderRadius:10},
+  mapListReturnDismiss93:{minWidth:44,minHeight:44,justifyContent:'center',
+    alignItems:'center',backgroundColor:'#e6effa',borderRadius:10},
+  mapListReturnButtonText93:{fontWeight:'800',fontSize:12,color:'#1769c2'},
   mapQuickPageNav92:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:5},
   mapQuickPageButton92:{minHeight:44,justifyContent:'center',alignItems:'center',
     paddingHorizontal:10,backgroundColor:'#eaf3ff',borderRadius:10},
