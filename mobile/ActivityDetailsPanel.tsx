@@ -6,6 +6,7 @@ import { displayEventTime } from './timeUI';
 import { buildActivityInvitation, canShareActivity } from './activityShare';
 import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
 import { activityJoinJourney } from './activityJoinJourney39';
+import { activityOverview66 } from './activityOverview66';
 import { directionsUrlForActivity } from './activityDirections';
 import { calendarDraftUrlForActivity } from './activityCalendar';
 import type { ActivityDetailData, ParticipationDetailData } from './activityDetails';
@@ -44,6 +45,7 @@ export default function ActivityDetailsPanel({
   // Joining Journey v39.0: only verified membership can claim attendance.
   const journey = activityJoinJourney(activity, membership, membershipReady,
     !!token, organizer, Date.now());
+  const overview66 = activityOverview66(activity,journey.status,Date.now());
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
@@ -132,17 +134,51 @@ export default function ActivityDetailsPanel({
         </View>
         <Text accessibilityRole="header" style={styles.title}>{activity.title}</Text>
         <Text style={styles.locationSummary}>📍 {activity.location_name}</Text>
-      </View>
 
-      {canShareActivity(activity, Date.now()) && <Pressable
-        accessibilityRole="button" accessibilityLabel="Share activity invitation"
-        onPress={() => void shareInvitation()} style={styles.inviteButton}>
-        <View style={styles.inviteCopy}>
-          <Text style={styles.inviteText}>↗ Invite friends</Text>
-          <Text style={styles.inviteHint}>Share the activity, time and place</Text>
+        <View style={styles.overviewGrid66}>
+          <View style={styles.overviewDate66}>
+            <Text style={styles.overviewLabel66}>WHEN</Text>
+            <Text style={styles.overviewPrimary66}>{overview66.dateLabel}</Text>
+            <Text style={styles.overviewSecondary66}>{overview66.timeLabel}</Text>
+          </View>
+          <View style={styles.overviewDuration66}>
+            <Text style={styles.overviewLabel66}>DURATION</Text>
+            <Text style={styles.overviewPrimary66}>{overview66.durationLabel}</Text>
+            <Text style={styles.overviewSecondary66}>{overview66.phaseLabel}</Text>
+          </View>
         </View>
-        <Text style={styles.inviteChevron}>›</Text>
-      </Pressable>}
+        <View style={styles.overviewStatus66}>
+          <View style={styles.participationPill66}>
+            <Text style={styles.participationText66}>{overview66.participationLabel}</Text>
+          </View>
+          <Text style={styles.overviewCapacity66}>{overview66.capacityLabel}</Text>
+        </View>
+        <View style={styles.heroShortcuts66}>
+          {hasCoordinates && <Pressable accessibilityRole="button"
+            accessibilityLabel="Quick directions to activity"
+            accessibilityHint="Opens external maps without requesting your location"
+            onPress={() => void openDirections()} style={styles.heroShortcut66}>
+            <Text style={styles.heroShortcutIcon66}>⌖</Text>
+            <Text style={styles.heroShortcutLabel66}>Directions</Text>
+          </Pressable>}
+          {calendarUrl && <Pressable accessibilityRole="button"
+            accessibilityLabel="Quick add to Google Calendar"
+            accessibilityHint="Opens an external draft; nothing is saved automatically"
+            onPress={() => void openCalendarDraft()} style={styles.heroShortcut66}>
+            <Text style={styles.heroShortcutIcon66}>▦</Text>
+            <Text style={styles.heroShortcutLabel66}>Calendar</Text>
+          </Pressable>}
+          {canShareActivity(activity, Date.now()) && <Pressable
+            accessibilityRole="button" accessibilityLabel="Share activity invitation"
+            onPress={() => void shareInvitation()} style={styles.heroShortcut66}>
+            <Text style={styles.heroShortcutIcon66}>↗</Text>
+            <Text style={styles.heroShortcutLabel66}>Invite friends</Text>
+          </Pressable>}
+        </View>
+        <Text style={styles.heroDisclaimer66}>
+          Calendar opens a draft for review · Capacity is not a live attendee count
+        </Text>
+      </View>
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>When</Text>
@@ -277,7 +313,28 @@ const styles = StyleSheet.create({
   favoriteButtonText:{fontSize:12,fontWeight:'800',color:'#226eae'},
   scroll: { flex: 1 },
   content: { padding: 16, gap: 15, paddingBottom: 26 },
-  hero: { backgroundColor: '#fff', borderRadius: 17, padding: 19, gap: 11 },
+  hero: { backgroundColor: '#fff', borderRadius: 19, padding: 17, gap: 12,
+    borderWidth:1,borderColor:'#dfeaf5' },
+  overviewGrid66:{flexDirection:'row',gap:8},
+  overviewDate66:{flex:1.35,backgroundColor:'#eef5ff',
+    borderRadius:13,padding:12,gap:4,minWidth:0},
+  overviewDuration66:{flex:1,backgroundColor:'#f3f6fc',
+    borderRadius:13,padding:12,gap:4,minWidth:0},
+  overviewLabel66:{color:'#6c829a',fontSize:10,fontWeight:'800',letterSpacing:.6},
+  overviewPrimary66:{color:'#1c3857',fontSize:14,fontWeight:'800'},
+  overviewSecondary66:{color:'#57718d',fontSize:11,lineHeight:17},
+  overviewStatus66:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
+  participationPill66:{backgroundColor:'#e6f5ed',borderRadius:10,
+    paddingHorizontal:11,paddingVertical:8},
+  participationText66:{color:'#236e4b',fontSize:12,fontWeight:'800'},
+  overviewCapacity66:{color:'#566f8b',fontSize:12,fontWeight:'700',flexShrink:1},
+  heroShortcuts66:{flexDirection:'row',flexWrap:'wrap',gap:8},
+  heroShortcut66:{flexGrow:1,flexBasis:'28%',minWidth:88,minHeight:48,
+    backgroundColor:'#f0f5fc',borderRadius:11,paddingHorizontal:6,
+    alignItems:'center',justifyContent:'center',gap:3},
+  heroShortcutIcon66:{color:'#1769c2',fontSize:18,fontWeight:'800'},
+  heroShortcutLabel66:{color:'#20649f',fontSize:11,fontWeight:'800'},
+  heroDisclaimer66:{color:'#6c7e91',fontSize:10,lineHeight:15},
   badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   category: { color: '#1769c2', fontSize: 12, fontWeight: '700',
     backgroundColor: '#eaf3ff', paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden', borderRadius: 14 },
