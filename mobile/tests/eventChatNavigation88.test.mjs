@@ -161,7 +161,13 @@ test('v88 user switch, login and full sign out clear private navigation',()=>{
  assert.ok(app.includes('setInviteIntent70(null);setDirectReturn88(null);'));
  assert.ok(app.includes('setDirectPeer(null);setDirectReturn88(null);'));
  assert.ok(app.includes('eventOpenRequest88.current++;'));
- assert.ok(app.includes('setDirectReturn88(null);\n              setSelected(null);'));
+ const detailsBack=app.slice(
+  app.indexOf('onBack={() => {',app.indexOf('<ActivityDetailsPanel')),
+  app.indexOf('onJoinLeave={joinLeaveSelectedActivity}',app.indexOf('<ActivityDetailsPanel')));
+ assert.ok(detailsBack.includes('setDirectReturn88(null);'));
+ assert.ok(detailsBack.includes('setSelected(null);'));
+ assert.ok(detailsBack.includes("if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}"));
+ assert.ok(detailsBack.includes('else setScreen(detailsOrigin);'));
 });
 test('v88 DM Back or Find cancels an in-flight private event lookup',()=>{
  const index=app.indexOf('<DirectChatPanel');
