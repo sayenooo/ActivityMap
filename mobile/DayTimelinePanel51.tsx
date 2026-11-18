@@ -3,6 +3,7 @@ import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildDayTimeline51,timelineDuration51} from './calendarDayTimeline51';
 import {timelineGapChoices57} from './timelineGapChoices57';
 import CalendarHourGrid58 from './CalendarHourGrid58';
+import type {CalendarDuration59} from './calendarDuration59';
 import type {CalendarEntry} from './activityMapCalendar46';
 import type {MyEventActivity} from './myEvents';
 
@@ -14,12 +15,13 @@ type Props={
   now?:number;
   schedulesReady?:boolean;
   onCreateAt?:(startMinutes:number)=>void;
+  onCreateWithDuration59?:(startMinutes:number,durationMinutes:CalendarDuration59)=>void;
 };
 
 /** v51: compact time-based agenda for the authenticated My Calendar. */
 export default function DayTimelinePanel51({
   entries,dayKey,overlapIds,onOpen,now=Date.now(),
-  schedulesReady=false,onCreateAt,
+  schedulesReady=false,onCreateAt,onCreateWithDuration59,
 }:Props){
   const timeline=buildDayTimeline51(entries,dayKey);
   const [expandedGap,setExpandedGap]=useState<number|null>(null);
@@ -37,7 +39,8 @@ export default function DayTimelinePanel51({
       </Text>
     </View>
     <CalendarHourGrid58 key={dayKey} entries={entries} dayKey={dayKey}
-      now={now} schedulesReady={schedulesReady} onCreateAt={onCreateAt} />
+      now={now} schedulesReady={schedulesReady} onCreateAt={onCreateAt}
+      onCreateWithDuration59={onCreateWithDuration59} />
     {timeline.rows.length===0 ? <Text style={styles.empty}>No valid day selected.</Text> :
       timeline.rows.map((row,index)=>row.type==='gap' ? (()=>{
         const choices=canPick?timelineGapChoices57(row,dayKey,now):[];
