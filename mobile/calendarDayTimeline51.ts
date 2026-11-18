@@ -90,7 +90,8 @@ export function buildDayTimeline51<T extends TimelineEventActivity51>(
       (a.entry.kind==='saved'?1:0)-(b.entry.kind==='saved'?1:0)||
       a.entry.activity.id.localeCompare(b.entry.activity.id));
 
-  const busy=events.filter(item=>item.entry.kind!=='saved')
+  const busy=events.filter(item=>item.entry.kind!=='saved'&&
+    item.entry.activity.status==='ACTIVE')
     .map(item=>({
       start:Math.max(item.startMs,plannedStart),
       end:Math.min(item.endMs,plannedEnd),
