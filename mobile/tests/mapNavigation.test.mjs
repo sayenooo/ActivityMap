@@ -52,8 +52,12 @@ test('list cards show map action as independent sibling of details pressable', (
   assert.ok(card.includes('onPress={() => onOpen(activity)}'));
   // Check the sibling boundary without depending on indentation or CRLF/LF.
   // Each action has its own Pressable, so map taps do not trigger Details.
-  assert.match(card, /<\/Pressable>\s*\{!compact && onShowOnMap && <Pressable\b/,
-    'map action must not be nested inside details pressable');
+  // v53 adds a read-only preview branch. The map button remains a sibling
+  // of the REAL details Pressable and is suppressed in the preview.
+  assert.match(card, /<\/Pressable>\}\s*\{!preview && !compact && onShowOnMap && <Pressable\b/,
+    'map action must be a sibling of details and absent in draft preview');
+  assert.ok(card.includes('preview ? <View style={styles.cardBody}>{cardContent}</View>'),
+    'draft previews must not offer an interactive Details pressable');
 });
 
 test('Explore map focuses selected visible event, scrolls to it and retains safe markers', () => {
