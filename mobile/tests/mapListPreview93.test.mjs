@@ -144,6 +144,27 @@ test('v93 retains original Details, Save, Map Browser and page actions',()=>{
   'onPress={() => setMapFocusId(a.id)}',
  ])assert.ok(app.includes(value),value);
 });
+test('v93 Map to List requests one-time scroll to selected-event shortcut',()=>{
+ assert.ok(app.includes('const pendingListScroll93 = useRef(false);'));
+ assert.ok(app.includes('pendingListScroll93.current=true;'));
+ const start=app.indexOf("{exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}");
+ const end=app.indexOf('Selected from map',start);
+ const section=app.slice(start,end);
+ assert.ok(section.includes('onLayout={event=>'));
+ assert.ok(section.includes('if(pendingListScroll93.current)'));
+ assert.ok(section.includes('pendingListScroll93.current=false;'));
+ assert.ok(section.includes('exploreSectionY.current+event.nativeEvent.layout.y-12'));
+ assert.ok(section.includes('mainScrollRef.current?.scrollTo({y,animated:true})'));
+});
+test('v93 selected-list scroll reuses main app scroll rather than private APIs',()=>{
+ const start=app.indexOf("{exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}");
+ const end=app.indexOf('Selected from map',start);
+ const section=app.slice(start,end);
+ assert.ok(!section.includes('fetch('));
+ assert.ok(!section.includes('setTimeout('));
+ assert.ok(!section.includes('requestForegroundPermissions'));
+ assert.ok(app.includes('onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}'));
+});
 test('v93 helper never accesses network, private profiles or device permissions',()=>{
  for(const bad of ['fetch(', 'api(', 'SecureStore','AsyncStorage',
    'expo-location','userId','/join','setInterval('])
