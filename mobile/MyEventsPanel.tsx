@@ -21,6 +21,7 @@ type Props<T extends MyEventParticipation> = {
   calendarSaved?: MyEventActivity[];
   onOpenCalendarEvent?: (activityId:string) => void;
   onCreateCalendarEvent?: (dayKey:string,startMinutes?:number) => void;
+  onCreateCalendarDuration59?: (dayKey:string,startMinutes:number,durationMinutes:number) => void;
   calendarSchedulesReady?:boolean;
 };
 
@@ -28,7 +29,7 @@ type Props<T extends MyEventParticipation> = {
 export default function MyEventsPanel<T extends MyEventParticipation>({
   participations, unreadCounts, now, busy, chatEnabled, onRefresh, onBrowse,
   onOpenChat, onOpenDetails, calendarOrganized=[], calendarSaved=[],
-  onOpenCalendarEvent,onCreateCalendarEvent,calendarSchedulesReady=false,
+  onOpenCalendarEvent,onCreateCalendarEvent,onCreateCalendarDuration59,calendarSchedulesReady=false,
 }: Props<T>) {
   // My Calendar v46.0 sits inside the existing My Events tab.
   const [calendarMode,setCalendarMode] = useState(false);
@@ -97,6 +98,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       saved={calendarSaved} now={now}
       onOpen={activityId=>onOpenCalendarEvent?.(activityId)}
       onCreateOnDay={onCreateCalendarEvent}
+      onCreateWithDuration59={onCreateCalendarDuration59}
       schedulesReady={calendarSchedulesReady} />}
     {!calendarMode && <>
     <View style={styles.tabs} accessibilityRole="tablist">
