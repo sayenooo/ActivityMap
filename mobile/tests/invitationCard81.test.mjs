@@ -166,7 +166,7 @@ test('v81 rows scroll in compact container and retain full-size tap targets',()=
 test('v81 keeps v77 through v80, message search, and manual send',()=>{
   assert.ok(chat.includes('onPress={jumpToInvitation77}'));
   assert.ok(chat.includes('navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction)'));
-  assert.ok(chat.includes('invitationPage79(filteredInvitations80,invitationListPage79)'));
+  assert.ok(chat.includes('invitationPage79(orderedInvitations82,invitationListPage79)'));
   assert.ok(chat.includes('Search activity invitations by title'));
   assert.ok(chat.includes("(['all','received','sent'] as const).map(mode=>"));
   assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
