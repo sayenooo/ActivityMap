@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
+import DayTimelinePanel51 from './DayTimelinePanel51';
 import {calendarEntries,eventsOnCalendarDay,localDayKey,monthCalendarDays} from './activityMapCalendar46';
 import {calendarDayAgenda48,nextCalendarAgendaDay48} from './calendarAgenda48';
 import {nextConfirmedEvent49} from './calendarNextUp49';
@@ -21,6 +22,8 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
   const [selectedKey,setSelectedKey]=useState(()=>localDayKey(Date.now()));
   // Week v50.0 is a compact alternative to the full month on small phones.
   const [viewMode,setViewMode]=useState<'month'|'week'>('month');
+  // Day Timeline v51.0 keeps the existing event-card agenda as an option.
+  const [dayMode,setDayMode]=useState<'timeline'|'cards'>('timeline');
   const entries=calendarEntries(joined,organized,saved);
   const selectedEntries=eventsOnCalendarDay(entries,selectedKey);
   const [monthKey,setMonthKey]=useState(()=>localDayKey(Date.now()).slice(0,7));
@@ -171,7 +174,24 @@ export default function MyCalendarPanel46({joined,organized,saved,now,onOpen}:Pr
       {new Date(selectedKey+'T12:00:00').toLocaleDateString('en-GB',
         {weekday:'long',day:'numeric',month:'long'})}
     </Text>
-    {!selectedEntries.length ? <View style={styles.empty}>
+    <View style={styles.dayModes}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Day timeline view"
+        accessibilityState={{selected:dayMode==='timeline'}}
+        onPress={()=>setDayMode('timeline')}
+        style={[styles.dayModeButton,dayMode==='timeline'&&styles.dayModeSelected]}>
+        <Text style={[styles.dayModeText,dayMode==='timeline'&&styles.dayModeTextSelected]}>◷ Timeline</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Day cards view"
+        accessibilityState={{selected:dayMode==='cards'}}
+        onPress={()=>setDayMode('cards')}
+        style={[styles.dayModeButton,dayMode==='cards'&&styles.dayModeSelected]}>
+        <Text style={[styles.dayModeText,dayMode==='cards'&&styles.dayModeTextSelected]}>☷ Cards</Text>
+      </Pressable>
+    </View>
+    {dayMode==='timeline' ? <DayTimelinePanel51
+      entries={entries} dayKey={selectedKey}
+      overlapIds={selectedAgenda.overlapIds} onOpen={onOpen}/> :
+    !selectedEntries.length ? <View style={styles.empty}>
       <Text style={styles.emptyTitle}>No activities on this day</Text>
       <Text style={styles.emptyText}>Join an activity, organize one, or save ★ from Explore to plan ahead.</Text>
     </View> : selectedEntries.map(({activity,kind})=><Pressable key={activity.id}
@@ -242,6 +262,12 @@ const styles=StyleSheet.create({
   weekBadgeText:{fontSize:9,fontWeight:'800',color:'#26734d'},
   weekBadgeSelectedText:{color:'#1769c2'},
   weekCaption:{fontSize:10,color:'#8998a9',textAlign:'center'},
+  dayModes:{flexDirection:'row',gap:7,backgroundColor:'#f0f5fb',borderRadius:11,padding:4},
+  dayModeButton:{flex:1,minHeight:38,borderRadius:8,alignItems:'center',
+    justifyContent:'center'},
+  dayModeSelected:{backgroundColor:'#203f64'},
+  dayModeText:{fontSize:12,fontWeight:'800',color:'#5b748f'},
+  dayModeTextSelected:{color:'#fff'},
   summaryRow:{backgroundColor:'#f0f6fc',borderRadius:10,padding:11},
   summaryText:{color:'#416582',fontSize:12,fontWeight:'700',lineHeight:18},
   overlapBanner:{backgroundColor:'#fff4e6',borderWidth:1,borderColor:'#edcb99',
