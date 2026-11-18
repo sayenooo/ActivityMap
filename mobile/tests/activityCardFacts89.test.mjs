@@ -7,7 +7,7 @@ import {activityCardFacts89} from '../activityCardFacts89.ts';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const card=read('../ExploreActivityCard.tsx');
 const helper=read('../activityCardFacts89.ts');
-const preview=read('../OrganizerPublicPreview53.tsx');
+const preview=read('../OrganizerCardReview53.tsx');
 const now=Date.parse('2026-11-19T10:00:00Z');
 const event=(changes={})=>({
  id:'11111111-1111-4111-8111-111111111111',
