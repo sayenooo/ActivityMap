@@ -69,7 +69,9 @@ test('selected card shows actual time, venue, registration and visible position 
   assert.ok(preview>=0 && nativeMap>preview, 'preview must be visible above the native map');
   const ui=app.slice(preview,nativeMap);
   assert.ok(ui.includes('Pin {focusedPinPosition.index + 1} of {focusedPinPosition.total}'));
-  assert.ok(ui.includes('focusedMapActivity.registration_open'));
+  assert.ok(ui.includes('focusedMapFacts93?.statusLabel'));
+  assert.ok(ui.includes('focusedMapFacts93?.durationLabel'));
+  assert.ok(app.includes('activityCardFacts89(focusedMapActivity, discoveryNow)'));
   assert.ok(ui.includes('focusedMapActivity.title'));
   assert.ok(ui.includes('focusedMapActivity.location_name'));
   assert.ok(ui.includes('displayEventTime(focusedMapActivity.start_at)'));
