@@ -15,11 +15,14 @@ type Props={
   token:string;userId:string;peer:DirectPeer;isForeground:boolean;onBack:()=>void;
   onRead?:()=>void;
   onForwardText?: (text:string)=>void;
+  invitationDraft70?:string;
 };
 
-export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText}:Props) {
+export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
+  invitationDraft70}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
-  const [draft,setDraft]=useChatDraft(userId,'private',peer.user_id);
+  const [draft,setDraft,draftReady70]=useChatDraft(userId,'private',peer.user_id);
+  const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
@@ -434,6 +437,39 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         }}>
         <Text style={styles.latestLabel}>↓ Latest</Text>
       </Pressable>}
+    {showInvite70&&!!invitationDraft70&&<View style={styles.invitePanel70}>
+      <View style={styles.inviteHeader70}>
+        <Text style={styles.inviteTitle70}>Activity invitation · preview only</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss activity invitation"
+          onPress={()=>setShowInvite70(false)} style={styles.inviteDismiss70}>
+          <Text style={styles.inviteDismissText70}>✕</Text>
+        </Pressable>
+      </View>
+      <Text style={styles.invitePreview70} numberOfLines={5}>{invitationDraft70}</Text>
+      <Text style={styles.inviteHint70}>
+        Nothing has been sent. Your existing private draft is never replaced automatically.
+      </Text>
+      <View style={styles.inviteActions70}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Copy activity invitation"
+          onPress={()=>void Clipboard.setStringAsync(invitationDraft70)}
+          style={styles.inviteSecondary70}>
+          <Text style={styles.inviteSecondaryText70}>Copy invitation</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Insert activity invitation into empty draft"
+          disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}
+          onPress={()=>{
+            if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return;
+            setDraft(invitationDraft70);
+            setShowInvite70(false);
+          }}
+          style={[styles.invitePrimary70,
+            (!draftReady70||!!draft.trim()||sending)&&styles.disabled]}>
+          <Text style={styles.invitePrimaryText70}>
+            {!draftReady70?'Loading draft…':draft.trim()?'Draft already exists':'Insert invitation'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>}
     {!!replyTo&&<View style={styles.replyComposer}>
       <View style={styles.replyComposerText}>
         <Text style={styles.replyComposerTitle}>Reply to {replyTo.sender_id===userId?'yourself':peer.display_name}</Text>
@@ -528,6 +564,21 @@ const styles=StyleSheet.create({
   replyCancelText:{fontSize:22,color:'#326fa9'},
   composer:{borderTopWidth:1,borderTopColor:'#e2eaf4',padding:12,
     flexDirection:'row',alignItems:'flex-end',gap:10},
+  invitePanel70:{backgroundColor:'#eef5ff',borderRadius:12,marginHorizontal:12,
+    marginBottom:9,padding:12,gap:9,borderWidth:1,borderColor:'#cddff2'},
+  inviteHeader70:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  inviteTitle70:{color:'#1b5288',fontSize:13,fontWeight:'800'},
+  inviteDismiss70:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
+  inviteDismissText70:{color:'#56748f',fontSize:15},
+  invitePreview70:{fontSize:12,lineHeight:18,color:'#2a435f'},
+  inviteHint70:{fontSize:11,lineHeight:17,color:'#58728b'},
+  inviteActions70:{flexDirection:'row',gap:8,flexWrap:'wrap'},
+  inviteSecondary70:{minHeight:44,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#fff',paddingHorizontal:12,borderRadius:10},
+  inviteSecondaryText70:{fontSize:12,color:'#1769c2',fontWeight:'800'},
+  invitePrimary70:{minHeight:44,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#1769c2',paddingHorizontal:12,borderRadius:10,flexGrow:1},
+  invitePrimaryText70:{fontSize:12,color:'#fff',fontWeight:'800'},
   input:{flex:1,borderWidth:1,borderColor:'#c6d8e9',backgroundColor:'#f7fafe',
     borderRadius:15,paddingHorizontal:12,paddingVertical:10,minHeight:44,maxHeight:120,fontSize:14},
   send:{backgroundColor:'#1769c2',borderRadius:12,paddingHorizontal:16,
