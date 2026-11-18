@@ -93,7 +93,7 @@ test('v64 timeline maintains the 2-column plan/time layout and separate chat act
   assert.ok(timeline.includes('row.entry.kind,row.entry.activity,now'));
   assert.ok(timeline.includes('onPress={()=>onOpen(row.entry.activity.id)}'));
   assert.ok(timeline.includes('onPress={()=>onOpenChat64(row.entry.activity.id)}'));
-  assert.ok(timeline.includes('style={styles.eventCard'));
+  assert.ok(timeline.includes('styles.eventCard,row.entry.kind'));
   assert.ok(timeline.includes('style={styles.chatShortcut64}'));
 });
 test('v64 full Calendar has direct Chats inbox shortcut but preserves My Events back',()=>{
@@ -139,7 +139,7 @@ test('v64 chat reuses the existing authorization in JoinedChatPanel, not a bypas
   assert.ok(joined.includes('/chat-access'));
   assert.ok(joined.includes('token'));
   assert.ok(app.includes('request={api}'));
-  assert.ok(app.includes('key={userId + \":\" + joinedChatActivity.id}'));
+  assert.ok(app.includes("key={userId + ':' + joinedChatActivity.id}"));
 });
 test('v64 no new permissions or APIs are introduced for chat shortcut',()=>{
   for(const src of [helper,screen]){
