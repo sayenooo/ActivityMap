@@ -45,6 +45,7 @@ test('v66 time labels respect actual timestamps including overnight',()=>{
     end_at:'2026-11-19T01:30:00Z'});
   assert.equal(data.durationLabel,'2h');
   assert.ok(data.dateLabel.length>5);
+  assert.ok(data.timeLabel.includes('ends '),'overnight events show end day');
 });
 test('v66 bad or reversed schedules never create a fake duration or date',()=>{
   for(const changes of [
@@ -182,4 +183,11 @@ test('v66 detail navigation retains all four original origins',()=>{
   assert.ok(app.includes("detailsOrigin === 'organize' ? 'Back to Organize'"));
   assert.ok(app.includes("detailsOrigin === 'joined' ? 'Back to My Events'"));
   assert.ok(app.includes('onBack={() => { setSelected(null); setScreen(detailsOrigin); }}'));
+});
+
+test('v66 one day plus half hour is not mislabeled as one day zero hours',()=>{
+  assert.equal(summary({end_at:'2026-11-19T10:30:00Z'}).durationLabel,'1d 30m');
+});
+test('v66 exact one-day event shows 1d without invented hours',()=>{
+  assert.equal(summary({end_at:'2026-11-19T10:00:00Z'}).durationLabel,'1d');
 });
