@@ -1,3 +1,63 @@
+### ActivityMap My Calendar v46.0 + Booking Picker v47.0 (2026-11-18)
+
+ActivityMap now has an **in-app My Calendar**. In the existing
+**My Events** tab, tap **▦ Calendar** to switch from the list to a
+Monday-first month view with event dots, month navigation and a
+day-by-day agenda. Events are labeled **Joined**, **Organizing** or
+**Saved plan**. Joined memberships come from `/me/activities`,
+organizer events from the existing authorized `/me/organized`
+endpoint, and saved plans from verified, account-owned Favorites
+IDs and the currently available activity feed. Duplicate event
+IDs are shown only once, preferring Joined over Organizing over
+Saved. Cancelled/invalid event timestamps are not plotted; events
+spanning midnight appear on each local calendar day they occupy.
+All dates use the phone's timezone.
+
+To add a tentative event to the calendar, open its Activity Details
+and tap **▦ Add to My Calendar**; this reuses the existing cloud-synced
+Favorites toggle and never performs Join. Saved plans are clearly
+marked *Not registered*. Joining an event or publishing one also
+adds it to your own calendar automatically. Removing a saved plan
+also removes it from Favorites. Existing Google Calendar draft
+export remains available as an optional separate action. For
+privacy, organizer rows are tagged with the current account and
+hidden immediately during account switching; Favorites are only
+shown after the current user's private saved IDs have loaded.
+No new database schema, native calendar permission or SDK dependency
+is required. Saved plans require the activity to be present in
+the available discovery feed; these are not offline snapshots.
+
+The organizer **When and where?** wizard now uses prominent tappable
+**📅 Date** and **◷ Time** fields for Start and End, as well as
+optional check-in open/close fields. Date opens a reusable month
+calendar. Time offers **24-hour choices** and **5-minute interval
+chips** for quick booking-style selection. On new events the start
+date selection respects the existing 14-day publication window.
+**Prefer typing? Enter date/time manually** remains as an opt-in
+fallback for exact timestamps. All choices feed into the original
+`resolveLocalTime`, `organizerStepError` and
+`validateActivityDraft` rules; PostgreSQL microsecond preservation
+for unchanged edits and the -15/+30-minute attendance defaults are
+not bypassed.
+
+**iPhone acceptance:**
+1. Sign in, open **My Events → Calendar**, change months, select a
+   day and open a Joined event. Verify calendar dots and the correct
+   local-time agenda. Publish an event and verify it shows as
+   Organizing; open another event's Details and **Add to My Calendar**,
+   then verify it appears as Saved plan, not Joined.
+2. Switch accounts and confirm the other account's private memberships,
+   organizer events and saved plans never appear. Remove a saved plan
+   and refresh.
+3. In **Organize → Create activity → When and where**, tap Starts
+   Date, select a day within 14 days; tap Starts Time, select hour and
+   a five-minute slot. Set Ends similarly. If attendance is enabled,
+   select check-in dates/times and verify restrictions still apply.
+   Try the manual fallback, review, publish, and edit an existing
+   event without changing its schedule.
+4. Run all Node tests, TypeScript and Expo compatibility via the
+   Windows launcher before scanning a new QR code.
+
 ### Schedule Conflicts 45.0 — overlapping joined activities (2026-11-18)
 
 **My Events → Upcoming / Today** now warns when two or more *joined*
