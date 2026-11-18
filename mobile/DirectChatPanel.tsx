@@ -356,8 +356,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             if(!message.deleted_at)setSelectedMessage(message);
           }}
           onLayout={event=>{
-            const y=event.nativeEvent.layout.y;
-            bubbleOffset.current[message.id]=y;
+            bubbleOffset.current[message.id]=event.nativeEvent.layout.y;
+            const y=bubbleOffset.current[message.id];
             if(pendingInvitationJump77.current===message.id){
               pendingInvitationJump77.current=null;
               followLatest.current=false;
