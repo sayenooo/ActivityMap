@@ -1581,6 +1581,7 @@ export default function App() {
           </>}
         </View>}
         {token && screen === 'joined' && <MyEventsPanel key={userId}
+          accountId={userId??''}
           participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
           calendarOrganized={calendarOrganizedFor === userId ? organizedChats : []}
           calendarSaved={favoriteReady ? items.filter(a => favoriteIds.includes(a.id)) : []}
