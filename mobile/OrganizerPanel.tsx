@@ -21,7 +21,7 @@ import { authorizedRosterNames, rosterDisplayName } from './organizerNames34';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 import { canOpenOrganizerChat, summarizeOrganizerHub } from './organizerHub36';
 import { findOrganizerScheduleConflicts52 } from './organizerScheduleReview52';
-import OrganizerPublicPreview53 from './OrganizerPublicPreview53';
+import OrganizerPublicPreview53 from './OrganizerCardReview53';
 import type { JoinedSchedule52 } from './organizerScheduleReview52';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
