@@ -145,3 +145,39 @@ account/member/expiry gating, correct event ID, closed registration text, draft
 preview and navigation. The older v70 test was updated to preserve its behavior.
 These source-level tests do not prove real Expo Go picker positioning or device
 sending; test with two existing accepted friends on a physical device.
+
+
+## v88 — private chat ↔ shared event navigation (18 November 2026)
+
+A compact, accessible **View event** shortcut appears above the private
+conversation when an exact public-ID invitation can be validated from either
+the currently prepared invitation preview or the latest 100 loaded DMs.
+The preview takes priority. Deleted, edited-away, malformed, oversized and
+legacy title-only invitations cannot produce an exact-ID shortcut.
+
+Tapping **View event** does NOT join, reserve, send a private message or
+trust a stale DM as event authority. It invokes the existing
+`onOpenActivity74` callback, fetches a FRESH public Explore list, checks the
+exact matching active/unexpired event, then opens its details. Requests
+outliving DM Back/Find or an account session are ignored.
+
+For a successfully resolved event, the details screen offers
+**Back to private chat**, returning to the same account-bound DM peer.
+Opening a different event clears that return context; account changes,
+fresh login and full sign-out also clear it. The original Back destinations
+(Explore, My Events, Organize and Calendar) remain unchanged for regular
+details navigation. The private conversation is reloaded using the existing
+authenticated API upon returning; encrypted text drafts remain account- and
+peer-scoped through the existing `useChatDraft`.
+
+Regression tests: `mobile/tests/eventChatNavigation88.test.mjs` (23 tests)
+and the updated original Details navigation test. Run `npm run typecheck`
+and `npm test` in the mobile directory.
+
+Device acceptance: open an invitation in Chats, tap **View event**, verify
+a real active public event opens, tap **Back to private chat**, and verify
+the same friend conversation returns. Repeat from a pending My Events
+invitation and a regular Explore details page. Verify deleted and expired
+invitation events cannot grant access; the latter may show an unavailable
+alert after the public refresh. Native navigation and backend acceptance
+are not claimed based on source-level tests alone.
