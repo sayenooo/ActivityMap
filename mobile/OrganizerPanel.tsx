@@ -9,6 +9,7 @@ import { dateTimeParts, displayEventTime, resolveLocalTime } from './timeUI';
 import { ORGANIZER_STEPS, organizerStepError, remainingCharacters } from './organizerWizard';
 import type { OrganizerStep } from './organizerWizard';
 import type { LocalTimeParts } from './timeUI';
+import OrganizerDateTimePicker47 from './OrganizerDateTimePicker47';
 import { summarizeOrganizerAttendance } from './organizerAttendance';
 import type { AttendanceView } from './organizerAttendance';
 import { filterOrganizedEvents } from './organizerEventList';
@@ -87,6 +88,11 @@ export default function OrganizerPanel({
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [timeInputs, setTimeInputs] = useState<TimeInputs | null>(null);
+  // Organizer Booking Picker v47.0: touch-first date and time, optional manual fallback.
+  const [openSchedulePicker,setOpenSchedulePicker] = useState<{
+    key:TimeKey;mode:'date'|'time'
+  }|null>(null);
+  const [manualScheduleEntry,setManualScheduleEntry] = useState(false);
   const [wizardStep, setWizardStep] = useState<OrganizerStep>(0);
   const [wizardError, setWizardError] = useState('');
   const [showCoordinates, setShowCoordinates] = useState(false);
@@ -143,6 +149,8 @@ export default function OrganizerPanel({
   function openEditor(next: Draft | null, resetStep = true) {
     setDraft(next);
     setTimeInputs(next ? toTimeInputs(next) : null);
+    setOpenSchedulePicker(null);
+    setManualScheduleEntry(false);
     setWizardError('');
     if (resetStep) { setWizardStep(0); setShowCoordinates(false); }
   }
@@ -237,24 +245,60 @@ export default function OrganizerPanel({
 
   function renderTimeInput(key: TimeKey, label: string) {
     if (!timeInputs) return null;
+    const active = openSchedulePicker?.key === key ? openSchedulePicker.mode : null;
     return <View style={styles.timeGroup}>
       <Text style={styles.label}>{label}</Text>
       <View style={styles.row}>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel={`Choose ${label} date from calendar`}
+          accessibilityState={{expanded:active==='date'}}
+          style={[styles.dateTimePickerButton,styles.half,active==='date'&&styles.pickerActive]}
+          onPress={()=>setOpenSchedulePicker(current=>
+            current?.key===key&&current.mode==='date'?null:{key,mode:'date'})}>
+          <Text style={styles.dateTimePickerHint}>📅 DATE</Text>
+          <Text style={styles.dateTimePickerValue}>{timeInputs[key].date||'Choose day'}</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel={`Choose ${label} time from slots`}
+          accessibilityState={{expanded:active==='time'}}
+          style={[styles.dateTimePickerButton,styles.half,active==='time'&&styles.pickerActive]}
+          onPress={()=>setOpenSchedulePicker(current=>
+            current?.key===key&&current.mode==='time'?null:{key,mode:'time'})}>
+          <Text style={styles.dateTimePickerHint}>◷ TIME</Text>
+          <Text style={styles.dateTimePickerValue}>{timeInputs[key].time||'Choose time'}</Text>
+        </Pressable>
+      </View>
+      {active && <OrganizerDateTimePicker47 key={key+'-'+active}
+        mode={active} label={label} value={timeInputs[key]}
+        isNewStart={!editing && key==='startAt'}
+        onChange={(kind,value)=>changeTime(key,kind,value)}
+        onDone={()=>setOpenSchedulePicker(null)} />}
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Toggle manual date and time entry"
+        onPress={()=>setManualScheduleEntry(current=>!current)}
+        style={styles.manualScheduleButton}>
+        <Text style={styles.manualScheduleText}>
+          {manualScheduleEntry?'Hide manual input':'Prefer typing? Enter date/time manually'}
+        </Text>
+      </Pressable>
+      {manualScheduleEntry && <View style={styles.row}>
         <View style={styles.half}>
           <Text style={styles.hint}>Date · DD.MM.YYYY</Text>
           <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
+            accessibilityLabel={`Type ${label} date manually`}
             autoCorrect={false} maxLength={10} placeholder="20.11.2026"
             value={timeInputs[key].date}
-            onChangeText={value => changeTime(key, 'date', value)} />
+            onChangeText={value=>changeTime(key,'date',value)} />
         </View>
         <View style={styles.half}>
           <Text style={styles.hint}>Time · 24-hour</Text>
           <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
+            accessibilityLabel={`Type ${label} time manually`}
             autoCorrect={false} maxLength={5} placeholder="15:00"
             value={timeInputs[key].time}
-            onChangeText={value => changeTime(key, 'time', value)} />
+            onChangeText={value=>changeTime(key,'time',value)} />
         </View>
-      </View>
+      </View>}
     </View>;
   }
 
@@ -1085,6 +1129,13 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8, padding: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   half: { flexGrow: 1, flexBasis: '45%', minWidth: 110, gap: 4 },
+  dateTimePickerButton:{minHeight:66,backgroundColor:'#f2f7ff',borderWidth:1,
+    borderColor:'#cbdff5',borderRadius:12,paddingHorizontal:12,paddingVertical:9,gap:4},
+  pickerActive:{borderColor:'#1769c2',backgroundColor:'#e8f2ff'},
+  dateTimePickerHint:{fontSize:10,color:'#59789a',fontWeight:'800'},
+  dateTimePickerValue:{fontSize:15,fontWeight:'800',color:'#1c4776'},
+  manualScheduleButton:{alignSelf:'flex-start',paddingVertical:9},
+  manualScheduleText:{fontSize:12,color:'#1769c2',fontWeight:'700'},
   timeGroup: { gap: 6, padding: 10, backgroundColor: '#f6f9fd', borderRadius: 10 },
   map: { height: 220, width: '100%', borderRadius: 10 },
   organizerActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
