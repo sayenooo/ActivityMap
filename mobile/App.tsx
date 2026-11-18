@@ -56,6 +56,7 @@ import ExploreActivityCard from './ExploreActivityCard';
 import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, regionForActivity, viewportForVisibleActivities } from './mapNavigation';
 import { mapPinPosition, relativeMapPinId } from './mapPinBrowser40';
 import {mapQuickPage91} from './mapQuickPicker91';
+import {mapPickerPageTarget92} from './mapPickerPage92';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
@@ -869,6 +870,12 @@ export default function App() {
   function browseMapPin(direction: -1 | 1) {
     // Map Quick Actions v41.0: start browsing without tapping tiny native pins.
     const id = relativeMapPinId(exploreResults, mapFocusId, direction);
+    if (id) setMapFocusId(id);
+  }
+  function jumpMapPickerPage92(direction: -1 | 1) {
+    // v92: page buttons choose the first verified pin on an adjacent page;
+    // no wrap, auto-join, navigation away, or unfiltered map lookup.
+    const id = mapPickerPageTarget92(exploreResults, mapFocusId, direction);
     if (id) setMapFocusId(id);
   }
   function showAllVisiblePins() {
@@ -1709,10 +1716,32 @@ export default function App() {
                   </Text>
                 </Pressable>)}
               </ScrollView>
-              {quickMapPage91.pages>1&&
-                <Text style={styles.mapQuickPickerHint91}>
-                  Page {quickMapPage91.page} of {quickMapPage91.pages} · Use Browse or Next for other pins
-                </Text>}
+              {quickMapPage91.pages>1&&<View style={styles.mapQuickPageNav92}>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel="Previous five map events"
+                  accessibilityHint="Focus the first event on the previous page"
+                  accessibilityState={{disabled:quickMapPage91.page<=1}}
+                  disabled={quickMapPage91.page<=1}
+                  onPress={()=>jumpMapPickerPage92(-1)}
+                  style={[styles.mapQuickPageButton92,
+                    quickMapPage91.page<=1&&styles.mapQuickPageDisabled92]}>
+                  <Text style={styles.mapQuickPageText92}>‹ Previous 5</Text>
+                </Pressable>
+                <Text accessibilityLabel={`Map events page ${quickMapPage91.page} of ${quickMapPage91.pages}`}
+                  style={styles.mapQuickPickerHint91}>
+                  Page {quickMapPage91.page} of {quickMapPage91.pages}
+                </Text>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel="Next five map events"
+                  accessibilityHint="Focus the first event on the next page"
+                  accessibilityState={{disabled:quickMapPage91.page>=quickMapPage91.pages}}
+                  disabled={quickMapPage91.page>=quickMapPage91.pages}
+                  onPress={()=>jumpMapPickerPage92(1)}
+                  style={[styles.mapQuickPageButton92,
+                    quickMapPage91.page>=quickMapPage91.pages&&styles.mapQuickPageDisabled92]}>
+                  <Text style={styles.mapQuickPageText92}>Next 5 ›</Text>
+                </Pressable>
+              </View>}
             </View>}
             {focusedMapActivity && <View style={styles.mapFocusBanner}>
               <View style={styles.mapFocusCopy}>
@@ -2097,7 +2126,12 @@ const styles = StyleSheet.create({
   mapQuickPickerName91:{fontSize:12,color:'#34526e',fontWeight:'800'},
   mapQuickPickerNameSelected91:{color:'#135fa9'},
   mapQuickPickerPlace91:{fontSize:10,color:'#677e96'},
-  mapQuickPickerHint91:{fontSize:10,color:'#6d8196'},
+  mapQuickPickerHint91:{fontSize:10,color:'#6d8196',textAlign:'center'},
+  mapQuickPageNav92:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:5},
+  mapQuickPageButton92:{minHeight:44,justifyContent:'center',alignItems:'center',
+    paddingHorizontal:10,backgroundColor:'#eaf3ff',borderRadius:10},
+  mapQuickPageDisabled92:{opacity:0.4},
+  mapQuickPageText92:{fontSize:11,fontWeight:'800',color:'#1769c2'},
   exploreSearchRow: { flexDirection: 'row', alignItems: 'center',
     backgroundColor: '#f2f6fc', borderRadius: 14, borderWidth: 1,
     borderColor: '#e2eaf5', minHeight: 48, paddingHorizontal: 11, gap: 8 },
