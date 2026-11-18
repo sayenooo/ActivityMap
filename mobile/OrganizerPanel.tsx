@@ -20,6 +20,8 @@ import { rosterPage, searchOrganizerRoster } from './organizerRoster33';
 import { authorizedRosterNames, rosterDisplayName } from './organizerNames34';
 import { organizerCardState, organizerUnreadLabel } from './organizerCardUI';
 import { canOpenOrganizerChat, summarizeOrganizerHub } from './organizerHub36';
+import { findOrganizerScheduleConflicts52, organizerDuration52 } from './organizerScheduleReview52';
+import type { JoinedSchedule52 } from './organizerScheduleReview52';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -67,6 +69,11 @@ export default function OrganizerPanel({
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [organizedLoaded, setOrganizedLoaded] = useState(false);
   const [organizedLoadFailed, setOrganizedLoadFailed] = useState(false);
+  // v52: same-account joined schedules use the existing /me/activities endpoint.
+  const [joinedSchedules,setJoinedSchedules] = useState<JoinedSchedule52[]>([]);
+  const [joinedSchedulesLoaded,setJoinedSchedulesLoaded] = useState(false);
+  const [joinedSchedulesFailed,setJoinedSchedulesFailed] = useState(false);
+  const [scheduleAcknowledged,setScheduleAcknowledged] = useState(false);
   const [organizedQuery, setOrganizedQuery] = useState('');
   const [organizedFilter, setOrganizedFilter] = useState<OrganizedEventFilter>('all');
   const [organizedLimit, setOrganizedLimit] = useState(20);
@@ -128,6 +135,21 @@ export default function OrganizerPanel({
   const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
   const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
     Number.isFinite(coordinate.longitude) && Math.abs(coordinate.latitude) <= 90 && Math.abs(coordinate.longitude) <= 180;
+  // v52: this is advisory only; submit still runs validateActivityDraft.
+  let reviewSchedule:{start:string;end:string}|null=null;
+  if(draft&&timeInputs){
+    try {
+      const start=resolveLocalTime(timeInputs.startAt,draft.startAt,'Start');
+      const end=resolveLocalTime(timeInputs.endAt,draft.endAt,'End');
+      if(Number.isFinite(Date.parse(start))&&Number.isFinite(Date.parse(end))&&
+        Date.parse(end)>Date.parse(start))reviewSchedule={start,end};
+    } catch { /* Wizard displays the validation error before publishing. */ }
+  }
+  const reviewConflicts=reviewSchedule?findOrganizerScheduleConflicts52(
+    reviewSchedule.start,reviewSchedule.end,joinedSchedules,organized,editing?.id??null):[];
+  const scheduleSourcesReady=organizedLoaded&&!organizedLoadFailed&&
+    joinedSchedulesLoaded&&!joinedSchedulesFailed;
+  const needsScheduleAcknowledgement=!scheduleSourcesReady||reviewConflicts.length>0;
 
   // A rotated access token represents the SAME account. Reload the organizer
   // list without destroying an open form or a selected activity.
@@ -137,13 +159,39 @@ export default function OrganizerPanel({
     void request<ManagedActivity[]>('/me/organized', token)
       .then(rows => {
         if (!active) return;
+        if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
         setOrganized(rows);
         setOrganizedLoaded(true);
         setOrganizedLoadFailed(false);
+        setScheduleAcknowledged(false);
       })
       .catch(() => { if (active) { setOrganizedLoadFailed(true); setError('Could not refresh organized activities.'); } });
     return () => { active = false; };
   }, [token, request]);
+  useEffect(() => {
+    let active=true;
+    setJoinedSchedules([]);
+    setJoinedSchedulesLoaded(false);
+    setJoinedSchedulesFailed(false);
+    setScheduleAcknowledged(false);
+    void request<JoinedSchedule52[]>('/me/activities',token)
+      .then(rows=>{
+        if(!active)return;
+        if(!Array.isArray(rows))throw new Error('Invalid joined activities response');
+        setJoinedSchedules(rows);
+        setJoinedSchedulesLoaded(true);
+        setJoinedSchedulesFailed(false);
+        setScheduleAcknowledged(false);
+      })
+      .catch(()=>{
+        if(!active)return;
+        setJoinedSchedules([]);
+        setJoinedSchedulesLoaded(false);
+        setJoinedSchedulesFailed(true);
+        setScheduleAcknowledged(false);
+      });
+    return ()=>{active=false;};
+  },[token,request]);
   useEffect(() => () => { detailsRequestId.current += 1; }, []);
 
   function openEditor(next: Draft | null, resetStep = true) {
@@ -152,6 +200,7 @@ export default function OrganizerPanel({
     setOpenSchedulePicker(null);
     setManualScheduleEntry(false);
     setWizardError('');
+    setScheduleAcknowledged(false);
     if (resetStep) { setWizardStep(0); setShowCoordinates(false); }
   }
 
@@ -207,6 +256,7 @@ export default function OrganizerPanel({
 
   function changeTime(key: TimeKey, part: keyof LocalTimeParts, value: string) {
     setWizardError('');
+    setScheduleAcknowledged(false);
     setTimeInputs(previous => {
       if (!previous) return previous;
       const next = { ...previous, [key]: { ...previous[key], [part]: value } };
@@ -304,6 +354,7 @@ export default function OrganizerPanel({
 
   function change<K extends keyof Draft>(key: K, value: Draft[K]) {
     setWizardError('');
+    setScheduleAcknowledged(false);
     setDraft(previous => previous ? { ...previous, [key]: value } : previous);
   }
 
@@ -318,9 +369,12 @@ export default function OrganizerPanel({
   }
 
   async function refreshOrganized() {
-    setOrganized(await request<ManagedActivity[]>('/me/organized', token));
+    const rows=await request<ManagedActivity[]>('/me/organized', token);
+    if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
+    setOrganized(rows);
     setOrganizedLoaded(true);
     setOrganizedLoadFailed(false);
+    setScheduleAcknowledged(false);
   }
 
   async function showDetails(activity: ManagedActivity) {
@@ -415,6 +469,14 @@ export default function OrganizerPanel({
       } catch (reason) {
         setWizardError(reason instanceof Error ? reason.message : 'Check your activity details.');
         throw reason;
+      }
+      const currentConflicts=findOrganizerScheduleConflicts52(
+        payload.start_at,payload.end_at,joinedSchedules,organized,editing?.id??null);
+      // Explicit acknowledgement only. Never silently treat a missing schedule
+      // feed as proof that there are no clashes.
+      if((!scheduleSourcesReady||currentConflicts.length>0)&&!scheduleAcknowledged){
+        setWizardError('Review the schedule warning and acknowledge it before publishing.');
+        return;
       }
       const path = editing ? '/activities/' + editing.id : '/activities';
       const saved = await request<ManagedActivity>(path, token, editing ? 'PUT' : 'POST', payload);
@@ -839,7 +901,54 @@ export default function OrganizerPanel({
           </Text>}
           <Text style={styles.hint}>Capacity: {draft.capacity.trim() || 'Unlimited'}</Text>
           <Text style={styles.hint}>Registration: {draft.registrationOpen ? 'Open' : 'Closed'} · Attendance: {draft.attendanceEnabled ? 'Enabled' : 'Optional / off'}</Text>
+          {!!draft.description.trim() && <Text style={styles.reviewDescription}>{draft.description.trim()}</Text>}
+          {reviewSchedule && <Text style={styles.hint}>
+            Duration: {organizerDuration52(reviewSchedule.start,reviewSchedule.end)} · Your local time
+          </Text>}
           <Text style={styles.reviewNote}>Publishing makes this activity visible to other users. Review the location, start time and title.</Text>
+        </View>
+        <View style={[styles.scheduleReview,
+          needsScheduleAcknowledgement&&styles.scheduleReviewWarning]}>
+          <Text style={styles.scheduleReviewTitle}>Schedule check · ActivityMap only</Text>
+          {joinedSchedulesFailed||organizedLoadFailed ?
+            <Text style={styles.scheduleReviewWarningText}>
+              ⚠ Could not verify every confirmed activity. Your schedule may overlap.
+            </Text> : !scheduleSourcesReady ?
+            <Text style={styles.hint}>
+              Checking your joined and organized activities…
+            </Text> : !reviewSchedule ?
+            <Text style={styles.scheduleReviewWarningText}>
+              Check your event start and end times before publishing.
+            </Text> : reviewConflicts.length===0 ?
+            <Text style={styles.scheduleReviewOkay}>
+              ✓ No overlap with your loaded confirmed ActivityMap activities.
+            </Text> : <>
+            <Text style={styles.scheduleReviewWarningText}>
+              ⚠ {reviewConflicts.length} confirmed {reviewConflicts.length===1?'activity overlaps':'activities overlap'} this time:
+            </Text>
+            {reviewConflicts.slice(0,4).map(item=><View key={item.id} style={styles.conflictItem}>
+              <Text numberOfLines={2} style={styles.conflictItemTitle}>{item.title||'Untitled activity'}</Text>
+              <Text style={styles.conflictItemMeta}>
+                {item.source==='joined'?'Joined':'Organizing'} · {displayEventTime(item.start_at)}
+              </Text>
+            </View>)}
+            {reviewConflicts.length>4&&<Text style={styles.hint}>
+              +{reviewConflicts.length-4} more overlapping activities
+            </Text>}
+          </>}
+          <Text style={styles.reviewNote}>
+            Saved ★ plans and external calendars aren't checked. This warning won't block
+            publication if you explicitly choose to proceed.
+          </Text>
+          {needsScheduleAcknowledgement && <Pressable accessibilityRole="checkbox"
+            accessibilityLabel="Acknowledge schedule warning"
+            accessibilityState={{checked:scheduleAcknowledged}}
+            onPress={()=>{setScheduleAcknowledged(value=>!value);setWizardError('');}}
+            style={styles.scheduleConfirm}>
+            <Text style={styles.scheduleConfirmText}>
+              {scheduleAcknowledged?'☑':'☐'} I understand the schedule warning and want to continue
+            </Text>
+          </Pressable>}
         </View>
       </View>}
 
@@ -1172,6 +1281,19 @@ const styles = StyleSheet.create({
   reviewHeading: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
   reviewTitle: { color: '#1d3653', fontSize: 19, fontWeight: '800' },
   reviewNote: { color: '#576e88', fontSize: 12, marginTop: 3 },
+  reviewDescription:{fontSize:12,color:'#365875',lineHeight:18},
+  scheduleReview:{backgroundColor:'#eef7f1',borderWidth:1,borderColor:'#d2e6d9',
+    borderRadius:13,padding:13,gap:8},
+  scheduleReviewWarning:{backgroundColor:'#fff7eb',borderColor:'#f0d5ae'},
+  scheduleReviewTitle:{fontSize:13,fontWeight:'800',color:'#234461'},
+  scheduleReviewOkay:{fontSize:12,fontWeight:'700',color:'#23744b'},
+  scheduleReviewWarningText:{fontSize:12,fontWeight:'800',color:'#98621a'},
+  conflictItem:{backgroundColor:'#fff',borderRadius:10,padding:9,gap:3},
+  conflictItemTitle:{fontSize:12,fontWeight:'800',color:'#29445e'},
+  conflictItemMeta:{fontSize:11,color:'#627b96'},
+  scheduleConfirm:{minHeight:48,borderRadius:10,borderWidth:1,
+    borderColor:'#cba977',backgroundColor:'#fff',padding:11,justifyContent:'center'},
+  scheduleConfirmText:{fontSize:12,fontWeight:'800',color:'#75501a'},
   wizardError: { color: '#a12e35', fontSize: 13, padding: 10, borderRadius: 10, backgroundColor: '#fff2f2' },
   wizardButtons: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
   secondaryAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16,
