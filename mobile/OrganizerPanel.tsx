@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -165,10 +165,12 @@ export default function OrganizerPanel({
 
   // Keep latest render in a ref for tab-switch flush. This is never stored on
   // the server. Do not persist acknowledgement or account credentials.
-  draftSnapshotRef.current=draft&&timeInputs?{
-    version:1,savedAt:Date.now(),editingId:editing?.id??null,
-    step:wizardStep,draft,timeInputs,
-  }:null;
+  const draftSnapshot=useMemo<OrganizerDraftSnapshot54|null>(()=>
+    draft&&timeInputs?{
+      version:1,savedAt:Date.now(),editingId:editing?.id??null,
+      step:wizardStep,draft,timeInputs,
+    }:null,[draft,timeInputs,wizardStep,editing?.id]);
+  draftSnapshotRef.current=draftSnapshot;
   useEffect(()=>{
     let active=true;
     setDraftStorageReady(false);
