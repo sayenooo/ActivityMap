@@ -1,4 +1,4 @@
-import React from 'react';
+import React,{useState} from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
@@ -9,6 +9,8 @@ import { activityJoinJourney } from './activityJoinJourney39';
 import { activityOverview66 } from './activityOverview66';
 import { directionsUrlForActivity } from './activityDirections';
 import { calendarDraftUrlForActivity } from './activityCalendar';
+import ActivityInvitePicker70 from './ActivityInvitePicker70';
+import type {DirectPeer} from './directMessages';
 import type { ActivityDetailData, ParticipationDetailData } from './activityDetails';
 
 type ChatPreview = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string };
@@ -31,14 +33,16 @@ type Props = {
   onToggleFavorite: () => void;
   onOpenChat: () => void;
   onOpenMembers67?: () => void;
+  onInviteFriend70?: (peer:DirectPeer)=>void;
 };
 
 /** Activity Details v19.0: safe native sharing with no fake deep link or private data. */
 export default function ActivityDetailsPanel({
   activity, membership, membershipReady, token, userId, chat, unreadCount,
   busy, connectionError, backLabel, onBack, onJoinLeave, onLeaveConfirmed,
-  isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,onOpenMembers67,
+  isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,onOpenMembers67,onInviteFriend70,
 }: Props) {
+  const [invitePicker70,setInvitePicker70]=useState(false);
   const joined = isJoinedToActivity(membership);
   const organizer = !!userId && activity.organizer_id === userId;
   const canJoin = canJoinActivity(activity, Date.now());
@@ -184,6 +188,13 @@ export default function ActivityDetailsPanel({
             <Text style={styles.heroShortcutIcon66}>↗</Text>
             <Text style={styles.heroShortcutLabel66}>Invite friends</Text>
           </Pressable>}
+          {canShareActivity(activity,Date.now()) && !!token && !!userId &&
+            onInviteFriend70 && <Pressable accessibilityRole="button"
+              accessibilityLabel="Invite an ActivityMap friend"
+              onPress={()=>setInvitePicker70(true)} style={styles.heroShortcut66}>
+              <Text style={styles.heroShortcutIcon66}>✉</Text>
+              <Text style={styles.heroShortcutLabel66}>Send to friend</Text>
+            </Pressable>}
         </View>
         <Text style={styles.heroDisclaimer66}>
           Calendar opens a draft for review · Capacity is not a live attendee count
@@ -290,6 +301,19 @@ export default function ActivityDetailsPanel({
 
       {!!connectionError && <Text style={styles.error}>{connectionError}</Text>}
     </ScrollView>
+    {invitePicker70 && !!token && !!userId && onInviteFriend70 &&
+      <ActivityInvitePicker70 key={userId+':'+activity.id}
+        token={token} onClose={()=>setInvitePicker70(false)}
+        onChoose={peer=>{
+          if(!canShareActivity(activity,Date.now())){
+            setInvitePicker70(false);
+            Alert.alert('Activity unavailable','This event can no longer be shared.');
+            return;
+          }
+          setInvitePicker70(false);
+          onInviteFriend70(peer);
+        }}/>}
+
 
     <View style={styles.actions}>
       {!!token && !!userId && chatAvailable &&
