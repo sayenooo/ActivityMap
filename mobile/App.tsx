@@ -113,6 +113,8 @@ export default function App() {
   const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
   const [mapFocusId, setMapFocusId] = useState<string | null>(null);
   const [mapIsReady, setMapIsReady] = useState(false);
+  // v94: hide the large optional pin picker until explicitly requested.
+  const [mapPickerExpanded94, setMapPickerExpanded94] = useState(false);
   const [timeFilter, setTimeFilter] = useState<ExploreTimeFilter>('all');
   const [registrationOpenOnly, setRegistrationOpenOnly] = useState(false);
   const [exploreSortMode, setExploreSortMode] = useState<ExploreSortMode>('relevance');
@@ -1454,7 +1456,9 @@ export default function App() {
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
               <Text style={styles.exploreHeading}>Explore activities</Text>
-              <Text style={styles.exploreSubheading}>Find something worth showing up for. · Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0</Text>
+              {/* Launcher compatibility markers belong in source, not on a small phone screen:
+                  Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0 */}
+              <Text style={styles.exploreSubheading}>Discover activities, people and places.</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1704,6 +1708,20 @@ export default function App() {
                 mainScrollRef.current?.scrollTo({ y, animated: true });
               }
             }}>
+            {mapIsReady && quickMapPage91.total > 0 && <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Toggle map event strip"
+              accessibilityHint="Expand the optional event picker; the map and Browse remain usable when collapsed"
+              accessibilityState={{expanded:mapPickerExpanded94}}
+              onPress={()=>setMapPickerExpanded94(expanded=>!expanded)}
+              style={styles.mapPickerToggle94}>
+              <Text style={styles.mapPickerToggleTitle94}>☷ Event strip</Text>
+              <Text style={styles.mapPickerToggleSummary94}>
+                {quickMapPage91.total} {quickMapPage91.total===1?'pin':'pins'} · {mapPickerExpanded94?'Hide':'Show'}
+              </Text>
+              <Text style={styles.mapPickerToggleArrow94}>{mapPickerExpanded94?'⌃':'⌄'}</Text>
+            </Pressable>}
+            {mapPickerExpanded94 && <>
             {mapIsReady && quickMapPage91.total > 0 && <View style={styles.mapQuickPicker91}>
               <View style={styles.mapQuickPickerHeader91}>
                 <Text style={styles.mapQuickPickerTitle91}>Choose an event on the map</Text>
@@ -1758,6 +1776,7 @@ export default function App() {
                 </Pressable>
               </View>}
             </View>}
+            </>}
             {focusedMapActivity && <View style={styles.mapFocusBanner}>
               <View style={styles.mapFocusCopy}>
                 <Text style={styles.mapFocusCounter}>
@@ -2183,6 +2202,12 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   refreshDisabled: { opacity: 0.45 },
   refreshText: { fontSize: 27, color: '#1769c2', lineHeight: 30 },
+  mapPickerToggle94:{minHeight:44,flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',paddingHorizontal:12,paddingVertical:7,
+    backgroundColor:'#f3f8ff',borderBottomWidth:1,borderColor:'#dfebfa',gap:8},
+  mapPickerToggleTitle94:{fontSize:12,fontWeight:'800',color:'#2b4f73',flex:1},
+  mapPickerToggleSummary94:{fontSize:11,color:'#587b9b',fontWeight:'700'},
+  mapPickerToggleArrow94:{fontSize:20,color:'#3b79b8',minWidth:18,textAlign:'center'},
   mapQuickPicker91:{padding:10,borderRadius:13,borderColor:'#dce8f5',
     borderWidth:1,backgroundColor:'#fff',gap:8},
   mapQuickPickerHeader91:{flexDirection:'row',alignItems:'center',
