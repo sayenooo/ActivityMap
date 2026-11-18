@@ -1,3 +1,61 @@
+### Remember Calendar Preferences v61.0 — restore your personal view (2026-11-18)
+
+**My Events → Calendar** now remembers the user's selected **Month/Week**
+calendar view, **Timeline/Cards** day agenda, and **event duration**.
+The six v59/v60 duration options (30 min, 1 hour, 1.5 hours, 2 hours,
+3 hours, 4 hours) are **shared** by the daily Time grid and the weekly
+availability planner. Changing duration in either view updates the
+other; leaving and reopening My Calendar restores the last selection,
+even after restarting Expo Go.
+
+Preferences are stored using the project's existing
+`expo-secure-store` dependency, isolated by the signed-in **user UUID**.
+The serialized local record includes **only** `viewMode`, `dayMode`,
+and `duration`. No events, selected dates, locations, private messages,
+emails, passwords, or authentication tokens are persisted by this feature.
+Storage keys validate the account UUID and writes are sequential so
+rapid taps cannot be overwritten by an older asynchronous write.
+
+When preferences are still loading, the calendar temporarily shows
+**Loading your calendar settings…** rather than mounting controls with
+stale defaults. On bad persisted values or a storage error it safely
+uses the v60 defaults: **Month, Timeline, 2 hours**. Storage failure
+shows a non-blocking notice; no event creation or backend permission is
+affected. In-memory selections remain usable even when preferences
+cannot be saved. Switching accounts cannot apply a stale asynchronous
+restore from a previously viewed account.
+
+A new signed-in account starts with the defaults and does not inherit
+another account's preferences. The **selected calendar day is deliberately
+not saved**; next visit starts at today's local date, preventing stale or
+past calendar shortcuts. v54 encrypted drafts, v55–v60 planning constraints,
+14-day/10-minute validation, authorization, confirmed vs Saved ★
+bookings, and existing date/time pickers are unchanged.
+
+**Test on iPhone:**
+1. My Events → Calendar → **Week**. Select **1.5 hours**.
+2. Switch to **Timeline** and confirm the Time grid also shows
+   **1.5 hours** selected. Choose **Cards** if desired.
+3. Navigate away to Explore and back to My Events → Calendar. Check
+   **Week**, **Cards**, and **1.5 hours** are restored.
+4. Restart Expo Go and verify these three preferences restore.
+5. Sign into a **different account**; it should start at
+   **Month / Timeline / 2 hours**, without copying the first user's
+   settings. Sign back in to restore the first account's choices.
+6. Make several rapid duration/mode changes and reopen calendar;
+   the **last** choice should win.
+7. Open the selected date and confirm event creation, conflicts and
+   protected organizer drafts behave exactly as before.
+
+**New modules:** `calendarPreferences61.ts` (validated, serialized
+per-account persistence), `calendarPreferencesSecure61.ts` (Expo storage
+adapter), and `tests/calendarPreferences61.test.mjs`.
+No new library, backend API, migration, GPS, or native calendar
+permissions. Run `npm run typecheck && npm test` from `mobile/`
+before launching the existing Windows Expo script.
+
+---
+
 ### Weekly Availability Planner v60.0 — Compare a whole week (2026-11-18)
 
 Open **My Events → Calendar → Week**. The new **Weekly free time**
