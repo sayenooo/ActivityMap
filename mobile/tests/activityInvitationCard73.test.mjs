@@ -88,3 +88,15 @@ test('v73 ordinary text and malformed invite use the original text display',()=>
   }
   assert.ok(chat.includes('style={mine?styles.myText:styles.theirText}'));
 });
+
+test('v73 pre-send invitation uses the same card without replacing the private draft',()=>{
+  assert.ok(chat.includes('const previewInvite73=invitationDraft70?parseActivityInvitation72(invitationDraft70):null;'));
+  assert.ok(chat.includes('previewInvite73.title'));
+  assert.ok(chat.includes('previewInvite73.when'));
+  assert.ok(chat.includes('previewInvite73.location'));
+  assert.ok(chat.includes(': <Text style={styles.invitePreview70} numberOfLines={5}>{invitationDraft70}</Text>'));
+  assert.ok(chat.includes('disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}'));
+  assert.ok(chat.includes('if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return;'));
+  assert.ok(chat.includes('setDraft(invitationDraft70);'));
+  assert.ok(chat.includes('onPress={()=>void send()}'));
+});
