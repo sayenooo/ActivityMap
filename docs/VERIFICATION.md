@@ -255,3 +255,40 @@ verify result count and empty state, then tap **See matching events in
 List**, open an actual event, Back to Explore, and check that search and
 category are still selected. These are acceptance steps, not a claim
 that the app was run on an iPhone.
+
+
+## v91 — accessible Map Quick Picker (19 November 2026)
+
+The Explore Map now offers a horizontal **Choose an event on the map**
+row with compact event-name/venue buttons, visible above the selected
+event preview and native MapView. This makes dense or overlapping marker
+areas easier to browse on iPhone mini without precise-location access.
+
+Only **currently filtered, discoverable, valid-coordinate pins** enter
+the row, in the same order as the existing Map Browser. The pure
+`mapQuickPage91` function applies the existing v40 duplicate/invalid-pin
+validator and exposes at most **five** events at a time. Focusing a
+visible event selects its existing native map marker, updates the
+validated event preview, and invokes the existing camera animation.
+If Browse/Previous/Next navigates to a pin beyond the current five,
+the quick picker shows the page containing that focused pin; the
+selected item stays visible in the row. An exact count and page number
+are displayed without claiming geographic proximity or spare capacity.
+The picker is displayed only once the native map reports ready.
+
+Original Details, Save/Unsave, map fit, Explore List, category,
+registration, date, search, Favorites and account boundaries are
+unchanged. A tap does **not** join, send, fetch a new private endpoint,
+request GPS permission or save an event. React Native controls have a
+minimum 58-point tap height and accessible selected states.
+
+Files: `mobile/mapQuickPicker91.ts`, `mobile/App.tsx`,
+`mobile/tests/mapQuickPicker91.test.mjs` (22 new tests).
+
+Local validation: run `npm run typecheck`,
+`node --experimental-strip-types --test tests/mapQuickPicker91.test.mjs`,
+then `npm test`. On device: open Explore > Map, choose a title chip,
+verify that the map focuses the correct pin and its Details still opens;
+press Next six times with more than five map events to verify the row
+switches to the correct page. Repeat with Now / Today and Favorites
+filters. No actual device acceptance is claimed from source tests.
