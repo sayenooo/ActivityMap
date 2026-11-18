@@ -1,3 +1,57 @@
+### Organizer Public Card Preview v53.0 — See it before you publish (2026-11-18)
+
+**Organize → Create/Edit activity → Step 3: Review & publish** now shows the
+**actual Explore-style activity card** inside an obvious **PREVIEW ONLY**
+frame. This preview shares the existing `ExploreActivityCard` layout, category
+emoji, local start time, schedule status, capacity wording, registration
+status, title, description and venue. It is intentionally read-only: tapping
+it cannot navigate, join, save, publish, or open a map. Real Explore cards
+remain fully interactive. No images, ratings or attendee counts are invented.
+
+The card updates directly from unsaved form values, including the
+calendar/time pickers, registration switch, check-in switch and capacity.
+It also shows duration and explains that server validation controls actual
+visibility and availability. The old duplicate wall of text has been
+replaced rather than shown twice.
+
+Incomplete titles, categories, venue names, invalid capacities and invalid
+start/end intervals show a clear **card not ready** state instead of a
+misleading complete card. A blank capacity really is unlimited; malformed,
+negative, fractional or unsafe capacity is **not** shown as unlimited.
+For a cancelled or completed activity being edited, the preview does not
+misrepresent the event as publicly discoverable, even if its original
+registration switch remains on.
+
+The existing v52 **Schedule check · ActivityMap only**, conflict
+acknowledgement, FastAPI submit validation, protected account queries and
+publication wizard remain untouched. A preview never creates an activity.
+
+**iPhone acceptance:**
+1. Open **Organize → Create new activity** and complete Basics and
+   When & where (including date and time using the touch picker).
+2. In Review & publish, verify **ACTIVITYMAP · EXPLORE CARD**, the
+   **PREVIEW ONLY** badge, category emoji, title, description, local
+   schedule, venue, registration status and capacity. Tap the preview:
+   it should **not** open another screen.
+3. Change capacity, registration and attendance switches. Check that
+   displayed details update immediately without publishing.
+4. Enter invalid capacity (e.g. `abc`, `-2`) or remove an essential
+   field by going Back. The card must clearly indicate it is not ready.
+   Submission must still fail existing final validation.
+5. Create an event, open its actual Explore card, and compare styling.
+   Real Explore details and map actions should still work.
+6. Confirm v52 schedule warnings/acknowledgment work, and test cancelled
+   or completed edits without suggesting they are visible in Explore.
+
+**Validation:** From `mobile/`, run `npm run typecheck` and `npm test`.
+Then confirm layout, especially on narrow devices such as iPhone 12 mini,
+with Expo Go. GitHub source checks alone do not confirm phone acceptance.
+
+**Scope:** No additional packages, server endpoints, OS permissions,
+background tasks, network traffic, or mock users.
+
+---
+
 ### Organizer Schedule Review v52.0 — Account-aware pre-publish warning (2026-11-18)
 
 On **Organize → Create new activity / Edit activity → Step 3: Review & publish**,
