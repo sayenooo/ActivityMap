@@ -93,7 +93,9 @@ test('My Calendar tab displays real joined, created and saved plans distinctly',
   assert.ok(cal.includes('eventsOnCalendarDay(entries,selectedKey)'));
   assert.ok(cal.includes("'Saved plan'"));
   assert.ok(cal.includes('Not registered · Open details to join'));
-  assert.ok(cal.includes("onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');}}"));
+  // v63: month navigation also preserves the selected date when returning from details.
+  assert.ok(cal.includes("onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');"));
+  assert.ok(cal.includes("onSelectedDayChange63?.(month+'-01');"));
 });
 
 test('Calendar is account-bound and saved activities are server-backed favorites',()=>{
