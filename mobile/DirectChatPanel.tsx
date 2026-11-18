@@ -21,7 +21,7 @@ type Props={
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
   invitationDraft70}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
-  const [draft,setDraft,draftReady70]=useChatDraft(userId,'private',peer.user_id);
+  const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
   const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
@@ -465,7 +465,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           style={[styles.invitePrimary70,
             (!draftReady70||!!draft.trim()||sending)&&styles.disabled]}>
           <Text style={styles.invitePrimaryText70}>
-            {!draftReady70?'Loading draft…':draft.trim()?'Draft already exists':'Insert invitation'}
+            {draftLoadError70?'Draft unavailable':!draftReady70?'Loading draft…':draft.trim()?'Draft already exists':'Insert invitation'}
           </Text>
         </Pressable>
       </View>
