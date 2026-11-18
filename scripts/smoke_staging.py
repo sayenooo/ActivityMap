@@ -128,7 +128,7 @@ def main() -> None:
     end = now + timedelta(hours=1)
     activity_id = None
     try:
-        activity = request(base, "POST", "/activities", token=owner_token, data={
+        activity_draft = {
             "title": "ActivityMap integration smoke test " + now.strftime("%Y%m%dT%H%M%SZ"),
             "description": "Temporary event for automated staging verification.",
             "category": "Testing", "latitude": 37.5503, "longitude": 127.0731,
@@ -137,14 +137,17 @@ def main() -> None:
             "attendance_enabled": True,
             "check_in_opens_at": (start - timedelta(minutes=15)).isoformat(),
             "check_in_closes_at": (start + timedelta(minutes=30)).isoformat(),
-        })
+        }
+        activity = request(base, "POST", "/activities", token=owner_token,
+                           data=activity_draft)
         activity_id = activity["id"]
         discovered = request(base, "GET", "/activities")
         assert any(x["id"] == activity_id for x in discovered), "Activity not discoverable"
         if invitation_enabled:
             verify_invitation_journey_v86(
                 request, base, owner_token, participant_token,
-                owner_id, guest_id, activity)
+                owner_id, guest_id,
+                {**activity_draft, "id": activity_id, "status": "ACTIVE"})
             print("PASS: private invitation delivery, public event ID and no automatic join")
         request(base, "POST", f"/activities/{activity_id}/join", token=participant_token)
         participation = request(base, "GET", f"/activities/{activity_id}/participation",
