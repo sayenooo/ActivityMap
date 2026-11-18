@@ -33,7 +33,8 @@ export function normalizeCalendarPreferences61(raw:unknown):CalendarPreferences6
 /** Only three non-sensitive UI settings, isolated by authenticated account UUID. */
 export class CalendarPreferencesStore61{
   private readonly pending=new Map<string,Promise<unknown>>();
-  constructor(private readonly storage:SecureStorage61){}
+  private readonly storage:SecureStorage61;
+  constructor(storage:SecureStorage61){this.storage=storage;}
   private key(accountId:string):string{
     if(!UUID61.test(accountId))throw new Error('Invalid calendar account');
     return PREFIX61+accountId.toLowerCase().replace(/-/g,'');
