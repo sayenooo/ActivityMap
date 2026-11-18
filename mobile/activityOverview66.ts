@@ -26,17 +26,22 @@ export function activityOverview66(
   const dateLabel=valid?new Intl.DateTimeFormat('en-GB',{
     weekday:'short',day:'numeric',month:'short',year:'numeric',
   }).format(new Date(start)):'Date unavailable';
-  const timeLabel=valid?new Intl.DateTimeFormat('en-GB',{
+  const timeFormat=new Intl.DateTimeFormat('en-GB',{
     hour:'2-digit',minute:'2-digit',hour12:false,
-  }).format(new Date(start))+'–'+new Intl.DateTimeFormat('en-GB',{
-    hour:'2-digit',minute:'2-digit',hour12:false,
-  }).format(new Date(end)):'Time unavailable';
+  });
+  const overnight66=valid&&new Date(start).toDateString()!==new Date(end).toDateString();
+  const endDay66=overnight66?' · ends '+new Intl.DateTimeFormat('en-GB',{
+    day:'numeric',month:'short',
+  }).format(new Date(end)):'';
+  const timeLabel=valid?timeFormat.format(new Date(start))+'–'+
+    timeFormat.format(new Date(end))+endDay66:'Time unavailable';
   const minutes=valid?Math.round((end-start)/60_000):0;
+  const days=minutes>=1?Math.floor(minutes/1440):0;
+  const hours=minutes>=1?Math.floor((minutes%1440)/60):0;
+  const restMinutes=minutes>=1?minutes%60:0;
   const durationLabel=!valid||minutes<1?'Duration unavailable':
-    minutes>=24*60?`${Math.floor(minutes/1440)}d${minutes%1440?
-      ` ${Math.floor(minutes%1440/60)}h`:''}`:
-    minutes>=60?`${Math.floor(minutes/60)}h${minutes%60?
-      ` ${minutes%60}m`:''}`:`${minutes}m`;
+    [days?`${days}d`:null,hours?`${hours}h`:null,
+      restMinutes?`${restMinutes}m`:null].filter(Boolean).join(' ');
 
   const cap=activity.capacity;
   const capacityLabel=cap===null?'No capacity limit':
