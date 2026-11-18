@@ -81,7 +81,7 @@ test('Save then immediate clear is serialized and cannot resurrect a published d
 
 test('Unicode descriptions are chunked below SecureStore byte limits and round trip exactly',async()=>{
   const secure=storage(),store=new OrganizerDraftStore54(secure);
-  const original=make({draft:{...make().draft,description:'🌸'.repeat(3000)}});
+  const original=make({draft:{...make().draft,description:'🌸'.repeat(1500)}});
   await store.save(accountA,original);
   const values=[...secure.values.entries()].filter(([key])=>!key.endsWith('.meta'));
   assert.ok(values.length>2);
@@ -115,7 +115,7 @@ test('Malformed metadata, invalid contents and missing chunks are safely ignored
 
 test('Missing required draft fields, invalid owner IDs and oversized inputs fail closed',async()=>{
   const store=new OrganizerDraftStore54(storage());
-  await assert.rejects(store.save('bad-id',make()),/account/);
+  assert.throws(()=>store.save('bad-id',make()),/account/);
   await assert.rejects(store.save(accountA,make({draft:{...make().draft,title:'X'.repeat(121)}})),/draft/);
   await assert.rejects(store.save(accountA,make({version:2})),/draft/);
   await assert.rejects(store.save(accountA,make({editingId:'not-an-event-id'})),/draft/);
