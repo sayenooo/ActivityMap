@@ -16,12 +16,15 @@ type Props={
   schedulesReady?:boolean;
   onCreateAt?:(startMinutes:number)=>void;
   onCreateWithDuration59?:(startMinutes:number,durationMinutes:CalendarDuration59)=>void;
+  initialDuration61?:CalendarDuration59;
+  onDurationChange61?:(duration:CalendarDuration59)=>void;
 };
 
 /** v51: compact time-based agenda for the authenticated My Calendar. */
 export default function DayTimelinePanel51({
   entries,dayKey,overlapIds,onOpen,now=Date.now(),
   schedulesReady=false,onCreateAt,onCreateWithDuration59,
+  initialDuration61=120,onDurationChange61,
 }:Props){
   const timeline=buildDayTimeline51(entries,dayKey);
   const [expandedGap,setExpandedGap]=useState<number|null>(null);
@@ -40,7 +43,8 @@ export default function DayTimelinePanel51({
     </View>
     <CalendarHourGrid58 key={dayKey} entries={entries} dayKey={dayKey}
       now={now} schedulesReady={schedulesReady} onCreateAt={onCreateAt}
-      onCreateWithDuration59={onCreateWithDuration59} />
+      onCreateWithDuration59={onCreateWithDuration59}
+      initialDuration61={initialDuration61} onDurationChange61={onDurationChange61} />
     {timeline.rows.length===0 ? <Text style={styles.empty}>No valid day selected.</Text> :
       timeline.rows.map((row,index)=>row.type==='gap' ? (()=>{
         const choices=canPick?timelineGapChoices57(row,dayKey,now):[];
