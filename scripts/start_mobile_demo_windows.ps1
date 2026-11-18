@@ -194,8 +194,12 @@ if (-not $nextUpRules.Contains($expectedNextUpMarker) -or
 if (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
-if (-not $dmSource.Contains($expectedDmMarker)) {
-    throw "STALE ACTIVITYMAP DIRECT CHAT: DM Reactions v17.0 missing. Run git pull --ff-only and scan the new QR code."
+# $expectedDmMarker is a release label, not a string rendered in the chat header.
+# Check concrete capabilities instead: v17 emoji reactions and v85 privacy-aware header.
+if (-not $dmSource.Contains('REACTION_EMOJIS.map(emoji=>') -or
+    -not $dmSource.Contains('reactToDirectMessage(selectedMessage,emoji)') -or
+    -not $dmSource.Contains('privateChatSubtitle85(messages.length,loading)')) {
+    throw "STALE ACTIVITYMAP DIRECT CHAT: reactions or v85 chat polish missing. Run git pull --ff-only and scan the new QR code."
 }
 if (-not $groupSource.Contains($expectedMarker)) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
