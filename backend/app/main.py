@@ -573,7 +573,12 @@ def direct_message_inbox(response: Response, user: Identity = Depends(authentica
         'display_name': row['display_name'],
         'last_message': row['last_message'],
         'last_sent_at': row['last_sent_at'],
-        'unread_count': max(0, min(999, row['unread_count']))
+        'unread_count': max(0, min(999, row['unread_count'])),
+        # Optional while sites roll out v76 SQL. Missing means unavailable,
+        # not zero: the client must not invent unread-invitation totals.
+        **({'unread_invitation_count': max(0, min(999, row['unread_invitation_count']))}
+           if type(row.get('unread_invitation_count')) is int
+           and row['unread_invitation_count'] >= 0 else {})
     } for row in rows[:100] if isinstance(row, dict)
       and isinstance(row.get('user_id'), str)
       and isinstance(row.get('display_name'), str)
