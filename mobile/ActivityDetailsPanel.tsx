@@ -30,13 +30,14 @@ type Props = {
   favoriteBusy: boolean;
   onToggleFavorite: () => void;
   onOpenChat: () => void;
+  onOpenMembers67?: () => void;
 };
 
 /** Activity Details v19.0: safe native sharing with no fake deep link or private data. */
 export default function ActivityDetailsPanel({
   activity, membership, membershipReady, token, userId, chat, unreadCount,
   busy, connectionError, backLabel, onBack, onJoinLeave, onLeaveConfirmed,
-  isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,
+  isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,onOpenMembers67,
 }: Props) {
   const joined = isJoinedToActivity(membership);
   const organizer = !!userId && activity.organizer_id === userId;
@@ -152,6 +153,15 @@ export default function ActivityDetailsPanel({
             <Text style={styles.participationText66}>{overview66.participationLabel}</Text>
           </View>
           <Text style={styles.overviewCapacity66}>{overview66.capacityLabel}</Text>
+          {!!token && !!userId && membershipReady && chatAvailable &&
+            onOpenMembers67 && <Pressable accessibilityRole="button"
+              accessibilityLabel="View event participants"
+              accessibilityHint="Opens the server-authorized group member directory"
+              disabled={busy}
+              onPress={onOpenMembers67}
+              style={[styles.peopleShortcut67,busy&&styles.disabledButton]}>
+              <Text style={styles.peopleText67}>♧ People ›</Text>
+            </Pressable>}
         </View>
         <View style={styles.heroShortcuts66}>
           {hasCoordinates && <Pressable accessibilityRole="button"
@@ -329,6 +339,9 @@ const styles = StyleSheet.create({
     paddingHorizontal:11,paddingVertical:8},
   participationText66:{color:'#236e4b',fontSize:12,fontWeight:'800'},
   overviewCapacity66:{color:'#566f8b',fontSize:12,fontWeight:'700',flexShrink:1},
+  peopleShortcut67:{minHeight:44,borderRadius:11,backgroundColor:'#eaf2fc',
+    paddingHorizontal:13,alignItems:'center',justifyContent:'center'},
+  peopleText67:{color:'#1769c2',fontSize:12,fontWeight:'800'},
   heroShortcuts66:{flexDirection:'row',flexWrap:'wrap',gap:8},
   heroShortcut66:{flexGrow:1,flexBasis:'28%',minWidth:88,minHeight:48,
     backgroundColor:'#f0f5fc',borderRadius:11,paddingHorizontal:6,
