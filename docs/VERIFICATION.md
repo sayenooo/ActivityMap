@@ -381,3 +381,47 @@ Apply search/Favorites filters and confirm a hidden or expired selected
 event no longer appears in List's selected-event shortcut. These are
 manual acceptance steps; they are not claimed as completed by the
 source-level verification.
+
+
+## v94 — compact Explore and optional map event strip (19 Nov 2026)
+
+The old Explore subtitle listed seven internal feature/version markers
+on-screen, wrapping into multiple lines on small iPhones. The UI now
+uses one short user-facing description: **Discover activities, people
+and places.** Windows launcher version markers remain as source-only
+comments for backwards-compatible stale-checkout guards.
+
+The map's dense v91-v92 horizontal event picker (which includes page
+controls and can use substantial vertical space) now starts
+**collapsed**. Once the native MapView is ready and there is at least
+one valid filtered pin, the map shows a minimal accessible **Event
+strip · N pins · Show/Hide** disclosure button instead of immediately
+showing all picker cards. It reports its expanded state to assistive
+technology and uses a minimum 44-point touch target. The user can
+expand the same original v91 picker on demand; it still selects
+authorized map pins and retains v92 Previous/Next 5 page controls.
+The view-level state is temporary, not saved as an account preference.
+
+The collapsed strip **does not hide the map itself**, the v40-v41
+Browse/Show all controls, tapping native pin markers, v93 selected
+preview with duration/registration, Details, Save or Show in List.
+Time/search/category/registration/Favorites filters continue to
+control the single shared Explore public list. No backend endpoints,
+GPS permissions, background tasks or external packages are added.
+
+Changed:
+- `mobile/App.tsx`: brief Explore subtitle, default-collapsed
+  pin-picker disclosure and accessible compact styles.
+- `mobile/tests/compactExplore94.test.mjs`: **18 new tests** for
+  initial visibility, pin safety, disclosure toggle, legacy actions,
+  touch targets, source marker compatibility and TSX syntax.
+
+On Windows, from `mobile`, run `npm run typecheck`,
+`node --experimental-strip-types --test tests/compactExplore94.test.mjs`
+and `npm test`. On iPhone: open Explore > Map; after map is ready,
+confirm that the **Event strip** disclosure is visible but the larger
+picker cards are initially hidden. Expand it to choose an event, use
+the v92 page buttons when 6+ pins exist, then collapse it again.
+Verify that map pins, Browse, Details/Save and Show in List still work
+while the strip is collapsed, and search/time/Favorites filters remain
+selected. This describes manual acceptance, not a completed device test.
