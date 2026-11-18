@@ -24,8 +24,9 @@ export function calendarCreateDraft55(dayKey:string,now=Date.now()):CalendarCrea
   const day=localDayFromKey(dayKey);
   if(!day||!Number.isFinite(now))return null;
   const start=new Date(day.getFullYear(),day.getMonth(),day.getDate(),17,0,0,0);
-  if(start.getTime()<=now){
-    const soon=new Date(Math.ceil((now+60_000)/1_800_000)*1_800_000);
+  // Leave at least ten minutes for the organizer to fill in the wizard.
+  if(start.getTime()<now+10*60_000){
+    const soon=new Date(Math.ceil((now+10*60_000)/1_800_000)*1_800_000);
     if(localDayKey(soon)!==dayKey)return null;
     start.setTime(soon.getTime());
   }
