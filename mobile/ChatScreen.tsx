@@ -64,6 +64,7 @@ type Props = {
   onBack: () => void;
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
+  initialMembersOpen67?: boolean;
   onLoadSocialProfile?: (memberId: string) => Promise<SharedSocialProfile>;
   onLoadFriendStatus?: (memberId: string) => Promise<Friendship>;
   onFriendAction?: (memberId: string, action: FriendAction) => Promise<Friendship>;
@@ -83,6 +84,7 @@ function dayHeader(value: string) {
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
+  initialMembersOpen67 = false,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
   activityId, authToken,
 }: Props) {
@@ -403,6 +405,17 @@ export default function ChatScreen({
       if (membersRequest.current === generation) setMembersLoading(false);
     }
   }
+  // v67: open the same verified Members directory when navigating from
+  // Activity Details. One-shot on mount: closing People must not reopen it.
+  // The existing onLoadMembers request is the only source of member identity.
+  useEffect(() => {
+    if(initialMembersOpen67 && onLoadMembers && activityId && authToken){
+      void openMembers();
+    }
+    return () => { membersRequest.current += 1; };
+    // The opening intent is consumed only once for this ChatScreen mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   function closeMembers() {
     membersRequest.current += 1;
     setMembersOpen(false);
