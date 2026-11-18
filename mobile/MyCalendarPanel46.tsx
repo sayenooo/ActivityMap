@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
 import {calendarEntries,eventsOnCalendarDay,localDayKey,monthCalendarDays} from './activityMapCalendar46';
+import {calendarDayAgenda48,nextCalendarAgendaDay48} from './calendarAgenda48';
 import { displayEventTime } from './timeUI';
 import type {MyEventActivity} from './myEvents';
 
@@ -18,20 +19,63 @@ export default function MyCalendarPanel46({joined,organized,saved,onOpen}:Props)
   const entries=calendarEntries(joined,organized,saved);
   const selectedEntries=eventsOnCalendarDay(entries,selectedKey);
   const [monthKey,setMonthKey]=useState(()=>localDayKey(Date.now()).slice(0,7));
-  // A new component key is used when changing month via day selection so the
-  // reusable month grid always opens on the selected month.
+  // Smart Calendar v48.0: one-tap Today/Next event and a real count per day.
+  const todayKey=localDayKey(Date.now());
+  const nextEventKey=nextCalendarAgendaDay48(entries,Date.now());
+  const selectedAgenda=calendarDayAgenda48(entries,selectedKey);
   const monthAnchor=monthKey+'-01';
-  const markerKeys=monthCalendarDays(new Date(monthAnchor+'T12:00:00'))
-    .filter(day=>day.inMonth && eventsOnCalendarDay(entries,day.key).length>0)
-    .map(day=>day.key);
+  const monthDays=monthCalendarDays(new Date(monthAnchor+'T12:00:00'));
+  const markerKeys:string[]=[];
+  const dayCounts:Record<string,number>={};
+  const conflictKeys:string[]=[];
+  for(const day of monthDays) {
+    if(!day.inMonth)continue;
+    const summary=calendarDayAgenda48(entries,day.key);
+    if(!summary.total)continue;
+    markerKeys.push(day.key);
+    dayCounts[day.key]=summary.total;
+    if(summary.overlapPairs>0)conflictKeys.push(day.key);
+  }
+  function jumpToDate(day:string) {
+    setSelectedKey(day);
+    setMonthKey(day.slice(0,7));
+  }
   return <View style={styles.container}>
     <Text style={styles.heading}>My Calendar</Text>
     <Text style={styles.subheading}>
       Joined and organized events appear automatically. Saved ★ activities are plans, not bookings.
     </Text>
-    <MonthCalendarGrid46 selectedKey={selectedKey} markedKeys={markerKeys}
+    <View style={styles.jumpRow}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Jump to today"
+        style={[styles.jumpButton,selectedKey===todayKey&&styles.jumpSelected]}
+        onPress={()=>jumpToDate(localDayKey(Date.now()))}>
+        <Text style={styles.jumpText}>◷ Today</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Jump to next planned event"
+        accessibilityState={{disabled:nextEventKey===null}}
+        disabled={nextEventKey===null}
+        style={[styles.jumpButton,!nextEventKey&&styles.jumpDisabled]}
+        onPress={()=>{if(nextEventKey)jumpToDate(nextEventKey);}}>
+        <Text style={styles.jumpText}>Next event ›</Text>
+      </Pressable>
+    </View>
+    <MonthCalendarGrid46 key={monthKey} selectedKey={selectedKey}
+      markedKeys={markerKeys} dayCounts={dayCounts} conflictKeys={conflictKeys}
       onMonthChange={month=>{setMonthKey(month);setSelectedKey(month+'-01');}}
-      onSelect={day=>{setSelectedKey(day);setMonthKey(day.slice(0,7));}} />
+      onSelect={day=>jumpToDate(day)} />
+    <View style={styles.summaryRow}>
+      <Text style={styles.summaryText}>
+        {selectedAgenda.total} {selectedAgenda.total===1?'plan':'plans'} ·
+        {' '}{selectedAgenda.joined} joined · {selectedAgenda.organized} organizing
+        {' · '}{selectedAgenda.saved} saved
+      </Text>
+    </View>
+    {selectedAgenda.overlapPairs>0 && <View style={styles.overlapBanner}>
+      <Text style={styles.overlapText}>
+        ⚠ {selectedAgenda.overlapIds.length} scheduled events overlap
+        {' · '}Saved plans aren't bookings
+      </Text>
+    </View>}
     <Text accessibilityRole="header" style={styles.dayHeading}>
       {new Date(selectedKey+'T12:00:00').toLocaleDateString('en-GB',
         {weekday:'long',day:'numeric',month:'long'})}
@@ -51,6 +95,8 @@ export default function MyCalendarPanel46({joined,organized,saved,onOpen}:Props)
       </View>
       <Text style={styles.detail}>◷ {displayEventTime(activity.start_at)}</Text>
       <Text numberOfLines={1} style={styles.detail}>⌖ {activity.location_name}</Text>
+      {kind!=='saved' && selectedAgenda.overlapIds.includes(activity.id) &&
+        <Text style={styles.notice}>⚠ Overlaps with another scheduled event</Text>}
       {kind==='saved' && <Text style={styles.notice}>Not registered · Open details to join</Text>}
     </Pressable>)}
   </View>;
@@ -59,6 +105,17 @@ const styles=StyleSheet.create({
   container:{gap:13,paddingBottom:14},
   heading:{fontSize:22,fontWeight:'800',color:'#1c304b'},
   subheading:{fontSize:12,color:'#627b96',lineHeight:19},
+  jumpRow:{flexDirection:'row',gap:8},
+  jumpButton:{flex:1,minHeight:43,borderRadius:12,backgroundColor:'#ebf4ff',
+    alignItems:'center',justifyContent:'center'},
+  jumpSelected:{borderWidth:1,borderColor:'#1769c2'},
+  jumpDisabled:{opacity:.4},
+  jumpText:{fontSize:13,fontWeight:'800',color:'#1769c2'},
+  summaryRow:{backgroundColor:'#f0f6fc',borderRadius:10,padding:11},
+  summaryText:{color:'#416582',fontSize:12,fontWeight:'700',lineHeight:18},
+  overlapBanner:{backgroundColor:'#fff4e6',borderWidth:1,borderColor:'#edcb99',
+    borderRadius:10,padding:11},
+  overlapText:{fontSize:12,fontWeight:'700',color:'#8d581d'},
   dayHeading:{fontSize:16,fontWeight:'800',color:'#223b59'},
   empty:{backgroundColor:'#f4f8fc',padding:20,borderRadius:15,gap:6},
   emptyTitle:{fontSize:14,fontWeight:'700',color:'#294461'},
