@@ -108,7 +108,7 @@ test('v93 map-to-list navigation preserves exact filtering and pagination',()=>{
  assert.ok(app.includes('filterDiscoverableActivities(items, category, search, discoveryNow)'));
 });
 test('v93 selected-in-list banner has details, map return and dismiss',()=>{
- const start=app.indexOf("{exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}>");
+ const start=app.indexOf("{exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}");
  const end=app.indexOf('{!exploreResults.length ?',start);
  assert.ok(start>0&&end>start);
  const banner=app.slice(start,end);
