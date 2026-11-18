@@ -2,11 +2,13 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { displayEventTime } from './timeUI';
 import { activityTimeBadge } from './activityCardPresentation';
+import { activityCardFacts89 } from './activityCardFacts89';
 
 export type ExploreCardEvent = {
   id: string; title: string; description: string; category: string;
   location_name: string; start_at: string; end_at: string;
   capacity: number | null; registration_open: boolean;
+  status?: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
   attendance_enabled: boolean;
 };
 
@@ -37,6 +39,7 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
   const description = activity.description?.trim();
   // Activity Card v23.0: schedule labels are based on event instants, not guesses about open spots.
   const schedule = activityTimeBadge(activity, now);
+  const facts89 = activityCardFacts89(activity, now);
   // Preview and Explore share the exact same content and styles. A draft
   // renders inside View, never a dummy clickable Pressable.
   const cardContent = <>
@@ -58,16 +61,25 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
     </View>
     {!compact && !!description && <Text style={styles.description} numberOfLines={2}>{description}</Text>}
     <View style={styles.infoRow}>
-      <Text style={styles.info} numberOfLines={1}>📅 {displayEventTime(activity.start_at)}</Text>
-      <Text style={styles.info} numberOfLines={1}>📍 {activity.location_name}</Text>
+      <Text style={styles.info} numberOfLines={2}>📅 {displayEventTime(activity.start_at)}</Text>
+      <Text style={styles.info} numberOfLines={2}>📍 {activity.location_name}</Text>
     </View>
-    <View style={styles.footer}>
-      <Text style={[styles.status, !activity.registration_open && styles.closed]}>
-        {activity.registration_open ? '● Open to join' : 'Registration closed'}
-      </Text>
-      <Text style={styles.capacity}>
-        {activity.capacity == null ? 'No limit' : `Capacity ${activity.capacity}`}
-      </Text>
+    <View style={styles.footer89}>
+      <View style={styles.statusRow89}>
+        <Text accessibilityLabel={`Activity registration: ${facts89.statusLabel}`}
+          style={[styles.status89,
+            facts89.statusTone === 'open' && styles.statusOpen89,
+            facts89.statusTone === 'closed' && styles.statusClosed89]}>
+          {facts89.statusLabel}
+        </Text>
+        <Text style={styles.duration89} numberOfLines={1}>⏱ {facts89.durationLabel}</Text>
+      </View>
+      <Text accessibilityLabel={`Activity capacity limit: ${facts89.capacityLabel}`}
+        style={styles.capacity89}>{facts89.capacityLabel}</Text>
+      {!compact&&facts89.showAvailabilityNote&&
+        <Text style={styles.availabilityNote89}>
+          Registration is not a confirmed place. Check details before joining.
+        </Text>}
     </View>
   </>;
   return <View style={[styles.card, compact && styles.compact]}>
@@ -90,9 +102,9 @@ const styles = StyleSheet.create({
   card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1,
     borderColor: '#e0e8f2', padding: 14, gap: 10 },
   compact: { padding: 12, gap: 8 },
-  cardBody: { gap: 10 },
+  cardBody: { gap: 10, minHeight: 44 },
   showOnMapButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    minHeight: 43, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#eef5ff' },
+    minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#eef5ff' },
   showOnMapText: { color: '#1769c2', fontSize: 13, fontWeight: '700' },
   showOnMapArrow: { color: '#1769c2', fontSize: 23 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
@@ -110,8 +122,17 @@ const styles = StyleSheet.create({
   title: { color: '#162b45', fontSize: 16, lineHeight: 22, fontWeight: '800' },
   chevron: { color: '#6c85a6', fontSize: 29, fontWeight: '400' },
   description: { color: '#4c6079', fontSize: 13, lineHeight: 20 },
-  infoRow: { gap: 5 },
-  info: { color: '#4f657e', fontSize: 12 },
+  infoRow: { gap: 7 },
+  info: { color: '#4f657e', fontSize: 12, lineHeight: 18 },
+  footer89:{borderTopWidth:1,borderColor:'#edf1f6',paddingTop:10,gap:7},
+  statusRow89:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
+  status89:{fontSize:11,fontWeight:'800',paddingHorizontal:9,paddingVertical:5,
+    borderRadius:8,overflow:'hidden',backgroundColor:'#eef2f6',color:'#50667f'},
+  statusOpen89:{backgroundColor:'#e5f6ec',color:'#176746'},
+  statusClosed89:{backgroundColor:'#fff1e6',color:'#99622b'},
+  duration89:{fontSize:11,color:'#536c86',fontWeight:'700'},
+  capacity89:{fontSize:11,color:'#536c86',fontWeight:'700'},
+  availabilityNote89:{fontSize:11,lineHeight:16,color:'#76879a'},
   footer: { borderTopWidth: 1, borderColor: '#edf1f6', paddingTop: 9,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   status: { color: '#176746', fontWeight: '700', fontSize: 11 },
