@@ -221,7 +221,7 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. Invitations shows chats whose latest private message looks like an invitation, not a count of unread invitations. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
