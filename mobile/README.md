@@ -1,3 +1,65 @@
+### Friends Hub v69.0 — Quick connections and request triage (2026-11-18)
+
+Profile → **Friends & requests** now begins with a compact
+**Quick connections** panel when the All tab is selected and there
+is no active name search. It appears **only after the authenticated
+`/me/friends` list successfully loads**; a failed or pending lookup
+never produces fake counts or unknown friends.
+
+**Requests waiting for you** shows at most the two most recently
+updated *incoming* verified friend requests, with separate,
+accessible **Accept** and **Decline** actions. The actions use the
+existing authenticated `POST /me/friends/action` workflow and
+refresh the server-confirmed state after success. When there are
+more than two pending requests, **Review all requests** jumps to
+the original Requests tab; outgoing requests are never treated as
+incoming.
+
+**Quick message** lists at most the first three alphabetically
+sorted *accepted friends* with an independent 44pt **Message**
+action. It routes to the existing secured private-chat screen and
+does not create a friendship, auto-send an invitation or message
+someone without mutual acceptance. **View all friends** opens
+the original Friends tab if more than three exist. The full
+search, All/Requests/Friends tabs, detailed groups, block/unblock,
+removal confirmations and cross-account protections remain.
+
+`friendsHub69.ts` is a pure read-only selector over the currently
+authenticated, runtime-validated `/me/friends` data. It de-duplicates
+by user ID, prefers the most recent supported server record,
+sanitizes public display names and excludes any unexpected fields
+such as email, phone or tokens. Invalid timestamps cannot rise
+above genuine recent requests. Preview lists are bounded (2 and 3),
+while totals reflect actual unique validated rows. No global
+user directory, inferred friend suggestions, invite delivery,
+new permission, backend route, storage or background task.
+
+**Files:** `friendsHub69.ts`, `FriendsPanel.tsx`,
+`tests/friendsHub69.test.mjs` (26 tests).
+
+**iPhone QA:**
+1. Profile → Friends & requests → All. If there are pending requests,
+   Quick connections shows up to two with **Accept / Decline**;
+   tap Accept, confirm it moves to Friends only after a refreshed
+   server response.
+2. With accepted friends, tap one of the compact **Message** buttons;
+   verify it opens the actual existing direct message thread.
+3. If there are more than two requests or three friends, tap
+   **Review all requests** or **View all friends** and ensure the
+   original tabs, search, actions and blocking tools still work.
+4. Enter a name search or switch to a non-All tab: the quick
+   panel should disappear, leaving the filtered list intact.
+5. Check sign-out / account switch and offline errors: no
+   previous account's names or a fake successful request.
+6. On iPhone mini, every quick action should remain tappable without
+   overlapping a long name.
+
+Run `cd mobile && npm run typecheck && npm test` and verify via
+Expo Go. The new 26 cases have been checked in an isolated evaluator;
+full local Windows and GitHub CI require separate verification.
+
+---
+
 ### Find People v68.0 — searchable authorized group directory (2026-11-18)
 
 Inside a real joined or organized event, open **Details → People**.
