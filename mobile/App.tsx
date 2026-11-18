@@ -171,6 +171,7 @@ export default function App() {
   const exploreMapRef = useRef<MapView>(null);
   const exploreSectionY = useRef(0);
   const pendingMapScroll = useRef(false);
+  const pendingListScroll93 = useRef(false);
   const sessionEpoch = useRef(new SessionEpoch());
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
@@ -889,6 +890,7 @@ export default function App() {
     // Ensure events beyond the first 20 are in the List; the selected
     // result also receives a visible shortcut above the list cards.
     setVisibleLimit(current=>Math.max(current,target.visibleLimit));
+    pendingListScroll93.current=true;
     setExploreMode('list');
   }
   function showAllVisiblePins() {
@@ -1841,7 +1843,14 @@ export default function App() {
             {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
           </View>}
 
-          {exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}>
+          {exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}
+            onLayout={event=>{
+              if(pendingListScroll93.current){
+                pendingListScroll93.current=false;
+                const y=Math.max(0,exploreSectionY.current+event.nativeEvent.layout.y-12);
+                mainScrollRef.current?.scrollTo({y,animated:true});
+              }
+            }}>
             <View style={styles.mapListReturnCopy93}>
               <Text style={styles.mapListReturnOverline93}>Selected from map</Text>
               <Text style={styles.mapListReturnTitle93} numberOfLines={2}>
