@@ -107,6 +107,8 @@ export default function OrganizerPanel({
   const [draftSaveStatus,setDraftSaveStatus]=useState<'pending'|'saved'|'error'>('pending');
   const [draftStorageNotice,setDraftStorageNotice]=useState('');
   const draftSnapshotRef=useRef<OrganizerDraftSnapshot54|null>(null);
+  // Prevent a queued autosave from resurrecting a discarded or published draft.
+  const draftWriteSuppressedRef=useRef(false);
   // Organizer Booking Picker v47.0: touch-first date and time, optional manual fallback.
   const [openSchedulePicker,setOpenSchedulePicker] = useState<{
     key:TimeKey;mode:'date'|'time'
@@ -187,11 +189,11 @@ export default function OrganizerPanel({
     return ()=>{active=false;};
   },[accountId]);
   useEffect(()=>{
-    if(!draftStorageReady||!draftSnapshotRef.current)return;
+    if(!draftStorageReady||!draftSnapshotRef.current||draftWriteSuppressedRef.current)return;
     let active=true;
     const timer=setTimeout(()=>{
       const snapshot=draftSnapshotRef.current;
-      if(!snapshot)return;
+      if(!snapshot||draftWriteSuppressedRef.current)return;
       void organizerDraftStore54.save(accountId,snapshot)
         .then(()=>{if(active&&draftSnapshotRef.current===snapshot)setDraftSaveStatus('saved');})
         .catch(()=>{if(active)setDraftSaveStatus('error');});
@@ -203,7 +205,8 @@ export default function OrganizerPanel({
     // Switching away from Organize unmounts this panel. Flush the most recent
     // unsaved change rather than relying on a scheduled timer to run.
     const latest=draftSnapshotRef.current;
-    if(latest)void organizerDraftStore54.save(accountId,latest).catch(()=>{});
+    if(latest&&!draftWriteSuppressedRef.current)
+      void organizerDraftStore54.save(accountId,latest).catch(()=>{});
   },[accountId]);
 
   // A rotated access token represents the SAME account. Reload the organizer
@@ -250,6 +253,7 @@ export default function OrganizerPanel({
   useEffect(() => () => { detailsRequestId.current += 1; }, []);
 
   function openEditor(next: Draft | null, resetStep = true) {
+    if(next)draftWriteSuppressedRef.current=false;
     setDraft(next);
     setDraftSaveStatus('pending');
     setTimeInputs(next ? toTimeInputs(next) : null);
@@ -332,6 +336,7 @@ export default function OrganizerPanel({
     onEditorStepChange?.();
   }
   async function discardOrganizerDraft54(){
+    draftWriteSuppressedRef.current=true;
     draftSnapshotRef.current=null;
     setRecoverableDraft(null);
     setEditing(null);
@@ -352,6 +357,7 @@ export default function OrganizerPanel({
   async function saveAndCloseOrganizerDraft54(){
     const snapshot=draftSnapshotRef.current;
     if(!snapshot)return;
+    draftWriteSuppressedRef.current=true;
     try{
       await organizerDraftStore54.save(accountId,snapshot);
       draftSnapshotRef.current=null;
@@ -360,6 +366,7 @@ export default function OrganizerPanel({
       openEditor(null);
       setDraftStorageNotice('');
     }catch{
+      draftWriteSuppressedRef.current=false;
       setDraftSaveStatus('error');
       setDraftStorageNotice('Draft could not be saved. Keep editing and try again.');
     }
@@ -620,17 +627,18 @@ export default function OrganizerPanel({
       const saved = await request<ManagedActivity>(path, token, editing ? 'PUT' : 'POST', payload);
       // Persist server-confirmed changes locally before any follow-up fetch.
       // A temporary discovery-network error must not invite a duplicate publish.
+      draftWriteSuppressedRef.current=true;
+      draftSnapshotRef.current=null;
       setOrganized(previous => [saved, ...previous.filter(item => item.id !== saved.id)]
         .sort((left, right) => left.start_at.localeCompare(right.start_at)));
-      draftSnapshotRef.current=null;
       setRecoverableDraft(null);
+      openEditor(null); setEditing(null);
       try{
         await organizerDraftStore54.clear(accountId);
         setDraftStorageNotice('');
       }catch{
         setDraftStorageNotice('Event saved, but an old local draft may remain on this device.');
       }
-      openEditor(null); setEditing(null);
       Alert.alert('Saved', editing ? 'Activity updated.' : 'Your activity is published.');
       await onSaved(saved, true);
     });
