@@ -1,3 +1,65 @@
+### Up Next Quick Cards v65.0 — three tap-friendly shortcuts (2026-11-18)
+
+**My Events → Upcoming** now starts with a compact **◷ Up next** section
+listing **up to three** of the authenticated user's nearest joined events,
+with one independently clickable **◌ Chat**, **Details**, and **▦ Calendar**
+action on each card. The section can collapse via **Hide ▴** / **Show ▾**
+to avoid repeating the existing full My Events list on a small iPhone.
+It is hidden when searching, viewing Today/Past, or using the
+overlap-only filter, so results still match the selected list mode.
+
+The preview prioritizes **currently ongoing events** (earliest end
+first), then future starts (earliest start first); deterministic ID
+tie-breaks, de-duplication, and a strict maximum of three rows prevent
+jumping or duplicate cards. Only server-supplied currently joined
+memberships from `groupMyEvents` are used: departed memberships,
+Saved ★ plans, organizer-only events, canceled/completed/ended events,
+bad timestamps, and mismatched activity IDs are omitted. Chat
+eligibility reuses the existing `canOpenMyEventChat` 20-hour rule and
+does not bypass the server's authenticated chat access checks.
+Unread counts appear only alongside available chats and are capped
+at **99+**. Every action is an independent, accessible **44pt**
+touch target; no nested button intercepts taps.
+
+**Chat** opens the existing full-screen group chat, preserving the
+My Events return route and server authorization. **Details** opens
+the same verified activity detail panel as the full list, including
+previous join/leave logic. **Calendar** opens the app's standalone
+v63 Calendar (not a Google Calendar draft) and preselects the
+activity's **device-local start date**; overnight activities can
+be found on their starting day and the selected day remains in
+session memory on return. Existing v61 account-specific calendar
+preferences, chats, protected organizer drafts, and the original
+My Events list are unchanged.
+
+**New files:** `upcomingQuickCards65.ts`,
+`UpcomingQuickCards65.tsx`,
+`tests/upcomingQuickCards65.test.mjs` (24 checks).
+Integration: `MyEventsPanel.tsx` and `App.tsx`. No new
+network endpoints, dependencies, device permissions, migrations,
+or persistent user data.
+
+**iPhone checks:**
+1. My Events → Upcoming: verify **Up next** appears only when
+   a valid joined upcoming event exists; it lists at most three.
+2. Tap **Chat**: verify the authorized group chat opens and Back
+   returns to My Events. If it is closed, no button should be enabled.
+3. Tap **Details**: verify the existing activity details opens.
+4. Tap **Calendar**: verify the full-page Calendar opens on that
+   event's local date, even after selecting another date earlier.
+5. Collapse and expand Up next; search for an event and switch
+   to Today/Past and overlap filter. Up next must not intrude on
+   filtered list results.
+6. Change accounts and verify only that user's joined events are
+   shown; Saved ★ or departed events must not acquire Chat access.
+7. Verify the original My Events full list, organizer event buttons,
+   time planning, group chat and calendar preferences still work.
+
+To test: `cd mobile && npm run typecheck && npm test`.
+Launch the existing Windows Expo Go demo script after local checks pass.
+
+---
+
 ### Calendar to Chat Quick Navigation v64.0 — One-tap event conversations (2026-11-18)
 
 Go to **My Events → Calendar ›**. The standalone Calendar page now offers
