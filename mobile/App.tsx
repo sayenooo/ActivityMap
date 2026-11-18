@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { TILE_URL } from './mapTiles';
 import OrganizerPanel from './OrganizerPanel';
 import {calendarCreateDraft55} from './calendarCreate55';
+import {calendarChatEligible64} from './calendarChatShortcut64';
 import ChatScreen from './ChatScreen';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
@@ -136,7 +137,7 @@ export default function App() {
   const muteAccountRef=useRef<string|null>(null);
   const muteStore=useRef(new MutedChatStore(SecureStore));
   const muteQueue=useRef<Promise<void>>(Promise.resolve());
-  const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize'>('joined');
+  const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize' | 'calendar'>('joined');
   useEffect(() => { setDirectPeer(null);setForwardText(null);setSavedOpen(false); }, [userId]);
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
@@ -1139,7 +1140,8 @@ export default function App() {
             onIncomingRead={markJoinedChatRead}
             onForwardText={setForwardText}
             backAccessibilityLabel={joinedChatOrigin === 'chats' ? 'Back to Chats' :
-              joinedChatOrigin === 'organize' ? 'Back to Organize' : 'Back to My Events'}
+              joinedChatOrigin === 'organize' ? 'Back to Organize' :
+              joinedChatOrigin === 'calendar' ? 'Back to Calendar' : 'Back to My Events'}
             onBack={() => setJoinedChatActivity(null)}
             onOpenDirectMessage={peer => {
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
@@ -1679,6 +1681,32 @@ export default function App() {
             if(!activity)return;
             openActivityDetails(activity,'calendar');
             setScreen('explore');
+          }}
+          onOpenChats64={()=>{
+            setSelected(null);
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('chats');
+          }}
+          onOpenChat64={activityId=>{
+            if(busy||!userId)return;
+            // Only the currently signed-in user's membership or verified
+            // organizer feed can authorize presenting this shortcut. Never
+            // turn a Saved ★ favorite into membership.
+            const membership=mine.find(row=>
+              row.activity_id===activityId&&row.left_at===null);
+            const joined=membership?.activity;
+            const organized=calendarOrganizedFor===userId?
+              organizedChats.find(row=>row.id===activityId):undefined;
+            const activity=joined??organized;
+            const kind=joined?'joined':organized?'organized':null;
+            if(!activity||!kind||
+              !calendarChatEligible64(kind,activity,Date.now())){
+              Alert.alert('Chat unavailable',
+                'Join an active event or check its chat closing time.');
+              return;
+            }
+            setJoinedChatOrigin('calendar');
+            setJoinedChatActivity(activity);
           }}
           onCreateOnDay={(dayKey,startMinutes)=>{
             const prepared=startMinutes===undefined?
