@@ -116,7 +116,13 @@ test('v63 cannot render stale organizer rows from a different account',()=>{
 test('v63 opens details from calendar and returns to Calendar, not Explore',()=>{
   assert.ok(app.includes("openActivityDetails(activity,'calendar')"));
   assert.ok(app.includes("detailsOrigin === 'calendar' ? 'Back to Calendar'"));
-  assert.ok(app.includes('setSelected(null); setScreen(detailsOrigin);'));
+  // Calendar remains the default Back destination unless this was a verified DM jump.
+  const detailsBack=app.slice(
+    app.indexOf('onBack={() => {',app.indexOf('<ActivityDetailsPanel')),
+    app.indexOf('onJoinLeave={joinLeaveSelectedActivity}',app.indexOf('<ActivityDetailsPanel')));
+  assert.ok(detailsBack.includes('canReturnToPrivateChat88(directReturn88,userId,selected.id)'));
+  assert.ok(detailsBack.includes('setSelected(null);'));
+  assert.ok(detailsBack.includes('else setScreen(detailsOrigin);'));
   assert.ok(app.includes('function openActivityDetails(activity: Activity, origin: AppScreen63)'));
 });
 
