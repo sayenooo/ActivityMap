@@ -60,7 +60,7 @@ type Request = <T>(path: string, token?: string, method?: string, body?: unknown
 type Props = {
   token: string;
   accountId: string;
-  calendarCreateIntent?:{accountId:string;dayKey:string;requestId:number}|null;
+  calendarCreateIntent?:{accountId:string;dayKey:string;requestId:number;startMinutes?:number}|null;
   onCalendarCreateHandled?:()=>void;
   isForeground: boolean;
   request: Request;
@@ -280,7 +280,12 @@ export default function OrganizerPanel({
     const selectedDay=calendarCreateIntent.dayKey;
     const openForDay=()=>{
       if(!active)return;
-      const result=calendarCreateDraft55(selectedDay,Date.now());
+      // The v55 default shortcut remains unchanged; v56 times are exact
+      // 30-minute selections, validated again at the moment of handoff.
+      const chosenStart=calendarCreateIntent.startMinutes;
+      const result=chosenStart===undefined?
+        calendarCreateDraft55(selectedDay,Date.now()):
+        calendarCreateDraft55(selectedDay,Date.now(),chosenStart);
       if(!result){
         Alert.alert('Date no longer available',
           'Choose another upcoming calendar day within the next 14 days.');
