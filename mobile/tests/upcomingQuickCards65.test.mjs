@@ -2,11 +2,11 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {upcomingQuickCards65,upcomingCalendarDay65}
-  from '../upcomingQuickCards65.ts';
+  from '../upcomingQuickCardsModel65.ts';
 import {groupMyEvents} from '../myEvents.ts';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const model=read('../upcomingQuickCards65.ts');
+const model=read('../upcomingQuickCardsModel65.ts');
 const cards=read('../UpcomingQuickCards65.tsx');
 const mine=read('../MyEventsPanel.tsx');
 const app=read('../App.tsx');
