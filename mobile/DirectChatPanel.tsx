@@ -17,6 +17,7 @@ import {organizeChatInvitations82,invitationTimeHint82} from './invitationSchedu
 import type {InvitationSort82,InvitationWindow82} from './invitationSchedule82';
 import {browseInvitationGroups83} from './invitationGroups83';
 import type {InvitationGroupFilter83} from './invitationGroups83';
+import {compactInvitationSummary84} from './invitationCompact84';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
@@ -64,6 +65,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [invitationSort82,setInvitationSort82]=useState<InvitationSort82>('recent');
   const [invitationWindow82,setInvitationWindow82]=useState<InvitationWindow82>('all');
   const [invitationGroup83,setInvitationGroup83]=useState<InvitationGroupFilter83>('all');
+  const [invitationAdvanced84,setInvitationAdvanced84]=useState(false);
   const bubbleOffset=useRef<Record<string,number>>({});
   const pendingInvitationJump77=useRef<string|null>(null);
   const followLatest=useRef(true);
@@ -92,6 +94,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   );
   const invitationGroups83=browseInvitationGroups83(orderedInvitations82,messageById,invitationGroup83,now82);
   const invitationListSlice79=invitationPage79(invitationGroups83.rows,invitationListPage79);
+  const invitationSummary84=compactInvitationSummary84(
+    invitationSearch80,invitationDirection80,invitationSort82,invitationWindow82,
+  );
   function navigateInvitation78(direction:-1|1){
     const next=navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction);
     if(!next)return;
@@ -141,7 +146,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setInvitationListOpen79(false);setInvitationListPage79(0);
     setInvitationSearch80('');setInvitationDirection80('all');
     setInvitationSort82('recent');setInvitationWindow82('all');
-    setInvitationGroup83('all');
+    setInvitationGroup83('all');setInvitationAdvanced84(false);
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
@@ -372,6 +377,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={()=>{
           setInvitationListOpen79(open=>!open);
           setInvitationListPage79(0);
+          setInvitationAdvanced84(false);
         }} style={styles.inviteListToggle79}>
         <Text style={styles.inviteListToggleText79}>{invitationListOpen79?'Hide':'List'}</Text>
       </Pressable>
@@ -398,6 +404,26 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             Search titles from the latest 100 messages in this chat
           </Text>
         </View>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel="Show invitation search, filters and sort"
+          accessibilityState={{expanded:invitationAdvanced84}}
+          onPress={()=>setInvitationAdvanced84(open=>!open)}
+          style={styles.invitationAdvancedToggle84}>
+          <View style={styles.invitationAdvancedToggleLabel84}>
+            <Text style={styles.invitationAdvancedToggleTitle84}>
+              {invitationAdvanced84?'Hide filters & sort':'Filters & sort'}
+              {invitationSummary84.count>0?` · ${invitationSummary84.count} active`:''}
+            </Text>
+            <Text numberOfLines={1} style={styles.invitationAdvancedToggleSummary84}>
+              {invitationSummary84.summary}
+            </Text>
+          </View>
+          <Text style={styles.invitationAdvancedChevron84}>{invitationAdvanced84?'⌃':'⌄'}</Text>
+        </Pressable>
+        {invitationAdvanced84&&<ScrollView nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          style={styles.invitationAdvancedScroll84}
+          contentContainerStyle={styles.invitationAdvancedContent84}>
         <TextInput accessibilityLabel="Search activity invitations by title"
           placeholder="Find an activity…" autoCapitalize="none" autoCorrect={false}
           maxLength={80} value={invitationSearch80}
@@ -454,6 +480,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.invitationDateNote82}>
           Dates come from shared invitation text (local time); verify the event in Explore.
         </Text>
+        </ScrollView>}
         <View style={styles.invitationGroupsWrap83}>
           <Text style={styles.invitationGroupCaption83}>
             Browse by event date · week starts Monday
@@ -493,7 +520,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             </Pressable>
           </View>}
         <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
-          style={styles.invitationListScroll81}>
+          style={[styles.invitationListScroll81,styles.invitationListScrollCompact84,
+            invitationAdvanced84&&styles.invitationListScrollAdvanced84]}>
         {invitationListSlice79.rows.map(item=>{
           const mine=messageById.get(item.id)?.sender_id===userId;
           const selected=focusedInvitationId77===item.id;
@@ -889,9 +917,20 @@ const styles=StyleSheet.create({
   invitationListHeader79:{paddingHorizontal:3,gap:2,marginBottom:3},
   invitationListHeading79:{fontSize:12,color:'#174f80',fontWeight:'800'},
   invitationListNote79:{fontSize:10,color:'#688197'},
+  invitationAdvancedToggle84:{minHeight:48,flexDirection:'row',alignItems:'center',
+    paddingVertical:6,paddingHorizontal:11,borderRadius:10,
+    borderWidth:1,borderColor:'#c9dbea',backgroundColor:'#fff',gap:8},
+  invitationAdvancedToggleLabel84:{flex:1,minWidth:0,gap:3},
+  invitationAdvancedToggleTitle84:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  invitationAdvancedToggleSummary84:{fontSize:11,color:'#71859a'},
+  invitationAdvancedChevron84:{fontSize:19,color:'#1769c2'},
+  invitationAdvancedScroll84:{maxHeight:190},
+  invitationAdvancedContent84:{gap:8,paddingVertical:5},
   invitationListRow79:{minHeight:50,gap:5,
     borderRadius:9,paddingHorizontal:10,paddingVertical:8,backgroundColor:'#fff'},
   invitationListScroll81:{maxHeight:288},
+  invitationListScrollCompact84:{maxHeight:204},
+  invitationListScrollAdvanced84:{maxHeight:148},
   invitationMessageButton81:{minHeight:44,flexDirection:'row',alignItems:'center',gap:7},
   invitationInfo81:{gap:2,marginTop:3},
   invitationInfoText81:{fontSize:11,color:'#55748d'},
