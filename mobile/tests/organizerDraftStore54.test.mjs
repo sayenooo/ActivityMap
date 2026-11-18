@@ -152,7 +152,7 @@ test('Actual organizer restores only on explicit tap and verifies editable event
 });
 
 test('Typing autosaves and tab exit flushes the latest snapshot',()=>{
-  assert.ok(organizer.includes('draftSnapshotRef.current=draft&&timeInputs'));
+  assert.ok(organizer.includes('const draftSnapshot=useMemo<OrganizerDraftSnapshot54|null>'));
   assert.ok(organizer.includes('const timer=setTimeout('));
   assert.ok(organizer.includes('clearTimeout(timer)'));
   assert.ok(organizer.includes('const latest=draftSnapshotRef.current'));
