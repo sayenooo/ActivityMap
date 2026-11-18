@@ -171,8 +171,9 @@ test('v59 grid removes starts that cannot fit selected 3-hour duration',()=>{
   const view=buildCalendarHourGrid58([],key(20),now(18),180);
   assert.equal(view.choices.length,23);
   assert.equal(gridAt(view,1080).status,'available');
-  assert.equal(gridAt(view,1110).status,'end-only');
-  assert.equal(gridAt(view,1140).status,'end-only');
+  assert.equal(gridAt(view,1110).status,'available');
+  assert.equal(gridAt(view,1140).status,'available');
+  assert.equal(gridAt(view,1170).status,'end-only');
 });
 
 test('v59 grid allows one-hour start in gap that was too short for v58',()=>{
