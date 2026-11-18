@@ -37,12 +37,13 @@ export function findOrganizerScheduleConflicts52(
   const consider=(row:ScheduleActivity52|undefined|null,source:ScheduleConflict52['source'])=>{
     if(!row||typeof row.id!=='string'||!row.id||seen.has(row.id))return;
     if(row.id===editingId)return;
+    // Prefer the organizer's authoritative row even if a joined copy is stale.
+    seen.add(row.id);
     // The calendar only regards active, confirmed schedules as commitments.
     if(row.status!=='ACTIVE')return;
     const start=Date.parse(row.start_at),end=Date.parse(row.end_at);
     if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return;
     if(start>=to||end<=from)return;
-    seen.add(row.id);
     conflicts.push({id:row.id,title:typeof row.title==='string'?row.title:'',
       start_at:row.start_at,end_at:row.end_at,source});
   };
