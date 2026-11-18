@@ -24,6 +24,7 @@ import {validForwardTarget} from './messageForward';
 import { directUnreadTotal, validDirectInbox } from './directMessages';
 import type { DirectInboxRow, DirectPeer, DirectMessage } from './directMessages';
 import ActivityDetailsPanel from './ActivityDetailsPanel';
+import {canShareActivity,buildActivityInvitation} from './activityShare';
 import MyEventsPanel from './MyEventsPanel';
 import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
@@ -128,6 +129,9 @@ export default function App() {
   const [chatMembersIntent67,setChatMembersIntent67]=useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
+  const [inviteIntent70,setInviteIntent70]=useState<{
+    accountId:string;peerId:string;activityId:string;text:string
+  }|null>(null);
   const [forwardText,setForwardText]=useState<string|null>(null);
   const [savedOpen,setSavedOpen]=useState(false);
   const [mutedKeys,setMutedKeys]=useState<string[]>([]);
@@ -139,7 +143,10 @@ export default function App() {
   const muteStore=useRef(new MutedChatStore(SecureStore));
   const muteQueue=useRef<Promise<void>>(Promise.resolve());
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize' | 'calendar'>('joined');
-  useEffect(() => { setDirectPeer(null);setForwardText(null);setSavedOpen(false); }, [userId]);
+  useEffect(() => {
+    setDirectPeer(null);setForwardText(null);setSavedOpen(false);
+    setInviteIntent70(null);
+  }, [userId]);
   const [busy, setBusy] = useState(false);
   const [restoringSession, setRestoringSession] = useState(true);
   const sessionVault = useRef(new SessionVault(SecureStore));
@@ -1137,8 +1144,18 @@ export default function App() {
             token={token} userId={userId} peer={directPeer}
             isForeground={isForeground}
             onForwardText={setForwardText}
-            onBack={() => { setDirectPeer(null); setScreen('chats');
-              setDirectInboxRefreshTick(value => value + 1); }}
+            invitationDraft70={inviteIntent70?.accountId===userId &&
+              inviteIntent70.peerId===directPeer.user_id &&
+              inviteIntent70.activityId===selected?.id?inviteIntent70.text:undefined}
+            onBack={() => {
+              const returnToDetails=inviteIntent70?.accountId===userId &&
+                inviteIntent70.peerId===directPeer.user_id &&
+                inviteIntent70.activityId===selected?.id;
+              setInviteIntent70(null);
+              setDirectPeer(null);
+              setScreen(returnToDetails?'explore':'chats');
+              setDirectInboxRefreshTick(value => value + 1);
+            }}
             onRead={() => setDirectInboxRefreshTick(value => value + 1)} />
         : joinedChatActivity && token && userId
         ? <JoinedChatPanel key={userId + ':' + joinedChatActivity.id}
@@ -1200,6 +1217,20 @@ export default function App() {
               if(!isMember&&!isOrganizer)return;
               setChatMembersIntent67(true);
               setChatOpen(true);
+            }}
+            onInviteFriend70={peer=>{
+              if(!selected||!token||!userId||!canShareActivity(selected,Date.now()))
+                return;
+              // Public invitation metadata only; no fabricated event URL
+              // and no direct-message POST until the user taps Send in DM.
+              let text:string;
+              try{text=buildActivityInvitation(selected,Date.now());}
+              catch{return;}
+              if(!text||text.length>2000)return;
+              setInviteIntent70({accountId:userId,peerId:peer.user_id,
+                activityId:selected.id,text});
+              setDirectPeer(peer);
+              setScreen('chats');
             }} />
         : <>
         <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
