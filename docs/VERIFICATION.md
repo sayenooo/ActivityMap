@@ -119,3 +119,29 @@ redacts error responses and requires HTTPS except for loopback development.
 map rendering, share UI, small-screen touch targets, network/keyboard behavior,
 cross-account UI isolation, expiry after 20 real hours, or physical RFID tapping.
 Those require a supervised end-to-end device test and real user acceptance.
+
+
+## v87 — quick Invite friend in My Events (18 November 2026)
+
+The authenticated **My Events → Upcoming / Today** cards now expose a
+small-screen-friendly **Invite friend** action when the account is still joined,
+the event is active and unexpired, its public UUID and date are valid, and
+the server actually supplied a registration-open boolean. Completed, cancelled,
+expired, departed, mismatched and malformed rows cannot start this flow.
+
+Tapping Invite friend opens the existing `ActivityInvitePicker70` using the
+current account JWT. It displays **accepted friends only** and does not send a
+friend request, search global users or send a DM on selection. Selecting a
+friend creates an **unsent** public `activityShare.ts` invitation preview in
+the existing private chat. An existing encrypted draft is not overwritten:
+users can insert the invitation only into an empty draft or copy its text.
+**Send is always an independent deliberate action.** Invitations do not join
+recipients or guarantee registration capacity. Back returns to **My Events**;
+invites started from Activity Details still return to Details.
+
+Run `cd mobile && npm run typecheck && npm test` on Windows. The new
+`mobile/tests/myEventsInvite87.test.mjs` has 19 isolated validations including
+account/member/expiry gating, correct event ID, closed registration text, draft
+preview and navigation. The older v70 test was updated to preserve its behavior.
+These source-level tests do not prove real Expo Go picker positioning or device
+sending; test with two existing accepted friends on a physical device.
