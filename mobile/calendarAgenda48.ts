@@ -62,6 +62,9 @@ export function nextCalendarAgendaDay48<T extends {
   if (!Number.isFinite(now)) return null;
   let nextStart=Infinity;
   for (const {activity} of entries) {
+    // A completed/cancelled item may remain visible in historical Calendar,
+    // but it must not be advertised as the next upcoming booking.
+    if (activity.status !== 'ACTIVE') continue;
     const start=Date.parse(activity.start_at),end=Date.parse(activity.end_at);
     if (!Number.isFinite(start) || !Number.isFinite(end) ||
         end<=now || end<=start || start>=nextStart) continue;
