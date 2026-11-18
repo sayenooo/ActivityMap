@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { displayEventTime } from './timeUI';
 import { canOpenMyEventChat, groupMyEvents, myEventStatus, searchMyEvents } from './myEvents';
-import type { MyEventParticipation, MyEventRow, MyEventsFilter } from './myEvents';
+import type { MyEventActivity, MyEventParticipation, MyEventRow, MyEventsFilter } from './myEvents';
+import { myEventQuickActions } from './myEventQuickActions44';
 
 type Props<T extends MyEventParticipation> = {
   participations: T[];
@@ -27,6 +28,25 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
   const groups = groupMyEvents(participations, now);
   const visible = searchMyEvents(groups[filter], query);
   const hasSearch = query.trim().length > 0;
+
+  // Recheck on every tap: an event might have ended after the card rendered.
+  async function openMyEventQuickAction(activity: MyEventActivity, kind: 'directions' | 'calendar') {
+    if (busy) return;
+    const links = myEventQuickActions(activity, Date.now());
+    const url = kind === 'directions' ? links.directionsUrl : links.calendarUrl;
+    if (!url) {
+      Alert.alert(kind === 'directions' ? 'Map unavailable' : 'Calendar unavailable',
+        'This activity no longer has a valid destination or future schedule.');
+      return;
+    }
+    try {
+      await Linking.openURL(url);
+      // An external calendar draft requires user review; nothing is saved automatically.
+    } catch {
+      Alert.alert(kind === 'directions' ? 'Could not open maps' : 'Could not open calendar',
+        'Please try again with an available maps app or browser.');
+    }
+  }
 
   return <View style={styles.section}>
     <View style={styles.header}>
@@ -118,6 +138,8 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
       const status = myEventStatus(activity, now);
       const canChat = chatEnabled && canOpenMyEventChat(p, now);
       const checkedIn = p.attendance_status === 'CHECKED_IN';
+      // My Events Quick Actions v44.0: only real membership data and valid URLs.
+      const quick = myEventQuickActions(activity, now);
       return <View key={p.activity_id} style={styles.card}>
         <View style={styles.cardTop}>
           <Text style={styles.category}>{activity.category?.trim() || 'Activity'}</Text>
@@ -143,6 +165,22 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
           {activity.attendance_enabled && !checkedIn && filter !== 'past' &&
             <Text style={styles.checkinHint}>Arrival not confirmed</Text>}
         </View>
+        {(quick.directionsUrl || quick.calendarUrl) && <View style={styles.quickActions}>
+          {!!quick.directionsUrl && <Pressable accessibilityRole="button"
+            accessibilityLabel={`Directions to event: ${activity.title}`}
+            accessibilityHint="Opens external maps with the destination only"
+            disabled={busy} style={[styles.quickActionButton, busy && styles.disabled]}
+            onPress={() => void openMyEventQuickAction(activity, 'directions')}>
+            <Text style={styles.quickActionText}>⌖ Directions</Text>
+          </Pressable>}
+          {!!quick.calendarUrl && <Pressable accessibilityRole="button"
+            accessibilityLabel={`Add event to Google Calendar: ${activity.title}`}
+            accessibilityHint="Opens a prefilled draft to review and save"
+            disabled={busy} style={[styles.quickActionButton, busy && styles.disabled]}
+            onPress={() => void openMyEventQuickAction(activity, 'calendar')}>
+            <Text style={styles.quickActionText}>▣ Calendar</Text>
+          </Pressable>}
+        </View>}
         <View style={styles.actions}>
           <Pressable accessibilityRole="button"
             accessibilityLabel={`Event details: ${activity.title}`}
@@ -213,6 +251,10 @@ const styles = StyleSheet.create({
   unreadBadge: { color: '#fff', backgroundColor: '#c63b57', fontWeight: '800',
     fontSize: 11, borderRadius: 12, paddingHorizontal: 9, paddingVertical: 5, overflow: 'hidden' },
   checkinHint: { color: '#8b714b', fontSize: 11 },
+  quickActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  quickActionButton: { borderRadius: 10, backgroundColor: '#eef5ff',
+    minHeight: 43, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+  quickActionText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   actions: { flexDirection: 'row', gap: 9, borderTopWidth: 1, borderColor: '#eff2f7', paddingTop: 11 },
   detailsButton: { borderRadius: 11, backgroundColor: '#edf2f8', minHeight: 43,
     paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', flex: 1 },
