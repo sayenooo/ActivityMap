@@ -116,7 +116,7 @@ test('v122 code still parses as TypeScript and TSX',()=>{
 
 test('v122 disabled iPhone photo/video control is explained rather than silently offered',()=>{
  assert.ok(group.includes('MEDIA_UPLOADS_PAUSED && !!onUploadMedia && <Text'));
- assert.ok(group.includes('Photo and video upload is temporarily unavailable on iPhone.'));
+ assert.ok(group.includes('Photo/video sending is paused by default on iPhone. Beta testing is optional.'));
  assert.ok(group.includes('style={styles.mediaPaused122}'));
  assert.ok(group.includes('attachments122.gallery && <Pressable'));
 });

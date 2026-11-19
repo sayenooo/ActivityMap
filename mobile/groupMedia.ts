@@ -4,6 +4,7 @@ import {File} from 'expo-file-system';
 import {fetch as expoFetch} from 'expo/fetch';
 import {BASE_URL} from './api';
 import {galleryAssetKind,galleryVideoMime,sourcePhotoMime,sizeWithinLimit} from './groupMediaValidation';
+import {confirmedGroupUpload123} from './galleryPilot123';
 
 type ReadyMedia = {file:File; mime:string;kind:'photo'|'video'};
 async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<ReadyMedia>{
@@ -12,9 +13,14 @@ async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<R
  // Normal JPEG, PNG and WebP files can be sent directly. This avoids depending
  // on iOS image conversion for every gallery image, and keeps source quality.
  const nativeMime=sourcePhotoMime(asset.mimeType,asset.fileName,asset.uri);
- if(nativeMime)return {file:input,mime:nativeMime,kind:'photo'};
+ if(nativeMime){
+   if(!sizeWithinLimit(input.size,'photo'))
+     throw Error('This photo exceeds 40 MB. Choose a smaller photo.');
+   return {file:input,mime:nativeMime,kind:'photo'};
+ }
  // HEIC/HEIF and unknown iPhone exports are converted to a full-resolution JPEG.
- // No size-based photo rejection, resizing loop, or forced downscaling.
+ // Only the backend-aligned 40 MB safety limit applies after conversion;
+ // no arbitrary 3 MB resize loop or forced downscaling.
  try{
    const context=ImageManipulator.manipulate(asset.uri);
    const image=await context.renderAsync();
@@ -23,17 +29,20 @@ async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<R
    });
    const converted=new File(output.uri);
    if(!converted.exists||converted.size<128)throw Error('Converted image was empty.');
+   if(!sizeWithinLimit(converted.size,'photo'))
+     throw Error('This photo exceeds 40 MB after conversion. Choose a smaller photo.');
    return {file:converted,mime:'image/jpeg',kind:'photo'};
- }catch{
+ }catch(error){
+   if(error instanceof Error&&error.message.startsWith('This photo exceeds 40 MB'))
+     throw error;
    throw Error('Could not open this iPhone photo. Check Photos access or try another image.');
  }
 }
 async function prepareGalleryMedia(asset:ImagePicker.ImagePickerAsset):Promise<ReadyMedia>{
  const kind=galleryAssetKind(asset.type,asset.mimeType,asset.fileName,asset.uri);
  if(kind==='photo')return prepareGalleryPhoto(asset);
- const mime=galleryVideoMime(asset.mimeType,asset.fileName,asset.uri)
-   ?? (asset.type==='video'?'video/quicktime':null);
- if(!mime)throw Error('Unable to recognize this gallery video.');
+ const mime=galleryVideoMime(asset.mimeType,asset.fileName,asset.uri);
+ if(!mime)throw Error('Only MOV and MP4 gallery videos are supported.');
  const file=new File(asset.uri);
  if(!file.exists||file.size<128)throw Error('Selected video is not available on this device.');
  if(!sizeWithinLimit(file.size,'video'))
@@ -59,7 +68,7 @@ export async function uploadGroupMedia<T>(
      });
    }catch{
      if(controller.signal.aborted)throw Error('Upload timed out. Check the chat before trying again.');
-     throw Error('Could not transfer this file to ActivityMap. Check the connection and retry.');
+     throw Error('Upload status is unknown. Check the group chat before trying again.');
    }
    const result=await response.json().catch(()=>null) as unknown;
    if(!response.ok){
@@ -69,8 +78,8 @@ export async function uploadGroupMedia<T>(
        typeof message==='string'?message:
        'Media upload rejected (HTTP '+response.status+').');
    }
-   if(!result||typeof result!=='object'||!('id' in result))
-     throw Error('The server did not confirm the uploaded message.');
+   if(!confirmedGroupUpload123(result,media.kind))
+     throw Error('Upload response was not confirmed. Check the chat before trying again.');
    return result as T;
  }finally{clearTimeout(timer);}
 }

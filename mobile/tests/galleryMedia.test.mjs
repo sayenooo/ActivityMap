@@ -9,7 +9,9 @@ test('ordinary iPhone JPEG/PNG photos go straight to native File without convers
  assert.equal(sourcePhotoMime('image/png',null,'file:///tmp/photo.png'),'image/png');
  assert.equal(sourcePhotoMime('image/jpeg','IMG_2.HEIC','file:///tmp/converted.jpeg'),'image/jpeg');
  const source=read('../groupMedia.ts');
- assert.ok(source.includes('if(nativeMime)return {file:input,mime:nativeMime'));
+ assert.ok(source.includes('if(nativeMime){'));
+ assert.ok(source.includes("if(!sizeWithinLimit(input.size,'photo'))"));
+ assert.ok(source.includes("return {file:input,mime:nativeMime,kind:'photo'}"));
  assert.ok(source.includes('prepareGalleryPhoto(asset)'));
 });
 
@@ -27,6 +29,10 @@ test('HEIC or HEIF gallery photos convert to full-resolution JPEG without size p
  assert.ok(!uploader.includes('3 MB'));
  assert.ok(!uploader.includes('new FormData()'));
  assert.equal(sizeWithinLimit(6000000,'photo'),true);
+ assert.equal(sizeWithinLimit(40000000,'photo'),true);
+ assert.equal(sizeWithinLimit(40000001,'photo'),false);
+ assert.equal(sizeWithinLimit(15000000,'video'),true);
+ assert.equal(sizeWithinLimit(15000001,'video'),false);
 });
 
 test('regular MOV/MP4 gallery files recognized even with missing mime',()=>{

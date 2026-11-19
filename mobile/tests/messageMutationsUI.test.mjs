@@ -90,7 +90,7 @@ test('v122 suspended photo/video upload is not advertised as available',()=>{
  assert.ok(group.includes('attachmentOptions122(!!onSendMedia,!!onUploadMedia,MEDIA_UPLOADS_PAUSED)'));
  assert.ok(group.includes('attachments122.gallery && <Pressable'));
  assert.ok(group.includes('accessibilityLabel="Attach photo or video"'));
- assert.ok(group.includes('Photo and video upload is temporarily unavailable on iPhone.'));
+ assert.ok(group.includes('Photo/video sending is paused by default on iPhone. Beta testing is optional.'));
  assert.deepEqual(attachmentOptions122(true,true,true),
   {stickers:true,gif:true,gallery:false,available:true});
  assert.deepEqual(attachmentOptions122(false,true,true),

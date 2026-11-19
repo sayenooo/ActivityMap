@@ -14,6 +14,7 @@ import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121} from './chatChrome121';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
+import {galleryPilotPreflight123} from './galleryPilot123';
 import {memberProfilePager100} from './memberProfilePager100';
 import {chatEventPreview99} from './chatEventPreview99';
 import type {ChatEvent99} from './chatEventPreview99';
@@ -106,6 +107,9 @@ export default function ChatScreen({
   const [editingSettings,setEditingSettings]=useState<GroupSettings|null>(null);
   const [groupBusy,setGroupBusy]=useState(false);
   const [uploadBusy,setUploadBusy]=useState(false);
+  const uploadInFlight123=useRef(false);
+  const galleryOwner123=useRef({activityId,authToken});
+  galleryOwner123.current={activityId,authToken};
   const [memberActionBusy107,setMemberActionBusy107]=useState(false);
   const [removedOpen107,setRemovedOpen107]=useState(false);
   const [removedLoading107,setRemovedLoading107]=useState(false);
@@ -218,23 +222,48 @@ export default function ChatScreen({
     finally{setMemberActionBusy107(false);}
   }
   async function chooseGroupUpload(){
-    if(!onUploadMedia||!activityId||!authToken||uploadBusy||busy)return;
+    if(!onUploadMedia||!activityId||!authToken||chat.status!=='ACTIVE'||
+       uploadInFlight123.current||uploadBusy||busy)return;
+    // Set the synchronous lock BEFORE opening the iOS picker; two taps cannot
+    // open two pickers and submit two private uploads.
+    uploadInFlight123.current=true;
+    setUploadBusy(true);
+    const owner123={activityId,authToken};
     try{
+      if(!groupSettings)throw Error('Group permissions are still loading. Try again.');
       const picked=await ImagePicker.launchImageLibraryAsync({
         mediaTypes:['images','videos'],allowsEditing:false,quality:0.8,
          preferredAssetRepresentationMode:ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
          videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
       });
       if(picked.canceled||!picked.assets?.[0])return;
+      // A user may switch accounts or activities while the native picker is
+      // open. Never use a callback from the previous chat in that case.
+      if(galleryOwner123.current.activityId!==owner123.activityId||
+         galleryOwner123.current.authToken!==owner123.authToken)
+        throw Error('The chat changed while choosing media. Choose the file again.');
       const asset=picked.assets[0];
-      if(!groupSettings)throw Error('Group permissions are still loading. Try again.');
-      if(asset.type==='image'&&!groupSettings.allow_photos)throw Error('Photos disabled in this group.');
-      if(asset.type==='video'&&!groupSettings?.allow_videos)throw Error('Videos disabled in this group.');
-      setUploadBusy(true);
+      const preflight123=galleryPilotPreflight123(asset,
+        groupSettings.allow_photos,groupSettings.allow_videos);
+      if(!preflight123.ok)throw Error(preflight123.reason);
       await onUploadMedia(asset);
+      // Never surface previous-account success in the newly displayed chat.
+      if(galleryOwner123.current.activityId!==owner123.activityId||
+         galleryOwner123.current.authToken!==owner123.authToken)return;
+      setMediaPanel(null);setMediaToolsOpen121(false);
+      Alert.alert('Upload confirmed',
+        'The media was sent to the group. Media review rules may still apply.');
     }catch(error){Alert.alert('Attach photo or video',
-      error instanceof Error?error.message:'Cannot share media.');}
-    finally{setUploadBusy(false);}
+      error instanceof Error?error.message:'Upload status unknown. Check the chat first.');}
+    finally{uploadInFlight123.current=false;setUploadBusy(false);}
+  }
+  function confirmGalleryPilot123(){
+    if(!onUploadMedia||chat.status!=='ACTIVE'||uploadBusy||busy||!groupSettings)return;
+    Alert.alert('Try photo/video upload · beta',
+      'Gallery uploads are being tested on iPhone. Choosing a file will send it to this private group. Start with a small, non-private photo. If transfer fails, check the chat before retrying.',
+      [{text:'Cancel',style:'cancel'},
+       {text:'Choose file',onPress:()=>{setMediaToolsOpen121(false);
+         void chooseGroupUpload();}}]);
   }
   async function openGroupVideo(messageId:string){
     if(!activityId||!authToken)return;
@@ -1326,8 +1355,18 @@ export default function ChatScreen({
               <Text style={styles.mediaActionName121}>Photo / video</Text>
           </Pressable>}
           {MEDIA_UPLOADS_PAUSED && !!onUploadMedia && <Text style={styles.mediaPaused122}>
-            Photo and video upload is temporarily unavailable on iPhone.
+            Photo/video sending is paused by default on iPhone. Beta testing is optional.
           </Text>}
+          {MEDIA_UPLOADS_PAUSED && !!onUploadMedia && <Pressable
+            accessibilityRole="button" accessibilityLabel="Try gallery upload beta"
+            disabled={uploadBusy||busy||!groupSettings}
+            accessibilityState={{disabled:uploadBusy||busy||!groupSettings}}
+            style={[styles.galleryPilot123,(uploadBusy||busy||!groupSettings)&&styles.galleryPilotDisabled123]}
+            onPress={confirmGalleryPilot123}>
+            <Text style={styles.galleryPilotText123}>
+              {uploadBusy?'Opening gallery or sending…':'Try gallery upload · beta'}
+            </Text>
+          </Pressable>}
             </View>}
           <View style={styles.composer}>
             {attachments122.available && <Pressable accessibilityRole="button"
@@ -1547,6 +1586,10 @@ const styles = StyleSheet.create({
   mediaActionName121:{fontSize:11,fontWeight:'800',color:AM108.primaryDark},
   mediaPaused122:{fontSize:11,color:AM108.muted,width:'100%',lineHeight:16,
     paddingVertical:4},
+  galleryPilot123:{minHeight:44,width:'100%',backgroundColor:AM108.primarySoft,
+    borderRadius:13,alignItems:'center',justifyContent:'center',paddingHorizontal:12},
+  galleryPilotDisabled123:{opacity:0.45},
+  galleryPilotText123:{fontSize:12,color:AM108.primaryDark,fontWeight:'800'},
   mediaToggle121:{minHeight:48,minWidth:44,alignItems:'center',
     justifyContent:'center',borderRadius:18,backgroundColor:AM108.primarySoft},
   mediaToggleLabel121:{color:AM108.primaryDark,fontSize:27,fontWeight:'400'},
