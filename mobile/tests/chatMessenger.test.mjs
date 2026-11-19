@@ -12,7 +12,7 @@ const sql = readFileSync(new URL('../../database/updates/20261117_message_reacti
 test('swipe right and long press are offered without a permanent reply per bubble', () => {
   assert.ok(chat.includes('onTouchStart={event =>'));
   assert.ok(chat.includes('onTouchEnd={event =>'));
-  assert.ok(chat.includes('dx > 65 && Math.abs(dy) < 45'));
+  assert.ok(chat.includes("const gesture=messageSwipe128(dx,dy,"));
   assert.ok(chat.includes('onLongPress={() => {'));
   assert.ok(chat.includes("if(!item.id.startsWith('local-'))setActionMessage(item);"));
   assert.ok(chat.includes('longPressHandled.current=true;'), 'long press must not immediately trigger edit on release');
