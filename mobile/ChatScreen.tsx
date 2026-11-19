@@ -492,6 +492,9 @@ export default function ChatScreen({
     setOutbox(previous => pruneConfirmedOutbox(previous, messages));
   }, [messages]);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [moreGroupActions129,setMoreGroupActions129]=useState(false);
+  // Extra actions never stay open when another message or account is selected.
+  useEffect(()=>{setMoreGroupActions129(false);},[actionMessage?.id,photoScope124]);
   const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
   async function saveGroupText(message:ChatMessage){
     if(!activityId||!authToken||!copyableMessage(message)||savingMessageId)return;
@@ -1361,71 +1364,110 @@ export default function ChatScreen({
               <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
             </Pressable>)}
           </View>}
-          {actionMessage?.id === item.id && <View style={[styles.actionMenu, mine && styles.ownActionMenu]}>
-            {copyableMessage(item)&&<Pressable accessibilityRole="button"
-              accessibilityLabel="Copy group message"
-              onPress={()=>void copyGroupMessage(item)} style={styles.actionReply}>
-              <Text style={styles.actionReplyText}>Copy text</Text>
-            </Pressable>}
-            {copyableMessage(item)&&activityId&&authToken&&<Pressable accessibilityRole="button"
-              accessibilityLabel="Save group message" disabled={savingMessageId===item.id}
-              onPress={()=>void saveGroupText(item)} style={styles.actionReply}>
-              <Text style={styles.actionReplyText}>{savingMessageId===item.id?'Saving…':'☆ Save message'}</Text>
-            </Pressable>}
-            {forwardableMessage(item)&&onForwardText&&<Pressable accessibilityRole="button"
-              accessibilityLabel="Forward group message"
-              onPress={()=>{setActionMessage(null);onForwardText(item.content);}}
-              style={styles.actionReply}>
-              <Text style={styles.actionReplyText}>↗ Forward</Text>
-            </Pressable>}
-            {canEditOwnText(item)&&onEditMessage&&<Pressable accessibilityRole="button"
-              accessibilityLabel="Edit own group message"
-              onPress={()=>beginGroupEdit(item)}
-              style={styles.actionReply}><Text style={styles.actionReplyText}>✎ Edit</Text>
-            </Pressable>}
-            {canDeleteOwnText(item)&&onDeleteMessage&&<Pressable accessibilityRole="button"
-              accessibilityLabel="Delete own group message"
-              onPress={()=>confirmGroupDelete(item)} style={styles.actionReply}>
-              <Text style={styles.actionReplyText}>Delete for everyone</Text>
-            </Pressable>}
-            {groupSettings?.can_manage && !item.deleted_at && !item.id.startsWith('local-') &&
-              <Pressable accessibilityRole="button"
-              accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}
-              onPress={()=>void changePin(groupSettings.pinned_message_id===item.id?null:item.id)}
-              style={styles.actionReply}>
-              <Text style={styles.actionReplyText}>
-                {groupSettings.pinned_message_id===item.id?'Unpin':'📌 Pin message'}
-              </Text>
-            </Pressable>}
-            {isValidGroupMedia(item.media) && item.media.status==='pending'
-              && groupSettings?.can_manage && <Pressable accessibilityRole="button"
-                accessibilityLabel="Approve group media" onPress={()=>void moderateMedia(item.id,'approve')}
-                style={styles.actionReply}><Text style={styles.actionReplyText}>✓ Approve media</Text>
-              </Pressable>}
-            {isValidGroupMedia(item.media) && item.media.status!=='removed' &&
-              (mine||groupSettings?.can_manage) && <Pressable accessibilityRole="button"
-                accessibilityLabel="Remove group media"
-                onPress={()=>Alert.alert('Remove attachment?','This cannot be undone.',[
-                  {text:'Cancel',style:'cancel'},
-                  {text:'Remove',style:'destructive',
-                    onPress:()=>{void moderateMedia(item.id,'remove');}},
-                ])}
-                style={styles.actionReply}><Text style={styles.actionReplyText}>Remove media</Text>
-              </Pressable>}
-            {writable && !item.deleted_at && <Pressable onPress={() => { setReplyTo(item); setActionMessage(null); }}
-              accessibilityRole="button" accessibilityLabel="Reply to selected message"
-              style={styles.actionReply}>
-              <Text style={styles.actionReplyText}>↩ Reply</Text>
-            </Pressable>}
-            <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
+          {actionMessage?.id === item.id && <View style={[styles.actionMenu,mine&&styles.ownActionMenu]}>
+            {/* v129: phone-sized contextual controls, without hiding authorized options. */}
+            <View style={styles.actionMenuHeader129}>
+              <View style={styles.actionMenuHeading129}>
+                <Text style={styles.actionMenuTitle129}>Message options</Text>
+                <Text style={styles.actionMenuPreview129} numberOfLines={1}>
+                  {item.deleted_at?'Deleted message':item.content || 'Attachment'}
+                </Text>
+              </View>
+              <Pressable onPress={()=>setActionMessage(null)} accessibilityRole="button"
+                accessibilityLabel="Close message menu" style={styles.actionMenuDismiss129}>
+                <Text style={styles.actionClose}>✕</Text>
+              </Pressable>
+            </View>
             <View style={styles.reactionChoices}>
               {REACTION_EMOJIS.map(emoji => <Pressable key={emoji}
-                onPress={() => void reactToMessage(item.id, emoji)} disabled={!onReact||reactionBusyId128!==null}
+                onPress={() => void reactToMessage(item.id, emoji)} disabled={!onReact||reactionBusyId128!==null||!!item.deleted_at}
                 accessibilityRole="button" accessibilityLabel={`React ${emoji}`}
-                style={styles.reactionChoice}><Text style={styles.reactionChoiceText}>{emoji}</Text></Pressable>)}
-              <Pressable onPress={() => setActionMessage(null)} accessibilityRole="button"
-                accessibilityLabel="Close message menu"><Text style={styles.actionClose}>✕</Text></Pressable>
+                accessibilityState={{selected:!!item.reactions?.find(reaction=>reaction.emoji===emoji&&reaction.mine)}}
+                style={[styles.reactionChoice,
+                  item.reactions?.some(reaction=>reaction.emoji===emoji&&reaction.mine)&&styles.selectedReaction129]}>
+                <Text style={styles.reactionChoiceText}>{emoji}</Text>
+              </Pressable>)}
             </View>
+            <View style={styles.actionQuickGrid129}>
+              {writable&&!item.deleted_at&&<Pressable
+                onPress={()=>{setReplyTo(item);setActionMessage(null);}}
+                accessibilityRole="button" accessibilityLabel="Reply to selected message"
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>↩ Reply</Text>
+              </Pressable>}
+              {copyableMessage(item)&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Copy group message"
+                onPress={()=>void copyGroupMessage(item)}
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>⧉ Copy</Text>
+              </Pressable>}
+              {forwardableMessage(item)&&onForwardText&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Forward group message"
+                onPress={()=>{setActionMessage(null);onForwardText(item.content);}}
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>↗ Forward</Text>
+              </Pressable>}
+              {canEditOwnText(item)&&onEditMessage&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Edit own group message"
+                onPress={()=>beginGroupEdit(item)}
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>✎ Edit</Text>
+              </Pressable>}
+            </View>
+            {(copyableMessage(item)&&!!activityId&&!!authToken||
+              canDeleteOwnText(item)&&!!onDeleteMessage||
+              !!groupSettings?.can_manage&&!item.deleted_at&&!item.id.startsWith('local-')||
+              isValidGroupMedia(item.media)&&
+                (item.media.status==='pending'&&!!groupSettings?.can_manage||
+                 item.media.status!=='removed'&&(mine||!!groupSettings?.can_manage)))&&
+              <Pressable accessibilityRole="button" accessibilityLabel="More group message actions"
+                accessibilityState={{expanded:moreGroupActions129}}
+                onPress={()=>setMoreGroupActions129(value=>!value)}
+                style={styles.actionMoreToggle129}>
+                <Text style={styles.actionMoreText129}>
+                  {moreGroupActions129?'Less options  ⌃':'More options  ⌄'}
+                </Text>
+              </Pressable>}
+            {moreGroupActions129&&<View style={styles.actionExtraGrid129}>
+              {copyableMessage(item)&&activityId&&authToken&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Save group message" disabled={savingMessageId===item.id}
+                onPress={()=>void saveGroupText(item)} style={[styles.actionReply,styles.actionExtra129]}>
+                <Text style={styles.actionReplyText}>
+                  {savingMessageId===item.id?'Saving…':'☆ Save message'}
+                </Text>
+              </Pressable>}
+              {groupSettings?.can_manage&&!item.deleted_at&&!item.id.startsWith('local-')&&
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}
+                  onPress={()=>void changePin(groupSettings.pinned_message_id===item.id?null:item.id)}
+                  style={[styles.actionReply,styles.actionExtra129]}>
+                  <Text style={styles.actionReplyText}>
+                    {groupSettings.pinned_message_id===item.id?'Unpin':'📌 Pin message'}
+                  </Text>
+                </Pressable>}
+              {isValidGroupMedia(item.media)&&item.media.status==='pending'&&groupSettings?.can_manage&&
+                <Pressable accessibilityRole="button" accessibilityLabel="Approve group media"
+                  onPress={()=>void moderateMedia(item.id,'approve')}
+                  style={[styles.actionReply,styles.actionExtra129]}>
+                  <Text style={styles.actionReplyText}>✓ Approve media</Text>
+                </Pressable>}
+              {isValidGroupMedia(item.media)&&item.media.status!=='removed'&&
+                (mine||groupSettings?.can_manage)&&
+                <Pressable accessibilityRole="button" accessibilityLabel="Remove group media"
+                  onPress={()=>Alert.alert('Remove attachment?','This cannot be undone.',[
+                    {text:'Cancel',style:'cancel'},
+                    {text:'Remove',style:'destructive',onPress:()=>{void moderateMedia(item.id,'remove');}},
+                  ])} style={[styles.actionReply,styles.actionExtra129]}>
+                  <Text style={styles.actionDanger129}>Remove media</Text>
+                </Pressable>}
+              {canDeleteOwnText(item)&&onDeleteMessage&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Delete own group message"
+                onPress={()=>confirmGroupDelete(item)}
+                style={[styles.actionReply,styles.actionExtra129]}>
+                <Text style={styles.actionDanger129}>Delete for everyone</Text>
+              </Pressable>}
+            </View>}
+            <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
           </View>}
         </View>;
       }}
@@ -1906,16 +1948,37 @@ const styles = StyleSheet.create({
   senderLabel: { color: '#526784', fontSize: 12, fontWeight: '600', marginBottom: 2 },
   body:{fontSize:15,lineHeight:22,color:AM108.ink},
   gifImage: { width: 210, height: 155, borderRadius: 12 },
-  actionMenu: { alignSelf: 'flex-start', padding: 8, borderRadius: 13, backgroundColor: '#ffffff',
-    borderWidth: 1, borderColor: '#e2e8f0', gap: 4, maxWidth: '98%' },
-  ownActionMenu: { alignSelf: 'flex-end' },
-  actionReply: { paddingVertical: 5, paddingHorizontal: 8 },
-  actionReplyText: { color: '#1769c2', fontWeight: '700' },
-  actionClose: { color: '#6e8199', fontSize: 18, paddingHorizontal: 7 },
-  gestureHint128:{fontSize:11,fontWeight:'700',color:'#657c98',paddingHorizontal:8,paddingVertical:4},
-  reactionChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, alignItems: 'center' },
-  reactionChoice: { paddingHorizontal: 4, paddingVertical: 6 },
-  reactionChoiceText: { fontSize: 22 },
+  actionMenu:{alignSelf:'flex-start',width:'92%',maxWidth:360,
+    padding:10,borderRadius:18,backgroundColor:AM108.surface,
+    borderWidth:1,borderColor:AM108.border,gap:8,
+    shadowColor:'#15294d',shadowOpacity:0.12,shadowRadius:12,
+    shadowOffset:{width:0,height:4},elevation:4},
+  ownActionMenu:{alignSelf:'flex-end'},
+  actionMenuHeader129:{flexDirection:'row',alignItems:'center',gap:6},
+  actionMenuHeading129:{flex:1,minWidth:0,gap:2},
+  actionMenuTitle129:{fontSize:13,fontWeight:'900',color:AM108.ink},
+  actionMenuPreview129:{fontSize:11,color:AM108.muted},
+  actionMenuDismiss129:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
+  actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
+  actionExtraGrid129:{gap:5},
+  actionQuick129:{width:'48%',minHeight:44,justifyContent:'center',alignItems:'center',
+    backgroundColor:AM108.primarySoft,borderRadius:11},
+  actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:13,
+    backgroundColor:'#F1F5FA',borderRadius:11},
+  actionMoreToggle129:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:11,borderWidth:1,borderColor:AM108.border},
+  actionMoreText129:{color:AM108.primaryDark,fontSize:12,fontWeight:'800'},
+  actionDanger129:{fontSize:12,color:'#B13844',fontWeight:'800'},
+  actionReply:{paddingVertical:8,paddingHorizontal:10},
+  actionReplyText:{color:AM108.primaryDark,fontWeight:'800',fontSize:12},
+  actionClose:{color:AM108.muted,fontSize:18},
+  gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,
+    textAlign:'center',paddingVertical:3},
+  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:4,justifyContent:'space-between'},
+  reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
+    justifyContent:'center',alignItems:'center',borderRadius:11},
+  selectedReaction129:{backgroundColor:AM108.primarySoft},
+  reactionChoiceText:{fontSize:22},
   reactionBadges: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'flex-start', gap: 4, marginTop: 2 },
   reactionBadgesMine: { alignSelf: 'flex-end' },
   reactionBadge:{backgroundColor:AM108.surface,paddingHorizontal:10,paddingVertical:6,
