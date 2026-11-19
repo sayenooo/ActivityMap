@@ -60,7 +60,7 @@ test('DM swipe and long press reply use the same draft and real UUID, not quoted
  assert.ok(dm.includes('setDraft(\'\');setReplyTo(null);'));
  assert.ok(dm.includes('onTouchStart={event=>'));
  assert.ok(dm.includes('onTouchEnd={event=>'));
- assert.ok(dm.includes('if(dx>65&&Math.abs(dy)<45&&!message.deleted_at)'));
+ assert.ok(dm.includes("const gesture=messageSwipe128(dx,dy,!message.deleted_at,"));
  assert.ok(dm.includes('dmSwipeHandled.current=true'));
  assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current)'));
  assert.ok(dm.includes('accessibilityLabel="Reply to private message"'));
