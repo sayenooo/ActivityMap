@@ -28,6 +28,7 @@ import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
+import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import type {DirectMessage,DirectPeer} from './directMessages';
 
 type Props={
@@ -102,6 +103,45 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const invitationSummary84=compactInvitationSummary84(
     invitationSearch80,invitationDirection80,invitationSort82,invitationWindow82,
   );
+  // v127: never navigate to a DM outside the 100 currently loaded messages.
+  const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
+  const [replyHighlight127,setReplyHighlight127]=useState<string|null>(null);
+  const pendingReplyJump127=useRef<string|null>(null);
+  const activeReplyLink127=replyJourney127?replyJump127(messages,replyJourney127.sourceId):null;
+  const canReturnReply127=activeReplyLink127?.targetId===replyJourney127?.targetId&&
+    replyReturnIndex127(messages,activeReplyLink127)!==null;
+  useEffect(()=>{
+    setReplyJourney127(null);setReplyHighlight127(null);
+    pendingReplyJump127.current=null;
+  },[peerId,userId,token]);
+  useEffect(()=>{
+    if(!replyHighlight127)return;
+    const timeout=setTimeout(()=>setReplyHighlight127(null),2200);
+    return()=>clearTimeout(timeout);
+  },[replyHighlight127]);
+  function scrollToPrivateReply127(messageId:string){
+    if(!messages.some(row=>row.id===messageId&&!row.deleted_at))return;
+    followLatest.current=false;setAtBottom(false);
+    const y=bubbleOffset.current[messageId];
+    if(typeof y==='number'){
+      pendingReplyJump127.current=null;
+      scroll.current?.scrollTo({y:Math.max(0,y-56),animated:true});
+    }else pendingReplyJump127.current=messageId;
+  }
+  function jumpToPrivateReply127(sourceId:string){
+    const link=replyJump127(messages,sourceId);
+    if(!link)return;
+    setReplyJourney127({sourceId:link.sourceId,targetId:link.targetId});
+    setReplyHighlight127(link.targetId);
+    scrollToPrivateReply127(link.targetId);
+  }
+  function returnFromPrivateReply127(){
+    if(!activeReplyLink127||!canReturnReply127)return;
+    const sourceId=activeReplyLink127.sourceId;
+    setReplyJourney127(null);
+    setReplyHighlight127(sourceId);
+    scrollToPrivateReply127(sourceId);
+  }
   function navigateInvitation78(direction:-1|1){
     const next=navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction);
     if(!next)return;
@@ -643,6 +683,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
+    {!!canReturnReply127&&<View style={styles.replyReturnBar127}>
+      <Text style={styles.replyReturnHint127} numberOfLines={1}>↳ Original message</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to replied private message"
+        onPress={returnFromPrivateReply127} style={styles.replyReturnButton127}>
+        <Text style={styles.replyReturnButtonText127}>↩ Back to reply</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss private reply navigation"
+        onPress={()=>setReplyJourney127(null)} style={styles.replyReturnDismiss127}>
+        <Text style={styles.replyReturnDismissText127}>×</Text>
+      </Pressable>
+    </View>}
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
       keyboardShouldPersistTaps="handled" scrollEventThrottle={80}
       onScroll={event=>{
@@ -661,6 +712,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
       </View>}
       {messages.map((message,index)=>{
+        const replyPlan127=message.reply_to_id?replyJump127(messages,message.id):null;
         const day121=chatDayLabel121(message.sent_at);
         const previousDay121=index>0?chatDayLabel121(messages[index-1].sent_at):'';
         const mine=message.sender_id===userId;
@@ -705,20 +757,22 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               followLatest.current=false;
               scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
             }
+            if(pendingReplyJump127.current===message.id){
+              pendingReplyJump127.current=null;
+              followLatest.current=false;
+              scroll.current?.scrollTo({y:Math.max(0,y-56),animated:true});
+            }
           }}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
             currentMatch?.id===message.id&&styles.activeMatch,
-            focusedInvitationId77===message.id&&styles.activeInvitation77]}>
+            focusedInvitationId77===message.id&&styles.activeInvitation77,
+            replyHighlight127===message.id&&styles.replyTargetHighlight127]}>
           {!!message.reply_to_id&&<Pressable accessibilityRole="button"
-            accessibilityLabel="Jump to replied private message"
-            onPress={event=>{
-              event.stopPropagation();
-              const y=bubbleOffset.current[message.reply_to_id!];
-              if(typeof y==='number'){
-                followLatest.current=false;
-                scroll.current?.scrollTo({y:Math.max(0,y-40),animated:true});
-              }
-            }} style={[styles.replyQuote,mine&&styles.replyQuoteMine]}>
+            accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}
+            accessibilityState={{disabled:!replyPlan127}}
+            disabled={!replyPlan127}
+            onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}
+            style={[styles.replyQuote,mine&&styles.replyQuoteMine]}>
             <Text style={[styles.replyAuthor,mine&&styles.replyLight]}>
               {messageById.get(message.reply_to_id)?.sender_id===userId?'You':peer.display_name}
             </Text>
@@ -1080,6 +1134,18 @@ const styles=StyleSheet.create({
   searchActionText:{color:'#1769c2',fontSize:17,fontWeight:'800'},
   activeMatch:{borderWidth:2,borderColor:'#f59c1b'},
   activeInvitation77:{borderWidth:3,borderColor:'#f59c1b'},
+  replyTargetHighlight127:{borderWidth:3,borderColor:'#4C9CE5',
+    shadowColor:'#1769c2',shadowOpacity:0.18,shadowRadius:8,elevation:3},
+  replyReturnBar127:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:12,paddingVertical:5,backgroundColor:'#E5F2FF',
+    borderBottomWidth:1,borderColor:'#C8DCF3'},
+  replyReturnHint127:{flex:1,fontSize:12,fontWeight:'800',color:'#315575'},
+  replyReturnButton127:{minHeight:44,justifyContent:'center',
+    backgroundColor:'#1769C2',paddingHorizontal:11,borderRadius:12},
+  replyReturnButtonText127:{fontSize:12,fontWeight:'900',color:'#fff'},
+  replyReturnDismiss127:{minHeight:44,minWidth:44,justifyContent:'center',
+    alignItems:'center'},
+  replyReturnDismissText127:{fontSize:22,color:'#416482'},
   highlight:{backgroundColor:'#ffe08a',color:'#223c59',fontWeight:'800'},
   myHighlight:{color:'#1d3f69'},
   list:{flex:1,backgroundColor:'#F3F6FC'},
