@@ -569,3 +569,49 @@ and confirm correct group and Back. Tap **My Events** and confirm the
 joined activity appears there. Repeat with a read-only chat and with
 a former membership. These are manual acceptance instructions, not
 a claim of a completed device test.
+
+
+## v98 — compact group chat header and verified People navigation (19 Nov 2026)
+
+The existing **ChatScreen** is shared by both **Explore → Details →
+Group chat** and **My Events → Chat**. It now displays the actual
+activity name and a useful conversation status in its header, replacing
+the obsolete public `v13.0` developer/version text.
+
+The subtitle is derived from the existing authenticated chat access:
+- **Group chat · Messages open** for `ACTIVE`.
+- **Group chat · Read only** for `READ_ONLY`.
+- **Group chat · Status unavailable** for unexpected runtime values.
+- When viewing People: **Loading people…**, **People unavailable**,
+  **N people shown**, or **Member profile** as appropriate. Counts are
+  shown only after the pre-existing authorized People directory has
+  loaded. A 100-row response says **100 people shown**, never implies
+  exactly 100 total participants. Neither event capacity nor fetched
+  message sender names are used to guess directory membership.
+
+The **activity title itself is now a 44-point accessible tap target**.
+Tap it to open the same server-authorized member directory that the
+existing **Members** button opens; tap again while in People to return
+to messages. When a member-loader callback is not provided, the title
+remains plain noninteractive text instead of exposing a broken action.
+The explicit Members/Chat button stays; so do Search, group settings,
+Back, pinned messages, media, reactions, chat drafts, and read-only
+message rules. Header text truncates on small screens.
+
+Changed:
+- `mobile/groupChatHeader98.ts` — pure presentation model, no fetching.
+- `mobile/ChatScreen.tsx` — interactive title and readable subtitle.
+- `mobile/tests/groupChatHeader98.test.mjs` — **24 tests** for
+  ACTIVE/READ_ONLY/invalid status, loading/failure states, bounded
+  authorized people counts, title accessibility, both entrypoints and
+  existing chat actions.
+
+Windows: in `mobile`, run `npm run typecheck`,
+`node --experimental-strip-types --test tests/groupChatHeader98.test.mjs tests/chatMembersUI.test.mjs tests/activityPeople67.test.mjs tests/joinedChatNavigation.test.mjs`
+and `npm test`. On iPhone, enter an existing authorized group chat
+from **Activity Details** and **My Events**. Verify the old version
+subtitle is gone, tap the activity title to see People, search for a
+loaded participant, tap the header again to return to messages, and
+check that Search, Send and original Back still work. Check a read-only
+conversation as well. These are manual acceptance instructions, not a
+claim of completed physical-device testing.
