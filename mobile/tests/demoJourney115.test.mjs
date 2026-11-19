@@ -241,8 +241,14 @@ test('v115 original App keeps server-verified Join and chat transitions',()=>{
 });
 test('v115 offline journey test itself never connects to production or writes server data',()=>{
  const source=readFileSync(new URL('./demoJourney115.test.mjs',import.meta.url),'utf8');
- assert.ok(source.includes('makeDemoServer()'));
- assert.ok(source.includes('api(path,token,method,body,fetcher)'));
- assert.ok(!source.includes('globalThis.fetch'));
- assert.ok(!source.includes('process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL='));
+ // Inspect only the in-memory transport setup. Looking at the entire test
+ // file would find the forbidden string inside this assertion itself.
+ const firstTest=source.indexOf("\ntest('v115 public Explore");
+ assert.ok(firstTest>0,'Expected the first test boundary');
+ const fixture=source.slice(0,firstTest);
+ assert.ok(fixture.includes('makeDemoServer()'));
+ assert.ok(fixture.includes('api(path,token,method,body,fetcher)'));
+ assert.ok(fixture.includes('const fetcher=async'));
+ assert.ok(!fixture.includes('globalThis.fetch'));
+ assert.ok(!fixture.includes('process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL='));
 });
