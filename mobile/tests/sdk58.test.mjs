@@ -160,7 +160,10 @@ test('Expo launcher rejects the wrong git branch or stale ChatScreen before QR',
  const script = readFileSync(new URL('../../scripts/start_mobile_demo_windows.ps1',import.meta.url),'utf8');
  assert.ok(script.includes("WRONG ACTIVITYMAP BRANCH"));
  assert.ok(script.includes("STALE ACTIVITYMAP FILES"));
- assert.ok(script.includes("v13.0"));
+ assert.ok(script.includes("$expectedMarker = 'v98'"));
+ assert.ok(script.includes("groupChatHeader98.ts"));
+ assert.ok(!script.includes('if (-not $groupSource.Contains($expectedMarker))'),
+   'do not reject a working new header because its old version label was removed');
  assert.ok(script.includes("v15.0"));
  assert.ok(script.includes("v17.0"));
  assert.ok(script.includes("Explore v18.0"));
@@ -169,6 +172,53 @@ test('Expo launcher rejects the wrong git branch or stale ChatScreen before QR',
  assert.ok(script.includes('STALE ACTIVITYMAP CHATS'));
  assert.ok(script.includes('UnifiedChatsPanel.tsx'));
  assert.ok(script.indexOf('STALE ACTIVITYMAP FILES') < script.indexOf('npm run typecheck'));
+});
+
+test('Windows launcher v98 guard accepts actual group header code and checks core behavior',()=>{
+ const script=readFileSync(new URL('../../scripts/start_mobile_demo_windows.ps1',import.meta.url),'utf8');
+ const chat=readFileSync(new URL('../ChatScreen.tsx',import.meta.url),'utf8');
+ const model=readFileSync(new URL('../groupChatHeader98.ts',import.meta.url),'utf8');
+ const requiredChat=[
+  "import {groupChatHeader98} from './groupChatHeader98';",
+  'groupChatHeader98(chat.status,membersOpen,membersLoading,',
+  '{groupHeader98.subtitle}',
+  'onLoadMembers ? <Pressable accessibilityRole="button"',
+ ];
+ const requiredModel=[
+  'export function groupChatHeader98(',
+  "status==='READ_ONLY'?'Group chat",
+ ];
+ for(const fragment of requiredChat){
+  assert.ok(script.includes(fragment),'launcher must guard '+fragment);
+  assert.ok(chat.includes(fragment),'current source must satisfy '+fragment);
+ }
+ for(const fragment of requiredModel){
+  assert.ok(script.includes(fragment),'launcher must guard model '+fragment);
+  assert.ok(model.includes(fragment),'current model must satisfy '+fragment);
+ }
+ assert.ok(script.includes('if (-not (Test-Path $groupHeader98Path))'),
+  'a missing model must fail before Metro');
+ assert.ok(script.includes('Group Chat v98 header or participant shortcut missing'));
+});
+
+test('Windows launcher v98 guard fails before Expo on a missing or incomplete chat checkout',()=>{
+ const script=readFileSync(new URL('../../scripts/start_mobile_demo_windows.ps1',import.meta.url),'utf8');
+ const guard=script.slice(script.indexOf('# Fail closed on an incomplete or outdated v98'),
+  script.indexOf('$localCommit ='));
+ assert.ok(guard.length>0&&guard.includes('throw "STALE ACTIVITYMAP FILES:'));
+ for(const fragment of [
+  "import {groupChatHeader98} from './groupChatHeader98';",
+  'groupChatHeader98(chat.status,membersOpen,membersLoading,',
+  '{groupHeader98.subtitle}',
+  'onLoadMembers ? <Pressable accessibilityRole="button"',
+  'export function groupChatHeader98(',
+ ]){
+  assert.ok(guard.includes(fragment),'the fail-closed guard needs '+fragment);
+ }
+ assert.ok(script.indexOf('if (-not (Test-Path $groupHeader98Path))')<
+   script.indexOf('npm run typecheck'));
+ assert.ok(script.indexOf('STALE ACTIVITYMAP FILES: Group Chat v98 header or participant shortcut missing')<
+   script.indexOf('npx expo start'));
 });
 
 test('Expo Go launcher automatically repairs lockfile and clears old Metro cache', () => {
