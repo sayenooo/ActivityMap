@@ -2,10 +2,10 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {displayEventTime} from './timeUI';
-import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,toggleArchived,togglePinned} from './unifiedChats';
+import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
-import type {ChatFolder,UnifiedChat} from './unifiedChats';
+import type {ChatFolder,ChatSort103,UnifiedChat} from './unifiedChats';
 import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow,DirectPeer} from './directMessages';
 
@@ -35,6 +35,12 @@ export default function UnifiedChatsPanel({
 }:Props){
   const [search,setSearch]=useState('');
   const [folder,setFolder]=useState<ChatFolder>('all');
+  // Session-only UI preference. A previous account's choice never flashes
+  // while the next signed-in account's inbox is being mounted.
+  const [sortPreference103,setSortPreference103]=useState<{accountId:string;mode:ChatSort103}>({
+    accountId,mode:'recent',
+  });
+  const sortMode103=sortPreference103.accountId===accountId?sortPreference103.mode:'recent';
   const [pins,setPins]=useState<string[]>([]);
   const [pinsLoaded,setPinsLoaded]=useState(false);
   const [pinsLoadedFor101,setPinsLoadedFor101]=useState<string|null>(null);
@@ -74,11 +80,11 @@ export default function UnifiedChatsPanel({
   const pinsReady101=pinsLoaded&&pinsLoadedFor101===accountId;
   const rows=useMemo(()=>buildUnifiedChats(groups,directs,pinsReady101?pins:[]),
     [groups,directs,pins,pinsReady101]);
-  // v101: don't tell the user there are no pins before this account's
-  // existing secure pin preferences finish loading.
+  const sortedRows103=useMemo(()=>sortUnifiedChats103(rows,sortMode103),[rows,sortMode103]);
+  // Filters/search operate on the same server-authorized rows, only reordered.
   const visible=useMemo(()=>archivedLoaded&&(folder!=='pinned'||pinsReady101)
-    ?filterUnifiedChats(rows,search,folder,archived):[],
-    [rows,search,folder,archived,archivedLoaded,pinsReady101]);
+    ?filterUnifiedChats(sortedRows103,search,folder,archived):[],
+    [sortedRows103,search,folder,archived,archivedLoaded,pinsReady101]);
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
   const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
@@ -203,6 +209,21 @@ export default function UnifiedChatsPanel({
         </Text>
       </Pressable>)}
     </ScrollView>
+    {folder!=='pinned'&&<View style={styles.sortBar103}>
+      <Text style={styles.sortLabel103}>Sort</Text>
+      <View style={styles.sortChoices103}>
+        {([{value:'recent',label:'Recent'},{value:'unread-first',label:'Unread first'}] as
+          {value:ChatSort103;label:string}[]).map(option=>
+          <Pressable key={option.value} accessibilityRole="button"
+            accessibilityLabel={`Sort chats: ${option.label}`}
+            accessibilityState={{selected:sortMode103===option.value}}
+            onPress={()=>setSortPreference103({accountId,mode:option.value})}
+            style={[styles.sortChoice103,sortMode103===option.value&&styles.sortSelected103]}>
+            <Text style={[styles.sortChoiceText103,
+              sortMode103===option.value&&styles.sortSelectedText103]}>{option.label}</Text>
+          </Pressable>)}
+      </View>
+    </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
     {!!archiveError&&<Text style={styles.error}>{archiveError}</Text>}
@@ -284,7 +305,7 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -311,6 +332,15 @@ const styles=StyleSheet.create({
   activeFolder:{backgroundColor:'#247bc7'},
   folderText:{fontSize:13,color:'#54708b',fontWeight:'700'},
   activeFolderText:{color:'#fff'},
+  sortBar103:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    gap:10,paddingHorizontal:4},
+  sortLabel103:{fontSize:12,color:'#5b7187',fontWeight:'700'},
+  sortChoices103:{flexDirection:'row',gap:6},
+  sortChoice103:{minHeight:44,paddingHorizontal:13,borderRadius:12,backgroundColor:'#eef3f8',
+    alignItems:'center',justifyContent:'center'},
+  sortSelected103:{backgroundColor:'#dcecff',borderWidth:1,borderColor:'#a9cafa'},
+  sortChoiceText103:{fontSize:12,color:'#56708a',fontWeight:'700'},
+  sortSelectedText103:{color:'#1769c2'},
   conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#fff',
     borderRadius:15,borderWidth:1,borderColor:'#e5edf5',minHeight:75},
   openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:12,

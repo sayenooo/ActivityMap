@@ -9,6 +9,7 @@ import type { DirectInboxRow, DirectPeer } from './directMessages.ts';
 import type { InboxRow } from './chatInbox';
 
 export type ChatFolder = 'all' | 'pinned' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived';
+export type ChatSort103 = 'recent' | 'unread-first';
 export type UnifiedChat =
   | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;group:InboxRow}
   | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;peer:DirectPeer};
@@ -110,6 +111,24 @@ export function buildUnifiedChats(
     if ((a.unread>0)!==(b.unread>0)) return a.unread>0?-1:1;
     return a.key.localeCompare(b.key);
   });
+}
+
+/**
+ * v103: change only presentation order. buildUnifiedChats already enforces
+ * pin priority and recency; pinned rows always retain their manual order.
+ * Unread-first does not change server-owned unread counts or read receipts.
+ * The original list is never mutated.
+ */
+export function sortUnifiedChats103(rows:UnifiedChat[],mode:ChatSort103):UnifiedChat[]{
+ const indexed=rows.map((row,index)=>({row,index}));
+ if(mode!=='unread-first')return indexed.map(item=>item.row);
+ return indexed.sort((a,b)=>{
+   if(a.row.pinned!==b.row.pinned)return a.row.pinned?-1:1;
+   if(a.row.pinned)return a.index-b.index;
+   const aUnread=a.row.unread>0,bUnread=b.row.unread>0;
+   if(aUnread!==bUnread)return aUnread?-1:1;
+   return a.index-b.index;
+ }).map(item=>item.row);
 }
 
 export function filterUnifiedChats(

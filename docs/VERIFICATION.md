@@ -784,3 +784,33 @@ and `npm test`. On iPhone: pin at least three chats, use arrows
 in Pinned, return to All and relaunch to confirm saved order.
 Check the disabled first/last arrows, search mode, archives, account
 switching and stale chat access. Device verification is pending.
+
+## v103 — Recent / Unread-first chat sorting (November 19, 2026)
+
+In the unified **Chats** inbox, users can select **Recent** (existing
+default) or **Unread first** using accessible, 44-point buttons.
+Unread-first lists server-reported unread conversations ahead of
+already-read conversations, preserving existing newest-to-oldest
+ordering inside each group. Manually ordered pinned chats always stay
+at the top in their configured order. The Pinned folder keeps its
+existing ↑/↓ controls without a misleading sort toggle.
+
+The sort works with All, Archived, Unread, Groups, Private, Invitations
+and local chat search. It changes presentation only: it never marks a
+message read, stores content, changes authorization, updates unread
+badges or invokes another API call. Sort preference is in-memory for
+the current session and is scoped by account ID so a previous
+account's selection is not displayed after an account switch.
+It resets to Recent when the component is remounted.
+
+Files: `mobile/unifiedChats.ts`, `mobile/UnifiedChatsPanel.tsx`,
+`mobile/tests/chatsSort103.test.mjs` (14 regression cases).
+
+Windows checks in `mobile`: run `npm run typecheck`,
+`node --experimental-strip-types --test tests/chatsSort103.test.mjs tests/chatsPinnedReorder102.test.mjs tests/chatsPinnedFolder101.test.mjs tests/unifiedChats.test.mjs`,
+then `npm test`. Device acceptance: open Chats with a mix of pinned,
+unread and read group/private conversations. Select **Unread first**,
+confirm unread conversations move ahead of other unpinned chats while
+pins and badges remain unchanged, search and filter, then select Recent.
+Sign out and switch accounts to verify the default Recent mode.
+These are test instructions, not completed physical-device verification.
