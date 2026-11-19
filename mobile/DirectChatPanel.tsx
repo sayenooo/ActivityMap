@@ -59,6 +59,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
   const [morePrivateActions129,setMorePrivateActions129]=useState(false);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
+  const latestReplyId130=useRef<string|null>(null);
+  latestReplyId130.current=replyTo?.id??null;
   const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
   const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
@@ -263,7 +265,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         latestDraft130.current='';
         setDraft('');
       }
-      setReplyTo(null);
+      if(latestReplyId130.current===replyId)setReplyTo(null);
     }catch(reason){
       if(current===instance.current)
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
