@@ -67,6 +67,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [editingText,setEditingText]=useState('');
   const [mutating,setMutating]=useState(false);
   const [error,setError]=useState('');
+  // If a slow send fails after new typing, keep the older unsent text recoverable.
+  const [failedPending130,setFailedPending130]=useState<string|null>(null);
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
   const [atBottom,setAtBottom]=useState(true);
@@ -207,6 +209,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
+    setFailedPending130(null);
     reactionLock.current=false;setReactionBusyId(null);
   },[peerId,userId]);
   useEffect(()=>{
@@ -267,8 +270,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }
       if(latestReplyId130.current===replyId)setReplyTo(null);
     }catch(reason){
-      if(current===instance.current)
+      if(current===instance.current){
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
+        if(latestDraft130.current!==submittedDraft130)
+          setFailedPending130(submittedDraft130);
+      }
     }finally{sendLock.current=false;if(current===instance.current)setSending(false);}
   }
   async function editOwnMessage(){
@@ -700,6 +706,20 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </View>}
       </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
+    {!!failedPending130&&<View style={styles.failedSendNotice130}>
+      <Text style={styles.failedSendHint130}>
+        An earlier message was not confirmed. Your newer draft is safe.
+      </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Copy earlier unsent private message"
+        style={styles.failedSendCopy130}
+        onPress={()=>void Clipboard.setStringAsync(failedPending130)}>
+        <Text style={styles.failedSendCopyText130}>Copy unsent text</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss earlier unsent private message"
+        style={styles.failedSendDismiss130} onPress={()=>setFailedPending130(null)}>
+        <Text style={styles.failedSendDismissText130}>✕</Text>
+      </Pressable>
+    </View>}
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
     {!!canReturnReply127&&<View style={styles.replyReturnBar127}>
       <Text style={styles.replyReturnHint127} numberOfLines={1}>↳ Original message</Text>
@@ -1301,6 +1321,14 @@ const styles=StyleSheet.create({
     paddingVertical:12,minHeight:48,maxHeight:120,fontSize:14,color:AM108.ink},
   composerLimitHint130:{fontSize:11,color:AM108.muted,
     textAlign:'right',paddingHorizontal:14,paddingBottom:5},
+  failedSendNotice130:{paddingHorizontal:12,paddingVertical:8,flexDirection:'row',
+    alignItems:'center',gap:8,backgroundColor:'#FFF0ED'},
+  failedSendHint130:{flex:1,color:'#934442',fontSize:11},
+  failedSendCopy130:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
+    backgroundColor:'#FFE0D8',borderRadius:9},
+  failedSendCopyText130:{fontSize:11,fontWeight:'800',color:'#9F3936'},
+  failedSendDismiss130:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  failedSendDismissText130:{fontSize:16,color:'#934442'},
   send:{minHeight:48,backgroundColor:AM108.primary,borderRadius:17,
     paddingHorizontal:16,paddingVertical:12,justifyContent:'center'},
   sendText:{color:'#FFFFFF',fontWeight:'900'},
