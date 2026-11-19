@@ -101,7 +101,7 @@ test('v121 group composer exposes one default attachment toggle and opt-in media
  assert.ok(!group.includes('setMediaToolsOpen121(true);void sendSelectedReply()'));
 });
 test('v121 composer keeps guarded send, authenticated uploads and multiline keyboard',()=>{
- for(const feature of ['disabled={busy || !draft.trim()}','onPress={sendSelectedReply}',
+ for(const feature of ['disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}','onPress={sendSelectedReply}',
     'submitBehavior="newline"','onPress={()=>void chooseGroupUpload()}',
     'mediaPanel === \'gif\'','mediaPanel === \'stickers\'']){
   assert.ok(group.includes(feature),feature);
@@ -130,7 +130,7 @@ test('v121 both messages screens retain original palette but reduce visual clutt
 });
 test('v121 direct chat still uses existing member-only APIs and never guesses statuses',()=>{
  assert.ok(direct.includes('privateChatSubtitle85(messages.length,loading)'));
- assert.ok(direct.includes('disabled={!draft.trim()||sending}'));
+ assert.ok(direct.includes('disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130}'));
  assert.ok(direct.includes('sendLock.current=true'));
  assert.ok(direct.includes('onPress={()=>void send()}'));
  assert.ok(!helper.includes('SecureStore'));
