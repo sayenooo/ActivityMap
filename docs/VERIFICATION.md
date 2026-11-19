@@ -1230,3 +1230,52 @@ multiple saved vs joined/organized events, conflicting dates, event
 details/Chat navigation, Today/Next Event, available-time suggestion
 expansion and safe Create event with closed/expired schedules.
 Automated test or device success must never be claimed until run.
+
+## v113 — Premium group and direct messenger visual polish (November 19, 2026)
+
+This presentation-only pass completes the ActivityMap v108–v112 visual
+system in group and direct conversation screens: deep-ink typography,
+electric-blue owned-message bubbles, white incoming-message surfaces,
+soft blue response quoting and a subtle shared header rail.
+The active search, members, group settings and private chat refresh
+buttons have larger touch targets, with stable labels and routes.
+Group pinned-event information, reply composer, emoji reactions and
+private invitation previews use the existing data and authorization
+semantics, rather than images, fictitious member counts or generated
+chat history.
+
+Group ChatScreen keeps its existing v98 group directory access, v99
+event summary, v107 moderation, message swipe-to-reply, long-press
+actions, edit, media review, GIFs, sticker selection, pinned messages,
+read-only closure and send deduplication. DirectChatPanel retains
+private peer auth, replies, reactions, search and invitation review,
+and no extra networking is added. The iPhone keyboard-overlap
+measurement and multiline newline behavior remain unchanged.
+Both text fields use >=48pt minimum height; send buttons are
+>=48pt tall, with account-specific titles still truncated safely.
+
+Files:
+- mobile/ChatScreen.tsx
+- mobile/DirectChatPanel.tsx
+- mobile/tests/chatVisual113.test.mjs (18 dedicated design + safety checks)
+
+No new database migrations, services, dependencies, permissions,
+auth policies or API endpoints. Chat messages are real server-backed
+records. The appearance does not grant access to member-only messages
+or to the group after permissions change.
+
+Windows:
+`cd mobile`;
+`npm run typecheck`;
+`node --experimental-strip-types --test tests/chatVisual113.test.mjs
+tests/chatComposerUX.test.mjs tests/groupChatHeader98.test.mjs
+tests/directChatSearchUI.test.mjs tests/directReplies.test.mjs
+tests/directReactions.test.mjs tests/groupMediaUI.test.mjs`;
+`npm test`.
+
+On iPhone 12 mini verify group chat and private DM at both small and
+large keyboard heights, typing and rapid Send (no duplicate),
+reply swipe, long-press edit, reactions, search, unread, pinned
+messages, READ_ONLY chat, group member access/moderation and
+authorized attachment behavior. Runner and device acceptance
+remains unverified until those tests are actually executed.
