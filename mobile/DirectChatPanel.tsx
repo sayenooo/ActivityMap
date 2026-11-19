@@ -28,6 +28,8 @@ import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
+import {visibleDirectMessages131,pruneDirectOutbox131,markDirectOutbox131} from './directOutbox131';
+import type {DirectOutboxMessage131} from './directOutbox131';
 import {CHAT_TEXT_LIMIT130,composerLimitHint130,shouldClearConfirmedDraft130} from './messageComposer130';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
@@ -45,6 +47,13 @@ type Props={
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
   invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
+  // Provisional bubbles are never used as authenticated, searchable messages.
+  const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([]);
+  const pendingSequence131=useRef(0);
+  const optimisticVisible131=useMemo(()=>
+    visibleDirectMessages131(messages,pendingDirect131).slice(messages.length),
+    [messages,pendingDirect131]);
+  useEffect(()=>{setPendingDirect131(rows=>pruneDirectOutbox131(rows,messages));},[messages]);
   const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
   const latestDraft130=useRef(draft);
   latestDraft130.current=draft;
@@ -209,7 +218,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
-    setFailedPending130(null);
+    setFailedPending130(null);setPendingDirect131([]);
     reactionLock.current=false;setReactionBusyId(null);
   },[peerId,userId]);
   useEffect(()=>{
@@ -255,6 +264,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       return;
     }
     sendLock.current=true;setSending(true);setError('');
+    const localId131=`local-direct-${++pendingSequence131.current}`;
+    const optimistic131:DirectOutboxMessage131={
+      id:localId131,sender_id:userId,content,
+      sent_at:new Date().toISOString(),reply_to_id:replyId??null,
+      delivery:'sending',
+    };
+    followLatest.current=true;setAtBottom(true);
+    setPendingDirect131(rows=>[...rows,optimistic131].slice(-20));
     const current=instance.current;
     try{
       const saved=await api<DirectMessage>(
@@ -263,6 +280,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
       if(current!==instance.current)return;
       setMessages(old=>mergeDirectMessages(old,[saved]));
+      setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'sent',saved.id));
       // This network response must not erase a newer draft typed while sending.
       if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){
         latestDraft130.current='';
@@ -272,6 +290,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     }catch(reason){
       if(current===instance.current){
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
+        setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
         if(latestDraft130.current!==submittedDraft130)
           setFailedPending130(submittedDraft130);
       }
@@ -743,7 +762,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       onContentSizeChange={()=>{
         if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
       }}>
-      {messages.length===0&&!loading&&<View style={styles.emptyChat85}>
+      {messages.length===0&&!loading&&pendingDirect131.length===0&&<View style={styles.emptyChat85}>
         <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
         <Text style={styles.empty}>
           Say hello! Only you and your friend can read this conversation.
@@ -864,7 +883,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           <Text style={mine?styles.myTime:styles.theirTime}>
             {Number.isFinite(Date.parse(message.sent_at))
               ?new Date(message.sent_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
-            {mine&&message.read_at?' · Read':''}
+            {mine&&message.read_at?' · ✓✓ Read':''}
+             {mine&&!message.read_at?' · ✓ Sent':''}
             {!!message.edited_at&&!message.deleted_at?' · edited':''}
             {message.deleted_at?' · deleted':''}
           </Text>
@@ -1124,6 +1144,14 @@ const styles=StyleSheet.create({
   chatAvatarText121:{fontSize:12,fontWeight:'900',color:AM108.primaryDark},
   title:{fontSize:18,fontWeight:'900',color:AM108.ink,letterSpacing:-.3},
   subtitle:{fontSize:11,color:AM108.muted,fontWeight:'600'},
+  optimisticBubble131:{opacity:0.87},
+  failedBubbleActions131:{alignSelf:'flex-end',maxWidth:'96%',flexDirection:'row',
+    flexWrap:'wrap',gap:6,alignItems:'center',paddingHorizontal:10,paddingVertical:6,
+    backgroundColor:'#FFF1F0',borderRadius:11,marginBottom:7},
+  failedBubbleText131:{flexGrow:1,flexBasis:'100%',fontSize:11,color:'#9F3936'},
+  failedBubbleButton131:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
+    borderRadius:9,backgroundColor:'#FFE1DC'},
+  failedBubbleButtonText131:{fontSize:11,fontWeight:'800',color:'#9F3936'},
   emptyChat85:{alignSelf:'center',maxWidth:290,alignItems:'center',
     gap:6,paddingHorizontal:16,paddingVertical:22},
   emptyChatTitle85:{fontSize:17,fontWeight:'900',color:AM108.ink},
