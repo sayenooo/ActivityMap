@@ -17,6 +17,7 @@ import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {photoSwipeTarget125} from './photoSwipe125';
+import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import {photoZoomScale126,photoTouchDistance126,photoPinchZoom126,photoClampPan126,photoIsDoubleTap126} from './photoZoom126';
 import type {PhotoPan126} from './photoZoom126';
 import {memberProfilePager100} from './memberProfilePager100';
@@ -418,6 +419,54 @@ export default function ChatScreen({
   }
   useEffect(()=>{setPhotoSelection124(null);setPhotoLoading124(false);
     setPhotoFailed124(false);resetPhotoZoom126();},[activityId,userId,authToken]);
+  // v127: quoted replies navigate only within this freshly loaded group history.
+  const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
+  const [replyHighlightId127,setReplyHighlightId127]=useState<string|null>(null);
+  const pendingReplyScroll127=useRef<{id:string;scope:string;retries:number}|null>(null);
+  const replyRetryTimer127=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const activeReplyLink127=replyJourney127
+    ?replyJump127(visibleMessages,replyJourney127.sourceId):null;
+  const canReturnReply127=activeReplyLink127?.targetId===replyJourney127?.targetId&&
+    replyReturnIndex127(visibleMessages,activeReplyLink127)!==null;
+  useEffect(()=>{
+    setReplyJourney127(null);setReplyHighlightId127(null);
+    pendingReplyScroll127.current=null;
+    if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+    replyRetryTimer127.current=null;
+    return()=>{
+      pendingReplyScroll127.current=null;
+      if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+      replyRetryTimer127.current=null;
+    };
+  },[activityId,userId,authToken]);
+  useEffect(()=>{
+    if(!replyHighlightId127)return;
+    const timeout=setTimeout(()=>setReplyHighlightId127(null),2200);
+    return()=>clearTimeout(timeout);
+  },[replyHighlightId127]);
+  function scrollToReplyRow127(id:string){
+    const index=visibleMessages.findIndex(item=>item.id===id&&!item.deleted_at);
+    if(index<0)return;
+    nearBottom.current=false;
+    setShowJumpToLatest(true);
+    pendingReplyScroll127.current={id,scope:photoScope124,retries:0};
+    list.current?.scrollToIndex({index,animated:true,viewPosition:0.38});
+  }
+  function jumpToReply127(sourceId:string){
+    const link=replyJump127(visibleMessages,sourceId);
+    if(!link)return;
+    closeSearch();Keyboard.dismiss();
+    setReplyJourney127({sourceId:link.sourceId,targetId:link.targetId});
+    setReplyHighlightId127(link.targetId);
+    scrollToReplyRow127(link.targetId);
+  }
+  function returnFromReply127(){
+    if(!activeReplyLink127||!canReturnReply127)return;
+    const sourceId=activeReplyLink127.sourceId;
+    setReplyJourney127(null);
+    setReplyHighlightId127(sourceId);
+    scrollToReplyRow127(sourceId);
+  }
   function openPhoto124(messageId:string){
     if(!activityId||!authToken||!photoIds124.includes(messageId))return;
     resetPhotoZoom126();
@@ -932,6 +981,17 @@ export default function ChatScreen({
         </Pressable>
       </View>
     </View>}
+    {!membersOpen&&canReturnReply127&&<View style={styles.replyReturnBar127}>
+      <Text style={styles.replyReturnLabel127} numberOfLines={1}>↳ Original message</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to replied group message"
+        style={styles.replyReturnButton127} onPress={returnFromReply127}>
+        <Text style={styles.replyReturnButtonText127}>↩ Back to reply</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss reply navigation"
+        style={styles.replyReturnDismiss127} onPress={()=>setReplyJourney127(null)}>
+        <Text style={styles.replyReturnDismissText127}>×</Text>
+      </Pressable>
+    </View>}
     {!membersOpen && <View style={styles.notice}>
       <Text style={styles.noticeText}>Chat closes {displayEventTime(chat.closes_at)}</Text>
       {!!chat.notice && <Text style={styles.noticeText}>{chat.notice}</Text>}
@@ -1127,10 +1187,23 @@ export default function ChatScreen({
           offset: Math.max(0, info.averageItemLength * info.index),
           animated: false,
         });
+        // Virtualized rows beyond the initial viewport are not measured yet.
+        // Retry only the verified v127 target, at most twice, without fetching.
+        const pending=pendingReplyScroll127.current;
+        if(!pending||pending.scope!==photoScope124||pending.retries>=2)return;
+        if(!visibleMessages.some(item=>item.id===pending.id&&!item.deleted_at))return;
+        pending.retries++;
+        if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+        replyRetryTimer127.current=setTimeout(()=>{
+          if(pendingReplyScroll127.current!==pending||pending.scope!==photoScope124)return;
+          const index=visibleMessages.findIndex(item=>item.id===pending.id&&!item.deleted_at);
+          if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.38});
+        },120);
       }}
       ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
       renderItem={({ item, index }) => {
         const mine = !!userId && item.sender_id === userId;
+        const replyPlan127=item.reply_to_id?replyJump127(visibleMessages,item.id):null;
         const day = dayHeader(item.sent_at);
         const previous = index ? dayHeader(visibleMessages[index - 1].sent_at) : '';
         return <View>
@@ -1180,8 +1253,14 @@ export default function ChatScreen({
               }
             }}
             style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
-              searchOpen && activeMatchId === item.id && styles.activeMatchBubble]}>
-            {!!item.reply_to_id && <View style={[styles.replyQuote, mine && styles.ownReplyQuote]}>
+              searchOpen && activeMatchId === item.id && styles.activeMatchBubble,
+              replyHighlightId127===item.id&&styles.replyTargetHighlight127]}>
+            {!!item.reply_to_id && <Pressable accessibilityRole="button"
+              accessibilityLabel={replyPlan127?'Jump to replied group message':'Original group message unavailable'}
+              accessibilityState={{disabled:!replyPlan127}}
+              disabled={!replyPlan127}
+              onPress={event=>{event.stopPropagation();jumpToReply127(item.id);}}
+              style={[styles.replyQuote,mine&&styles.ownReplyQuote]}>
               {messagesById.get(item.reply_to_id) ? <>
                 <Text style={[styles.replyQuoteName, mine && styles.ownText]} numberOfLines={1}>
                   {getSenderName(messagesById.get(item.reply_to_id)!)}
@@ -1190,7 +1269,7 @@ export default function ChatScreen({
                   {messagesById.get(item.reply_to_id)!.content}
                 </Text>
               </> : <Text style={[styles.replyQuoteBody, mine && styles.ownText]}>Original message unavailable</Text>}
-            </View>}
+            </Pressable>}
             {isValidGroupMedia(item.media) && item.media.status === 'removed'
               ? <Text style={styles.removedMedia}>Attachment removed</Text>
               : isValidGroupMedia(item.media) && item.media.status === 'pending'
@@ -1768,6 +1847,18 @@ const styles = StyleSheet.create({
   ownBubble:{backgroundColor:AM108.primary,alignSelf:'flex-end',
     borderBottomRightRadius:6},
   activeMatchBubble: { borderWidth: 2, borderColor: '#e8a72d' },
+  replyTargetHighlight127:{borderWidth:3,borderColor:'#4C9CE5',
+    shadowColor:'#1769c2',shadowOpacity:0.19,shadowRadius:9,elevation:3},
+  replyReturnBar127:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:12,paddingVertical:5,backgroundColor:'#E5F2FF',
+    borderBottomWidth:1,borderColor:'#C8DCF3'},
+  replyReturnLabel127:{flex:1,fontSize:12,fontWeight:'800',color:'#315575'},
+  replyReturnButton127:{minHeight:44,justifyContent:'center',
+    paddingHorizontal:11,borderRadius:12,backgroundColor:'#1769C2'},
+  replyReturnButtonText127:{fontSize:12,fontWeight:'900',color:'#fff'},
+  replyReturnDismiss127:{minHeight:44,minWidth:44,justifyContent:'center',
+    alignItems:'center'},
+  replyReturnDismissText127:{fontSize:22,color:'#416482'},
   searchHighlight: { backgroundColor: '#ffe59a', color: '#142437' },
   otherBubble:{backgroundColor:AM108.surface,alignSelf:'flex-start',
     borderBottomLeftRadius:6,borderWidth:1,borderColor:AM108.border,
