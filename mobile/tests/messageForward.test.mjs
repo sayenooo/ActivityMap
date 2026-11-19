@@ -84,7 +84,8 @@ test('both group entry points and private chat support long-press forward and cl
  assert.ok(group.includes('accessibilityLabel="Forward group message"'));
  assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
  assert.ok(dm.includes('accessibilityLabel="Forward private message"'));
- assert.ok(group.includes('v13.0 · tap to edit · hold to save'));
+ assert.ok(group.includes('{groupHeader98.subtitle}'),
+    'the group header displays live chat status instead of an obsolete version label');
  assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
  assert.ok(dm.includes('onForwardText(selectedMessage.content)'));
  assert.ok(group.includes('Clipboard.setStringAsync(message.content'));
