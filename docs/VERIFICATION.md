@@ -664,3 +664,49 @@ Back to the exact group chat. Repeat from Activity Details and Chats.
 Open People to verify the compact event card stays hidden while member
 profiles are shown. Test READ_ONLY if available. This is an acceptance
 checklist, not a claim that a physical device test has run.
+
+
+## v100 — previous / next verified member profiles in group chat (19 Nov 2026)
+
+Inside a server-authorized group chat, open **Members** (or tap the
+activity title), then tap a person. The profile now has a compact
+**Previous · N of M · Next** navigator. It browses the currently
+loaded **and filtered** directory in its existing organizer-first,
+name-sorted order. Both buttons are at least 44 points tall and
+disabled at the ends; navigation never wraps to another person
+without an explicit tap. One-person lists have no navigator.
+
+Only the same verified member directory already available to this
+chat is used: each target is revalidated locally with
+`verifiedMemberFromDirectory`, duplicates and invalid roles/names
+are dropped, and the 100-row directory cap is retained. The displayed
+count represents browsable verified members in the selected filter,
+**not total participant count**. No other group's members, message
+sender snapshots, external user search, new API request or elevated
+privilege is introduced.
+
+For profiles opened by tapping a message sender name, **Back to chat**
+is preserved; the pager intentionally does not appear. The People
+directory's search and role filter choices remain when returning
+from a list profile. Importantly, the full People list and its empty
+states no longer render under an open profile, reducing clutter on
+smaller screens. Closing People still resets the local query/role
+selection; chat drafts, sends, reactions, and message access are
+unchanged.
+
+Files:
+- `mobile/memberProfilePager100.ts` — pure authorized member pager.
+- `mobile/ChatScreen.tsx` — previous/next UI and clean profile display.
+- `mobile/tests/memberProfilePager100.test.mjs` — **26 tests** covering
+  boundaries, malformed/stale entries, deduplication, caps, filter
+  isolation, actual member navigation, Back behavior and TypeScript
+  syntax.
+
+Windows acceptance (from `mobile`): `npm run typecheck`;
+`node --experimental-strip-types --test tests/memberProfilePager100.test.mjs tests/activityPeopleSearch68.test.mjs tests/memberProfileUI.test.mjs tests/chatMembersUI.test.mjs`;
+`npm test`. On a device: **My Events → Chat → Members → select a
+person → Next → Previous → Back to members → Back to chat**. Test
+search/role filters, a singleton subset, and a sender profile from a
+chat message. The actions must not auto-friend, auto-message or
+change the actual participation. These are user acceptance checks,
+not a claim of a completed physical-device test.
