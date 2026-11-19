@@ -1926,7 +1926,7 @@ const styles = StyleSheet.create({
   mediaToggleText: { fontSize: 22, color: '#1769c2' },
   gifToggleText: { fontSize: 11, color: '#1769c2', fontWeight: '800' },
   ownText: { color: 'white' },
-  replyQuote:{borderLeftWidth:3,borderLeftColor:AM108.primary,
+  replyQuote:{minHeight:44,justifyContent:'center',borderLeftWidth:3,borderLeftColor:AM108.primary,
     backgroundColor:AM108.primarySoft,borderRadius:9,
     paddingVertical:7,paddingHorizontal:10},
   ownReplyQuote:{backgroundColor:AM108.primaryDark,borderLeftColor:AM108.lime},
