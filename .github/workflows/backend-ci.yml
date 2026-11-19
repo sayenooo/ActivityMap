@@ -49,6 +49,8 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: mobile/package-lock.json
-      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Verify committed Expo SDK 58 lockfile
+        run: node ../scripts/verify_mobile_lockfile_v120.cjs --strict
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
       - run: npm test

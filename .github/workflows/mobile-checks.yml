@@ -21,11 +21,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Install Expo SDK 58 dependencies
-        # The repository lockfile still references SDK 57. Keep this
-        # temporarily on npm install until the regenerated SDK 58 lockfile
-        # can be committed and verified from the Windows pilot.
-        run: npm install --no-audit --no-fund
+      - name: Verify committed Expo SDK 58 lockfile
+        run: node ../scripts/verify_mobile_lockfile_v120.cjs --strict
+      - name: Install reproducible mobile dependencies
+        run: npm ci --no-audit --no-fund
       - name: Verify TypeScript (including JSX)
         run: npm run typecheck
       - name: Run all mobile tests

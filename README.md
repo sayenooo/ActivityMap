@@ -1,71 +1,93 @@
 # ActivityMap
 
-Campus activities on a map, participant chat, and optional RFID arrival confirmation.
+**Discover activities. Join people. Make plans together.**
 
-**Baseline:** [revised project proposal, 15 October 2026](docs/proposal/ActivityMap_Project_Proposal.pdf). The first pilot serves university students and organizers of campus clubs, workshops and sports activities.
+ActivityMap is a mobile-first social discovery app for nearby activities. It combines an OpenStreetMap-powered map, event registration, a personal calendar, group and direct messaging, and organizer tools.
 
-## Product
+> **Status — 19 November 2026:** Advanced **Expo demo / pre-release prototype**, **not** an app-store release. Latest mobile feature branch: **v119.1**. The backend staging service is live. See the [release-readiness checklist](docs/DEMO_FINAL_V120.md).
 
-Students discover an activity, view its details, join and enter its participant chat. For events that enable attendance, a linked test card can be tapped at a shared **ESP32 + RC522** station. The same station can serve the next event after its current assignment ends. An authorized organizer can also confirm arrival manually while connected to the backend.
+## Product journey
 
-Hardware attendance is optional for an individual event. **One working station and a card-to-app demonstration are required project deliverables.** A tap records arrival; it does not prove identity or continuous attendance. Missing check-in never creates a no-show penalty.
+**Explore → View details → Join → Chat → Attend → Keep in touch.**
 
-## One project structure
-
-| Directory | Purpose |
+| Area | Implemented in the feature branch |
 |---|---|
-| [mobile](mobile/README.md) | React Native / Expo / TypeScript Android client |
-| [backend](backend/README.md) | FastAPI, request validation and Supabase integration |
-| [database](database/README.md) | PostgreSQL schema, transactional rules, RLS and database tests |
-| [hardware](hardware/README.md) | ESP32 / RC522 firmware and station setup |
-| [docs](docs/README.md) | Requirements, architecture, course plan, verification and proposal |
+| Explore and Map | OpenStreetMap markers, list/map navigation, search, filters, favorites, event details and directions |
+| Activities | Create/edit/cancel, location pin, calendar date/time picker, capacity, 14-day publication limit and draft autosave |
+| My Events and Calendar | Today, upcoming/history, next-up cards, date agenda, conflict detection and chat shortcuts |
+| Group messaging | Membership-gated chat, replies, reactions, message edit/delete, photo/video upload, pinned messages, unread counts, search and 20-hour closure |
+| Social and DMs | Email/username login, profiles, friend requests, private messages, blocking, saved messages and chat folders |
+| Organizer | Dashboard, roster and check-in, manual attendance, moderator roles, member removal and rejoin controls |
+| Hardware pilot | ESP32 + RC522 RFID station code; **physical board/end-to-end acceptance is not yet confirmed** |
 
-The former Flutter/SQLAlchemy stack and separate migration prototype have been consolidated. Earlier versions remain in Git history; see [cleanup notes](docs/CHANGELOG.md).
+The **group chat window** is based on verified event state: normally until **20 hours after event end**, or, for cancelled events, until **20 hours after cancellation** (read-only). Authenticated backend and PostgreSQL RLS decide actual access; a client-side shortcut does not grant membership.
 
-## Current implementation
+**Not confirmed as released:** OS push notifications with the app closed, physical-device end-to-end acceptance, store builds, or a fully finished 1Fit-inspired visual redesign. Messages use foreground polling, not WebSockets.
 
-Source covers authentication, discovery, Join/Leave, My Activities, participant text chat, attendance status, organizer APIs, card enrollment APIs and station assignment/check-in. The mobile client polls the selected activity every two seconds for updated attendance.
+## Architecture
 
-**This is a prototype, not a completed campus deployment.** The mobile organizer create/edit/attendance screens now exist in the feature branch, but Android device acceptance, profile editing, live Supabase validation and physical board testing remain open. Local checks do not establish the five-second hardware target. See the [status and remaining work](docs/STATUS.md) before reporting progress.
+| Layer | Technology |
+|---|---|
+| Mobile | React Native, TypeScript, **Expo SDK 58** |
+| Maps | OpenStreetMap / react-native-maps |
+| API | FastAPI / Python |
+| Authentication/database | Supabase Auth, JWT-scoped PostgreSQL, RLS |
+| Storage | Supabase Storage; secure device session storage |
+| Deployment | Render staging |
+| Quality | pytest, Node.js test runner, TypeScript, GitHub Actions |
 
-## Start and verify
+See [mobile](mobile/README.md), [backend](backend/README.md), [database](database/README.md), [hardware](hardware/README.md) and [documentation](docs/README.md).
 
-For a deadline-focused walkthrough, follow the [Android + RFID demo runbook](docs/DEMO_RUNBOOK.md). Detailed setup is in [backend](backend/README.md), [database](database/README.md) and [mobile](mobile/README.md). Use an isolated test Supabase project and the same reachable HTTPS API for the app and station.
+## Quick start — Windows + iPhone Expo Go
 
-```sh
-cd backend
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
-```
+1. Install **Node.js 22**, Git for Windows, and SDK 58-compatible Expo Go. Verify with `node -v` and `npm -v`.
+2. Check out the [development branch](https://github.com/sayenooo/ActivityMap/tree/feat/mobile-organizer-workflow-20261116). Use an HTTPS staging API origin in `mobile/.env` (see `mobile/.env.example`).
+3. From the **repository root**, run:
 
-```sh
-cd database
-npm ci
-npm test
-```
+    ```powershell
+    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_mobile_demo_windows.ps1 -SkipInstall -Port 8093
+    ```
 
-```sh
+   The launcher checks SDK compatibility and app configuration, runs typecheck and mobile tests, then launches Expo. If Node is not found, repair Node.js 22 / PATH.
+
+**Dependency reproducibility blocker:** `mobile/package.json` targets Expo 58, but the **committed** `mobile/package-lock.json` still references Expo 57. The Windows launcher may repair this **locally**; it does **not** update GitHub automatically. Recreate and commit the lockfile before claiming reproducible CI:
+
+```powershell
 cd mobile
-npm ci
+npm install --no-audit --no-fund
+npx expo install --fix --npm
+npm ci --no-audit --no-fund
 npm run typecheck
-npm start
+npm test
+cd ..
+node scripts\verify_mobile_lockfile_v120.cjs --strict
+git status --short
 ```
 
-## Key rules
+Commit the **npm-generated** lockfile and never manually change its version numbers. The v120 verifier is offline and read-only.
 
-- Publish or reschedule only to a future start within 14 days.
-- Join before or during an event while registration is open and capacity remains.
-- Leave removes active membership and chat access; recorded arrival remains in history.
-- Normal chat closes 20 hours after the scheduled end. Cancellation immediately makes it read-only for 20 hours after cancellation.
-- Check-in requires active membership, an enabled event and its check-in window; repeated taps are idempotent.
-- One station serves one active event at a time. QR, public reliability scores, automatic penalties and offline sync are deferred.
+## Verification status
 
-## Team
+- **Backend:** last confirmed Render Docker build: **203 pytest tests passed** on v117; staging backend commit `151945a` is LIVE and contains v107 moderator routes.
+- **Supabase:** v107 moderation migration applied, project healthy. Authenticated multi-account role testing remains.
+- **Mobile:** last full Windows log showed **1822/1823 passed** at v119; the failing reversed-date fixture was corrected in `709a068` (v119.1). A fresh full run is required.
+- **CI:** GitHub Actions jobs currently fail **before any steps run** because no runner is assigned (`runner_id=0`).
+- **Device acceptance:** iPhone and two-account chat/role tests still need a recorded walkthrough. See [final runbook](docs/DEMO_FINAL_V120.md).
 
-| Member | Proposed ownership |
-|---|---|
-| Zhansaya | Backend, architecture, participation rules and API tests |
-| Anna | Database, card enrollment data, station firmware and assembly; pair with Zhansaya for first integration |
-| Paul | Mobile map, activities, chat and attendance views; mobile acceptance and shared security review |
+Development remains on `feat/mobile-organizer-workflow-20261116`; [PR #2](https://github.com/sayenooo/ActivityMap/pull/2) is **Draft**, not merged to main.
 
-This revised division is a proposal for the team's next working session. Testing, integration, documentation and the demonstration are shared. The [13-week plan](docs/PLAN.md) records planned work, not completed work.
+## Core rules
+
+- Future event start within **14 days** for publication.
+- Join/leave honors registration, capacity and organizer ownership.
+- Chats honor server-authorized membership and the event-specific 20-hour cutoff.
+- Check-in uses the configured window; an RFID tap does not prove ongoing attendance.
+- Private direct messages require accepted friendship; blocking revokes DM access.
+- Private operations use authenticated APIs and RLS, not trusted client-side flags.
+
+## Origins and hardware
+
+ActivityMap originated as a Software Engineering campus project. The ESP32/RC522 physical station is a **separate acceptance requirement** from the mobile app demo. See the [original proposal](docs/proposal/ActivityMap_Project_Proposal.pdf), [hardware notes](hardware/README.md) and [project status](docs/STATUS.md).
+
+*Keep ahead with your ActivityMap.*
