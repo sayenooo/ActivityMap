@@ -34,6 +34,8 @@ import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
+import DiscoverHero108 from './DiscoverHero108';
+import {AM108} from './activityMapTheme108';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
@@ -1522,6 +1524,9 @@ export default function App() {
             </Pressable>
           </View>
 
+          {!favoritesOnly&&<DiscoverHero108 total={exploreResults.length}
+            mode={exploreMode} onMap={()=>setExploreMode('map')}
+            onList={()=>{setExploreMode('list');setVisibleLimit(20);}}/>}
           {token&&userId&&<View style={styles.favoriteTabs} accessibilityRole="tablist">
             <Pressable accessibilityRole="tab" accessibilityLabel="All explore activities"
               accessibilityState={{selected:!favoritesOnly}}
@@ -2239,11 +2244,12 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f7f9fd' }, scroll: { flex: 1 },
-  exploreSection: { gap: 13, paddingHorizontal: 2, paddingVertical: 8 },
+  container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
+  exploreSection: { gap:16,paddingHorizontal:2,paddingVertical:8 },
   favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
-  favoriteTab:{backgroundColor:'#eef3fa',paddingVertical:10,paddingHorizontal:13,borderRadius:12},
-  favoriteTabActive:{backgroundColor:'#dcecff',borderColor:'#2678c6',borderWidth:1},
+  favoriteTab:{backgroundColor:'#EFF2F8',paddingVertical:11,
+    paddingHorizontal:16,borderRadius:22,minHeight:44,justifyContent:'center'},
+  favoriteTabActive:{backgroundColor:AM108.primarySoft,borderColor:AM108.primary,borderWidth:1},
   favoriteTabText:{color:'#526881',fontSize:12,fontWeight:'700'},
   favoriteTabTextActive:{color:'#176cb7',fontWeight:'800'},
   favoritesNotice:{flexDirection:'row',gap:9,padding:11,backgroundColor:'#fff6e8',borderRadius:10,alignItems:'center'},
@@ -2251,8 +2257,8 @@ const styles = StyleSheet.create({
   favoriteNoticeAction:{color:'#1d6bb5',fontSize:12,fontWeight:'800'},
   exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   exploreIntro: { flex: 1, gap: 3 },
-  exploreHeading: { fontSize: 26, fontWeight: '900', color: '#173758',letterSpacing:-0.5 },
-  exploreSubheading: { fontSize: 12, color: '#667b94' },
+  exploreHeading: {fontSize:27,fontWeight:'900',color:AM108.ink,letterSpacing:-0.8},
+  exploreSubheading: {fontSize:12,color:AM108.muted,lineHeight:18},
   refreshButton: { width: 39, height: 39, backgroundColor: '#edf5ff',
     alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   refreshDisabled: { opacity: 0.45 },
@@ -2310,15 +2316,15 @@ const styles = StyleSheet.create({
   searchGlyph: { fontSize: 25, color: '#6d84a0' },
   exploreSearchInput: { flex: 1, fontSize: 14, color: '#1a2c45', paddingVertical: 10 },
   clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
-  quickDiscover90:{gap:8,backgroundColor:'#fff',borderRadius:13,
-    borderWidth:1,borderColor:'#e2ebf6',paddingVertical:9,paddingHorizontal:10},
+  quickDiscover90:{gap:11,backgroundColor:AM108.surface,borderRadius:20,
+    borderWidth:1,borderColor:AM108.border,paddingVertical:14,paddingHorizontal:13},
   quickDiscoverHeading90:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
   quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:'#25496e'},
   quickDiscoverCount90:{fontSize:11,color:'#607994',flexShrink:1},
   quickDiscoverChips90:{gap:7,alignItems:'center',paddingVertical:2,paddingRight:4},
-  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:12,
-    borderRadius:11,borderWidth:1,borderColor:'#e2ebf6',backgroundColor:'#f5f8fc'},
-  quickDiscoverChipActive90:{backgroundColor:'#e4f1ff',borderColor:'#aacdf2'},
+  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:14,
+    borderRadius:22,borderWidth:1,borderColor:AM108.border,backgroundColor:'#F6F8FC'},
+  quickDiscoverChipActive90:{backgroundColor:AM108.primarySoft,borderColor:'#A5B7FF'},
   quickDiscoverChipText90:{fontSize:12,color:'#53718d',fontWeight:'700'},
   quickDiscoverChipTextActive90:{color:'#1668ae',fontWeight:'800'},
   quickDiscoverList90:{minHeight:44,alignItems:'center',justifyContent:'center',
@@ -2370,11 +2376,12 @@ const styles = StyleSheet.create({
   sortChipTextActive: { color: '#1769c2', fontWeight: '800' },
   resultsHeader: { flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', gap: 10 },
-  resultsLabel: { color: '#233950', fontSize: 13, fontWeight: '700', flex: 1 },
-  modeToggle: { flexDirection: 'row', padding: 3, gap: 3,
-    backgroundColor: '#ecf2f9', borderRadius: 13 },
-  modeButton: { paddingHorizontal: 13, paddingVertical: 7, borderRadius: 10 },
-  modeButtonActive: { backgroundColor: '#fff' },
+  resultsLabel:{color:AM108.ink,fontSize:14,fontWeight:'900',flex:1},
+  modeToggle:{flexDirection:'row',padding:4,gap:3,
+    backgroundColor:'#EDF0F6',borderRadius:18},
+  modeButton:{paddingHorizontal:13,paddingVertical:9,minHeight:40,
+    justifyContent:'center',borderRadius:14},
+  modeButtonActive:{backgroundColor:AM108.surface},
   modeText: { color: '#677e99', fontSize: 12, fontWeight: '700' },
   modeTextActive: { color: '#1769c2' },
   mapToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -2387,8 +2394,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12, paddingVertical: 10, minHeight: 41, justifyContent: 'center' },
   mapShowAllDisabled: { opacity: 0.45 },
   mapShowAllText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
-  mapContainer: { backgroundColor: '#fff', borderRadius: 16, overflow: 'hidden',
-    borderWidth: 1, borderColor: '#e0e8f2' },
+  mapContainer:{backgroundColor:AM108.surface,borderRadius:22,overflow:'hidden',
+    borderWidth:1,borderColor:AM108.border},
   exploreMap: { height: 315, width: '100%' },
   mapFocusBanner: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10,
     backgroundColor: '#eef5ff', borderBottomWidth: 1, borderColor: '#d5e5f8' },

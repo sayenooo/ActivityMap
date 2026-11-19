@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {AM108} from './activityMapTheme108';
 import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {displayEventTime} from './timeUI';
@@ -461,17 +462,18 @@ export default function UnifiedChatsPanel({
   </View>;
 }
 const styles=StyleSheet.create({
-  panel:{padding:12,gap:12},
+  panel:{padding:12,gap:14,backgroundColor:AM108.canvas},
   header:{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:4},
   headerTitle:{flex:1,gap:3},
-  title:{fontSize:27,fontWeight:'800',color:'#152b44'},
+  title:{fontSize:29,fontWeight:'900',color:AM108.ink,letterSpacing:-0.7},
   subtitle:{fontSize:12,color:'#637a91'},
   savedShortcut:{padding:9,borderRadius:11,backgroundColor:'#e6f0ff'},
   savedShortcutText:{fontSize:12,fontWeight:'800',color:'#186abd'},
   refresh:{padding:9,borderRadius:11,backgroundColor:'#eaf3ff'},
   refreshText:{fontSize:12,fontWeight:'700',color:'#1c70c8'},
-  searchWrap:{flexDirection:'row',alignItems:'center',borderRadius:13,
-    paddingHorizontal:12,backgroundColor:'#eef3f8',minHeight:46},
+  searchWrap:{flexDirection:'row',alignItems:'center',borderRadius:18,
+    paddingHorizontal:12,backgroundColor:AM108.surface,minHeight:52,
+    borderWidth:1,borderColor:AM108.border},
   searchIcon:{fontSize:21,color:'#758a9d',paddingRight:8},
   search:{fontSize:15,color:'#1b334c',flex:1,paddingVertical:11},
   clear:{fontSize:24,color:'#60788f',paddingHorizontal:7},
@@ -490,8 +492,9 @@ const styles=StyleSheet.create({
   invitationShortcutTitle75:{fontSize:13,color:'#18578b',fontWeight:'800'},
   invitationShortcutHint75:{fontSize:11,color:'#547993'},
   folders:{gap:8,paddingVertical:2},
-  folder:{paddingVertical:9,paddingHorizontal:16,borderRadius:21,backgroundColor:'#eef2f7'},
-  activeFolder:{backgroundColor:'#247bc7'},
+  folder:{paddingVertical:11,paddingHorizontal:17,minHeight:43,
+    borderRadius:99,backgroundColor:'#EDF0F6',justifyContent:'center'},
+  activeFolder:{backgroundColor:AM108.primary},
   folderText:{fontSize:13,color:'#54708b',fontWeight:'700'},
   activeFolderText:{color:'#fff'},
   sortBar103:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
@@ -503,8 +506,10 @@ const styles=StyleSheet.create({
   sortSelected103:{backgroundColor:'#dcecff',borderWidth:1,borderColor:'#a9cafa'},
   sortChoiceText103:{fontSize:12,color:'#56708a',fontWeight:'700'},
   sortSelectedText103:{color:'#1769c2'},
-  conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#fff',
-    borderRadius:15,borderWidth:1,borderColor:'#e5edf5',minHeight:75},
+  conversation:{flexDirection:'row',alignItems:'center',backgroundColor:AM108.surface,
+    borderRadius:19,borderWidth:1,borderColor:AM108.border,minHeight:75,
+    shadowColor:'#1B3052',shadowOpacity:0.035,shadowRadius:6,
+    shadowOffset:{width:0,height:3},elevation:1},
   compactConversation104:{minHeight:60},
   openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:12,
     paddingLeft:10,paddingRight:2,gap:12},
@@ -517,7 +522,7 @@ const styles=StyleSheet.create({
   textColumn:{flex:1,gap:7},
   compactTextColumn104:{gap:3},
   topLine:{flexDirection:'row',alignItems:'center',gap:6},
-  name:{flex:1,fontSize:15,fontWeight:'800',color:'#17324c'},
+  name:{flex:1,fontSize:15,fontWeight:'900',color:AM108.ink},
   compactName104:{fontSize:14},
   draftMark106:{fontSize:14,fontWeight:'800',color:'#bc6727'},
   muteIcon:{fontSize:12,color:'#7e91a5'},
@@ -526,7 +531,8 @@ const styles=StyleSheet.create({
   preview:{flex:1,fontSize:12,color:'#667b8d'},
   compactPreview104:{fontSize:11},
   invitationPreview75:{color:'#186abb',fontWeight:'800'},
-  badge:{borderRadius:14,backgroundColor:'#247bc7',paddingHorizontal:8,paddingVertical:3},
+  badge:{borderRadius:14,backgroundColor:AM108.primary,
+    paddingHorizontal:8,paddingVertical:3},
   badgeText:{color:'#fff',fontWeight:'800',fontSize:11},
   pin:{paddingHorizontal:10,paddingVertical:19},
   compactPin104:{minWidth:44,minHeight:44,paddingVertical:8,

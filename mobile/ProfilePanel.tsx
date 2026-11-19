@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import {AM108} from './activityMapTheme108';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { BASE_URL } from './api';
@@ -158,7 +159,9 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.displayName} numberOfLines={2}>{headline}</Text>
           {!!username && !!preferredName && <Text style={styles.handle}>@{username}</Text>}
           <Text style={styles.email} numberOfLines={2}>{email.trim() || 'Your ActivityMap account'}</Text>
-          <Text style={styles.hint}>{userId ? 'Account connected' : 'Checking your account…'}</Text>
+          <Text style={[styles.hint,styles.heroAccountHint108]}>
+            {userId ? 'Account connected' : 'Checking your account…'}
+          </Text>
         </View>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Add or change profile photo"
@@ -399,14 +402,16 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
 }
 
 const styles = StyleSheet.create({
-  panel: { gap: 15, backgroundColor: '#fff' },
+  panel:{gap:16,backgroundColor:AM108.canvas},
   friendRequestBanner: { minHeight: 64, borderRadius: 13,
     backgroundColor: '#e9f6ef', borderWidth: 1, borderColor: '#c8e7d7',
     paddingHorizontal: 14, paddingVertical: 11, justifyContent: 'center', gap: 4 },
   friendRequestBannerTitle: { fontSize: 14, fontWeight: '800', color: '#126943' },
   friendRequestBannerCaption: { fontSize: 11, color: '#396e58' },
-  profileHero: { gap: 14, borderRadius: 18, backgroundColor: '#eaf3ff', padding: 18 },
-  aboutCard: { borderRadius: 16, borderWidth: 1, borderColor: '#dce6f2', padding: 15, gap: 11 },
+  profileHero:{gap:15,borderRadius:24,backgroundColor:AM108.ink,
+    padding:20,borderWidth:1,borderColor:'#2A3B63'},
+  aboutCard:{borderRadius:21,borderWidth:1,borderColor:AM108.border,
+    padding:17,gap:11,backgroundColor:AM108.surface},
   aboutHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   aboutHeading: { flex: 1, gap: 4 },
   aboutEdit: { paddingHorizontal: 12, paddingVertical: 8, backgroundColor: '#ecf4ff', borderRadius: 10 },
@@ -418,18 +423,19 @@ const styles = StyleSheet.create({
   shareTitle: { color: '#284b70', fontWeight: '700', fontSize: 13 },
   shareStatus: { alignSelf: 'flex-start', color: '#6a7890', fontSize: 11, fontWeight: '700' },
   shareStatusActive: { color: '#1c7958' },
-  heroEyebrow: { color: '#1769c2', fontWeight: '800', fontSize: 10, letterSpacing: 1.8 },
-  heroFootnote: { color: '#657b94', fontSize: 11, lineHeight: 15 },
+  heroEyebrow:{color:AM108.lime,fontWeight:'900',fontSize:10,letterSpacing:1.8},
+  heroFootnote:{color:'#CED7EC',fontSize:11,lineHeight:16},
+  heroAccountHint108:{color:'#AFC5E8',fontWeight:'700'},
   heroPhotoAction: { alignSelf: 'flex-start', backgroundColor: '#fff',
     paddingVertical: 10, paddingHorizontal: 15, borderRadius: 11,
     borderWidth: 1, borderColor: '#bfd8f5' },
   heroPhotoActionText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
-  heading: { fontSize: 25, fontWeight: '800', color: '#162b46' },
+  heading:{fontSize:28,fontWeight:'900',color:'#FFFFFF',letterSpacing:-0.6},
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: { width: 75, height: 75, backgroundColor: '#1769c2', borderRadius: 38,
-    alignItems: 'center', justifyContent: 'center' },
+  avatar:{width:75,height:75,backgroundColor:AM108.primary,borderRadius:24,
+    alignItems:'center',justifyContent:'center',borderWidth:2,borderColor:'#91A7FF'},
   avatarText: { color: '#fff', fontSize: 30, fontWeight: '800' },
-  avatarPhoto: { width: 75, height: 75, borderRadius: 38 },
+  avatarPhoto:{width:71,height:71,borderRadius:22},
   photoCard: { borderRadius: 16, borderWidth: 1, borderColor: '#dce6f2', padding: 15, gap: 12 },
   photoActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   photoPrimary: { backgroundColor: '#1769c2', paddingVertical: 12, paddingHorizontal: 16, borderRadius: 11 },
@@ -437,8 +443,8 @@ const styles = StyleSheet.create({
   photoRemoveText: { color: '#a43b4d', fontWeight: '700', fontSize: 13 },
   actionsSection: { gap: 11 },
   sectionTitle: { fontWeight: '800', color: '#223b58', fontSize: 16 },
-  nextCard: { backgroundColor: '#f4f8fd', borderWidth: 1, borderColor: '#dce9f7',
-    borderRadius: 15, padding: 15, gap: 7 },
+  nextCard:{backgroundColor:AM108.surface,borderWidth:1,borderColor:AM108.border,
+    borderRadius:21,padding:17,gap:9},
   nextLabel: { color: '#1769c2', fontSize: 10, fontWeight: '800', letterSpacing: 1.5 },
   nextTitle: { color: '#182f4d', fontSize: 18, fontWeight: '800' },
   nextMeta: { color: '#5c718a', fontSize: 12 },
@@ -446,8 +452,8 @@ const styles = StyleSheet.create({
   emptyNext: { padding: 16, borderRadius: 14, backgroundColor: '#f6f9fd', gap: 5 },
   emptyNextTitle: { color: '#253d58', fontSize: 15, fontWeight: '800' },
   quickActions: { flexDirection: 'row', gap: 10 },
-  primaryQuickAction: { flex: 1, backgroundColor: '#1769c2', borderRadius: 13,
-    minHeight: 45, alignItems: 'center', justifyContent: 'center' },
+  primaryQuickAction:{flex:1,backgroundColor:AM108.primary,borderRadius:15,
+    minHeight:48,alignItems:'center',justifyContent:'center'},
   primaryQuickText: { color: '#fff', fontWeight: '800', fontSize: 13 },
   secondaryQuickAction: { flex: 1, backgroundColor: '#e9f2fc', borderRadius: 13,
     minHeight: 45, alignItems: 'center', justifyContent: 'center' },
@@ -462,10 +468,10 @@ const styles = StyleSheet.create({
 
   details: { flex: 1, gap: 3 },
   identityLabel: { fontSize: 12, color: '#56718c' },
-  displayName: { fontSize: 20, fontWeight: '800', color: '#162b46' },
-  handle: { fontSize: 14, color: '#1769c2', fontWeight: '700' },
+  displayName:{fontSize:21,fontWeight:'900',color:'#FFFFFF'},
+  handle:{fontSize:14,color:AM108.lime,fontWeight:'800'},
   handleSection: { gap: 9, padding: 12, backgroundColor: '#f6f9fd', borderRadius: 12 },
-  email: { fontSize: 14, fontWeight: '500', color: '#536b86' },
+  email:{fontSize:12,fontWeight:'600',color:'#CFDAED'},
   hint: { color: '#6b7c8f', fontSize: 12, lineHeight: 17 },
   editor: { backgroundColor: '#f4f8fd', padding: 12, borderRadius: 12, gap: 9 },
   inputLabel: { fontSize: 13, fontWeight: '600', color: '#243953' },
@@ -482,10 +488,10 @@ const styles = StyleSheet.create({
   editButtonText: { color: '#1769c2', fontWeight: '700' },
   error: { color: '#a23838', fontSize: 12 },
   stats: { flexDirection: 'row', gap: 7 },
-  stat: { flex: 1, alignItems: 'center', backgroundColor: '#fff', paddingVertical: 12,
-    borderRadius: 12, gap: 4 },
-  count: { color: '#1769c2', fontWeight: '800', fontSize: 25 },
-  statLabel: { color: '#5a6f85', fontSize: 11 },
+  stat:{flex:1,alignItems:'center',backgroundColor:'#263452',
+    paddingVertical:14,borderRadius:16,gap:4},
+  count:{color:AM108.lime,fontWeight:'900',fontSize:26},
+  statLabel:{color:'#D3DAEB',fontSize:10,fontWeight:'700'},
   switchAccount: { borderColor: '#bcd3ed', borderWidth: 1, borderRadius: 11,
     backgroundColor: '#edf5ff', padding: 13, alignItems: 'center' },
   switchText: { color: '#1769c2', fontWeight: '700', fontSize: 14 },

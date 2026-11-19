@@ -4,6 +4,7 @@ import { displayEventTime } from './timeUI';
 import { activityTimeBadge } from './activityCardPresentation';
 import { activityCardFacts89 } from './activityCardFacts89';
 import { activityCardAction95 } from './activityCardAction95';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 
 export type ExploreCardEvent = {
   id: string; title: string; description: string; category: string;
@@ -37,6 +38,7 @@ function categoryEmoji(value: string): string {
 /** A lightweight card: real activity data only, with no invented rating/image. */
 export default function ExploreActivityCard({ activity, onOpen, compact = false, preview = false, now = Date.now(), onShowOnMap }: Props) {
   const category = activity.category.trim() || 'Activity';
+  const visual108=activityCategoryVisual108(category);
   const description = activity.description?.trim();
   // Activity Card v23.0: schedule labels are based on event instants, not guesses about open spots.
   const schedule = activityTimeBadge(activity, now);
@@ -46,10 +48,13 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
   // renders inside View, never a dummy clickable Pressable.
   const cardContent = <>
     <View style={styles.topRow}>
-      <View style={styles.emojiCircle}><Text style={styles.emoji}>{categoryEmoji(category)}</Text></View>
+      <View style={[styles.emojiCircle,{backgroundColor:visual108.tint}]}>
+        <Text style={styles.emoji}>{categoryEmoji(category)}</Text>
+      </View>
       <View style={styles.titleGroup}>
         <View style={styles.badgeRow}>
-          <Text style={styles.category}>{category}</Text>
+          <Text style={[styles.category,
+            {backgroundColor:visual108.tint,color:visual108.accent}]}>{category}</Text>
           <Text accessibilityLabel={`Activity schedule: ${schedule.label}`}
             style={[styles.scheduleBadge,
               schedule.tone === 'live' && styles.scheduleLive,
@@ -85,6 +90,7 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
     </View>
   </>;
   return <View style={[styles.card, compact && styles.compact]}>
+    <View style={[styles.accent108,{backgroundColor:visual108.accent}]}/>
     {preview ? <View style={styles.cardBody}>{cardContent}</View> :
       <Pressable accessibilityRole="button"
         accessibilityLabel={`View activity: ${activity.title}`}
@@ -101,7 +107,8 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
         <Text style={[styles.primaryActionText95,
           action95.tone === 'available' && styles.primaryActionTextAvailable95]}
           numberOfLines={2}>{action95.label}</Text>
-        <Text style={styles.primaryActionArrow95}>›</Text>
+        <Text style={[styles.primaryActionArrow95,
+          action95.tone==='available'&&styles.primaryActionArrowAvailable108]}>›</Text>
       </Pressable>
       {!!onShowOnMap && <Pressable accessibilityRole="button"
         accessibilityLabel={`Show ${activity.title} on map`}
@@ -115,37 +122,43 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 16, borderWidth: 1,
-    borderColor: '#e0e8f2', padding: 14, gap: 10 },
+  card:{backgroundColor:AM108.surface,borderRadius:AM108.radius.card,
+    borderWidth:1,borderColor:AM108.border,padding:16,gap:12,
+    shadowColor:'#1A3155',shadowOpacity:0.055,shadowRadius:10,
+    shadowOffset:{width:0,height:4},elevation:2},
+  accent108:{width:50,height:5,borderRadius:5,marginBottom:-4},
   compact: { padding: 12, gap: 8 },
   cardBody: { gap: 10, minHeight: 44 },
   cardActions95: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8 },
-  primaryAction95: { flex: 1.35, minWidth: 126, minHeight: 46,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    borderRadius: 11, paddingHorizontal: 11, borderWidth: 1,
-    borderColor: '#d6e7fa', backgroundColor: '#e9f3ff' },
-  primaryActionAvailable95: { borderColor: '#b7e2cc', backgroundColor: '#e5f6ec' },
+  primaryAction95:{flex:1.35,minWidth:126,minHeight:48,
+    flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    borderRadius:15,paddingHorizontal:14,borderWidth:1,
+    borderColor:'#DCE5FF',backgroundColor:AM108.primarySoft},
+  primaryActionAvailable95:{borderColor:AM108.primary,backgroundColor:AM108.primary},
   primaryActionText95: { fontSize: 12, fontWeight: '800', color: '#1769c2', flexShrink: 1 },
-  primaryActionTextAvailable95: { color: '#176746' },
-  primaryActionArrow95: { fontSize: 23, color: '#467caa', marginLeft: 4 },
-  showOnMapButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    minHeight: 44, paddingHorizontal: 12, borderRadius: 10, backgroundColor: '#eef5ff' },
+  primaryActionTextAvailable95:{color:'#FFFFFF'},
+  primaryActionArrow95:{fontSize:23,color:AM108.primary,marginLeft:4},
+  primaryActionArrowAvailable108:{color:'#FFFFFF'},
+  showOnMapButton:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    minHeight:48,paddingHorizontal:12,borderRadius:15,backgroundColor:'#F1F4FB'},
   showOnMapInline95: { flex: 1, minWidth: 112, paddingHorizontal: 9 },
   showOnMapText: { color: '#1769c2', fontSize: 13, fontWeight: '700' },
   showOnMapArrow: { color: '#1769c2', fontSize: 23 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  emojiCircle: { width: 48, height: 48, backgroundColor: '#eaf2fd',
-    borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  emojiCircle:{width:54,height:54,backgroundColor:'#EAF2FD',
+    borderRadius:18,justifyContent:'center',alignItems:'center'},
   emoji: { fontSize: 24 },
   titleGroup: { flex: 1, gap: 5 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  category: { color: '#4573ac', fontSize: 11, fontWeight: '700' },
+  category:{color:AM108.primary,fontSize:10,fontWeight:'900',
+    overflow:'hidden',paddingHorizontal:9,paddingVertical:5,borderRadius:99},
   scheduleBadge: { color: '#596f88', fontSize: 11, fontWeight: '700',
     backgroundColor: '#eef2f6', borderRadius: 8, overflow: 'hidden',
     paddingHorizontal: 8, paddingVertical: 4 },
   scheduleLive: { color: '#176944', backgroundColor: '#e1f6e9' },
   scheduleSoon: { color: '#a45a14', backgroundColor: '#fff1db' },
-  title: { color: '#162b45', fontSize: 16, lineHeight: 22, fontWeight: '800' },
+  title:{color:AM108.ink,fontSize:18,lineHeight:24,fontWeight:'900',
+    letterSpacing:-0.35},
   chevron: { color: '#6c85a6', fontSize: 29, fontWeight: '400' },
   description: { color: '#4c6079', fontSize: 13, lineHeight: 20 },
   infoRow: { gap: 7 },

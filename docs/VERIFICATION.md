@@ -1004,3 +1004,50 @@ Files: mobile/BottomTabs.tsx, mobile/App.tsx,
 mobile/tests/appVisualPolish107.test.mjs. In mobile, run
 npm run typecheck and npm test. Check five tabs, small screen layout,
 unread badge counts and safe-area/keyboard behavior on device.
+
+## v108 — 1Fit-inspired ActivityMap visual redesign (November 19, 2026)
+
+A distinctive visual update, **not a clone of 1Fit**. The visual
+language uses deep-ink navy, electric ActivityMap blue, lively lime
+highlights, clear editorial typography, generous 18–26pt rounding,
+accessible touch targets, and category-specific color tags. The
+palette is centralized in mobile/activityMapTheme108.ts.
+
+Explore gets a new dark graphical DiscoverHero108 with real live
+matching-activity count and Map/List buttons mapped to the existing
+authenticated/public discovery modes. Original activities, location
+and registration rules are unaffected; the hero does not invent
+pictures, classes, venue ratings or membership entitlements.
+ExploreActivityCard adopts vivid contextual category chips, a slim
+accent bar, larger titles and a primary CTA. Draft previews retain
+identical visual composition and existing noninteractive behavior.
+
+The shared five-tab BottomTabs retains its original routes and unread
+badge calculations but uses an electric-blue active indicator and
+prominent plus glyph for Organize. My Events gets rounded calendar
+segmented controls, schedule cards and bolder chat buttons. Chats
+gets clearer title hierarchy, rounded search, folder pills and raised
+rows without changing privacy, pinned, Drafts or archived logic.
+Profile has a deep-ink hero and real account stats, while organizer
+dashboard/event-wizard surfaces adopt consistent card and primary
+action geometry. No additional dependencies, permissions, APIs or
+database migrations were added for this design pass.
+
+Files:
+- mobile/activityMapTheme108.ts (theme and category palette)
+- mobile/DiscoverHero108.tsx (real, interactive Explore landing hero)
+- mobile/App.tsx, mobile/BottomTabs.tsx,
+  mobile/ExploreActivityCard.tsx, mobile/MyEventsPanel.tsx,
+  mobile/UnifiedChatsPanel.tsx, mobile/ProfilePanel.tsx,
+  mobile/OrganizerPanel.tsx
+- mobile/tests/activityMapDesign108.test.mjs (visual source checks)
+
+Verify on Windows: cd mobile; npm run typecheck; node
+--experimental-strip-types --test tests/activityMapDesign108.test.mjs
+tests/chatsTab.test.mjs tests/groupAdmin107.test.mjs
+tests/appVisualPolish107.test.mjs; npm test.
+Then launch with the existing root-level Windows Expo script. On
+iPhone 12 mini, inspect Explore (list/map, Search, Favorites), My
+Events calendar, Chats privacy and pin settings, group moderation,
+Profile and Organize wizard for clipping/keyboard/tap target issues.
+A visual-device acceptance pass must not be claimed without testing.

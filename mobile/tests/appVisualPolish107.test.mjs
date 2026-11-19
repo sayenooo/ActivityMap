@@ -28,11 +28,11 @@ test('v107 unread and friendship badges are still server-derived',()=>{
 test('v107 touch targets, color and responsive five-column layout',()=>{
  assert.ok(tabs.includes('minHeight:57'));
  assert.ok(tabs.includes('flex:1,minWidth:0'));
- assert.ok(tabs.includes("backgroundColor:'#eaf3ff'"));
+ assert.ok(tabs.includes('backgroundColor:AM108.primarySoft'));
  assert.ok(tabs.includes('gap:4'));
 });
 test('v107 Explore design harmonizes with chat moderation cards',()=>{
- assert.ok(app.includes("backgroundColor: '#f7f9fd'"));
+ assert.ok(app.includes('backgroundColor:AM108.canvas'));
  assert.ok(app.includes("borderRadius:16,borderWidth:1"));
  assert.ok(app.includes("backgroundColor:'#fff'"));
  assert.ok(app.includes('exploreHeading:'));

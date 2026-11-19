@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {AM108} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -1346,8 +1347,10 @@ export default function OrganizerPanel({
 }
 
 const styles = StyleSheet.create({
-  section: { padding: 12, borderWidth: 1, borderColor: '#dce4ed', borderRadius: 12, gap: 10 },
-  editor: { padding: 12, borderRadius: 10, borderColor: '#e2e8f0', borderWidth: 1, gap: 10 },
+  section:{padding:15,borderWidth:1,borderColor:AM108.border,
+    borderRadius:21,gap:12,backgroundColor:AM108.surface},
+  editor:{padding:16,borderRadius:21,borderColor:AM108.border,
+    borderWidth:1,gap:12,backgroundColor:AM108.surface},
   draftRecovery:{padding:13,gap:7,borderRadius:14,borderWidth:1,
     borderColor:'#bdd9ef',backgroundColor:'#edf6ff'},
   draftRecoveryTitle:{fontSize:14,fontWeight:'800',color:'#1d4770'},
@@ -1362,13 +1365,13 @@ const styles = StyleSheet.create({
   draftSaveHint:{fontSize:11,color:'#347855'},
   draftStorageWarning:{fontSize:12,color:'#9a472a',backgroundColor:'#fff3e7',
     borderRadius:10,padding:10},
-  hubContainer: { borderRadius: 15, padding: 13, borderWidth: 1,
-    borderColor: '#d9e7f7', backgroundColor: '#f5f9ff', gap: 10 },
-  hubHeading: { fontSize: 17, fontWeight: '800', color: '#203d64' },
+  hubContainer:{borderRadius:23,padding:17,borderWidth:1,
+    borderColor:'#D8E2FF',backgroundColor:'#EFF3FF',gap:13},
+  hubHeading:{fontSize:20,fontWeight:'900',color:AM108.ink},
   hubMetrics: { flexDirection: 'row', gap: 7 },
-  hubMetric: { flex: 1, minWidth: 0, paddingVertical: 10, paddingHorizontal: 6,
-    borderRadius: 11, backgroundColor: '#e7f0fc', alignItems: 'center', gap: 5 },
-  hubMetricValue: { color: '#1e5e9c', fontSize: 23, fontWeight: '800' },
+  hubMetric:{flex:1,minWidth:0,paddingVertical:13,paddingHorizontal:6,
+    borderRadius:16,backgroundColor:AM108.surface,alignItems:'center',gap:6},
+  hubMetricValue:{color:AM108.primary,fontSize:24,fontWeight:'900'},
   hubMetricLabel: { color: '#546e8a', fontSize: 10, textAlign: 'center', fontWeight: '700' },
   hubSpotlight: { padding: 12, borderRadius: 13, backgroundColor: '#fff',
     borderWidth: 1, borderColor: '#e1eaf5', gap: 6 },
@@ -1399,8 +1402,8 @@ const styles = StyleSheet.create({
   managementRefreshText: { color: '#2e658f', fontSize: 12, fontWeight: '800' },
   managementStations: { gap: 9 },
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
-  organizedCard: { backgroundColor: '#fff', borderRadius: 15, borderWidth: 1,
-    borderColor: '#e1eaf5', paddingHorizontal: 13, paddingVertical: 12, gap: 7 },
+  organizedCard:{backgroundColor:AM108.surface,borderRadius:20,borderWidth:1,
+    borderColor:AM108.border,paddingHorizontal:16,paddingVertical:15,gap:9},
   organizedCardTop: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   organizedCardTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 21,
     color: '#1a3658', fontWeight: '800' },
@@ -1412,8 +1415,8 @@ const styles = StyleSheet.create({
   organizedCardMeta: { color: '#5c7087', fontSize: 12, lineHeight: 17 },
   organizedCardActions: { flexDirection: 'row', alignItems: 'center',
     flexWrap: 'wrap', gap: 7, paddingTop: 5 },
-  organizedManageButton: { minHeight: 43, paddingHorizontal: 16, borderRadius: 11,
-    backgroundColor: '#1769c2', justifyContent: 'center', alignItems: 'center' },
+  organizedManageButton:{minHeight:47,paddingHorizontal:17,borderRadius:14,
+    backgroundColor:AM108.primary,justifyContent:'center',alignItems:'center'},
   organizedManageText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   organizedSecondaryButton: { minHeight: 43, paddingHorizontal: 12,
     borderRadius: 11, backgroundColor: '#eef5ff', justifyContent: 'center',
@@ -1505,8 +1508,8 @@ const styles = StyleSheet.create({
   timeGroup: { gap: 6, padding: 10, backgroundColor: '#f6f9fd', borderRadius: 10 },
   map: { height: 220, width: '100%', borderRadius: 10 },
   organizerActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  createButton: { flexGrow: 2, minHeight: 44, paddingHorizontal: 15, borderRadius: 12,
-    backgroundColor: '#1769c2', alignItems: 'center', justifyContent: 'center' },
+  createButton:{flexGrow:2,minHeight:48,paddingHorizontal:16,borderRadius:15,
+    backgroundColor:AM108.primary,alignItems:'center',justifyContent:'center'},
   createButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
   refreshButton: { flexGrow: 1, minHeight: 44, borderRadius: 12, paddingHorizontal: 12,
     backgroundColor: '#ebf3fd', alignItems: 'center', justifyContent: 'center' },
@@ -1554,7 +1557,7 @@ const styles = StyleSheet.create({
   secondaryAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16,
     borderRadius: 11, backgroundColor: '#eff3f8' },
   secondaryActionText: { color: '#546b85', fontWeight: '700' },
-  primaryAction: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: '#1769c2', borderRadius: 11, paddingHorizontal: 12 },
+  primaryAction:{flex:1,minHeight:48,alignItems:'center',justifyContent:'center',
+    backgroundColor:AM108.primary,borderRadius:15,paddingHorizontal:12},
   primaryActionText: { color: '#fff', fontWeight: '800', fontSize: 14 },
 });
