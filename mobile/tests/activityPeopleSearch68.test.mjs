@@ -54,13 +54,13 @@ test('v68 rejects nonexistent, invalid, or empty directory',()=>{
   assert.deepEqual(filterActivityPeople68([], 'Zoe', 'all'),[]);
   assert.deepEqual(filterActivityPeople68({}, 'Zoe', 'all'),[]);
 });
-test('v68 invalid role fails closed, never broadens a private result',()=>{
-  assert.deepEqual(ids('','Admin'),[]);
+test('v107 invalid role fails closed, never broadens a private result',()=>{
+  assert.deepEqual(ids('','Superuser'),[]);
   assert.deepEqual(ids('',null),[]);
 });
 test('v68 malformed and unsupported roles cannot enter the people list',()=>{
   assert.deepEqual(ids('','all',[
-    member('wrong','Secret','Admin'),
+    member('wrong','Secret','Superuser'),
     member('missing',' '),
     member('broken',null),
     member('good','Alex User')
@@ -102,8 +102,8 @@ test('v68 Search input is separate from chat message search',()=>{
   assert.ok(screen.includes('setMemberQuery68'));
   assert.ok(screen.includes('accessibilityLabel="Search chat messages"'));
 });
-test('v68 has accessible All Organizer Participants filter chips',()=>{
-  assert.ok(screen.includes("(['all','Organizer','Participant'] as PeopleRole68[]).map(role=>"));
+test('v107 has accessible All Organizer Admin Participants filter chips',()=>{
+  assert.ok(screen.includes("(['all','Organizer','Admin','Participant'] as PeopleRole68[]).map(role=>"));
   assert.ok(screen.includes('accessibilityRole="tab"'));
   assert.ok(screen.includes('accessibilityState={{selected:memberRole68===role}}'));
   assert.ok(screen.includes('onPress={()=>setMemberRole68(role)}'));
@@ -152,4 +152,12 @@ test('v68 no new API endpoint, public directory, device permissions or storage',
     assert.ok(!model.includes(forbidden),forbidden);
   }
   assert.ok(app.includes('onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}'));
+});
+
+test('v107 group admins appear only in the verified admin filter',()=>{
+ const rows=[...source,member('admin','Alice Admin','Admin')];
+ assert.deepEqual(ids('','Admin',rows),['admin']);
+ assert.ok(ids('','all',rows).includes('admin'));
+ assert.ok(!ids('','Participant',rows).includes('admin'));
+ assert.ok(!ids('','Organizer',rows).includes('admin'));
 });

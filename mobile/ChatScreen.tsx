@@ -27,6 +27,7 @@ import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
 import {isValidGroupMedia} from './groupMediaValidation';
 import type {GroupSettings} from './groupMediaValidation';
+import {canAssignGroupAdmin107,canRemoveGroupMember107,groupRoleLabel107} from './groupAdmin107';
 
 // The gallery uploader is paused after repeated iOS failures. Leave the
 // code intact for later native-device diagnosis, but don't show a broken action.
@@ -49,7 +50,7 @@ export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; no
 export type ChatMember = {
   user_id: string;
   display_name: string;
-  role: 'Organizer' | 'Participant';
+  role: 'Organizer' | 'Admin' | 'Participant';
 };
 
 type Props = {
@@ -102,8 +103,16 @@ export default function ChatScreen({
   const [editingSettings,setEditingSettings]=useState<GroupSettings|null>(null);
   const [groupBusy,setGroupBusy]=useState(false);
   const [uploadBusy,setUploadBusy]=useState(false);
+  const [memberActionBusy107,setMemberActionBusy107]=useState(false);
+  const [removedOpen107,setRemovedOpen107]=useState(false);
+  const [removedLoading107,setRemovedLoading107]=useState(false);
+  const [removedMembers107,setRemovedMembers107]=useState<{user_id:string;display_name:string}[]>([]);
+  const [removedError107,setRemovedError107]=useState('');
+  const moderationScope107=useRef('');
+  moderationScope107.current=(activityId||'')+':'+(authToken||'');
   useEffect(()=>{
     setGroupSettings(null);setEditingSettings(null);setSettingsOpen(false);
+    setRemovedMembers107([]);setRemovedOpen107(false);setRemovedError107('');
     if(!activityId||!authToken)return;
     let active=true;
     async function fetchSettings(){
@@ -144,6 +153,66 @@ export default function ChatScreen({
       setActionMessage(null);
     }catch(error){Alert.alert('Pin message',error instanceof Error?error.message:'Pin failed.');}
     finally{setGroupBusy(false);}
+  }
+  async function changeAdmin107(memberId:string,admin:boolean){
+    if(!activityId||!authToken||!groupSettings?.is_organizer||memberActionBusy107)return;
+    setMemberActionBusy107(true);
+    try{
+      await api('/activities/'+activityId+'/members/'+encodeURIComponent(memberId)+'/admin',
+        authToken,'PUT',{admin});
+      const expectedScope=(activityId||'')+':'+(authToken||'');
+      const fresh=await onLoadMembers?.();
+      if(fresh&&moderationScope107.current===expectedScope)setMembers(fresh);
+      setMembersError('');
+    }catch(error){Alert.alert('Admin permissions',
+      error instanceof Error?error.message:'Could not update role.');}
+    finally{setMemberActionBusy107(false);}
+  }
+  function confirmRemove107(member:ChatMember){
+    if(!activityId||!authToken||memberActionBusy107||
+      !canRemoveGroupMember107(!!groupSettings?.can_manage,!!groupSettings?.is_organizer,
+        userId,member))return;
+    Alert.alert('Remove member?',member.display_name+
+      ' will lose access and cannot rejoin until the organizer allows it.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Remove member',style:'destructive',onPress:()=>{
+        setMemberActionBusy107(true);
+        void api('/activities/'+activityId+'/members/'+encodeURIComponent(member.user_id),
+          authToken,'DELETE').then(()=>{
+          setMembers(old=>old.filter(row=>row.user_id!==member.user_id));
+          setSelectedMemberId(null);
+          setProfileFromMessage(false);
+        }).catch(error=>Alert.alert('Remove member',
+          error instanceof Error?error.message:'Unable to remove member.'))
+          .finally(()=>setMemberActionBusy107(false));
+      }},
+    ]);
+  }
+  async function loadRemoved107(){
+    if(!activityId||!authToken||!groupSettings?.can_manage)return;
+    const expectedScope=moderationScope107.current;
+    setRemovedOpen107(true);setRemovedLoading107(true);setRemovedError107('');
+    try{
+      const rows=await api<{user_id:string;display_name:string}[]>(
+        '/activities/'+activityId+'/removed-members',authToken);
+      if(moderationScope107.current===expectedScope)setRemovedMembers107(rows);
+    }catch(error){
+      if(moderationScope107.current===expectedScope)setRemovedError107(
+        error instanceof Error?error.message:'Could not load removed members.');
+    }finally{
+      if(moderationScope107.current===expectedScope)setRemovedLoading107(false);
+    }
+  }
+  async function allowRejoin107(memberId:string){
+    if(!activityId||!authToken||!groupSettings?.is_organizer||memberActionBusy107)return;
+    setMemberActionBusy107(true);
+    try{
+      await api('/activities/'+activityId+'/members/'+encodeURIComponent(memberId)+
+        '/allow-rejoin',authToken,'POST');
+      setRemovedMembers107(old=>old.filter(row=>row.user_id!==memberId));
+    }catch(error){Alert.alert('Allow rejoin',
+      error instanceof Error?error.message:'Unable to restore join permission.');}
+    finally{setMemberActionBusy107(false);}
   }
   async function chooseGroupUpload(){
     if(!onUploadMedia||!activityId||!authToken||uploadBusy||busy)return;
@@ -612,7 +681,7 @@ export default function ChatScreen({
         <Text style={styles.searchToggleText}>{membersOpen ? 'Chat' : 'Members'}</Text>
       </Pressable>}
       {!!activityId && !membersOpen && <Pressable accessibilityRole="button"
-        accessibilityLabel="Group settings" style={styles.searchToggle}
+        accessibilityLabel="Group settings" style={[styles.searchToggle,styles.groupSettingsButton107]}
         onPress={()=>{setSettingsOpen(value=>!value);setEditingSettings(groupSettings);}}>
         <Text style={styles.searchToggleText}>⚙</Text>
       </Pressable>}
@@ -653,24 +722,68 @@ export default function ChatScreen({
     </View>}
 
     {!membersOpen && settingsOpen && groupSettings && editingSettings && <View style={styles.groupSettingsBox}>
-      <Text style={styles.settingsTitle}>Group settings</Text>
-      <Text style={styles.settingsNote}>Photo/video review requires organizer approval.
-        It does not automatically detect inappropriate content.</Text>
+      <View style={styles.adminHeading107}>
+        <View style={styles.adminHeadingCopy107}>
+          <Text style={styles.adminEyebrow107}>ACTIVITYMAP · GROUP CONTROLS</Text>
+          <Text style={styles.settingsTitle}>⚙  Group settings</Text>
+          <Text style={styles.settingsNote}>{
+            groupSettings.is_organizer?'Organizer · Full admin permissions':
+            groupSettings.can_manage?'Admin · Manage settings and members':
+              'Member · View group rules'
+          }</Text>
+        </View>
+        <Text style={styles.adminRoleBadge107}>
+          {groupSettings.is_organizer?'OWNER':groupSettings.can_manage?'ADMIN':'MEMBER'}
+        </Text>
+      </View>
+      <Text style={styles.settingsNote}>
+        Only group admins can change these rules. Media review is manual, not automated.
+        Admins can pin any member's message.
+      </Text>
       {(['allow_photos','allow_videos','review_media'] as const).map(key=>
         <Pressable key={key} accessibilityRole="button"
           accessibilityLabel={key==='allow_photos'?'Allow photos':key==='allow_videos'?'Allow videos':'Review media before sharing'}
           disabled={!groupSettings.can_manage||groupBusy}
           onPress={()=>setEditingSettings(current=>current?{...current,[key]:!current[key]}:current)}
-          style={styles.settingRow}>
+          style={[styles.settingRow,!groupSettings.can_manage&&styles.readOnlyRow107]}>
           <Text style={styles.settingText}>{key==='allow_photos'?'Allow photos':
             key==='allow_videos'?'Allow videos':'Review media before everyone sees it'}</Text>
-          <Text style={styles.settingStatus}>{editingSettings[key]?'ON':'OFF'}</Text>
+          <Text style={[styles.settingStatus,editingSettings[key]&&styles.settingStatusOn107]}>
+            {editingSettings[key]?'ON':'OFF'}
+          </Text>
         </Pressable>)}
       {groupSettings.can_manage && <Pressable accessibilityRole="button"
         accessibilityLabel="Save group settings" onPress={()=>void updateGroupSettings()}
         disabled={groupBusy} style={styles.settingsSave}>
         <Text style={styles.settingsSaveText}>Save settings</Text>
       </Pressable>}
+      {groupSettings.can_manage && <View style={styles.moderationCard107}>
+        <Text style={styles.moderationTitle107}>🛡  Member moderation</Text>
+        <Text style={styles.settingsNote}>
+          Manage roles from Members → select a person. Only the organizer can appoint admins.
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="View removed group members"
+          style={styles.removedButton107} onPress={()=>void loadRemoved107()}>
+          <Text style={styles.removedButtonText107}>Removed members ›</Text>
+        </Pressable>
+        {removedOpen107 && <View style={styles.removedList107}>
+          {removedLoading107 && <ActivityIndicator size="small"/>}
+          {!!removedError107&&<Text style={styles.memberError}>{removedError107}</Text>}
+          {!removedLoading107&&!removedError107&&removedMembers107.length===0&&
+            <Text style={styles.settingsNote}>No removed members.</Text>}
+          {removedMembers107.map(member=><View key={member.user_id}
+              style={styles.removedRow107}>
+            <Text style={styles.memberName} numberOfLines={1}>{member.display_name}</Text>
+            {groupSettings.is_organizer&&<Pressable accessibilityRole="button"
+              accessibilityLabel={'Allow '+member.display_name+' to rejoin'}
+              disabled={memberActionBusy107}
+              onPress={()=>void allowRejoin107(member.user_id)}
+              style={styles.removedButton107}>
+              <Text style={styles.removedButtonText107}>Allow rejoin</Text>
+            </Pressable>}
+          </View>)}
+        </View>}
+      </View>}
     </View>}
     {!membersOpen && pinnedMessage && <Pressable accessibilityRole="button"
       accessibilityLabel="Jump to pinned message" style={styles.pinnedBar}
@@ -744,7 +857,7 @@ export default function ChatScreen({
             </Pressable>
           </View>}
         {!membersLoading && !membersError && selectedMember ?
-          <MemberProfileCard member={selectedMember} key={`${activityId ?? ''}:${selectedMember.user_id}`}
+          <><MemberProfileCard member={selectedMember} key={`${activityId ?? ''}:${selectedMember.user_id}`}
             isSelf={selectedMember.user_id === userId}
             activityTitle={title} socialProfile={sharedSocial} loadingBio={sharedBioLoading}
             friendship={friendForId === selectedMember.user_id ? friendship : null}
@@ -763,7 +876,34 @@ export default function ChatScreen({
               ? `${BASE_URL}/api/v1/activities/${encodeURIComponent(activityId)}/members/${encodeURIComponent(selectedMember.user_id)}/avatar?v=${sharedSocial?.avatar_version}`
               : null}
             backLabel={profileFromMessage ? 'Back to chat' : 'Back to members'}
-            onBack={backFromMemberProfile} /> : null}
+            onBack={backFromMemberProfile} />
+          {groupSettings?.can_manage&&selectedMember.user_id!==userId&&
+            selectedMember.role!=='Organizer'&&
+            <View style={styles.memberModeration107}>
+              <Text style={styles.moderationTitle107}>🛡  Group admin tools</Text>
+              <Text style={styles.settingsNote}>Role: {groupRoleLabel107(selectedMember.role)}</Text>
+              {canAssignGroupAdmin107(!!groupSettings.is_organizer,userId,selectedMember)&&
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={selectedMember.role==='Admin'?
+                    'Remove admin role':'Make group admin'}
+                  disabled={memberActionBusy107}
+                  style={styles.memberPromote107}
+                  onPress={()=>void changeAdmin107(selectedMember.user_id,
+                    selectedMember.role!=='Admin')}>
+                  <Text style={styles.memberPromoteText107}>
+                    {selectedMember.role==='Admin'?'Remove admin role':'★ Make admin'}
+                  </Text>
+                </Pressable>}
+              {canRemoveGroupMember107(groupSettings.can_manage,!!groupSettings.is_organizer,
+                userId,selectedMember)&&<Pressable accessibilityRole="button"
+                  accessibilityLabel={'Remove '+selectedMember.display_name+' from activity'}
+                  disabled={memberActionBusy107}
+                  onPress={()=>confirmRemove107(selectedMember)}
+                  style={styles.memberRemove107}>
+                  <Text style={styles.memberRemoveText107}>Remove from group</Text>
+                </Pressable>}
+            </View>}
+          </> : null}
         {!membersLoading && !membersError && !selectedMember &&
           <Text style={styles.memberSubtitle}>
             This member profile is unavailable in the current activity directory.
@@ -800,15 +940,15 @@ export default function ChatScreen({
           </Pressable>}
         </View>
         <View style={styles.peopleFilters68} accessibilityRole="tablist">
-          {(['all','Organizer','Participant'] as PeopleRole68[]).map(role=>
+          {(['all','Organizer','Admin','Participant'] as PeopleRole68[]).map(role=>
             <Pressable key={role} accessibilityRole="tab"
-              accessibilityLabel={role==='all'?'All people':role==='Organizer'?'Organizers':'Participants'}
+              accessibilityLabel={role==='all'?'All people':role==='Organizer'?'Organizers':role==='Admin'?'Admins':'Participants'}
               accessibilityState={{selected:memberRole68===role}}
               onPress={()=>setMemberRole68(role)}
               style={[styles.peopleFilter68,memberRole68===role&&styles.peopleFilterActive68]}>
               <Text style={[styles.peopleFilterText68,
                 memberRole68===role&&styles.peopleFilterActiveText68]}>
-                {role==='all'?'All':role==='Organizer'?'Organizer':'Participants'}
+                {role==='all'?'All':role==='Organizer'?'Organizer':role==='Admin'?'Admins':'Participants'}
               </Text>
             </Pressable>)}
         </View>
@@ -827,7 +967,9 @@ export default function ChatScreen({
           <Text style={styles.memberName} numberOfLines={1}>
             {member.display_name}{member.user_id === userId ? ' (You)' : ''}
           </Text>
-          <Text style={styles.memberRole}>{member.role}</Text>
+          <Text style={[styles.memberRole,member.role==='Admin'&&styles.memberAdminRole107]}>
+            {member.role==='Admin'?'★ Admin':member.role}
+          </Text>
         </View>
         <Text style={styles.memberArrow}>›</Text>
       </Pressable>)}
@@ -1016,7 +1158,8 @@ export default function ChatScreen({
               onPress={()=>confirmGroupDelete(item)} style={styles.actionReply}>
               <Text style={styles.actionReplyText}>Delete for everyone</Text>
             </Pressable>}
-            {groupSettings?.can_manage && <Pressable accessibilityRole="button"
+            {groupSettings?.can_manage && !item.deleted_at && !item.id.startsWith('local-') &&
+              <Pressable accessibilityRole="button"
               accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}
               onPress={()=>void changePin(groupSettings.pinned_message_id===item.id?null:item.id)}
               style={styles.actionReply}>
@@ -1163,8 +1306,10 @@ const styles = StyleSheet.create({
   editCancel:{paddingVertical:11,paddingHorizontal:16},
   editSave:{backgroundColor:'#1769c2',paddingVertical:10,paddingHorizontal:20,borderRadius:10},
   editSaveText:{color:'#fff',fontWeight:'800'},
-  header: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 10,
-    borderBottomWidth: 1, borderColor: '#e2e8f0', backgroundColor: 'white' },
+  header: { flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8,
+    borderBottomWidth: 1, borderColor: '#e3eaf4', backgroundColor: '#fff',
+    shadowColor:'#182d4d',shadowOpacity:0.045,shadowOffset:{width:0,height:3},
+    shadowRadius:8,elevation:2 },
   backButton: { paddingVertical: 8, paddingHorizontal: 6 },
   backLabel: { fontSize: 16, color: '#1769c2', fontWeight: '600' },
   eventCard99:{backgroundColor:'#f4f9ff',borderBottomColor:'#dae7f4',borderBottomWidth:1},
@@ -1180,12 +1325,44 @@ const styles = StyleSheet.create({
     borderRadius:10,paddingHorizontal:15,alignSelf:'flex-start',justifyContent:'center'},
   eventCardDisabled99:{opacity:0.5},
   eventCardDetailsText99:{fontSize:12,fontWeight:'800',color:'#fff'},
-  groupSettingsBox:{backgroundColor:'#fff',padding:14,gap:10,borderBottomWidth:1,borderColor:'#dde9f5'},
+  groupSettingsBox:{backgroundColor:'#f4f8ff',marginHorizontal:10,marginTop:10,
+    padding:15,gap:12,borderRadius:18,borderWidth:1,borderColor:'#d7e6f5'},
+  adminHeading107:{flexDirection:'row',alignItems:'center',gap:8},
+  adminHeadingCopy107:{flex:1,gap:4},
+  adminEyebrow107:{fontSize:10,fontWeight:'800',letterSpacing:1,color:'#4a7baf'},
+  adminRoleBadge107:{fontSize:10,fontWeight:'900',color:'#1769c2',paddingHorizontal:9,
+    paddingVertical:7,backgroundColor:'#dcecff',borderRadius:10,overflow:'hidden'},
+  readOnlyRow107:{opacity:0.7},
+  settingStatusOn107:{backgroundColor:'#d8f6e7',color:'#14744b'},
+  groupSettingsButton107:{backgroundColor:'#daeaff'},
+  moderationCard107:{backgroundColor:'#fff',borderRadius:14,borderWidth:1,
+    borderColor:'#d9e5f1',padding:12,gap:8},
+  moderationTitle107:{fontSize:14,fontWeight:'800',color:'#174363'},
+  removedButton107:{backgroundColor:'#e8f1fc',borderRadius:10,paddingVertical:10,
+    paddingHorizontal:12,alignItems:'center',minHeight:44,justifyContent:'center'},
+  removedButtonText107:{fontSize:12,fontWeight:'800',color:'#175fa6'},
+  removedList107:{gap:8},
+  removedRow107:{flexDirection:'row',alignItems:'center',gap:9,
+    backgroundColor:'#f7faff',padding:8,borderRadius:10},
+  memberModeration107:{padding:16,borderRadius:18,gap:10,backgroundColor:'#f3f8ff',
+    borderWidth:1,borderColor:'#d4e4f4'},
+  memberPromote107:{minHeight:44,backgroundColor:'#1f69b9',borderRadius:12,
+    alignItems:'center',justifyContent:'center'},
+  memberPromoteText107:{color:'#fff',fontWeight:'800',fontSize:13},
+  memberRemove107:{minHeight:44,borderRadius:12,backgroundColor:'#fff0f0',
+    borderWidth:1,borderColor:'#f3c8c8',alignItems:'center',justifyContent:'center'},
+  memberRemoveText107:{color:'#b44444',fontWeight:'800',fontSize:13},
+  memberAdminRole107:{color:'#175c9b',backgroundColor:'#e7f3ff',
+    paddingHorizontal:6,paddingVertical:2,borderRadius:8,overflow:'hidden'},
   settingsTitle:{fontSize:17,fontWeight:'800',color:'#17334f'},
   settingsNote:{color:'#677b90',fontSize:12,lineHeight:18},
-  settingRow:{flexDirection:'row',justifyContent:'space-between',paddingVertical:7},
+  settingRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',
+    minHeight:49,paddingVertical:10,paddingHorizontal:11,borderRadius:12,
+    backgroundColor:'#fff',borderWidth:1,borderColor:'#e0e8f2',gap:12},
   settingText:{flex:1,fontWeight:'700',color:'#254663',fontSize:12},
-  settingStatus:{fontWeight:'800',color:'#2370bd',fontSize:13},
+  settingStatus:{fontWeight:'800',color:'#607991',fontSize:12,
+    overflow:'hidden',borderRadius:9,paddingHorizontal:9,paddingVertical:5,
+    backgroundColor:'#edf1f6'},
   settingsSave:{backgroundColor:'#1769c2',borderRadius:9,padding:10,alignItems:'center'},
   settingsSaveText:{color:'#fff',fontWeight:'800'},
   pinnedBar:{flexDirection:'row',alignItems:'center',gap:10,backgroundColor:'#e8f2ff',padding:10},
@@ -1218,12 +1395,16 @@ const styles = StyleSheet.create({
   listContent: { paddingHorizontal: 14, paddingVertical: 16, flexGrow: 1, justifyContent: 'flex-end', gap: 8 },
   empty: { color: '#6b7e97', textAlign: 'center', marginTop: 36, fontSize: 14 },
   dayHeader: { alignSelf: 'center', marginVertical: 10, color: '#6a7b91', fontSize: 12 },
-  bubble: { maxWidth: '83%', borderRadius: 17, paddingHorizontal: 13, paddingVertical: 9, gap: 4 },
-  ownBubble: { backgroundColor: '#1769c2', alignSelf: 'flex-end', borderBottomRightRadius: 4 },
+  bubble: { maxWidth: '83%', borderRadius: 20, paddingHorizontal: 14,
+    paddingVertical: 11, gap: 5 },
+  ownBubble: { backgroundColor: '#206dbd', alignSelf: 'flex-end',
+    borderBottomRightRadius: 5 },
   activeMatchBubble: { borderWidth: 2, borderColor: '#e8a72d' },
   searchHighlight: { backgroundColor: '#ffe59a', color: '#142437' },
-  otherBubble: { backgroundColor: '#fff', alignSelf: 'flex-start', borderBottomLeftRadius: 4,
-    borderWidth: 1, borderColor: '#e1e8f2' },
+  otherBubble: { backgroundColor: '#fff', alignSelf: 'flex-start',
+    borderBottomLeftRadius: 5,borderWidth:1,borderColor:'#e1e8f2',
+    shadowColor:'#1a375b',shadowOpacity:0.035,shadowOffset:{width:0,height:2},
+    shadowRadius:4,elevation:1 },
   sender: { fontWeight: '600', color: '#526784', fontSize: 12 },
   senderLink: { alignSelf: 'flex-start', marginBottom: 2, paddingVertical: 4,
     paddingHorizontal: 8, borderRadius: 8, backgroundColor: '#e7f1ff' },

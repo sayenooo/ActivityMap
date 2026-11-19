@@ -224,6 +224,10 @@ class MessageEditInput(Request):
         return trimmed
 
 
+class GroupMemberAdminUpdate(Request):
+    admin: bool
+
+
 class ChatPinUpdate(Request):
     message_id: UUID | None = None
 

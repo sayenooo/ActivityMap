@@ -51,12 +51,13 @@ test('v100 missing or malformed directory fails closed',()=>{
  for(const data of [null,undefined,{},'member-a',23])
   assert.deepEqual(memberProfilePager100(data,'member-a'),empty);
 });
-test('v100 unsupported role is not a navigable member',()=>{
- const data=[member('admin','Secret','Admin'),member('real','Mia')];
- assert.deepEqual(memberProfilePager100(data,'admin'),empty);
- assert.deepEqual(memberProfilePager100(data,'real'),{
-  position:1,total:1,previousId:null,nextId:null,
+test('v107 verified group admin can be navigated, unknown roles cannot',()=>{
+ const data=[member('admin','Group Admin','Admin'),member('real','Mia'),
+  member('fake','Secret','Superuser')];
+ assert.deepEqual(memberProfilePager100(data,'admin'),{
+  position:1,total:2,previousId:null,nextId:'real',
  });
+ assert.deepEqual(memberProfilePager100(data,'fake'),empty);
 });
 test('v100 blank names do not get preview routes',()=>{
  assert.deepEqual(memberProfilePager100([

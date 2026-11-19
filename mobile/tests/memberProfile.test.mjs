@@ -18,10 +18,12 @@ test('member profiles resolve only by verified member ID, not matching message n
   assert.equal('access_token' in match,false);
 });
 
-test('verified member lookup retains authorized organizer/participant roles only',()=>{
+test('verified member lookup retains authorized organizer/admin/participant roles only',()=>{
   assert.equal(verifiedMemberFromDirectory(rows,'organizer')?.role,'Organizer');
   assert.equal(verifiedMemberFromDirectory([
-    {user_id:'fake',display_name:'Fake',role:'Admin'}], 'fake'),null);
+    {user_id:'assigned',display_name:'Assigned',role:'Admin'}], 'assigned')?.role,'Admin');
+  assert.equal(verifiedMemberFromDirectory([
+    {user_id:'fake',display_name:'Fake',role:'Superuser'}], 'fake'),null);
   assert.equal(verifiedMemberFromDirectory([
     {user_id:'empty',display_name:'   ',role:'Participant'}], 'empty'),null);
   assert.equal(verifiedMemberFromDirectory([

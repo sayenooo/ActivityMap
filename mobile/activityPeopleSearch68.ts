@@ -1,7 +1,7 @@
 import {verifiedMemberFromDirectory} from './memberProfile.ts';
 import type {AuthorizedMember} from './memberProfile.ts';
 
-export type PeopleRole68='all'|'Organizer'|'Participant';
+export type PeopleRole68='all'|'Organizer'|'Admin'|'Participant';
 
 function foldName68(value:string):string{
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'')
@@ -18,7 +18,7 @@ export function filterActivityPeople68(
   query:string,
   role:PeopleRole68='all',
 ):AuthorizedMember[]{
-  if(!Array.isArray(rows)||!['all','Organizer','Participant'].includes(role))return [];
+  if(!Array.isArray(rows)||!['all','Organizer','Admin','Participant'].includes(role))return [];
   const terms=foldName68(typeof query==='string'?query.slice(0,80):'')
     .split(' ').filter(Boolean);
   const unique=new Map<string,AuthorizedMember>();

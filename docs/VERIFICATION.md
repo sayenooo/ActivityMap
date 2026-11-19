@@ -913,3 +913,78 @@ return to Chats, verify pencil indicators and Drafts count, resume
 both drafts, send one and confirm it disappears from Drafts on return,
 then check archived and privacy modes. Physical device checks remain
 user-verifiable and are not claimed here.
+
+## v107 — Group administrators, moderation, message pins and chat polish (November 19, 2026)
+
+This release upgrades the *real* group-chat authorization model. The
+organizer is always the owner/admin by virtue of the immutable
+activities.organizer_id; there is no role setting that can demote or
+remove that person. Only the organizer can assign or revoke the Admin
+role of a currently joined participant. A delegated Admin may edit
+group settings, pin/unpin **any member's existing nondeleted message**
+(including another person's message), approve pending shared media,
+and remove ordinary members. Delegated Admins cannot appoint other
+Admins or remove one another. Ordinary Members retain read-only
+settings; their role never allows moderation RPCs.
+
+The member directory now includes **Organizer / Admin / Participant**.
+In **Chats → group → Members → member profile**, a verified member
+can be promoted/demoted by the organizer. A moderator can use
+**Remove from group** with confirmation. Removing a participant records
+a rejoin block and sets their participation.left_at so the existing
+chat authorization immediately denies further access. A PostgreSQL
+BEFORE INSERT/UPDATE trigger rejects join_activity re-entry while a
+removal exists. The organizer can later choose **Allow rejoin** in
+**Group settings → Removed members**; this lifts the block but does
+not silently re-enroll the person.
+
+Security: No direct client table grants are added for group_chat_admins
+or group_chat_removals. RPCs use authenticated caller JWTs, look up
+organizer/active membership in PostgreSQL, and reject role escalation,
+cross-event message pinning and organizer removal. The chat pin RPC
+still validates that the pinned message exists in the same chat and
+is not deleted. New member endpoints expose display names/roles, not
+phone numbers, email or raw user metadata.
+
+UI: The group header and message bubbles have more consistent spacing
+and soft borders. A new **Group settings** panel uses a role badge,
+larger tap targets, clear on/off rows and a moderation section. The
+member profile shows appropriate **Make admin / Remove admin role**
+and **Remove from group** controls, never for unauthorized members.
+Other parts of the app keep their existing behavior.
+
+**Database deployment required:** Execute
+`database/updates/20261119_group_admin_moderation_v107.sql`
+in the *same Supabase project as the app's API*, AFTER
+`20261117_group_media_moderation.sql`,
+`20261117_chat_pins_and_friend_recovery.sql`, and
+`20261117_message_edit_delete.sql`.
+The migration is additive for roles/removals, then updates existing
+authorization RPCs. The mobile update and FastAPI backend deployment
+are both needed: code in GitHub alone does not deploy either service.
+Do not apply the old organizer-only migration again afterwards, since
+that would overwrite the upgraded RPCs.
+
+Files: database/updates/20261119_group_admin_moderation_v107.sql,
+backend/app/schemas.py, backend/app/main.py,
+backend/tests/test_group_admin107.py, mobile/groupAdmin107.ts,
+mobile/ChatScreen.tsx, mobile/memberProfile.ts,
+mobile/activityPeopleSearch68.ts, mobile/groupMediaValidation.ts,
+mobile/tests/groupAdmin107.test.mjs and updated role regressions.
+
+Local verification: backend: `cd backend && python -m pytest -q
+tests/test_group_admin107.py tests/test_api.py
+tests/test_group_media.py`. Mobile: `cd mobile && npm run typecheck`,
+`node --experimental-strip-types --test
+tests/groupAdmin107.test.mjs tests/memberProfile.test.mjs
+tests/memberProfilePager100.test.mjs tests/activityPeopleSearch68.test.mjs
+tests/groupMediaUI.test.mjs`, then `npm test`.
+
+Live acceptance after API + SQL deployment: join an event with
+Organizer A, Admin B, Member C. Verify only A promotes B. Verify B
+can pin **a message sent by C**, edit group settings and remove C;
+verify C immediately loses chat access and cannot rejoin. Verify B
+cannot remove A or other admins, C cannot change group settings or
+pin, and A can demote B or allow C to rejoin. Check that pending
+media remains private until approved. CI and live-device verification
+are not claimed until they run successfully.

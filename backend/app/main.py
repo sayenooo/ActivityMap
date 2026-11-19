@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (ChatPinUpdate, GroupSettingsUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -884,8 +884,53 @@ def activity_members(activity_id: UUID, response: Response,
          'role': row['role']}
         for row in members if isinstance(row, dict)
         and row.get('user_id') and row.get('display_name')
-        and row.get('role') in ('Organizer', 'Participant')
+        and row.get('role') in ('Organizer', 'Admin', 'Participant')
     ]
+
+
+
+@app.put('/api/v1/activities/{activity_id}/members/{member_id}/admin')
+def set_activity_group_admin(activity_id: UUID, member_id: UUID,
+                             payload: GroupMemberAdminUpdate,
+                             user: Identity = Depends(authenticated_user)):
+    """Organizer-only promotion/demotion: enforced in the database by caller JWT."""
+    return rpc('group_chat_set_admin107', {
+        'p_activity_id': str(activity_id), 'p_target_id': str(member_id),
+        'p_admin': payload.admin,
+    }, user.token)
+
+
+@app.delete('/api/v1/activities/{activity_id}/members/{member_id}')
+def remove_activity_group_member(activity_id: UUID, member_id: UUID,
+                                 user: Identity = Depends(authenticated_user)):
+    """Current organizer/admin may remove eligible members, with rejoin blocked."""
+    return rpc('group_chat_remove_member107', {
+        'p_activity_id': str(activity_id), 'p_target_id': str(member_id)
+    }, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/removed-members')
+def removed_activity_group_members(activity_id: UUID, response: Response,
+                                   user: Identity = Depends(authenticated_user)):
+    """Only group moderators may inspect a minimal removed-member directory."""
+    response.headers['Cache-Control'] = 'private, no-store'
+    result = rpc('group_chat_removed_members107', {'p_activity_id': str(activity_id)}, user.token)
+    if not isinstance(result, list):
+        raise HTTPException(503, 'Removed members unavailable')
+    return [
+        {'user_id': str(row['user_id']), 'display_name': str(row['display_name'])[:80]}
+        for row in result if isinstance(row, dict) and row.get('user_id')
+        and isinstance(row.get('display_name'), str) and row['display_name'].strip()
+    ]
+
+
+@app.post('/api/v1/activities/{activity_id}/members/{member_id}/allow-rejoin')
+def allow_removed_group_member_rejoin(activity_id: UUID, member_id: UUID,
+                                      user: Identity = Depends(authenticated_user)):
+    """Organizer unblocks rejoining, without silently restoring membership."""
+    return rpc('group_chat_allow_rejoin107', {
+        'p_activity_id': str(activity_id), 'p_target_id': str(member_id)
+    }, user.token)
 
 
 @app.get('/api/v1/activities/{activity_id}/members/{member_id}/social-profile')

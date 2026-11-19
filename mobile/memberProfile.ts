@@ -6,7 +6,7 @@
 export type AuthorizedMember = {
   user_id: string;
   display_name: string;
-  role: 'Organizer' | 'Participant';
+  role: 'Organizer' | 'Admin' | 'Participant';
 };
 
 export function verifiedMemberFromDirectory(
@@ -16,7 +16,7 @@ export function verifiedMemberFromDirectory(
   if (!userId) return null;
   const member = rows.find(row => row.user_id === userId);
   if (!member || typeof member.display_name !== 'string' ||
-      (member.role !== 'Organizer' && member.role !== 'Participant')) return null;
+      (member.role !== 'Organizer' && member.role !== 'Admin' && member.role !== 'Participant')) return null;
   const name = member.display_name.trim().slice(0, 80);
   if (!name) return null;
   // Whitelist the *only* public fields; do not spread arbitrary server metadata.

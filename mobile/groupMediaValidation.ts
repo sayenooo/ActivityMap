@@ -1,7 +1,7 @@
 /** Pure client media validation; no Expo or React Native imports in Node tests. */
 export type GroupMedia = {kind:'photo'|'video';status:'visible'|'pending'|'removed'};
 export type GroupSettings = {
- can_manage:boolean;allow_photos:boolean;allow_videos:boolean;
+ can_manage:boolean;is_organizer?:boolean;allow_photos:boolean;allow_videos:boolean;
  review_media:boolean;pinned_message_id:string|null;
 };
 export function isValidGroupMedia(value:unknown):value is GroupMedia {
