@@ -1261,7 +1261,11 @@ export default function ChatScreen({
               disabled={!replyPlan127}
               onPress={event=>{event.stopPropagation();jumpToReply127(item.id);}}
               style={[styles.replyQuote,mine&&styles.ownReplyQuote]}>
-              {messagesById.get(item.reply_to_id) ? <>
+              {messagesById.get(item.reply_to_id)?.deleted_at
+                ? <Text style={[styles.replyQuoteBody,mine&&styles.ownText]}>
+                    Original message deleted
+                  </Text>
+                : messagesById.get(item.reply_to_id) ? <>
                 <Text style={[styles.replyQuoteName, mine && styles.ownText]} numberOfLines={1}>
                   {getSenderName(messagesById.get(item.reply_to_id)!)}
                 </Text>
