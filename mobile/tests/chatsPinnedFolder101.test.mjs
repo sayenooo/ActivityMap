@@ -107,10 +107,26 @@ test('v101 only real nonarchived pinned rows contribute to the count',()=>{
  assert.ok(panel.includes('const activeRows=rows.filter(row=>!archivedSet.has(row.key));'));
 });
 test('v101 pinned loading state avoids fake zero and premature empty results',()=>{
- assert.ok(panel.includes("archivedLoaded&&(folder!=='pinned'||pinsLoaded)"));
- assert.ok(panel.includes("(folder==='pinned'&&!pinsLoaded)"));
- assert.ok(panel.includes("folder!=='pinned'||pinsLoaded"));
- assert.ok(panel.includes("item.value==='pinned'?pinsLoaded?"));
+ assert.ok(panel.includes("archivedLoaded&&(folder!=='pinned'||pinsReady101)"));
+ assert.ok(panel.includes("(folder==='pinned'&&!pinsReady101)"));
+ assert.ok(panel.includes("folder!=='pinned'||pinsReady101"));
+ assert.ok(panel.includes("item.value==='pinned'?pinsReady101?"));
+});
+test('v101 existing device pins never leak across account changes',()=>{
+ assert.ok(panel.includes('const pinsReady101=pinsLoaded&&pinsLoadedFor101===accountId;'));
+ assert.ok(panel.includes('setPinsLoaded(false);setPinsLoadedFor101(null)'));
+ assert.ok(panel.includes('setPinsLoaded(true);setPinsLoadedFor101(accountId)'));
+ assert.ok(panel.includes('buildUnifiedChats(groups,directs,pinsReady101?pins:[])'));
+});
+test('v101 pin and archive actions require the current account pin load',()=>{
+ assert.ok(panel.includes('if(!pinsReady101)return;'));
+ assert.ok(panel.includes('if(!archivedLoaded||!pinsReady101)return;'));
+ assert.ok(panel.includes('disabled={!pinsReady101||!archivedLoaded}'));
+});
+test('v101 pin storage errors are not misrepresented as empty pin lists',()=>{
+ assert.ok(panel.includes("folder==='pinned'&&!!pinError?'Pinned chats unavailable'"));
+ assert.ok(panel.includes('Pinned chat preferences could not be verified on this device.'));
+ assert.ok(panel.includes('setPinError('));
 });
 test('v101 empty Pinned folder gives actionable and accurate guidance',()=>{
  assert.ok(panel.includes("'No pinned chats'"));
