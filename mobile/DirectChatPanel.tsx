@@ -28,6 +28,7 @@ import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
+import {CHAT_TEXT_LIMIT130,composerLimitHint130,shouldClearConfirmedDraft130} from './messageComposer130';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import type {DirectMessage,DirectPeer} from './directMessages';
@@ -45,6 +46,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
+  const latestDraft130=useRef(draft);
+  latestDraft130.current=draft;
+  function changePrivateDraft130(value:string){
+    latestDraft130.current=value;
+    setDraft(value);
+  }
   const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
   const previewInvite73=invitationDraft70?parseActivityInvitation72(invitationDraft70):null;
   const [loading,setLoading]=useState(true);
@@ -235,7 +242,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   },[token,userId,peerId,isForeground,refresh]);
   async function send(){
     const content=draft.trim();
-    if(!content||content.length>2000||sendLock.current||!isForeground)return;
+    const submittedDraft130=draft;
+    if(!content||content.length>CHAT_TEXT_LIMIT130||sendLock.current||!isForeground)return;
     const replyId=replyTo?.id;
     if(replyId&&messageById.get(replyId)?.deleted_at){
       setError('Original message was deleted. Cancel Reply and try again.');
@@ -250,7 +258,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
       if(current!==instance.current)return;
       setMessages(old=>mergeDirectMessages(old,[saved]));
-      setDraft('');setReplyTo(null);
+      // This network response must not erase a newer draft typed while sending.
+      if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){
+        latestDraft130.current='';
+        setDraft('');
+      }
+      setReplyTo(null);
     }catch(reason){
       if(current===instance.current)
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
@@ -698,7 +711,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Pressable>
     </View>}
     <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
-      keyboardShouldPersistTaps="handled" scrollEventThrottle={80}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} scrollEventThrottle={80}
       onScroll={event=>{
         const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;
         const bottom=contentOffset.y+layoutMeasurement.height>=contentSize.height-90;
@@ -1003,15 +1017,18 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Pressable>
     </View>}
     <View style={styles.composer}>
-      <TextInput style={styles.input} value={draft} onChangeText={setDraft} editable={!sending}
+      <TextInput style={styles.input} value={draft} onChangeText={changePrivateDraft130}
         accessibilityLabel="Private message" placeholder="Message a friend…"
-        multiline maxLength={2000} submitBehavior="newline"/>
+        multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
+        submitBehavior="newline"/>
       <Pressable style={[styles.send,(!draft.trim()||sending)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
         disabled={!draft.trim()||sending} onPress={()=>void send()}>
         <Text style={styles.sendText}>{sending?'Sending…':'Send'}</Text>
       </Pressable>
     </View>
+    {!!composerLimitHint130(draft)&&<Text accessibilityLiveRegion="polite"
+      style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>}
   </KeyboardAvoidingView>;
 }
 
@@ -1280,6 +1297,8 @@ const styles=StyleSheet.create({
   input:{flex:1,minWidth:0,borderWidth:1,borderColor:AM108.border,
     backgroundColor:'#F5F7FB',borderRadius:19,paddingHorizontal:14,
     paddingVertical:12,minHeight:48,maxHeight:120,fontSize:14,color:AM108.ink},
+  composerLimitHint130:{fontSize:11,color:AM108.muted,
+    textAlign:'right',paddingHorizontal:14,paddingBottom:5},
   send:{minHeight:48,backgroundColor:AM108.primary,borderRadius:17,
     paddingHorizontal:16,paddingVertical:12,justifyContent:'center'},
   sendText:{color:'#FFFFFF',fontWeight:'900'},
