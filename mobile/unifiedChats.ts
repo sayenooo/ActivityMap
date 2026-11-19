@@ -34,6 +34,28 @@ export function togglePinned(pins: string[], key: string): string[] {
   return [key, ...current];
 }
 
+/**
+ * v102: move a pin relative to other visible, authorized, nonarchived pins.
+ * Stale stored keys cannot make the top visible chat appear movable upwards;
+ * no chat is pinned, unpinned or granted access by reordering.
+ */
+export function movePinnedChat102(
+  pins: string[], key: string, direction: 'up' | 'down', accessibleKeys: string[],
+): string[] {
+  const current=normalizePins(pins);
+  if(!pinPattern.test(key)||(direction!=='up'&&direction!=='down'))return current;
+  const accessible=new Set(accessibleKeys.filter(item=>pinPattern.test(item)));
+  if(!accessible.has(key)||!current.includes(key))return current;
+  const ordered=current.filter(item=>accessible.has(item));
+  const index=ordered.indexOf(key);
+  const neighbor=ordered[index+(direction==='up'?-1:1)];
+  if(!neighbor)return current;
+  const next=[...current];
+  const a=next.indexOf(key), b=next.indexOf(neighbor);
+  [next[a],next[b]]=[next[b],next[a]];
+  return next;
+}
+
 /** Archived chat keys contain no message text and never confer chat access. */
 export function normalizeArchives(value:unknown):string[]{
  if(!Array.isArray(value))return [];

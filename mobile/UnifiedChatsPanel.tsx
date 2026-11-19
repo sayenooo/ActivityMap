@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {displayEventTime} from './timeUI';
-import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,normalizeArchives,PinnedChatStore,toggleArchived,togglePinned} from './unifiedChats';
+import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {ChatFolder,UnifiedChat} from './unifiedChats';
@@ -82,6 +82,7 @@ export default function UnifiedChatsPanel({
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
   const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
+  const pinnedOrder102=activeRows.filter(row=>row.pinned).map(row=>row.key);
   // Global badge/unread totals remain server-authoritative, even for archived chats.
   const unreadChats=rows.filter(row=>row.unread>0).length;
   const pinnedCount101=activeRows.filter(row=>row.pinned).length;
@@ -103,10 +104,20 @@ export default function UnifiedChatsPanel({
       Alert.alert('Pin limit',`You can pin up to ${MAX_PINNED_CHATS} conversations.`);
       return;
     }
+    savePins102(next);
+  }
+  function savePins102(next:string[]){
     pinsRef.current=next;setPins(next);setPinError('');
-    // Serialize storage updates to avoid an older write replacing a new tap.
+    // Preserve tap order: an older SecureStore write must not overwrite the latest.
     saveQueue.current=saveQueue.current.catch(()=>{}).then(()=>pinStore.save(accountId,next));
     void saveQueue.current.catch(()=>setPinError('Pin change could not be saved on this device.'));
+  }
+  function reorderPin102(row:UnifiedChat,direction:'up'|'down'){
+    if(!pinsReady101||!archivedLoaded||archivedSet.has(row.key))return;
+    const previous=pinsRef.current;
+    const next=movePinnedChat102(previous,row.key,direction,pinnedOrder102);
+    if(next.length===previous.length&&next.every((key,index)=>key===previous[index]))return;
+    savePins102(next);
   }
   function archive(row:UnifiedChat){
     if(!archivedLoaded||!pinsReady101)return;
@@ -220,6 +231,8 @@ export default function UnifiedChatsPanel({
         <Text style={styles.clearFiltersText101}>Clear filters · Show all chats</Text>
       </Pressable>}
     </View>}
+    {folder==='pinned'&&pinsReady101&&pinnedOrder102.length>1&&!search.trim()&&
+      <Text style={styles.reorderHint102}>Use ↑ ↓ to arrange your pinned chats.</Text>}
     {visible.map(row=><View key={row.key} style={styles.conversation}>
       <Pressable accessibilityRole="button"
         accessibilityLabel={`Open ${row.kind==='group'?'group':'private'} chat: ${row.title}`}
@@ -248,6 +261,22 @@ export default function UnifiedChatsPanel({
           </View>
         </View>
       </Pressable>
+      {folder==='pinned'&&!search.trim()&&row.pinned&&<View style={styles.reorderControls102}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Move pinned chat up: ${row.title}`}
+          accessibilityState={{disabled:!pinsReady101||!archivedLoaded||pinnedOrder102[0]===row.key}}
+          disabled={!pinsReady101||!archivedLoaded||pinnedOrder102[0]===row.key}
+          onPress={()=>reorderPin102(row,'up')} style={styles.reorderButton102}>
+          <Text style={[styles.reorderText102,pinnedOrder102[0]===row.key&&styles.reorderDisabled102]}>↑</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Move pinned chat down: ${row.title}`}
+          accessibilityState={{disabled:!pinsReady101||!archivedLoaded||
+            pinnedOrder102[pinnedOrder102.length-1]===row.key}}
+          disabled={!pinsReady101||!archivedLoaded||pinnedOrder102[pinnedOrder102.length-1]===row.key}
+          onPress={()=>reorderPin102(row,'down')} style={styles.reorderButton102}>
+          <Text style={[styles.reorderText102,
+            pinnedOrder102[pinnedOrder102.length-1]===row.key&&styles.reorderDisabled102]}>↓</Text>
+        </Pressable>
+      </View>}
       <Pressable accessibilityRole="button" disabled={!pinsReady101||!archivedLoaded}
         accessibilityLabel={row.pinned&&!archivedSet.has(row.key)?`Unpin chat: ${row.title}`:`Chat actions: ${row.title}`}
         onPress={()=>{if(row.pinned&&!archivedSet.has(row.key))pin(row);else showActions(row);}}
@@ -255,7 +284,7 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -301,6 +330,11 @@ const styles=StyleSheet.create({
   badge:{borderRadius:14,backgroundColor:'#247bc7',paddingHorizontal:8,paddingVertical:3},
   badgeText:{color:'#fff',fontWeight:'800',fontSize:11},
   pin:{paddingHorizontal:10,paddingVertical:19},
+  reorderHint102:{fontSize:12,color:'#56718b',paddingHorizontal:5},
+  reorderControls102:{flexDirection:'column',alignItems:'center',justifyContent:'center'},
+  reorderButton102:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  reorderText102:{fontSize:22,fontWeight:'800',color:'#1769c2'},
+  reorderDisabled102:{color:'#b8c5d2'},
   pinIcon:{fontSize:15},
   unpinned:{color:'#8294a5',fontSize:22},
   empty:{alignItems:'center',padding:25,gap:8},

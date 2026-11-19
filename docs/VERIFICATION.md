@@ -760,3 +760,27 @@ archive separately; archive should remove a conversation from
 Pinned without deleting its chat data. Test a no-result search
 and the **Clear filters** button. These are test instructions,
 not proof of a completed physical-device run.
+
+## v102 — Pinned chat reordering (November 19, 2026)
+
+In **Chats → Pinned**, the user can now reorder the visible pinned
+conversations with ↑ / ↓ controls (only when local search is empty).
+The first visible chat cannot move higher and the last cannot move
+lower. Each button has a 44-point touch target and accessible label.
+
+Moves swap only already-pinned, currently authorized nonarchived rows;
+stale keys cannot act as invisible neighbors or grant chat access.
+Order is saved to the existing account-scoped SecureStore pin list
+with serialized writes; no new backend endpoint, migration, device
+permission, unread-count rule or message-body storage is involved.
+
+Files: `mobile/unifiedChats.ts`,
+`mobile/UnifiedChatsPanel.tsx`,
+`mobile/tests/chatsPinnedReorder102.test.mjs` (12 cases).
+
+Windows checks: in `mobile`, run `npm run typecheck`,
+`node --experimental-strip-types --test tests/chatsPinnedReorder102.test.mjs tests/chatsPinnedFolder101.test.mjs tests/unifiedChats.test.mjs`,
+and `npm test`. On iPhone: pin at least three chats, use arrows
+in Pinned, return to All and relaunch to confirm saved order.
+Check the disabled first/last arrows, search mode, archives, account
+switching and stale chat access. Device verification is pending.
