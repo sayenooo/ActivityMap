@@ -4,6 +4,8 @@ import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,V
 import {displayEventTime} from './timeUI';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
+import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
+import type {ChatPreviewPreference105} from './chatPreviewPrivacy105';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {ChatDensity104,ChatFolder,ChatSort103,UnifiedChat} from './unifiedChats';
 import type {InboxRow} from './chatInbox';
@@ -19,6 +21,7 @@ type Props={
 const pinStore = new PinnedChatStore(SecureStore);
 const archiveStore = new ArchivedChatStore(SecureStore);
 const densityStore104 = new ChatDensityStore104(SecureStore);
+const previewStore105 = new ChatPreviewStore105(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
   {value:'all',label:'All'},{value:'pinned',label:'Pinned'},{value:'archived',label:'Archived'},
   {value:'unread',label:'Unread'},{value:'invitations',label:'Invitations'},
@@ -52,6 +55,22 @@ export default function UnifiedChatsPanel({
   const densityMode104=densityReady104?density104:'comfortable';
   // Pinned retains full-height rows so arrow controls stay accessible.
   const compact104=densityMode104==='compact'&&folder!=='pinned';
+  const [previewPreference105,setPreviewPreference105]=useState<{
+    accountId:string;value:ChatPreviewPreference105
+  }>({accountId,value:'hide'});
+  const [previewLoadedFor105,setPreviewLoadedFor105]=useState<string|null>(null);
+  const [previewLoadError105,setPreviewLoadError105]=useState('');
+  const [previewSaveError105,setPreviewSaveError105]=useState('');
+  const previewQueue105=useRef<Promise<void>>(Promise.resolve());
+  const previewCurrentAccount105=useRef(accountId);
+  const previewValue105=useRef<{accountId:string;value:ChatPreviewPreference105}>({
+    accountId,value:'hide',
+  });
+  previewCurrentAccount105.current=accountId;
+  const previewReady105=previewLoadedFor105===accountId&&!previewLoadError105;
+  // Hide previews while preferences load or after failure, including account switches.
+  const previewsHidden105=!previewReady105||previewPreference105.accountId!==accountId||
+    previewPreference105.value==='hide';
   const [pins,setPins]=useState<string[]>([]);
   const [pinsLoaded,setPinsLoaded]=useState(false);
   const [pinsLoadedFor101,setPinsLoadedFor101]=useState<string|null>(null);
@@ -98,6 +117,34 @@ export default function UnifiedChatsPanel({
     });
     return ()=>{active=false;};
   },[accountId]);
+  useEffect(()=>{
+    let active=true;
+    setPreviewLoadedFor105(null);setPreviewLoadError105('');setPreviewSaveError105('');
+    previewValue105.current={accountId,value:'hide'};
+    setPreviewPreference105({accountId,value:'hide'});
+    void previewStore105.load(accountId).then(value=>{
+      if(!active)return;
+      previewValue105.current={accountId,value};
+      setPreviewPreference105({accountId,value});
+    }).catch(()=>{
+      if(active)setPreviewLoadError105('Could not load chat preview privacy. Previews remain hidden.');
+    }).finally(()=>{
+      if(active)setPreviewLoadedFor105(accountId);
+    });
+    return ()=>{active=false;};
+  },[accountId]);
+  function togglePreviews105(){
+    if(!previewReady105||previewValue105.current.accountId!==accountId)return;
+    const next:ChatPreviewPreference105=previewValue105.current.value==='hide'?'show':'hide';
+    previewValue105.current={accountId,value:next};
+    setPreviewPreference105({accountId,value:next});setPreviewSaveError105('');
+    previewQueue105.current=previewQueue105.current.catch(()=>{}).then(()=>
+      previewStore105.save(accountId,next));
+    void previewQueue105.current.catch(()=>{
+      if(previewCurrentAccount105.current===accountId)
+        setPreviewSaveError105('Chat preview preference was not saved. Tap again to retry.');
+    });
+  }
   function toggleDensity104(){
     if(!densityReady104)return;
     const next:ChatDensity104=densityMode104==='compact'?'comfortable':'compact';
@@ -118,8 +165,9 @@ export default function UnifiedChatsPanel({
   const sortedRows103=useMemo(()=>sortUnifiedChats103(rows,sortMode103),[rows,sortMode103]);
   // Filters/search operate on the same server-authorized rows, only reordered.
   const visible=useMemo(()=>archivedLoaded&&(folder!=='pinned'||pinsReady101)
-    ?filterUnifiedChats(sortedRows103,search,folder,archived):[],
-    [sortedRows103,search,folder,archived,archivedLoaded,pinsReady101]);
+    ?filterHiddenPreviewSearch105(
+        filterUnifiedChats(sortedRows103,search,folder,archived),search,previewsHidden105):[],
+    [sortedRows103,search,folder,archived,archivedLoaded,pinsReady101,previewsHidden105]);
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
   const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
@@ -216,6 +264,13 @@ export default function UnifiedChatsPanel({
         autoCapitalize="none" autoCorrect={false} returnKeyType="search"/>
       {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
         onPress={()=>setSearch('')}><Text style={styles.clear}>×</Text></Pressable>}
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={previewsHidden105?'Show chat message previews':'Hide chat message previews'}
+        accessibilityState={{selected:previewsHidden105,disabled:!previewReady105}}
+        disabled={!previewReady105} onPress={togglePreviews105}
+        style={[styles.previewButton105,previewsHidden105&&styles.previewActive105]}>
+        <Text style={styles.previewIcon105}>{previewsHidden105?'🙈':'👁'}</Text>
+      </Pressable>
       {folder!=='pinned'&&<Pressable accessibilityRole="button"
         accessibilityLabel={compact104?'Switch to comfortable chat list':'Switch to compact chat list'}
         accessibilityState={{selected:compact104,disabled:!densityReady104}}
@@ -273,6 +328,11 @@ export default function UnifiedChatsPanel({
     {!!archiveError&&<Text style={styles.error}>{archiveError}</Text>}
     {!!muteError&&<Text style={styles.error}>{muteError}</Text>}
     {!!densityError104&&<Text style={styles.error}>{densityError104}</Text>}
+    {!!previewLoadError105&&<Text style={styles.error}>{previewLoadError105}</Text>}
+    {!!previewSaveError105&&<Text style={styles.error}>{previewSaveError105}</Text>}
+    {previewsHidden105&&<Text style={styles.previewHint105}>
+      Previews hidden · Search matches chat names only
+    </Text>}
     {(loading&&rows.length===0||!archivedLoaded||(folder==='pinned'&&!pinsReady101))&&
       <ActivityIndicator size="small"/>}
     {!loading&&archivedLoaded&&(folder!=='pinned'||pinsReady101)&&
@@ -320,8 +380,9 @@ export default function UnifiedChatsPanel({
             <Text numberOfLines={1} style={[styles.preview,compact104&&styles.compactPreview104,
               row.kind==='private'&&
                 (row.unreadInvitations>0||isInvitationPreview75(row.preview))&&styles.invitationPreview75]}>
-              {row.kind==='private'&&row.unreadInvitations>0
-                ?`✦ ${row.unreadInvitations} new invitation${row.unreadInvitations===1?'':'s'} · Open chat`
+              {previewsHidden105?HIDDEN_PREVIEW105
+                :row.kind==='private'&&row.unreadInvitations>0
+                  ?`✦ ${row.unreadInvitations} new invitation${row.unreadInvitations===1?'':'s'} · Open chat`
                 :row.kind==='private'&&isInvitationPreview75(row.preview)
                   ?INVITATION_PREVIEW_LABEL75:`${row.kind==='group'?'Group · ':''}${row.preview}`}
             </Text>
@@ -353,7 +414,7 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Use Comfy or Compact in the search bar to choose chat row spacing. Compact keeps unread badges and chat actions; pinned reordering keeps full-height rows. Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Use the eye icon to hide inbox previews; this does not hide chat names, unread counts, notifications or messages inside a conversation. Use Comfy or Compact in the search bar to choose chat row spacing. Compact keeps unread badges and chat actions; pinned reordering keeps full-height rows. Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -376,6 +437,11 @@ const styles=StyleSheet.create({
   densitySelected104:{backgroundColor:'#dcecff',borderRadius:9},
   densityText104:{fontSize:11,fontWeight:'800',color:'#59748e'},
   densitySelectedText104:{color:'#1769c2'},
+  previewButton105:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:10},
+  previewActive105:{backgroundColor:'#dcecff'},
+  previewIcon105:{fontSize:19},
+  previewHint105:{fontSize:11,color:'#57758d',paddingHorizontal:5},
   invitationShortcut75:{borderRadius:13,backgroundColor:'#e9f3ff',borderWidth:1,
     borderColor:'#c6ddf5',paddingVertical:12,paddingHorizontal:14,gap:3,minHeight:58},
   invitationShortcutTitle75:{fontSize:13,color:'#18578b',fontWeight:'800'},

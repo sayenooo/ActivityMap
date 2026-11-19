@@ -839,3 +839,37 @@ Windows: in `mobile`, run `npm run typecheck`,
 then `npm test`. On iPhone toggle Comfy/Compact, inspect unread badges
 and previews, open/long-press a chat, check Pinned arrows, then restart
 the app and switch accounts. Real device verification is still pending.
+
+## v105 — Chat preview privacy (November 19, 2026)
+
+The **Chats** search bar now has a 44-point eye button across every
+folder, including Pinned. Users can hide/show inbox message previews.
+Hidden mode displays **Message preview hidden** for group and private
+conversations, including invitation previews. It also restricts local
+search to chat titles, so a private message keyword cannot be revealed
+indirectly by search results.
+
+The feature does NOT hide chat names, timestamps, unread counts, in-app
+notification banners, or messages within an opened conversation, and
+it does NOT change push-notification previews or encrypt messages.
+All existing server-authorized chats, pin ordering, filtering, sending,
+unread state and mute controls stay unchanged.
+
+A validated local 'show'/'hide' setting is saved in Expo SecureStore
+under the current authenticated UUID. Pending account-setting loads,
+account switches, and SecureStore load failures fail closed (previews
+stay hidden). The eye control is disabled until the setting is known;
+save failures are shown as errors. Serializing saves prevents old taps
+from overriding a newer selection. No text or message bodies are stored
+in this setting, and no new backend route or database update is needed.
+
+Files: mobile/chatPreviewPrivacy105.ts, mobile/UnifiedChatsPanel.tsx,
+and mobile/tests/chatsPreviewPrivacy105.test.mjs (17 regression checks).
+
+Windows in mobile: run npm run typecheck, then
+node --experimental-strip-types --test tests/chatsPreviewPrivacy105.test.mjs tests/chatsDensity104.test.mjs tests/chatsSort103.test.mjs tests/unifiedChats.test.mjs
+and npm test. On iPhone: open Chats, tap the eye, verify preview
+masking while badges and chat names stay visible, search for a word
+that appears only in a hidden private preview, then show previews,
+open a conversation, restart the app and switch accounts. Actual
+device verification is pending.
