@@ -11,6 +11,7 @@ import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
+import {memberProfilePager100} from './memberProfilePager100';
 import {chatEventPreview99} from './chatEventPreview99';
 import type {ChatEvent99} from './chatEventPreview99';
 import type {PeopleRole68} from './activityPeopleSearch68';
@@ -450,6 +451,7 @@ export default function ChatScreen({
     else setSelectedMemberId(null);
   }
   const selectedMember = verifiedMemberFromDirectory(members, selectedMemberId);
+  const memberPager100 = memberProfilePager100(filteredMembers68,selectedMemberId);
   const [sharedSocial, setSharedSocial] = useState<SharedSocialProfile | null>(null);
   const [sharedBioLoading, setSharedBioLoading] = useState(false);
   const socialLoader = useRef(onLoadSocialProfile);
@@ -712,6 +714,35 @@ export default function ChatScreen({
       {selectedMemberId ? <>
         {membersLoading && <ActivityIndicator size="small" />}
         {!!membersError && <Text style={styles.memberError}>{membersError}</Text>}
+        {/* v100: navigate only the already-filtered, verified member list.
+            Message-sender profile deep links keep their original Back to chat. */}
+        {!membersLoading && !membersError && selectedMember && !profileFromMessage &&
+          memberPager100.position>0 && memberPager100.total>1 &&
+          <View style={styles.memberPager100}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Previous verified member"
+              disabled={!memberPager100.previousId}
+              onPress={()=>{
+                if(!membersOpen||membersLoading||membersError||!memberPager100.previousId)return;
+                setSelectedMemberId(memberPager100.previousId);
+              }}
+              style={[styles.memberPagerButton100,
+                !memberPager100.previousId&&styles.memberPagerDisabled100]}>
+              <Text style={styles.memberPagerButtonText100}>‹ Previous</Text>
+            </Pressable>
+            <Text style={styles.memberPagerCount100} accessibilityLiveRegion="polite">
+              {memberPager100.position} of {memberPager100.total}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Next verified member"
+              disabled={!memberPager100.nextId}
+              onPress={()=>{
+                if(!membersOpen||membersLoading||membersError||!memberPager100.nextId)return;
+                setSelectedMemberId(memberPager100.nextId);
+              }}
+              style={[styles.memberPagerButton100,
+                !memberPager100.nextId&&styles.memberPagerDisabled100]}>
+              <Text style={styles.memberPagerButtonText100}>Next ›</Text>
+            </Pressable>
+          </View>}
         {!membersLoading && !membersError && selectedMember ?
           <MemberProfileCard member={selectedMember} key={`${activityId ?? ''}:${selectedMember.user_id}`}
             isSelf={selectedMember.user_id === userId}
@@ -785,7 +816,7 @@ export default function ChatScreen({
           {filteredMembers68.length} of {members.length} people
         </Text>
       </>}
-      {filteredMembers68.map(member => <Pressable key={member.user_id} accessibilityRole="button"
+      {!selectedMemberId && filteredMembers68.map(member => <Pressable key={member.user_id} accessibilityRole="button"
         accessibilityLabel={`View member: ${member.display_name}`}
         onPress={() => { setSelectedMemberId(member.user_id); setProfileFromMessage(false); }}
         style={styles.memberRow}>
@@ -800,9 +831,9 @@ export default function ChatScreen({
         </View>
         <Text style={styles.memberArrow}>›</Text>
       </Pressable>)}
-      {!membersLoading && members.length === 0 && !membersError &&
+      {!selectedMemberId && !membersLoading && members.length === 0 && !membersError &&
         <Text style={styles.memberSubtitle}>No active members to display.</Text>}
-      {!membersLoading && !membersError && members.length > 0 &&
+      {!selectedMemberId && !membersLoading && !membersError && members.length > 0 &&
         filteredMembers68.length === 0 &&
         <View style={styles.peopleEmpty68}>
           <Text style={styles.memberSubtitle}>No people match these filters.</Text>
@@ -1265,6 +1296,14 @@ const styles = StyleSheet.create({
   memberScroll: { flex: 1, backgroundColor: '#f7f9fc' },
   memberContent: { padding: 15, gap: 10, paddingBottom: 36 },
   memberHeading: { fontSize: 20, fontWeight: '700', color: '#172b4d' },
+  memberPager100:{flexDirection:'row',alignItems:'center',gap:8,
+    backgroundColor:'#edf5ff',borderRadius:12,padding:7},
+  memberPagerButton100:{minHeight:44,flex:1,alignItems:'center',
+    justifyContent:'center',borderRadius:9,backgroundColor:'#dcecff',paddingHorizontal:5},
+  memberPagerDisabled100:{opacity:0.35},
+  memberPagerButtonText100:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  memberPagerCount100:{fontSize:12,color:'#355979',fontWeight:'800',textAlign:'center',
+    minWidth:47},
   peopleSearchRow68:{flexDirection:'row',alignItems:'center',gap:8},
   peopleSearchInput68:{flex:1,minHeight:46,borderWidth:1,borderColor:'#d5e2f0',
     borderRadius:11,backgroundColor:'#fff',paddingHorizontal:13,
