@@ -72,7 +72,7 @@ test('existing protected send flow retains drafts on errors and avoids duplicate
  assert.ok(chat.includes('sendLock.current=true'));
  assert.ok(chat.includes("if(!validDirectMessage(saved))"));
  assert.ok(chat.includes('setMessages(old=>mergeDirectMessages(old,[saved]))'));
- assert.ok(chat.includes("editable={!sending}"));
+ assert.ok(chat.includes("onChangeText={changePrivateDraft130}"));
  assert.ok(chat.includes("Sending…"));
  assert.ok(chat.includes("setDraft('');"));
  assert.ok(!chat.includes('setInterval(()=>{void send()'));
