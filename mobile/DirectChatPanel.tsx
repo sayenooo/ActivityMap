@@ -1031,7 +1031,7 @@ const styles=StyleSheet.create({
   messageActions:{paddingHorizontal:12,paddingTop:10,paddingBottom:7,
     backgroundColor:AM108.surface,borderTopWidth:1,borderColor:AM108.border,
     borderTopLeftRadius:18,borderTopRightRadius:18,gap:8,
-    maxHeight:350,shadowColor:'#132744',shadowOpacity:0.1,
+    maxHeight:420,shadowColor:'#132744',shadowOpacity:0.1,
     shadowOffset:{width:0,height:-3},shadowRadius:8,elevation:4},
   actionHeader129:{flexDirection:'row',alignItems:'center',gap:8},
   actionHeading129:{flex:1,minWidth:0,gap:3},
