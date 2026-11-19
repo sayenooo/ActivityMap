@@ -9,7 +9,7 @@ import type { SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
 import type { DirectPeer } from './directMessages';
 
-type ActivitySummary = { id: string; title: string };
+type ActivitySummary = { id: string; title: string; start_at?:string|null; end_at?:string|null; location_name?:string|null; status?:string|null };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
 
 type Props = {
@@ -23,6 +23,7 @@ type Props = {
   backAccessibilityLabel?: string;
   onIncomingRead: (activityId: string, newestIncomingAt: string) => void;
   onForwardText?: (text:string)=>void;
+  onOpenActivityDetails99?: (activityId:string)=>void;
 };
 
 /**
@@ -33,6 +34,7 @@ type Props = {
 export default function JoinedChatPanel({
   activity, token, userId, isForeground, request, onBack, onOpenDirectMessage,
   backAccessibilityLabel = 'Back to My Events', onIncomingRead, onForwardText,
+  onOpenActivityDetails99,
 }: Props) {
   const [chat, setChat] = useState<ChatAccess | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -158,6 +160,10 @@ export default function JoinedChatPanel({
     return <View style={styles.root}>
       {!!error && <Text style={styles.notice}>{error}</Text>}
       <ChatScreen title={activity.title} userId={userId} chat={chat}
+        activity99={activity}
+        onOpenActivityDetails99={onOpenActivityDetails99
+          ?()=>{if(chat&&isForeground)onOpenActivityDetails99(activity.id);}
+          :undefined}
         messages={messages} draft={draft} busy={busy}
         onDraftChange={setDraft} onSend={send} onReact={react}
         onEditMessage={editMessage} onDeleteMessage={deleteMessage}
