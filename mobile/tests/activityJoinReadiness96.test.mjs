@@ -141,7 +141,11 @@ test('v96 hero status stays above calendar/share shortcuts and without new butto
  const shortcuts=panel.indexOf('<View style={styles.heroShortcuts66}>');
  const journey=panel.indexOf('<Text style={styles.cardTitle}>Your participation</Text>');
  assert.ok(status>0&&shortcuts>status&&journey>shortcuts);
- const ui=panel.slice(status,shortcuts);
+ // v97 inserts separate chat actions between this read-only v96 status
+ // and the old hero shortcuts. Check only the v96 status card itself.
+ const readinessEnd=panel.indexOf('</View>',status);
+ assert.ok(readinessEnd>status&&readinessEnd<shortcuts);
+ const ui=panel.slice(status,readinessEnd);
  assert.ok(ui.includes('{readiness96.title}'));
  assert.ok(ui.includes('{readiness96.description}'));
  assert.equal((ui.match(/<Pressable/g)||[]).length,0);
