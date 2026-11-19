@@ -31,6 +31,7 @@ import type { ReportReason } from './reporting';
 import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
+import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
@@ -380,6 +381,13 @@ export default function ChatScreen({
   // Only server-loaded, currently visible media in THIS authorized group.
   const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages]);
   const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
+  const reactionLock128=useRef(false);
+  const reactionOwner128=useRef(photoScope124);
+  reactionOwner128.current=photoScope124;
+  const [reactionBusyId128,setReactionBusyId128]=useState<string|null>(null);
+  useEffect(()=>{
+    reactionLock128.current=false;setReactionBusyId128(null);
+  },[activityId,userId,authToken]);
   const [photoSelection124,setPhotoSelection124]=useState<{id:string;scope:string}|null>(null);
   const [photoLoading124,setPhotoLoading124]=useState(false);
   const [photoFailed124,setPhotoFailed124]=useState(false);
@@ -788,9 +796,24 @@ export default function ChatScreen({
     });
   }
   async function reactToMessage(messageId: string, emoji: string) {
-    if (!onReact) return;
-    const success = await onReact(messageId, emoji);
-    if (success) setActionMessage(null);
+    // Same backend authorization as before, but never dispatch duplicate taps
+    // while the server is confirming an earlier reaction.
+    if (!onReact || reactionLock128.current ||
+       !REACTION_EMOJIS.some(value=>value===emoji) ||
+       !quickHeartAllowed128(messages.find(item=>item.id===messageId)))return;
+    reactionLock128.current=true;
+    const scope=photoScope124;
+    setReactionBusyId128(messageId);
+    try{
+      const success=await onReact(messageId,emoji);
+      if(success&&reactionOwner128.current===scope)
+        setActionMessage(current=>current?.id===messageId?null:current);
+    }catch{/* Existing authorized sender handles request errors. */}
+    finally{
+      if(reactionOwner128.current===scope){
+        reactionLock128.current=false;setReactionBusyId128(null);
+      }
+    }
   }
   async function sendMedia(content: string) {
     if (!onSendMedia || mediaBusy || busy) return;
@@ -1242,14 +1265,20 @@ export default function ChatScreen({
             onTouchEnd={event => {
               const origin = touchStart.current;
               touchStart.current = null;
-              if (!origin || !writable || item.id.startsWith('local-')) return;
+              if (!origin || item.id.startsWith('local-')) return;
               const last = event.nativeEvent.changedTouches?.[0];
               if (!last) return;
               const dx = last.pageX - origin.x;
               const dy = last.pageY - origin.y;
-              if (dx > 65 && Math.abs(dy) < 45) {
+              const gesture=messageSwipe128(dx,dy,
+                writable&&!item.deleted_at,
+                writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item));
+              if(gesture==='reply'){
                 swipeHandled.current=true;
                 setReplyTo(item); setActionMessage(null);
+              }else if(gesture==='heart'){
+                swipeHandled.current=true;setActionMessage(null);
+                void reactToMessage(item.id,'❤️');
               }
             }}
             style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
@@ -1326,7 +1355,7 @@ export default function ChatScreen({
               accessibilityRole="button"
               accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. Tap to react`}
               onPress={() => void reactToMessage(item.id, reaction.emoji)}
-              disabled={!onReact}
+              disabled={!onReact||reactionBusyId128!==null}
               style={[styles.reactionBadge, reaction.mine && styles.ownReactionBadge]}>
               <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
             </Pressable>)}
@@ -1387,9 +1416,10 @@ export default function ChatScreen({
               style={styles.actionReply}>
               <Text style={styles.actionReplyText}>↩ Reply</Text>
             </Pressable>}
+            <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
             <View style={styles.reactionChoices}>
               {REACTION_EMOJIS.map(emoji => <Pressable key={emoji}
-                onPress={() => void reactToMessage(item.id, emoji)} disabled={!onReact}
+                onPress={() => void reactToMessage(item.id, emoji)} disabled={!onReact||reactionBusyId128!==null}
                 accessibilityRole="button" accessibilityLabel={`React ${emoji}`}
                 style={styles.reactionChoice}><Text style={styles.reactionChoiceText}>{emoji}</Text></Pressable>)}
               <Pressable onPress={() => setActionMessage(null)} accessibilityRole="button"
@@ -1881,6 +1911,7 @@ const styles = StyleSheet.create({
   actionReply: { paddingVertical: 5, paddingHorizontal: 8 },
   actionReplyText: { color: '#1769c2', fontWeight: '700' },
   actionClose: { color: '#6e8199', fontSize: 18, paddingHorizontal: 7 },
+  gestureHint128:{fontSize:11,fontWeight:'700',color:'#657c98',paddingHorizontal:8,paddingVertical:4},
   reactionChoices: { flexDirection: 'row', flexWrap: 'wrap', gap: 3, alignItems: 'center' },
   reactionChoice: { paddingHorizontal: 4, paddingVertical: 6 },
   reactionChoiceText: { fontSize: 22 },
