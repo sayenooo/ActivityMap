@@ -774,7 +774,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}
             style={[styles.replyQuote,mine&&styles.replyQuoteMine]}>
             <Text style={[styles.replyAuthor,mine&&styles.replyLight]}>
-              {messageById.get(message.reply_to_id)?.sender_id===userId?'You':peer.display_name}
+              {!messageById.get(message.reply_to_id)?'Unavailable'
+                :messageById.get(message.reply_to_id)?.deleted_at?'Deleted message'
+                :messageById.get(message.reply_to_id)?.sender_id===userId?'You':peer.display_name}
             </Text>
             <Text numberOfLines={2} style={[styles.replyBody,mine&&styles.replyLight]}>
               {messageById.get(message.reply_to_id)?.deleted_at?'Original message deleted'
@@ -1166,7 +1168,7 @@ const styles=StyleSheet.create({
     backgroundColor:AM108.primarySoft,borderRadius:99,
     paddingVertical:10,paddingHorizontal:13,minHeight:44,justifyContent:'center'},
   latestLabel:{color:AM108.primaryDark,fontSize:12,fontWeight:'900'},
-  replyQuote:{borderLeftWidth:3,borderLeftColor:AM108.primary,
+  replyQuote:{minHeight:44,justifyContent:'center',borderLeftWidth:3,borderLeftColor:AM108.primary,
     paddingLeft:10,paddingVertical:7,backgroundColor:AM108.primarySoft,
     borderRadius:9,gap:3},
   replyQuoteMine:{backgroundColor:AM108.primaryDark,borderLeftColor:AM108.lime},
