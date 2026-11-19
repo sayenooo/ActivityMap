@@ -1043,9 +1043,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         accessibilityLabel="Private message" placeholder="Message a friend…"
         multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
         submitBehavior="newline"/>
-      <Pressable style={[styles.send,(!draft.trim()||sending)&&styles.disabled]}
+      <Pressable style={[styles.send,(!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
-        disabled={!draft.trim()||sending} onPress={()=>void send()}>
+        disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130} onPress={()=>void send()}>
         <Text style={styles.sendText}>{sending?'Sending…':'Send'}</Text>
       </Pressable>
     </View>
