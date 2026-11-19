@@ -50,6 +50,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [morePrivateActions129,setMorePrivateActions129]=useState(false);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
   const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
@@ -85,6 +86,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
   const peerId=peer.user_id;
+  useEffect(()=>{setMorePrivateActions129(false);},[selectedMessage?.id,peerId,userId]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
@@ -847,50 +849,81 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     </ScrollView>
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
-        <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
+        {/* v129: compact, sender-scoped actions; no server mutation until user taps. */}
+        <View style={styles.actionHeader129}>
+          <View style={styles.actionHeading129}>
+            <Text style={styles.actionTitle}>Message options</Text>
+            <Text numberOfLines={1} style={styles.actionPreview129}>
+              {selectedMessage.content}
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message actions"
+            onPress={()=>setSelectedMessage(null)} style={styles.actionDismiss129}>
+            <Text style={styles.actionDismissLabel129}>✕</Text>
+          </Pressable>
+        </View>
         <View style={styles.reactionChoices}>
           {REACTION_EMOJIS.map(emoji=><Pressable key={emoji}
             accessibilityRole="button" accessibilityLabel={`React to private message ${emoji}`}
+            accessibilityState={{selected:!!selectedMessage.reactions?.find(reaction=>reaction.emoji===emoji&&reaction.mine)}}
             onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}
-            disabled={!!reactionBusyId} style={styles.reactionChoice}>
+            disabled={!!reactionBusyId}
+            style={[styles.reactionChoice,
+              selectedMessage.reactions?.some(reaction=>reaction.emoji===emoji&&reaction.mine)&&styles.selectedReaction129]}>
             <Text style={styles.reactionChoiceText}>{emoji}</Text>
           </Pressable>)}
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
-          onPress={()=>beginDirectReply(selectedMessage)}
-          style={styles.actionButton}><Text style={styles.actionLabel}>↩ Reply</Text>
-        </Pressable>
-        {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
-          accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
-          style={styles.actionButton}><Text style={styles.actionLabel}>Copy text</Text>
-        </Pressable>}
-        {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
-          accessibilityLabel="Save private message" disabled={savingMessageId===selectedMessage.id}
-          onPress={()=>void saveDirectText(selectedMessage)}
-          style={styles.actionButton}>
-          <Text style={styles.actionLabel}>{savingMessageId===selectedMessage.id?'Saving…':'☆ Save message'}</Text>
-        </Pressable>}
-        {forwardableMessage(selectedMessage)&&onForwardText&&<Pressable accessibilityRole="button"
-          accessibilityLabel="Forward private message"
-          onPress={()=>{onForwardText(selectedMessage.content);setSelectedMessage(null);}}
-          style={styles.actionButton}><Text style={styles.actionLabel}>↗ Forward</Text>
-        </Pressable>}
-        <Text style={styles.actionTitle}>Message actions</Text>
-        {selectedMessage.sender_id===userId&&Number.isFinite(Date.parse(selectedMessage.sent_at))&&
-          Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000&&
-          <Pressable accessibilityRole="button" accessibilityLabel="Edit own private message"
-            onPress={()=>beginDirectEdit(selectedMessage)} style={styles.actionButton}>
-            <Text style={styles.actionLabel}>✎ Edit</Text>
+        <View style={styles.actionQuickGrid129}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
+            onPress={()=>beginDirectReply(selectedMessage)}
+            style={[styles.actionButton,styles.actionQuick129]}>
+            <Text style={styles.actionLabel}>↩ Reply</Text>
+          </Pressable>
+          {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
+            style={[styles.actionButton,styles.actionQuick129]}>
+            <Text style={styles.actionLabel}>⧉ Copy</Text>
           </Pressable>}
-        {selectedMessage.sender_id===userId&&<Pressable accessibilityRole="button"
-          accessibilityLabel="Delete own private message"
-          onPress={()=>deleteOwnMessage(selectedMessage)} style={styles.actionButton}>
-          <Text style={styles.actionLabel}>Delete for everyone</Text>
-        </Pressable>}
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message actions"
-          onPress={()=>setSelectedMessage(null)} style={styles.actionButton}>
-          <Text style={styles.actionLabel}>Cancel</Text>
-        </Pressable>
+          {forwardableMessage(selectedMessage)&&onForwardText&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Forward private message"
+            onPress={()=>{onForwardText(selectedMessage.content);setSelectedMessage(null);}}
+            style={[styles.actionButton,styles.actionQuick129]}>
+            <Text style={styles.actionLabel}>↗ Forward</Text>
+          </Pressable>}
+          {selectedMessage.sender_id===userId&&Number.isFinite(Date.parse(selectedMessage.sent_at))&&
+            Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000&&
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit own private message"
+              onPress={()=>beginDirectEdit(selectedMessage)}
+              style={[styles.actionButton,styles.actionQuick129]}>
+              <Text style={styles.actionLabel}>✎ Edit</Text>
+            </Pressable>}
+        </View>
+        {(copyableMessage(selectedMessage)||selectedMessage.sender_id===userId)&&
+          <Pressable accessibilityRole="button" accessibilityLabel="More private message actions"
+            accessibilityState={{expanded:morePrivateActions129}}
+            onPress={()=>setMorePrivateActions129(value=>!value)}
+            style={styles.actionMoreToggle129}>
+            <Text style={styles.actionMoreLabel129}>
+              {morePrivateActions129?'Less options  ⌃':'More options  ⌄'}
+            </Text>
+          </Pressable>}
+        {morePrivateActions129&&<View style={styles.actionExtras129}>
+          {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Save private message" disabled={savingMessageId===selectedMessage.id}
+            onPress={()=>void saveDirectText(selectedMessage)}
+            style={[styles.actionButton,styles.actionExtra129]}>
+            <Text style={styles.actionLabel}>
+              {savingMessageId===selectedMessage.id?'Saving…':'☆ Save message'}
+            </Text>
+          </Pressable>}
+          {selectedMessage.sender_id===userId&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Delete own private message"
+            onPress={()=>deleteOwnMessage(selectedMessage)}
+            style={[styles.actionButton,styles.actionExtra129]}>
+            <Text style={styles.actionDanger129}>Delete for everyone</Text>
+          </Pressable>}
+        </View>}
+        <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
       </View>}
     {!!editingMessage&&<View style={styles.editBox}>
       <Text style={styles.actionTitle}>Edit message</Text>
@@ -995,11 +1028,33 @@ const styles=StyleSheet.create({
     borderRadius:9,alignItems:'center',justifyContent:'center',
     backgroundColor:'#dfedff'},
   eventReturnAction88:{fontSize:12,fontWeight:'800',color:'#1769c2'},
-  messageActions:{padding:10,backgroundColor:'#eff5fc',gap:6},
-  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:5,alignItems:'center'},
-  gestureHint128:{fontSize:11,fontWeight:'700',color:'#657c98',paddingHorizontal:9,paddingVertical:4},
-  reactionChoice:{paddingHorizontal:6,paddingVertical:7},
-  reactionChoiceText:{fontSize:23},
+  messageActions:{paddingHorizontal:12,paddingTop:10,paddingBottom:7,
+    backgroundColor:AM108.surface,borderTopWidth:1,borderColor:AM108.border,
+    borderTopLeftRadius:18,borderTopRightRadius:18,gap:8,
+    maxHeight:350,shadowColor:'#132744',shadowOpacity:0.1,
+    shadowOffset:{width:0,height:-3},shadowRadius:8,elevation:4},
+  actionHeader129:{flexDirection:'row',alignItems:'center',gap:8},
+  actionHeading129:{flex:1,minWidth:0,gap:3},
+  actionPreview129:{fontSize:11,color:AM108.muted},
+  actionDismiss129:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
+  actionDismissLabel129:{fontSize:18,color:AM108.muted},
+  actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
+  actionQuick129:{width:'48%',minHeight:44,alignItems:'center',
+    justifyContent:'center',backgroundColor:AM108.primarySoft,borderRadius:11},
+  actionExtras129:{gap:5},
+  actionExtra129:{minHeight:44,justifyContent:'center',
+    paddingHorizontal:13,backgroundColor:'#F1F5FA',borderRadius:11},
+  actionMoreToggle129:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:11,borderWidth:1,borderColor:AM108.border},
+  actionMoreLabel129:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  actionDanger129:{fontSize:12,fontWeight:'800',color:'#B13844'},
+  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:4,
+    alignItems:'center',justifyContent:'space-between'},
+  gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,textAlign:'center'},
+  reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
+    justifyContent:'center',alignItems:'center',borderRadius:11},
+  selectedReaction129:{backgroundColor:AM108.primarySoft},
+  reactionChoiceText:{fontSize:22},
   reactionBadges:{flexDirection:'row',flexWrap:'wrap',alignSelf:'flex-start',
     paddingHorizontal:10,marginTop:-5,marginBottom:3,gap:5},
   reactionBadgesMine:{alignSelf:'flex-end'},
