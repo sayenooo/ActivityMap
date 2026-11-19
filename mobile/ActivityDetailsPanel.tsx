@@ -1,4 +1,5 @@
 import React,{useState} from 'react';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
@@ -60,6 +61,8 @@ export default function ActivityDetailsPanel({
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
+  const categoryVisual110=activityCategoryVisual108(activity.category);
+  const registrationLabel110=activityAvailability(activity,Date.now());
 
   // Directions v26.0: open a third-party maps destination only after a deliberate tap.
   async function openDirections() {
@@ -139,12 +142,25 @@ export default function ActivityDetailsPanel({
 
     <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.hero}>
-        <View style={styles.badgeRow}>
-          <Text style={styles.category}>{activity.category}</Text>
-          <Text style={styles.availability}>{activityAvailability(activity, Date.now())}</Text>
+        <View style={styles.heroFeature110}>
+          <View pointerEvents="none" style={styles.heroOrbit110}/>
+          <View pointerEvents="none" style={styles.heroOrbitSmall110}/>
+          <View style={styles.heroEyebrow110}>
+            <Text style={styles.heroEyebrowText110}>ACTIVITYMAP  /  EXPERIENCE</Text>
+            <Text style={styles.heroEyebrowMark110}>✦</Text>
+          </View>
+          <View style={styles.badgeRow}>
+            <View style={[styles.categoryBadge110,{backgroundColor:categoryVisual110.tint}]}>
+              <Text style={styles.categoryEmoji110}>{categoryVisual110.symbol}</Text>
+              <Text numberOfLines={1} style={[styles.category,{color:categoryVisual110.accent}]}>{activity.category}</Text>
+            </View>
+            <Text style={[styles.availability,canJoin&&styles.availabilityOpen110]}>
+              {registrationLabel110}
+            </Text>
+          </View>
+          <Text accessibilityRole="header" style={styles.title}>{activity.title}</Text>
+          <Text style={styles.locationSummary}>⌖  {activity.location_name}</Text>
         </View>
-        <Text accessibilityRole="header" style={styles.title}>{activity.title}</Text>
-        <Text style={styles.locationSummary}>📍 {activity.location_name}</Text>
 
         <View style={styles.overviewGrid66}>
           <View style={styles.overviewDate66}>
@@ -355,6 +371,15 @@ export default function ActivityDetailsPanel({
 
 
     <View style={styles.actions}>
+      <View style={styles.actionHeading110}>
+        <View style={styles.actionHeadingCopy110}>
+          <Text style={styles.actionEyebrow110}>YOUR NEXT MOVE</Text>
+          <Text style={styles.actionHeadline110}>
+            {membershipReady&&joined?'You’re on the list':organizer?'Your activity':'Make it happen'}
+          </Text>
+        </View>
+        <View style={styles.actionAccent110}/>
+      </View>
       {!!token && !!userId && chatAvailable &&
         <Pressable accessibilityRole="button" accessibilityLabel="Open activity chat"
           onPress={onOpenChat} disabled={busy} style={[styles.chatButton, busy && styles.disabledButton]}>
@@ -378,27 +403,42 @@ export default function ActivityDetailsPanel({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#f7f9fc' },
-  navigation: { paddingHorizontal: 16, paddingVertical: 13, flexDirection: 'row', gap: 14,
-    alignItems: 'center', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e2e9f2' },
+  root:{flex:1,backgroundColor:AM108.canvas},
+  navigation:{paddingHorizontal:16,paddingVertical:12,flexDirection:'row',gap:10,
+    alignItems:'center',backgroundColor:AM108.surface,borderBottomWidth:1,
+    borderBottomColor:AM108.border},
   back: { minHeight:44,justifyContent:'center',paddingRight:5 },
-  backText: { color: '#1769c2', fontWeight: '700', fontSize: 13 },
-  navigationTitle: { color: '#192c46', fontSize: 16, fontWeight: '700', flex: 1 },
-  favoriteButton:{minHeight:44,paddingHorizontal:12,borderRadius:10,
-    backgroundColor:'#eaf3ff',alignItems:'center',justifyContent:'center'},
-  favoriteButtonText:{fontSize:12,fontWeight:'800',color:'#226eae'},
+  backText:{color:AM108.primaryDark,fontWeight:'800',fontSize:13},
+  navigationTitle:{color:AM108.ink,fontSize:16,fontWeight:'900',flex:1},
+  favoriteButton:{minHeight:44,paddingHorizontal:13,borderRadius:15,
+    backgroundColor:AM108.primarySoft,alignItems:'center',justifyContent:'center'},
+  favoriteButtonText:{fontSize:12,fontWeight:'900',color:AM108.primaryDark},
   scroll: { flex: 1 },
-  content: { padding: 16, gap: 15, paddingBottom: 26 },
-  hero: { backgroundColor: '#fff', borderRadius: 19, padding: 17, gap: 12,
-    borderWidth:1,borderColor:'#dfeaf5' },
+  content:{padding:14,gap:15,paddingBottom:28},
+  hero:{backgroundColor:AM108.surface,borderRadius:24,padding:13,gap:13,
+    borderWidth:1,borderColor:AM108.border,overflow:'hidden'},
+  heroFeature110:{position:'relative',overflow:'hidden',borderRadius:20,
+    backgroundColor:AM108.ink,padding:19,gap:14,minHeight:212},
+  heroOrbit110:{position:'absolute',width:176,height:176,borderRadius:90,
+    top:-89,right:-64,backgroundColor:AM108.primary,opacity:0.91},
+  heroOrbitSmall110:{position:'absolute',width:70,height:70,borderRadius:36,
+    top:20,right:21,backgroundColor:'#7061E5',opacity:0.8},
+  heroEyebrow110:{flexDirection:'row',justifyContent:'space-between',
+    alignItems:'center',gap:8},
+  heroEyebrowText110:{fontSize:9,color:'#E0E9FF',letterSpacing:1.2,fontWeight:'900'},
+  heroEyebrowMark110:{fontSize:17,color:AM108.lime,fontWeight:'900'},
+  categoryBadge110:{flexDirection:'row',alignItems:'center',gap:6,
+    borderRadius:99,paddingHorizontal:10,paddingVertical:6},
+  categoryEmoji110:{fontSize:16},
+  availabilityOpen110:{color:AM108.lime},
   overviewGrid66:{flexDirection:'row',gap:8},
-  overviewDate66:{flex:1.35,backgroundColor:'#eef5ff',
-    borderRadius:13,padding:12,gap:4,minWidth:0},
-  overviewDuration66:{flex:1,backgroundColor:'#f3f6fc',
-    borderRadius:13,padding:12,gap:4,minWidth:0},
-  overviewLabel66:{color:'#6c829a',fontSize:10,fontWeight:'800',letterSpacing:.6},
-  overviewPrimary66:{color:'#1c3857',fontSize:14,fontWeight:'800'},
-  overviewSecondary66:{color:'#57718d',fontSize:11,lineHeight:17},
+  overviewDate66:{flex:1.35,backgroundColor:'#E9EEFF',
+    borderRadius:17,padding:14,gap:6,minWidth:0},
+  overviewDuration66:{flex:1,backgroundColor:'#F1F4FA',
+    borderRadius:17,padding:14,gap:6,minWidth:0},
+  overviewLabel66:{color:AM108.muted,fontSize:10,fontWeight:'900',letterSpacing:.8},
+  overviewPrimary66:{color:AM108.ink,fontSize:15,fontWeight:'900'},
+  overviewSecondary66:{color:AM108.inkSoft,fontSize:11,lineHeight:17},
   overviewStatus66:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
   participationPill66:{backgroundColor:'#e6f5ed',borderRadius:10,
     paddingHorizontal:11,paddingVertical:8},
@@ -409,10 +449,10 @@ const styles = StyleSheet.create({
   peopleText67:{color:'#1769c2',fontSize:12,fontWeight:'800'},
   heroShortcuts66:{flexDirection:'row',flexWrap:'wrap',gap:8},
   heroShortcut66:{flexGrow:1,flexBasis:'46%',minWidth:120,minHeight:56,
-    backgroundColor:'#f0f5fc',borderRadius:11,paddingHorizontal:6,
-    alignItems:'center',justifyContent:'center',gap:3},
-  heroShortcutIcon66:{color:'#1769c2',fontSize:18,fontWeight:'800'},
-  heroShortcutLabel66:{color:'#20649f',fontSize:11,fontWeight:'800'},
+    backgroundColor:'#F0F3FA',borderRadius:15,paddingHorizontal:8,
+    alignItems:'center',justifyContent:'center',gap:5},
+  heroShortcutIcon66:{color:AM108.primary,fontSize:19,fontWeight:'900'},
+  heroShortcutLabel66:{color:AM108.primaryDark,fontSize:11,fontWeight:'900'},
   heroDisclaimer66:{color:'#6c7e91',fontSize:10,lineHeight:15},
   joinReadiness96:{padding:11,borderRadius:12,borderWidth:1,
     borderColor:'#e0e9f3',backgroundColor:'#f6f8fc',gap:4},
@@ -433,19 +473,20 @@ const styles = StyleSheet.create({
     alignItems:'center',borderRadius:10,backgroundColor:'#dcecff',paddingHorizontal:8},
   postJoinMyEventsText97:{fontSize:12,fontWeight:'800',color:'#1769c2'},
   badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  category: { color: '#1769c2', fontSize: 12, fontWeight: '700',
-    backgroundColor: '#eaf3ff', paddingHorizontal: 11, paddingVertical: 6, overflow: 'hidden', borderRadius: 14 },
-  availability: { color: '#54677e', fontSize: 12, fontWeight: '600' },
-  title: { fontSize: 26, fontWeight: '800', color: '#1c2f49', lineHeight: 33 },
-  locationSummary: { fontSize: 14, color: '#52647a' },
+  category:{fontSize:11,fontWeight:'900',maxWidth:145},
+  availability:{color:'#E5EAF6',fontSize:11,fontWeight:'800',flexShrink:1},
+  title:{fontSize:29,fontWeight:'900',color:'#FFFFFF',lineHeight:35,
+    letterSpacing:-0.55,maxWidth:'100%'},
+  locationSummary:{fontSize:13,color:'#D5DFFA',fontWeight:'700',lineHeight:19},
   calendarButton: { marginTop: 8, minHeight: 46, paddingHorizontal: 13,
     borderRadius: 11, backgroundColor: '#eef5ff',
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   calendarText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
   calendarChevron: { color: '#1769c2', fontSize: 23 },
   calendarHint: { color: '#617893', fontSize: 11 },
-  card: { backgroundColor: '#fff', borderRadius: 15, padding: 17, gap: 9 },
-  cardTitle: { color: '#233853', fontSize: 16, fontWeight: '700', marginBottom: 3 },
+  card:{backgroundColor:AM108.surface,borderRadius:22,padding:18,gap:11,
+    borderWidth:1,borderColor:AM108.border},
+  cardTitle:{color:AM108.ink,fontSize:17,fontWeight:'900',marginBottom:4},
   label: { fontSize: 11, color: '#7a8ba0', fontWeight: '600' },
   value: { fontSize: 15, fontWeight: '600', color: '#293e57' },
   separator: { height: 1, backgroundColor: '#e6ecf4', marginVertical: 4 },
@@ -461,27 +502,37 @@ const styles = StyleSheet.create({
   joinChatStatus: { color: '#226749', fontSize: 12, fontWeight: '700', lineHeight: 18 },
   joinDisclosure: { color: '#64768c', fontSize: 11, lineHeight: 16 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  map: { height: 185, width: '100%', borderRadius: 12, marginTop: 4 },
+  map:{height:193,width:'100%',borderRadius:18,marginTop:5,overflow:'hidden'},
   attribution: { fontSize: 10, color: '#64758a' },
-  directionsButton: { minHeight: 47, marginTop: 5, flexDirection: 'row',
-    alignItems: 'center', justifyContent: 'space-between',
-    paddingHorizontal: 14, backgroundColor: '#eaf3ff', borderRadius: 11 },
+  directionsButton:{minHeight:48,marginTop:6,flexDirection:'row',
+    alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,
+    backgroundColor:AM108.primarySoft,borderRadius:15},
   directionsText: { color: '#1769c2', fontSize: 14, fontWeight: '800' },
   directionsArrow: { color: '#1769c2', fontSize: 23 },
   directionsHint: { color: '#617893', fontSize: 11 },
   error: { color: '#a12c2c', fontSize: 13, padding: 10 },
-  actions: { backgroundColor: '#fff', paddingHorizontal: 16, paddingTop: 12, paddingBottom: 14,
-    gap: 9, borderTopWidth: 1, borderTopColor: '#e0e9f2' },
-  primaryButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center',
-    borderRadius: 13, backgroundColor: '#1769c2', padding: 12 },
-  primaryText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  actions:{backgroundColor:AM108.surface,paddingHorizontal:16,
+    paddingTop:12,paddingBottom:14,gap:9,borderTopWidth:1,
+    borderTopColor:AM108.border,
+    shadowColor:'#182B48',shadowOpacity:0.07,shadowRadius:9,
+    shadowOffset:{width:0,height:-3},elevation:5},
+  actionHeading110:{flexDirection:'row',justifyContent:'space-between',
+    alignItems:'center',gap:12},
+  actionHeadingCopy110:{gap:1,flex:1},
+  actionEyebrow110:{color:AM108.primary,fontSize:9,fontWeight:'900',letterSpacing:1.2},
+  actionHeadline110:{color:AM108.ink,fontSize:16,fontWeight:'900'},
+  actionAccent110:{width:29,height:5,borderRadius:4,backgroundColor:AM108.lime},
+  primaryButton:{minHeight:52,alignItems:'center',justifyContent:'center',
+    borderRadius:17,backgroundColor:AM108.primary,padding:13},
+  primaryText:{color:'#FFFFFF',fontWeight:'900',fontSize:15},
   disabledButton: { opacity: 0.45 },
-  leaveSecondaryButton: { backgroundColor: '#f1f4f8', borderWidth: 1,
-    borderColor: '#d7e1eb', minHeight: 46 },
+  leaveSecondaryButton:{backgroundColor:'#F1F4FA',borderWidth:1,
+    borderColor:AM108.border,minHeight:48},
   leaveSecondaryText: { color: '#52647d' },
-  chatButton: { minHeight: 48, backgroundColor: '#eef5ff', borderRadius: 13, paddingHorizontal: 14,
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  chatText: { color: '#1769c2', fontWeight: '700', fontSize: 14, flex: 1 },
+  chatButton:{minHeight:50,backgroundColor:AM108.primarySoft,
+    borderRadius:17,paddingHorizontal:14,flexDirection:'row',
+    alignItems:'center',justifyContent:'space-between',gap:10},
+  chatText:{color:AM108.primaryDark,fontWeight:'900',fontSize:14,flex:1},
   chatHint: { color: '#4775a8', fontWeight: '700', fontSize: 13 },
   signInHint: { color: '#60728a', fontSize: 13, textAlign: 'center' },
   joinFooterHint96:{fontSize:11,lineHeight:16,color:'#5f738b',textAlign:'center'},

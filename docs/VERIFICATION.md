@@ -1088,3 +1088,54 @@ Then verify in Expo: select a category, combine it with a typed
 search and date filters, toggle Map/List, clear selection, test
 no-results and open an event. Ensure no overlap at iPhone 12 mini width.
 No device or GitHub CI success is claimed until actually verified.
+
+## v110 — Premium Activity Details and trusted Join footer (November 19, 2026)
+
+The full-screen Activity Details panel now carries the distinctive
+ActivityMap v108 visual design from Explore into an event detail:
+a deep-ink navy editorial event cover with an abstract blue accent,
+real event title, verified public category, relevant category icon
+and actual meeting-place label. The availability status is derived
+from the existing activityAvailability model, and is never made
+up from event capacity or speculative attendee counts.
+
+Below the cover, the original v66 When/Duration, participation,
+v96 readiness, v97 post-join chat, external calendar/directions,
+invitation and native map sections remain wired to the same models
+and existing handlers. Only visual styles and a display-only
+category helper were added: no change to any backend endpoint,
+permissions, request payload, joinability, attendance or 20-hour
+chat closure. The organizer remains unable to join as a member;
+only verified members get the joined label in the bottom action
+area; membership verification/loading never claims a reservation.
+
+The sticky bottom CTA now has a subtle heading, larger Join/Leave
+and Chat buttons, and a stronger separation from the scroll area.
+All original tap-time checks, server-side membership decisions,
+Leave confirmation, chat authorization and read-only message
+semantics are preserved. Long category names truncate within the
+cover to protect iPhone 12 mini width.
+
+Files:
+- mobile/ActivityDetailsPanel.tsx
+- mobile/tests/activityDetailsVisual110.test.mjs (17 new assertions)
+
+Local verification:
+`cd mobile && npm run typecheck`;
+`node --experimental-strip-types --test
+ tests/activityDetailsVisual110.test.mjs
+ tests/activityDetails.test.mjs
+ tests/activityOverview66.test.mjs
+ tests/activityJoinJourney39.test.mjs
+ tests/activityJoinReadiness96.test.mjs
+ tests/postJoinChat97.test.mjs`;
+`npm test`.
+
+Device review: open event details from Explore, Map and My Events;
+inspect long Cyrillic/English titles and category names; check
+visitor, loading, ordinary member, organizer, cancelled/ended
+and closed-registration states. Verify no Join while ineligible,
+Leave always confirms, chat only after access checks, and all
+Directions/Calendar/Share affordances require an explicit tap.
+The no-fake-count policy remains in place. CI and device success
+must not be claimed until executed successfully.
