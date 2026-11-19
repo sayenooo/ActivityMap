@@ -835,7 +835,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           <View style={[styles.reactionBadges,mine&&styles.reactionBadgesMine]}>
             {message.reactions.map(reaction=><Pressable key={reaction.emoji}
               accessibilityRole="button"
-              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. Tap to toggle`}
+              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. ${reaction.mine?'Tap to remove your reaction':'Tap to react'}`}
+              accessibilityState={{selected:reaction.mine}}
               disabled={!!reactionBusyId} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}
               style={[styles.reactionBadge,reaction.mine&&styles.myReactionBadge]}>
               <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
