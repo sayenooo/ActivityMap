@@ -8,7 +8,8 @@ import {
 } from '../photoZoom126.ts';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
-const group=read('../ChatScreen.tsx');
+// Normalize only file line endings: Windows Git checkouts can use CRLF.
+const group=read('../ChatScreen.tsx').replace(/\r\n/g,'\n');
 const helper=read('../photoZoom126.ts');
 const tap=(time,x=160,y=240,id='message-1',scope='group-1')=>({time,x,y,id,scope});
 
