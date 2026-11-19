@@ -1381,3 +1381,53 @@ do not run mutating smoke_staging.py on shared staging.
 Status: deployed backend confirmed LIVE; real Supabase database
 catalog confirmed; live API acceptance probe and physical iPhone
 journey are not yet proven by these results.
+
+## v117 — Resilient authorized chat notifications (November 19, 2026)
+
+Historical Render staging logs recorded HTTP 503 for the authenticated
+GET /api/v1/me/chat-notifications endpoint on November 19 before the
+v116 deployment. Root cause was not available from those logs; no
+new postdeploy 503 was observed in the inspected interval, but no
+authenticated repro was performed either. This change addresses a
+plausible nested PostgREST relationship failure and client overload,
+not a proven underlying PostgreSQL incident.
+
+API:
+- Retains the normal single-table-with-chat-embed query under the
+  caller's JWT. On its 503 only, falls back to two independent
+  RLS-scoped reads (message ID/time/chat ID, then matching visible
+  chat IDs/activity IDs), using exactly the **same JWT**.
+- Limits message fetch to 500, chat lookups to batches of 80,
+  never elevates to service_role, reads no message content, and
+  never exposes a chat not returned by the caller's RLS.
+- If either fallback query fails, preserves HTTP 503 instead of
+  silently reporting zero messages. Responses have no-store cache.
+- Four backend regression tests cover fallback privacy, missing
+  membership, failed message query and failed chats lookup.
+
+Mobile:
+- Replaces the fixed 15-second retry interval for unread metadata
+  with one timer that runs only after the previous request completes.
+- On failures: 30s, 60s, then capped 120s retries. A confirmed
+  success returns to 15s. Foreground/account effect still controls
+  scheduling, prior verified badges remain until a valid feed loads.
+- Strictly validates at most 500 unique incoming IDs, activity IDs
+  and timestamps; malformed feed is not treated as an empty unread
+  state. Never stores message text or API credentials.
+- Adds 12 focused mobile tests and updates the old v12 polling
+  assertion to cover the safer new timer.
+
+Verification:
+  cd mobile
+  npm run typecheck
+  node --experimental-strip-types --test tests/notificationResilience117.test.mjs tests/unreadUI.test.mjs tests/unreadTracker.test.mjs
+  npm test
+  cd ..
+  python -m pytest backend/tests/test_api.py -q
+
+No SQL migration or credential changes. Backend deployment is
+required after this commit because backend/app/main.py changed;
+a GitHub commit alone will not redeploy this Render service (auto
+deploy is disabled). The live authenticated notification endpoint
+must still be tested with an authorized test account to confirm
+whether the historical 503 recurs.

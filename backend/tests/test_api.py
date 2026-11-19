@@ -626,3 +626,151 @@ def test_startup_failure_does_not_block_liveness_or_leak_details(monkeypatch):
     with TestClient(app) as live_client:
         assert live_client.get('/health').status_code == 200
     assert logs == ['Supabase startup readiness: unavailable; verify /ready']
+
+
+def test_chat_notifications_v117_fallback_is_read_only_and_rls_scoped(monkeypatch):
+    """Broken PostgREST embedding must not require an admin key or leak bodies."""
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    other_chat = '00000000-0000-0000-0000-000000000007'
+    visible_chat = '00000000-0000-0000-0000-000000000008'
+    calls = []
+    class Query:
+        def __init__(self, table):
+            self.table = table
+            self.fields = None
+        def select(self, fields):
+            self.fields = fields
+            calls.append((self.table, 'select', fields))
+            return self
+        def neq(self, field, value):
+            calls.append((self.table, 'neq', field, value))
+            return self
+        def order(self, field, desc=False):
+            calls.append((self.table, 'order', field, desc))
+            return self
+        def limit(self, value):
+            calls.append((self.table, 'limit', value))
+            return self
+        def in_(self, field, values):
+            calls.append((self.table, 'in_', field, values))
+            return self
+        def execute(self):
+            if self.table == 'messages' and '!inner' in self.fields:
+                raise RuntimeError('private database relationship diagnostics')
+            if self.table == 'messages':
+                return SimpleNamespace(data=[
+                    {'id': '00000000-0000-0000-0000-000000000009',
+                     'chat_id': visible_chat, 'sent_at': '2026-11-19T03:00:00Z',
+                     'content': 'never expose message body'},
+                    {'id': '00000000-0000-0000-0000-000000000010',
+                     'chat_id': other_chat, 'sent_at': '2026-11-19T02:00:00Z'},
+                ])
+            # Fake chats table already filtered by the caller's RLS.
+            return SimpleNamespace(data=[{'id': visible_chat, 'activity_id': EVENT}])
+    def scoped_client(jwt):
+        assert jwt == 'caller-jwt'
+        return SimpleNamespace(table=lambda name: Query(name))
+    monkeypatch.setattr(main, 'new_client', scoped_client)
+    response = client.get('/api/v1/me/chat-notifications')
+    assert response.status_code == 200
+    assert response.headers['cache-control'] == 'no-store'
+    assert response.json() == [{
+        'id': '00000000-0000-0000-0000-000000000009',
+        'activity_id': EVENT, 'sent_at': '2026-11-19T03:00:00Z',
+    }]
+    assert 'never expose' not in response.text
+    assert 'private database' not in response.text
+    assert ('messages', 'select', 'id,sent_at,chat_id') in calls
+    assert ('chats', 'select', 'id,activity_id') in calls
+    assert ('chats', 'in_', 'id', [other_chat, visible_chat]) in calls
+    assert ('chats', 'limit', 80) in calls
+
+
+def test_chat_notifications_v117_no_visible_chats_does_not_expose_other_accounts(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    seen = []
+    class Query:
+        def __init__(self, table):
+            self.table = table
+        def select(self, fields):
+            self.fields = fields
+            return self
+        def neq(self, *_):
+            return self
+        def order(self, *_, **__):
+            return self
+        def limit(self, *_):
+            return self
+        def in_(self, *args):
+            seen.append(args)
+            return self
+        def execute(self):
+            if self.table == 'messages' and '!inner' in self.fields:
+                raise RuntimeError('private join error')
+            if self.table == 'messages':
+                return SimpleNamespace(data=[{
+                    'id': '00000000-0000-0000-0000-000000000009',
+                    'chat_id': '00000000-0000-0000-0000-000000000008',
+                    'sent_at': '2026-11-19T03:00:00Z'}])
+            return SimpleNamespace(data=[])  # No authorized chat under RLS
+    monkeypatch.setattr(main, 'new_client',
+                        lambda jwt: SimpleNamespace(table=lambda table: Query(table))
+                        if jwt == 'caller-jwt' else None)
+    response = client.get('/api/v1/me/chat-notifications')
+    assert response.status_code == 200
+    assert response.json() == []
+    assert len(seen) == 1
+
+
+def test_chat_notifications_v117_refuses_to_invent_success_if_metadata_unavailable(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    class Query:
+        def select(self, *_):
+            return self
+        def neq(self, *_):
+            return self
+        def order(self, *_, **__):
+            return self
+        def limit(self, *_):
+            return self
+        def execute(self):
+            raise RuntimeError('secret upstream failure, no rows verified')
+    monkeypatch.setattr(main, 'new_client',
+                        lambda jwt: SimpleNamespace(table=lambda _: Query())
+                        if jwt == 'caller-jwt' else None)
+    response = client.get('/api/v1/me/chat-notifications')
+    assert response.status_code == 503
+    assert 'secret' not in response.text
+
+
+def test_chat_notifications_v117_refuses_to_invent_success_if_chat_lookup_unavailable(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller-jwt')
+    class Query:
+        def __init__(self, table):
+            self.table = table
+        def select(self, fields):
+            self.fields = fields
+            return self
+        def neq(self, *_):
+            return self
+        def order(self, *_, **__):
+            return self
+        def limit(self, *_):
+            return self
+        def in_(self, *_):
+            return self
+        def execute(self):
+            if self.table == 'messages' and '!inner' in self.fields:
+                raise RuntimeError('embedding failed')
+            if self.table == 'messages':
+                return SimpleNamespace(data=[{
+                    'id': '00000000-0000-0000-0000-000000000009',
+                    'chat_id': '00000000-0000-0000-0000-000000000008',
+                    'sent_at': '2026-11-19T03:00:00Z'}])
+            raise RuntimeError('private chat table temporarily unavailable')
+    monkeypatch.setattr(main, 'new_client',
+                        lambda jwt: SimpleNamespace(table=lambda table: Query(table))
+                        if jwt == 'caller-jwt' else None)
+    response = client.get('/api/v1/me/chat-notifications')
+    assert response.status_code == 503
+    assert 'private chat table' not in response.text

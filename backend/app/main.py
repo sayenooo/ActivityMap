@@ -815,14 +815,55 @@ def chat_notifications(response: Response, user: Identity = Depends(authenticate
     The 500 newest incoming rows cap is intentional for the campus pilot.
     """
     response.headers['Cache-Control'] = 'no-store'
-    rows = query_data(new_client(user.token).table('messages')
-                      .select('id,sent_at,chat:chats!inner(activity_id)')
-                      .neq('sender_id', user.id)
-                      .order('sent_at', desc=True).limit(500))
+    # The embedded messages -> chats relationship can temporarily fail at
+    # PostgREST even while the two underlying RLS-protected tables work.
+    # Retry read-only metadata with the SAME caller JWT. Never use the admin
+    # client, expose chat message bodies, or turn a failed lookup into zero.
+    scoped = new_client(user.token)
+    try:
+        rows = query_data(scoped.table('messages')
+                          .select('id,sent_at,chat:chats!inner(activity_id)')
+                          .neq('sender_id', user.id)
+                          .order('sent_at', desc=True).limit(500))
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        metadata = query_data(scoped.table('messages')
+                              .select('id,sent_at,chat_id')
+                              .neq('sender_id', user.id)
+                              .order('sent_at', desc=True).limit(500))
+        if not isinstance(metadata, list):
+            raise HTTPException(503, 'Chat notifications unavailable')
+        chat_ids = sorted({str(row['chat_id']) for row in metadata
+                           if isinstance(row, dict) and row.get('chat_id')})
+        visible = {}
+        # Bounded batches prevent a huge PostgREST URL. Each chat SELECT
+        # still obeys the same caller's RLS (including 20h closure).
+        for offset in range(0, len(chat_ids), 80):
+            batch = chat_ids[offset:offset + 80]
+            if not batch:
+                continue
+            chat_rows = query_data(scoped.table('chats')
+                                   .select('id,activity_id').in_('id', batch).limit(80))
+            if not isinstance(chat_rows, list):
+                raise HTTPException(503, 'Chat notifications unavailable')
+            for chat in chat_rows:
+                if isinstance(chat, dict) and chat.get('id') and chat.get('activity_id'):
+                    visible[str(chat['id'])] = str(chat['activity_id'])
+        rows = [
+            {'id': row['id'], 'sent_at': row['sent_at'],
+             'chat': {'activity_id': visible[str(row['chat_id'])]}}
+            for row in metadata if isinstance(row, dict)
+            and row.get('id') and row.get('sent_at')
+            and str(row.get('chat_id')) in visible
+        ]
+    if not isinstance(rows, list):
+        raise HTTPException(503, 'Chat notifications unavailable')
     return [
         {'id': str(row['id']), 'activity_id': str(row['chat']['activity_id']),
          'sent_at': row['sent_at']}
-        for row in rows if isinstance(row.get('chat'), dict) and row['chat'].get('activity_id')
+        for row in rows if isinstance(row, dict) and row.get('id') and row.get('sent_at')
+        and isinstance(row.get('chat'), dict) and row['chat'].get('activity_id')
     ]
 
 

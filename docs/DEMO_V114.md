@@ -175,3 +175,28 @@ problem continues. Security advisor notices around anonymous
 SECURITY DEFINER key-based RPCs also merit a separate threat-model
 review before production; do not revoke required hardware/auth
 functions during a mobile demo without testing them.
+
+## v117 — Notification reliability before demo
+
+A past authenticated /api/v1/me/chat-notifications 503 could leave
+unread badges stale. v117 preserves previously verified unread badges
+rather than inventing zero on errors, slows retry to 30/60/120 sec,
+and adds a same-JWT, read-only RLS fallback on the API if the
+PostgREST embedded join returns 503. No service-role bypass or
+message-body download is introduced.
+
+For an offline verification on Windows:
+
+    cd /d C:\Users\sayen\Documents\ActivityMap-demo
+    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    cd mobile
+    npm run typecheck
+    node --experimental-strip-types --test tests/notificationResilience117.test.mjs tests/unreadUI.test.mjs
+    npm test
+    cd ..
+    python -m pytest backend/tests/test_api.py -q
+
+Then open two authorized test accounts on an iPhone and check
+group notification counts while receiving a real group message.
+If 503 recurs, capture only status, time and endpoint in the test
+report — never paste JWTs or private message bodies.

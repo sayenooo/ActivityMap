@@ -11,7 +11,10 @@ const readTracker=readFileSync(new URL('../unreadTracker.ts',import.meta.url),'u
 test('unread feed uses authenticated metadata-only API and foreground polling',()=>{
   assert.ok(app.includes("api<IncomingChatEvent[]>('/me/chat-notifications', token)"));
   assert.ok(app.includes("!readMarkers || !isForeground"));
-  assert.ok(app.includes("setInterval(() => { void poll(); }, 15_000)"));
+  assert.ok(app.includes('nextNotificationPollDelay117(failures117)'));
+  assert.ok(app.includes('nextTimer117 = setTimeout(() => { void poll(); }'));
+  assert.ok(app.includes('verifiedIncomingNotifications117(rows)'));
+  assert.ok(app.includes('clearTimeout(nextTimer117)'));
   assert.ok(app.includes('sessionEpoch.current.isCurrent(generation)'));
   assert.ok(app.includes("setIncomingEvents([])"));
 });

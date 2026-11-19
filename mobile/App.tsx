@@ -49,6 +49,7 @@ import { SessionEpoch } from './sessionEpoch';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
+import {nextNotificationPollDelay117,verifiedIncomingNotifications117} from './notificationResilience117';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
 import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
@@ -627,21 +628,31 @@ export default function App() {
   useEffect(() => {
     if (!token || !userId || !readMarkers || !isForeground) return;
     let active = true;
-    let inFlight = false;
+    let failures117 = 0;
+    let nextTimer117: ReturnType<typeof setTimeout> | undefined;
     const generation = sessionEpoch.current.snapshot();
     async function poll() {
-      if (inFlight) return;
-      inFlight = true;
+      if (!active) return;
       try {
         const rows = await api<IncomingChatEvent[]>('/me/chat-notifications', token);
-        if (active && sessionEpoch.current.isCurrent(generation)) setIncomingEvents(rows);
+        const verified117 = verifiedIncomingNotifications117(rows);
+        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+        setIncomingEvents(verified117);
+        failures117 = 0;
       } catch {
-        // Keep the last known state instead of fabricating a zero unread count.
-      } finally { inFlight = false; }
+        // A temporary 503 must not erase the last verified unread counts or
+        // poll repeatedly at full speed. No fake zero or user-facing secret.
+        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+        failures117 = Math.min(3, failures117 + 1);
+      } finally {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          nextTimer117 = setTimeout(() => { void poll(); },
+            nextNotificationPollDelay117(failures117));
+        }
+      }
     }
     void poll();
-    const timer = setInterval(() => { void poll(); }, 15_000);
-    return () => { active = false; clearInterval(timer); };
+    return () => { active = false; if (nextTimer117) clearTimeout(nextTimer117); };
   }, [token, userId, readMarkers?.baseline, isForeground]);
 
   // Only messages ACTUALLY loaded in an open chat are marked read. Opening
