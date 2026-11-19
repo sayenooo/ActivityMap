@@ -55,9 +55,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     [messages,pendingDirect131]);
   useEffect(()=>{setPendingDirect131(rows=>pruneDirectOutbox131(rows,messages));},[messages]);
   const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
+  const [hiddenSubmittedDraft131,setHiddenSubmittedDraft131]=useState<string|null>(null);
+  // Keep the original saved draft until server confirmation, but display an
+  // empty input immediately. Fresh typing never includes the submitted text.
+  const composerValue131=hiddenSubmittedDraft131===draft?'':draft;
   const latestDraft130=useRef(draft);
   latestDraft130.current=draft;
   function changePrivateDraft130(value:string){
+    setHiddenSubmittedDraft131(null);
     latestDraft130.current=value;
     setDraft(value);
   }
@@ -218,7 +223,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
-    setFailedPending130(null);setPendingDirect131([]);
+    setFailedPending130(null);setPendingDirect131([]);setHiddenSubmittedDraft131(null);
     reactionLock.current=false;setReactionBusyId(null);
   },[peerId,userId]);
   useEffect(()=>{
@@ -271,6 +276,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       delivery:'sending',
     };
     followLatest.current=true;setAtBottom(true);
+    setHiddenSubmittedDraft131(submittedDraft130);
     setPendingDirect131(rows=>[...rows,optimistic131].slice(-20));
     const current=instance.current;
     try{
@@ -301,7 +307,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         // A stale response cannot leave a spinner attached to an old request.
         setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
       }
-    }finally{sendLock.current=false;if(current===instance.current)setSending(false);}
+    }finally{sendLock.current=false;setHiddenSubmittedDraft131(null);
+      if(current===instance.current)setSending(false);}
   }
   async function editOwnMessage(){
     if(!editingMessage||editingMessage.sender_id!==userId||
@@ -1116,7 +1123,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Pressable>
     </View>}
     <View style={styles.composer}>
-      <TextInput style={styles.input} value={draft} onChangeText={changePrivateDraft130}
+      <TextInput style={styles.input} value={composerValue131} onChangeText={changePrivateDraft130}
         accessibilityLabel="Private message" placeholder="Message a friend…"
         multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
         submitBehavior="newline"/>
