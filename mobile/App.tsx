@@ -35,7 +35,8 @@ import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
 import DiscoverHero108 from './DiscoverHero108';
-import {AM108} from './activityMapTheme108';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {categoryCounts109,categoryCountText109} from './categoryCounts109';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
@@ -925,6 +926,9 @@ export default function App() {
       .filter(Boolean)
       .map(name => [name.toLocaleLowerCase(), name] as const)
   ).values()).sort((a, b) => a.localeCompare(b));
+  // v109 category counts are real, public discovery records (before search,
+  // date and joinability filters); these are discoverable, not guaranteed spots.
+  const categoryTotals109=categoryCounts109(liveDiscoverable);
   const unreadCounts = unreadByActivity(incomingEvents, readMarkers);
   const allUnread = unreadCount(unreadCounts);
   const directUnread = directUnreadTotal(directInboxRows);
@@ -1636,21 +1640,61 @@ export default function App() {
             </Pressable>)}
           </View>}
 
-          {availableCategories.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false}
-            style={styles.chips} contentContainerStyle={styles.chipContent}>
-            <Pressable accessibilityRole="button" accessibilityLabel="All categories"
-              onPress={() => setCategory('')} style={[styles.chip, !category && styles.activeChip]}>
-              <Text style={[styles.chipLabel, !category && styles.activeChipLabel]}>All</Text>
-            </Pressable>
-            {availableCategories.map(option => {
-              const selectedChip = option.toLocaleLowerCase() === category.trim().toLocaleLowerCase();
-              return <Pressable key={option} accessibilityRole="button"
-                accessibilityLabel={`Filter by ${option}`}
-                onPress={() => setCategory(option)} style={[styles.chip, selectedChip && styles.activeChip]}>
-                <Text style={[styles.chipLabel, selectedChip && styles.activeChipLabel]}>{option}</Text>
-              </Pressable>;
-            })}
-          </ScrollView>}
+          {availableCategories.length > 0 && <View style={styles.categoryShowcase109}>
+            <View style={styles.categoryHeadingRow109}>
+              <View style={styles.categoryHeadingCopy109}>
+                <Text accessibilityRole="header" style={styles.categoryHeading109}>Find your vibe</Text>
+                <Text style={styles.categorySubheading109}>Explore activities by interest</Text>
+              </View>
+              {!!category && <Pressable accessibilityRole="button"
+                accessibilityLabel="Clear selected activity category"
+                onPress={() => setCategory('')} style={styles.categoryClear109}>
+                <Text style={styles.categoryClearText109}>Clear ✕</Text>
+              </Pressable>}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              style={styles.chips} contentContainerStyle={styles.chipContent}
+              keyboardShouldPersistTaps="handled">
+              <Pressable accessibilityRole="button" accessibilityLabel="All categories"
+                accessibilityState={{selected:!category}}
+                onPress={() => setCategory('')}
+                style={[styles.chip,styles.categoryTile109,!category&&styles.activeChip]}>
+                <View style={[styles.categoryIcon109,
+                  !category&&styles.categoryIconSelected109]}>
+                  <Text style={styles.categoryEmoji109}>✦</Text>
+                </View>
+                <Text style={[styles.chipLabel,!category&&styles.activeChipLabel]}
+                  numberOfLines={2}>All activities</Text>
+                <Text style={[styles.categoryCount109,
+                  !category&&styles.categoryCountSelected109]}
+                  numberOfLines={1}>{categoryCountText109(liveDiscoverable.length)}</Text>
+              </Pressable>
+              {availableCategories.map(option => {
+                const selectedChip = option.toLocaleLowerCase() === category.trim().toLocaleLowerCase();
+                const visual=activityCategoryVisual108(option);
+                const count=categoryTotals109.get(option.toLocaleLowerCase())||0;
+                return <Pressable key={option} accessibilityRole="button"
+                  accessibilityLabel={`Filter by ${option}`}
+                  accessibilityState={{selected:selectedChip}}
+                  onPress={() => setCategory(option)}
+                  style={[styles.chip,styles.categoryTile109,selectedChip&&styles.activeChip]}>
+                  <View style={[styles.categoryIcon109,{backgroundColor:visual.tint}]}>
+                    <Text style={styles.categoryEmoji109}>{visual.symbol}</Text>
+                  </View>
+                  <Text style={[styles.chipLabel,selectedChip&&styles.activeChipLabel]}
+                    numberOfLines={2}>{option}</Text>
+                  <Text style={[styles.categoryCount109,
+                    selectedChip&&styles.categoryCountSelected109]}
+                    numberOfLines={1}>{categoryCountText109(count)}</Text>
+                </Pressable>;
+              })}
+            </ScrollView>
+            {!!category && <View style={styles.categorySelectedNote109}>
+              <Text style={styles.categorySelectedText109} numberOfLines={2}>
+                Showing {category} · {exploreResults.length} matching {exploreResults.length===1?'activity':'activities'}
+              </Text>
+            </View>}
+          </View>}
 
           <View style={styles.compactFiltersHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Filters and sort: ${compactFilterSummary.text}`}
@@ -2445,11 +2489,34 @@ const styles = StyleSheet.create({
   unreadInline: { color: '#fff', backgroundColor: '#c63b57',
     overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12,
     fontSize: 11, fontWeight: '700' },
-  chips: { flexGrow: 0 }, chipContent: { gap: 8, paddingRight: 8, paddingVertical: 2 },
-  chip: { backgroundColor: '#f2f6fb', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 18 },
-  activeChip: { backgroundColor:'#1769c2',borderRadius:18 },
-  chipLabel: { fontSize: 12, fontWeight: '600', color: '#536b86' },
-  activeChipLabel: { color: '#fff' },
+  categoryShowcase109:{gap:12,paddingTop:5},
+  categoryHeadingRow109:{flexDirection:'row',alignItems:'center',gap:9},
+  categoryHeadingCopy109:{flex:1,gap:3},
+  categoryHeading109:{fontSize:21,fontWeight:'900',color:AM108.ink,letterSpacing:-0.4},
+  categorySubheading109:{fontSize:12,color:AM108.muted,fontWeight:'600'},
+  categoryClear109:{minHeight:44,minWidth:64,borderRadius:16,
+    paddingHorizontal:11,backgroundColor:AM108.primarySoft,
+    justifyContent:'center',alignItems:'center'},
+  categoryClearText109:{color:AM108.primaryDark,fontSize:12,fontWeight:'800'},
+  chips:{flexGrow:0},
+  chipContent:{gap:10,paddingRight:12,paddingVertical:4},
+  chip:{backgroundColor:AM108.surface,paddingHorizontal:13,paddingVertical:11,
+    borderRadius:20,borderWidth:1,borderColor:AM108.border},
+  categoryTile109:{width:139,minHeight:130,justifyContent:'space-between',gap:7,
+    shadowColor:'#1A3155',shadowOpacity:0.045,shadowRadius:7,
+    shadowOffset:{width:0,height:3},elevation:1},
+  activeChip:{backgroundColor:AM108.ink,borderRadius:20,borderColor:AM108.ink},
+  categoryIcon109:{width:43,height:43,borderRadius:15,
+    backgroundColor:AM108.primarySoft,justifyContent:'center',alignItems:'center'},
+  categoryIconSelected109:{backgroundColor:AM108.lime},
+  categoryEmoji109:{fontSize:23},
+  chipLabel:{fontSize:13,fontWeight:'900',color:AM108.ink,minHeight:17},
+  activeChipLabel:{color:'#FFFFFF'},
+  categoryCount109:{color:AM108.muted,fontSize:10,fontWeight:'800'},
+  categoryCountSelected109:{color:'#D7E2F6'},
+  categorySelectedNote109:{backgroundColor:AM108.primarySoft,
+    borderRadius:12,paddingVertical:10,paddingHorizontal:13},
+  categorySelectedText109:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
   heading: { fontWeight: '700', fontSize: 28 }, subtitle: { fontWeight: '600', fontSize: 18 },
   section: { gap:10,padding:14,borderWidth:1,borderColor:'#e0e9f3',borderRadius:18,
     backgroundColor:'#fff' },

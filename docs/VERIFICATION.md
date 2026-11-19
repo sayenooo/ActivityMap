@@ -1051,3 +1051,40 @@ iPhone 12 mini, inspect Explore (list/map, Search, Favorites), My
 Events calendar, Chats privacy and pin settings, group moderation,
 Profile and Organize wizard for clipping/keyboard/tap target issues.
 A visual-device acceptance pass must not be claimed without testing.
+
+## v109 — Explore "Find your vibe" category shelf (November 19, 2026)
+
+The v109 UI builds on v108's original, 1Fit-inspired visual system:
+Explore's original server-derived category-chip selector is now an
+editorial horizontally scrolling category shelf. Each tile contains
+a category-specific symbol, clear two-line title and a truthful
+count of **currently discoverable event rows in the signed-out public
+Explore inventory**. The "All activities" tile uses the same public
+discovery list; neither tally promises that registration is open nor
+shows member-only private chat or participant information.
+
+Category counts are calculated by the pure helper
+`mobile/categoryCounts109.ts` from the existing
+`liveDiscoverable=filterDiscoverableActivities(items,'','',discoveryNow)`
+rows, with case-insensitive and whitespace-trimmed category keys.
+They never trigger an API request, persist data, ask for location
+permission, or modify activity records.
+
+The shelf retains the existing `category` state and original
+`setCategory(option)` / `setCategory('')` actions, so the old
+Map/List, search, Favorites, time, sort and registration filters
+continue composing just as they did. A high-contrast selection state,
+"Clear" button, selected-category filtered-result summary, horizontal
+scroll, two-line truncation and >=44pt clear target make the shelf
+usable on small iPhones.
+
+Files: `mobile/App.tsx`, `mobile/categoryCounts109.ts`,
+`mobile/tests/exploreCategoryShelf109.test.mjs`.
+Locally run `cd mobile && npm run typecheck && node
+--experimental-strip-types --test tests/exploreCategoryShelf109.test.mjs
+tests/exploreUI.test.mjs tests/exploreQuick90.test.mjs
+tests/activityMapDesign108.test.mjs && npm test`.
+Then verify in Expo: select a category, combine it with a typed
+search and date filters, toggle Map/List, clear selection, test
+no-results and open an event. Ensure no overlap at iPhone 12 mini width.
+No device or GitHub CI success is claimed until actually verified.
