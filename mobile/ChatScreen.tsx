@@ -643,7 +643,7 @@ export default function ChatScreen({
           accessibilityLabel="View activity details from group chat"
           accessibilityHint="Opens the existing activity details and returns to this conversation on Back"
           disabled={busy}
-          style={[styles.eventCardDetails99,busy&&styles.disabledButton]}
+          style={[styles.eventCardDetails99,busy&&styles.eventCardDisabled99]}
           onPress={onOpenActivityDetails99}>
           <Text style={styles.eventCardDetailsText99}>View details ›</Text>
         </Pressable>}
@@ -1147,6 +1147,7 @@ const styles = StyleSheet.create({
   eventCardWarning99:{fontSize:12,fontWeight:'700',color:'#ad4d29'},
   eventCardDetails99:{minHeight:44,backgroundColor:'#1769c2',
     borderRadius:10,paddingHorizontal:15,alignSelf:'flex-start',justifyContent:'center'},
+  eventCardDisabled99:{opacity:0.5},
   eventCardDetailsText99:{fontSize:12,fontWeight:'800',color:'#fff'},
   groupSettingsBox:{backgroundColor:'#fff',padding:14,gap:10,borderBottomWidth:1,borderColor:'#dde9f5'},
   settingsTitle:{fontSize:17,fontWeight:'800',color:'#17334f'},
