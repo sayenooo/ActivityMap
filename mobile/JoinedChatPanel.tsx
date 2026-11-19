@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
+import {joinedChatDenied118,nextJoinedChatRefresh118,safeJoinedChat118} from './joinedChatResilience118';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
@@ -42,44 +43,58 @@ export default function JoinedChatPanel({
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [retryRequest118, setRetryRequest118] = useState(0);
   const latestReadReported = useRef('');
 
   useEffect(() => {
     if (!isForeground) return;
     let active = true;
-    let inFlight = false;
+    let consecutiveFailures118 = 0;
+    let accessDenied118 = false;
+    let timer118: ReturnType<typeof setTimeout> | undefined;
+    // A resumed/re-authenticated chat must verify access again.
+    setLoading(true);
+    setError('Verifying chat access…');
     async function refresh() {
-      if (inFlight) return;
-      inFlight = true;
+      if (!active) return;
       try {
         const [access, rows] = await Promise.all([
           request<ChatAccess>(`/activities/${activity.id}/chat-access`, token),
           request<ChatMessage[]>(`/activities/${activity.id}/messages`, token),
         ]);
         if (!active) return;
+        if (!access || !['ACTIVE', 'READ_ONLY'].includes(access.status) || !Array.isArray(rows)) {
+          throw new Error('Invalid verified chat response');
+        }
         setChat(access);
         setMessages(rows);
         setError('');
+        consecutiveFailures118 = 0;
+        accessDenied118 = false;
       } catch (reason) {
         if (!active) return;
-        const text = reason instanceof Error ? reason.message : '';
-        if (text === 'Please sign in again.' ||
-            text.includes('Operation rejected') || text.includes('Request rejected')) {
+        consecutiveFailures118 = Math.min(4, consecutiveFailures118 + 1);
+        accessDenied118 = joinedChatDenied118(reason);
+        if (accessDenied118) {
+          // Auth loss is authoritative. Never leave private history visible.
           setChat(null);
           setMessages([]);
           setError('Chat is unavailable. You may no longer have access to this activity.');
         } else {
-          setError('Unable to refresh chat. Check your connection.');
+          // Keep confirmed history, but no further writes until revalidated.
+          setError('Unable to verify chat access. Messages are temporarily read-only.');
         }
       } finally {
-        if (active) setLoading(false);
-        inFlight = false;
+        if (active) {
+          setLoading(false);
+          timer118 = setTimeout(() => { void refresh(); },
+            nextJoinedChatRefresh118(consecutiveFailures118, accessDenied118));
+        }
       }
     }
     void refresh();
-    const interval = setInterval(() => { void refresh(); }, 2000);
-    return () => { active = false; clearInterval(interval); };
-  }, [activity.id, token, isForeground, request]);
+    return () => { active = false; if (timer118) clearTimeout(timer118); };
+  }, [activity.id, token, isForeground, request, retryRequest118]);
 
   // Only a chat actually displayed to the member advances its read position.
   useEffect(() => {
@@ -96,7 +111,7 @@ export default function JoinedChatPanel({
 
   async function send(content: string, replyToId?: string): Promise<ChatMessage> {
     const text = content.trim();
-    if (!chat || chat.status !== 'ACTIVE' || !text || !isForeground) {
+    if (!chat || chat.status !== 'ACTIVE' || !!error || loading || !text || !isForeground) {
       throw new Error('Chat is not writable.');
     }
     // Do not quote-retry 422: that would silently change the meaning of Reply.
@@ -111,7 +126,7 @@ export default function JoinedChatPanel({
   }
 
   async function editMessage(messageId:string,content:string):Promise<ChatMessage>{
-    if(!chat||chat.status!=='ACTIVE'||!isForeground)throw Error('Chat is not writable.');
+    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'PATCH',{content});
     if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
@@ -119,7 +134,7 @@ export default function JoinedChatPanel({
     return saved;
   }
   async function deleteMessage(messageId:string):Promise<ChatMessage>{
-    if(!chat||chat.status!=='ACTIVE'||!isForeground)throw Error('Chat is not writable.');
+    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'DELETE');
     if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion was not confirmed.');
@@ -127,7 +142,7 @@ export default function JoinedChatPanel({
     return saved;
   }
   async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
-    if(!chat||chat.status!=='ACTIVE'||!isForeground)throw Error('Chat is not writable.');
+    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
     const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
     setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
   }
@@ -143,7 +158,7 @@ export default function JoinedChatPanel({
   }
 
   async function react(messageId: string, emoji: string): Promise<boolean> {
-    if (!chat || !isForeground) return false;
+    if (!chat || !!error || loading || !isForeground) return false;
     try {
       await request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
         { message_id: messageId, emoji });
@@ -156,10 +171,18 @@ export default function JoinedChatPanel({
     }
   }
 
-  if (chat) {
+  const verifiedChat118 = safeJoinedChat118(chat, !error && !loading && isForeground);
+  if (verifiedChat118) {
     return <View style={styles.root}>
-      {!!error && <Text style={styles.notice}>{error}</Text>}
-      <ChatScreen title={activity.title} userId={userId} chat={chat}
+      {!!error && <View style={styles.retryBar118}>
+        <Text style={styles.notice}>{error}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retry chat connection"
+          onPress={() => setRetryRequest118(value => value + 1)} disabled={loading}
+          style={styles.retryButton118}>
+          <Text style={styles.retryText118}>{loading ? 'Checking…' : 'Retry now'}</Text>
+        </Pressable>
+      </View>}
+      <ChatScreen title={activity.title} userId={userId} chat={verifiedChat118}
         activity99={activity}
         onOpenActivityDetails99={onOpenActivityDetails99
           ?()=>{if(chat&&isForeground)onOpenActivityDetails99(activity.id);}
@@ -191,6 +214,12 @@ export default function JoinedChatPanel({
     <Text style={styles.message}>
       {loading ? 'Opening group chat…' : error || 'Chat is unavailable.'}
     </Text>
+    {!loading && !!error && <Pressable accessibilityRole="button"
+      accessibilityLabel="Retry chat connection"
+      onPress={() => setRetryRequest118(value => value + 1)}
+      style={styles.retryButton118}>
+      <Text style={styles.retryText118}>Retry now</Text>
+    </Pressable>
   </View>;
 }
 
@@ -200,5 +229,11 @@ const styles = StyleSheet.create({
   back: { alignSelf: 'flex-start', paddingVertical: 8 },
   backText: { color: '#1769c2', fontSize: 16, fontWeight: '600' },
   message: { color: '#536579', fontSize: 14 },
-  notice: { padding: 8, fontSize: 12, color: '#9f2d2d', backgroundColor: '#fff4f1' },
+  retryBar118: { flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: 10, backgroundColor: '#fff4f1' },
+  retryButton118: { minHeight: 44, minWidth: 96, alignItems: 'center',
+    justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10,
+    backgroundColor: '#e8f1ff' },
+  retryText118: { color: '#1769c2', fontWeight: '700' },
+  notice: { flex: 1, paddingVertical: 8, fontSize: 12, color: '#9f2d2d' },
 });

@@ -43,8 +43,10 @@ test('direct chat fetches the existing server-authorized access and messages', (
   assert.ok(joined.includes('request<ChatMessage[]>'));
   assert.ok(joined.includes('setChat(null)'));
   assert.ok(joined.includes('setMessages([])'));
-  assert.ok(joined.includes('const interval = setInterval(() => { void refresh(); }, 2000)'));
-  assert.ok(joined.includes('return () => { active = false; clearInterval(interval); }'));
+  assert.ok(joined.includes('timer118 = setTimeout(() => { void refresh(); }'));
+  assert.ok(joined.includes('nextJoinedChatRefresh118(consecutiveFailures118, accessDenied118)'));
+  assert.ok(joined.includes('return () => { active = false; if (timer118) clearTimeout(timer118); }'));
+  assert.ok(!joined.includes('setInterval(() => { void refresh(); }, 2000)'));
   assert.ok(joined.includes("chat.status !== 'ACTIVE'"), 'do not send to a read-only chat');
 });
 

@@ -200,3 +200,32 @@ Then open two authorized test accounts on an iPhone and check
 group notification counts while receiving a real group message.
 If 503 recurs, capture only status, time and endpoint in the test
 report — never paste JWTs or private message bodies.
+
+## v118 — My Events group chat recovery
+
+From My Events open any authorized upcoming event group chat. Disconnect
+the iPhone from the internet for a moment and return to the app.
+
+Expected: messages already verified remain readable, a clear
+connection warning appears, and the composer cannot send, edit,
+delete or upload anything until the server re-verifies access.
+Use the Retry now button after restoring the network; a successful
+verified refresh restores the chat and normal fast polling.
+
+If an authorized test account is actually removed from the group,
+the next 403 clears its private history from the UI and leaves a
+Retry now option, rather than showing an apparently active chat.
+
+A normal healthy open chat still refreshes every 2s. Failures
+back off to 6/12/24/30s, without overlapping calls, and use
+no new API route, background task or location permission.
+
+From CMD:
+    cd /d C:\Users\sayen\Documents\ActivityMap-demo
+    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    cd mobile
+    npm run typecheck
+    node --experimental-strip-types --test tests/joinedChatResilience118.test.mjs tests/joinedChatNavigation.test.mjs
+    npm test
+
+A real device test is still required for the final acceptance.

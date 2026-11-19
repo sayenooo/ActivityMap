@@ -1431,3 +1431,47 @@ a GitHub commit alone will not redeploy this Render service (auto
 deploy is disabled). The live authenticated notification endpoint
 must still be tested with an authorized test account to confirm
 whether the historical 503 recurs.
+
+## v118 — My Events chat access recovery and controlled polling (November 19, 2026)
+
+Previous My Events standalone chat polling used a 2-second interval
+indefinitely, even through failed authorization/network checks. On
+temporary network failure, an older confirmed ACTIVE chat state
+remained writable in the UI although current access was unknown.
+
+The JoinedChatPanel now:
+- Issues one pair of authenticated chat-access/messages reads at a
+  time, schedules the next pair only after both have settled.
+- Preserves 2s healthy polling for near-real-time messages and backs
+  off failures to 6s, 12s, 24s, and a capped 30s (30s directly on
+  confirmed 401/403/404/410 denial).
+- Distinguishes a confirmed denied/removed user (clears private
+  message history and chat state) from an offline/503 error
+  (retains old confirmed history read-only, blocks send/edit/delete/
+  upload/reaction until the next successful access check).
+- Rechecks on foreground/auth changes and cancels scheduled timers
+  on cleanup, avoiding stale state changes from old requests.
+- Provides a 44-point accessible Retry now button both for the
+  cached read-only conversation and first-load failure. Manual retry
+  never sends any message or bypasses backend permissions.
+- Keeps existing My Events direct chat navigation, reply threading,
+  read markers, keyboard behavior and server-verified authorization.
+
+Added the pure mobile/joinedChatResilience118.ts model and 14
+regression tests. Updated the old joinedChatNavigation.test.mjs test
+to verify the new settled-request timer rather than obsolete fixed
+setInterval.
+
+Suggested local Windows verification:
+    cd /d C:\Users\sayen\Documents\ActivityMap-demo
+    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    cd mobile
+    npm run typecheck
+    node --experimental-strip-types --test tests/joinedChatResilience118.test.mjs tests/joinedChatNavigation.test.mjs tests/chatKeyboard.test.mjs
+    npm test
+
+No backend APIs, database schema, credentials or permissions are
+changed. Render deploy not required. Automated tests do not prove
+actual radio loss / account switching on iPhone; run the handset
+demo with authorized separate test accounts. GitHub Actions runners
+may still be unavailable, requiring Windows local verification.
