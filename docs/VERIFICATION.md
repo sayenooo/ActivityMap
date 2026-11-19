@@ -1475,3 +1475,28 @@ changed. Render deploy not required. Automated tests do not prove
 actual radio loss / account switching on iPhone; run the handset
 demo with authorized separate test accounts. GitHub Actions runners
 may still be unavailable, requiring Windows local verification.
+
+## v118.1 — Windows npm regression follow-up (November 19, 2026)
+
+Windows reported 1807 total mobile tests: 1803 passed and 4 failed.
+Three assertions traced to one missing JSX close brace after the
+My Events fallback Retry now Pressable in JoinedChatPanel.tsx,
+which caused a TypeScript parser error at line 223.
+The fourth assertion in chatEventPreview99.test.mjs scanned from
+a removed if (chat) branch, predating v118's safer
+if (verifiedChat118) gate. It now locates and requires the real
+verified branch before examining its authenticated People API.
+
+No backend, schema, notification security, auth or product behavior
+is intentionally changed by this syntax/test regression fix.
+The new v118 safety and retry logic is retained.
+
+Run on Windows after git pull:
+
+    cd mobile
+    npm run typecheck
+    node --experimental-strip-types --test tests/chatEventPreview99.test.mjs tests/joinedChatResilience118.test.mjs tests/tsxSyntax.test.mjs
+    npm test
+
+Pass count and successful Expo launch must be confirmed by local
+execution; GitHub Actions may not receive a hosted runner.

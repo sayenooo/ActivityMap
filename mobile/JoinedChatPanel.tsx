@@ -219,7 +219,7 @@ export default function JoinedChatPanel({
       onPress={() => setRetryRequest118(value => value + 1)}
       style={styles.retryButton118}>
       <Text style={styles.retryText118}>Retry now</Text>
-    </Pressable>
+    </Pressable>}
   </View>;
 }
 

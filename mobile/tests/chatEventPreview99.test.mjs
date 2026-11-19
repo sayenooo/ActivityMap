@@ -168,8 +168,13 @@ test('v99 disabled Details style exists and is type-safe',()=>{
 });
 
 test('v99 standalone chat retains existing authenticated People API',()=>{
- const body=joined.slice(joined.indexOf('if (chat) {'),
-  joined.indexOf('return <View style={styles.fallback}>'));
+ // v118 intentionally gates the composer on a verified access snapshot.
+ // The old if (chat) branch was replaced by if (verifiedChat118).
+ const verifiedStart=joined.indexOf('if (verifiedChat118) {');
+ const fallbackStart=joined.indexOf('return <View style={styles.fallback}>',verifiedStart);
+ assert.ok(verifiedStart >= 0 && fallbackStart > verifiedStart,
+   'authorized standalone chat branch must exist before the fallback');
+ const body=joined.slice(verifiedStart,fallbackStart);
  assert.ok(body.includes('request<ChatMember[]>'));
  assert.ok(body.includes('/members'));
  assert.ok(!body.includes('/join'));
