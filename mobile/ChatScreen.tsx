@@ -11,6 +11,8 @@ import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
+import {chatEventPreview99} from './chatEventPreview99';
+import type {ChatEvent99} from './chatEventPreview99';
 import type {PeopleRole68} from './activityPeopleSearch68';
 import { hasAvatar } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
@@ -74,6 +76,8 @@ type Props = {
   onOpenDirectMessage?: (peer: DirectPeer) => void;
   activityId?: string;
   authToken?: string;
+  activity99?: ChatEvent99;
+  onOpenActivityDetails99?: () => void;
 };
 
 function dayHeader(value: string) {
@@ -89,7 +93,7 @@ export default function ChatScreen({
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   initialMembersOpen67 = false,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
-  activityId, authToken,
+  activityId, authToken, activity99, onOpenActivityDetails99,
 }: Props) {
 
   const [groupSettings,setGroupSettings]=useState<GroupSettings|null>(null);
@@ -235,6 +239,10 @@ export default function ChatScreen({
   const [searchOpen, setSearchOpen] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  const [eventCardOpen99,setEventCardOpen99]=useState(false);
+  const eventPreview99=activity99&&activityId===activity99.id
+    ? chatEventPreview99(activity99):null;
+  useEffect(()=>{setEventCardOpen99(false);},[activityId]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState('');
   const [members, setMembers] = useState<ChatMember[]>([]);
@@ -613,6 +621,34 @@ export default function ChatScreen({
         <Text style={styles.searchToggleText}>{searchOpen ? 'Close' : 'Search'}</Text>
       </Pressable>}
     </View>
+
+    {/* v99 uses only the currently displayed, server-authorized activity.
+        Never derive metadata or permissions from message text or a chat title. */}
+    {!membersOpen && eventPreview99 && <View style={styles.eventCard99}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={eventCardOpen99 ? 'Hide group event information' : 'Show group event information'}
+        accessibilityState={{expanded:eventCardOpen99}}
+        style={styles.eventCardToggle99}
+        onPress={()=>{Keyboard.dismiss();setEventCardOpen99(open=>!open);}}>
+        <Text style={styles.eventCardToggleText99} numberOfLines={1}>📅 Event info</Text>
+        <Text style={styles.eventCardArrow99}>{eventCardOpen99?'⌃':'⌄'}</Text>
+      </Pressable>
+      {eventCardOpen99 && <View style={styles.eventCardBody99}>
+        <Text style={styles.eventCardTitle99} numberOfLines={2}>{eventPreview99.title}</Text>
+        <Text style={styles.eventCardInfo99}>🕒 {eventPreview99.schedule}</Text>
+        <Text style={styles.eventCardInfo99}>📍 {eventPreview99.venue}</Text>
+        {!!eventPreview99.notice && <Text style={styles.eventCardWarning99}>
+          {eventPreview99.notice}</Text>}
+        {!!onOpenActivityDetails99 && <Pressable accessibilityRole="button"
+          accessibilityLabel="View activity details from group chat"
+          accessibilityHint="Opens the existing activity details and returns to this conversation on Back"
+          disabled={busy}
+          style={[styles.eventCardDetails99,busy&&styles.disabledButton]}
+          onPress={onOpenActivityDetails99}>
+          <Text style={styles.eventCardDetailsText99}>View details ›</Text>
+        </Pressable>}
+      </View>}
+    </View>}
 
     {!membersOpen && settingsOpen && groupSettings && editingSettings && <View style={styles.groupSettingsBox}>
       <Text style={styles.settingsTitle}>Group settings</Text>
@@ -1100,6 +1136,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderColor: '#e2e8f0', backgroundColor: 'white' },
   backButton: { paddingVertical: 8, paddingHorizontal: 6 },
   backLabel: { fontSize: 16, color: '#1769c2', fontWeight: '600' },
+  eventCard99:{backgroundColor:'#f4f9ff',borderBottomColor:'#dae7f4',borderBottomWidth:1},
+  eventCardToggle99:{minHeight:44,paddingHorizontal:14,flexDirection:'row',
+    alignItems:'center',justifyContent:'space-between',gap:10},
+  eventCardToggleText99:{flex:1,fontSize:12,fontWeight:'800',color:'#215585'},
+  eventCardArrow99:{fontSize:18,color:'#215585'},
+  eventCardBody99:{paddingHorizontal:14,paddingBottom:12,gap:7},
+  eventCardTitle99:{fontSize:14,fontWeight:'800',color:'#203c59'},
+  eventCardInfo99:{fontSize:12,lineHeight:18,color:'#4c6780'},
+  eventCardWarning99:{fontSize:12,fontWeight:'700',color:'#ad4d29'},
+  eventCardDetails99:{minHeight:44,backgroundColor:'#1769c2',
+    borderRadius:10,paddingHorizontal:15,alignSelf:'flex-start',justifyContent:'center'},
+  eventCardDetailsText99:{fontSize:12,fontWeight:'800',color:'#fff'},
   groupSettingsBox:{backgroundColor:'#fff',padding:14,gap:10,borderBottomWidth:1,borderColor:'#dde9f5'},
   settingsTitle:{fontSize:17,fontWeight:'800',color:'#17334f'},
   settingsNote:{color:'#677b90',fontSize:12,lineHeight:18},
