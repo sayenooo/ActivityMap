@@ -37,6 +37,7 @@ export default function UnifiedChatsPanel({
   const [folder,setFolder]=useState<ChatFolder>('all');
   const [pins,setPins]=useState<string[]>([]);
   const [pinsLoaded,setPinsLoaded]=useState(false);
+  const [pinsLoadedFor101,setPinsLoadedFor101]=useState<string|null>(null);
   const [pinError,setPinError]=useState('');
   const pinsRef=useRef<string[]>([]);
   const saveQueue=useRef<Promise<void>>(Promise.resolve());
@@ -47,13 +48,14 @@ export default function UnifiedChatsPanel({
   const archiveQueue=useRef<Promise<void>>(Promise.resolve());
   useEffect(()=>{
     let active=true;
-    setPinsLoaded(false);setPinError('');pinsRef.current=[];setPins([]);
+    setPinsLoaded(false);setPinsLoadedFor101(null);
+    setPinError('');pinsRef.current=[];setPins([]);
     void pinStore.load(accountId).then(saved=>{
       if(!active)return;
       pinsRef.current=saved;setPins(saved);
     }).catch(()=>{
       if(active)setPinError('Pinned chats are unavailable on this device.');
-    }).finally(()=>{if(active)setPinsLoaded(true);});
+    }).finally(()=>{if(active){setPinsLoaded(true);setPinsLoadedFor101(accountId);}});
     return ()=>{active=false;};
   },[accountId]);
   useEffect(()=>{
@@ -67,12 +69,16 @@ export default function UnifiedChatsPanel({
     }).finally(()=>{if(active)setArchivedLoaded(true);});
     return()=>{active=false;};
   },[accountId]);
-  const rows=useMemo(()=>buildUnifiedChats(groups,directs,pins),[groups,directs,pins]);
+  // Account-bound pin preferences must not appear while another account's
+  // SecureStore read is pending, even for a single render.
+  const pinsReady101=pinsLoaded&&pinsLoadedFor101===accountId;
+  const rows=useMemo(()=>buildUnifiedChats(groups,directs,pinsReady101?pins:[]),
+    [groups,directs,pins,pinsReady101]);
   // v101: don't tell the user there are no pins before this account's
   // existing secure pin preferences finish loading.
-  const visible=useMemo(()=>archivedLoaded&&(folder!=='pinned'||pinsLoaded)
+  const visible=useMemo(()=>archivedLoaded&&(folder!=='pinned'||pinsReady101)
     ?filterUnifiedChats(rows,search,folder,archived):[],
-    [rows,search,folder,archived,archivedLoaded,pinsLoaded]);
+    [rows,search,folder,archived,archivedLoaded,pinsReady101]);
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
   const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
@@ -90,7 +96,7 @@ export default function UnifiedChatsPanel({
     (sum,row)=>sum+row.unreadInvitations,0);
 
   function pin(row:UnifiedChat){
-    if(!pinsLoaded)return;
+    if(!pinsReady101)return;
     const previous=pinsRef.current;
     const next=togglePinned(previous,row.key);
     if(next.length===previous.length && !previous.includes(row.key)){
@@ -103,7 +109,7 @@ export default function UnifiedChatsPanel({
     void saveQueue.current.catch(()=>setPinError('Pin change could not be saved on this device.'));
   }
   function archive(row:UnifiedChat){
-    if(!archivedLoaded||!pinsLoaded)return;
+    if(!archivedLoaded||!pinsReady101)return;
     const previous=archivedRef.current;
     const next=toggleArchived(previous,row.key);
     if(next.length===previous.length&&!previous.includes(row.key)){
@@ -177,7 +183,7 @@ export default function UnifiedChatsPanel({
         onPress={()=>setFolder(item.value)}
         style={[styles.folder,folder===item.value&&styles.activeFolder]}>
         <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
-          {item.label}{item.value==='pinned'?pinsLoaded?` ${pinnedCount101}`:' …'
+          {item.label}{item.value==='pinned'?pinsReady101?` ${pinnedCount101}`:' …'
             :item.value==='unread'?` ${activeUnread}`
             :item.value==='invitations'?` ${invitationCount75}`
             :item.value==='groups'?` ${groupCount}`
@@ -190,15 +196,18 @@ export default function UnifiedChatsPanel({
     {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
     {!!archiveError&&<Text style={styles.error}>{archiveError}</Text>}
     {!!muteError&&<Text style={styles.error}>{muteError}</Text>}
-    {(loading&&rows.length===0||!archivedLoaded||(folder==='pinned'&&!pinsLoaded))&&
+    {(loading&&rows.length===0||!archivedLoaded||(folder==='pinned'&&!pinsReady101))&&
       <ActivityIndicator size="small"/>}
-    {!loading&&archivedLoaded&&(folder!=='pinned'||pinsLoaded)&&
+    {!loading&&archivedLoaded&&(folder!=='pinned'||pinsReady101)&&
       visible.length===0&&<View style={styles.empty}>
-      <Text style={styles.emptyTitle}>{rows.length===0?'No conversations yet'
+      <Text style={styles.emptyTitle}>{folder==='pinned'&&!!pinError?'Pinned chats unavailable'
+        :rows.length===0?'No conversations yet'
         :folder==='pinned'&&pinnedCount101===0?'No pinned chats'
         :folder==='archived'&&archivedCount===0?'Archive is empty'
         :'No matching conversations'}</Text>
-      <Text style={styles.emptyBody}>{rows.length===0
+      <Text style={styles.emptyBody}>{folder==='pinned'&&!!pinError
+        ?'Pinned chat preferences could not be verified on this device.'
+        :rows.length===0
         ?'Join an activity to chat with the group, or message an accepted friend.'
         :folder==='pinned'&&pinnedCount101===0
           ?'Use the ⋮ menu on a conversation to pin it here. Archived chats do not appear in Pinned.'
@@ -239,7 +248,7 @@ export default function UnifiedChatsPanel({
           </View>
         </View>
       </Pressable>
-      <Pressable accessibilityRole="button" disabled={!pinsLoaded||!archivedLoaded}
+      <Pressable accessibilityRole="button" disabled={!pinsReady101||!archivedLoaded}
         accessibilityLabel={row.pinned&&!archivedSet.has(row.key)?`Unpin chat: ${row.title}`:`Chat actions: ${row.title}`}
         onPress={()=>{if(row.pinned&&!archivedSet.has(row.key))pin(row);else showActions(row);}}
         style={styles.pin}>
