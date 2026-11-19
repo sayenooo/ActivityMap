@@ -26,6 +26,7 @@ export default function BottomTabs({ active, onSelect, joinedUnread = 0, organiz
       accessibilityState={{ selected: active === tab.key }}
       onPress={() => onSelect(tab.key)}
       style={[styles.tab, active === tab.key && styles.activeTab]}>
+      <View style={[styles.activeRail107, active !== tab.key&&styles.inactiveRail107]}/>
       <View style={styles.glyphRow}>
         <Text style={[styles.glyph, active === tab.key && styles.activeLabel]}>{tab.glyph}</Text>
         {((tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : tab.key === 'chats' ? totalUnread : 0) > 0 ||
@@ -44,16 +45,21 @@ export default function BottomTabs({ active, onSelect, joinedUnread = 0, organiz
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', minHeight: 65, borderTopWidth: 1, borderColor: '#dce4ef',
-    backgroundColor: '#fff', paddingHorizontal: 6, paddingTop: 5, paddingBottom: 7 },
-  tab: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3,
-    borderRadius: 11, paddingHorizontal: 2 },
-  activeTab: { backgroundColor: '#edf5ff' },
-  glyphRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  unreadBadge: { minWidth: 17, height: 17, paddingHorizontal: 4, borderRadius: 9,
-    backgroundColor: '#d83a51', justifyContent: 'center', alignItems: 'center' },
+  bar: { flexDirection:'row',minHeight:76,borderTopWidth:1,borderColor:'#e2eaf3',
+    backgroundColor:'#fdfefe',paddingHorizontal:9,paddingTop:8,paddingBottom:9,
+    shadowColor:'#203b60',shadowOffset:{width:0,height:-3},
+    shadowOpacity:0.055,shadowRadius:12,elevation:7,gap:4 },
+  tab: { flex:1,minWidth:0,minHeight:57,alignItems:'center',justifyContent:'center',
+    gap:2,borderRadius:15,paddingHorizontal:2,borderWidth:1,borderColor:'transparent' },
+  activeTab: { backgroundColor:'#eaf3ff',borderColor:'#d5e7fa' },
+  activeRail107:{position:'absolute',top:0,width:23,height:3,
+    borderRadius:5,backgroundColor:'#247bc7'},
+  inactiveRail107:{opacity:0},
+  glyphRow: { flexDirection:'row',alignItems:'center',gap:3 },
+  unreadBadge: { minWidth:18,height:18,paddingHorizontal:5,borderRadius:9,
+    backgroundColor:'#db4863',justifyContent:'center',alignItems:'center' },
   badgeText: { color: '#fff', fontSize: 10, fontWeight: '700' },
-  glyph: { color: '#6c7d91', fontSize: 21, lineHeight: 25, fontWeight: '600' },
-  label: { color: '#6c7d91', fontSize: 11, fontWeight: '500' },
-  activeLabel: { color: '#1769c2', fontWeight: '700' },
+  glyph: {color:'#687c93',fontSize:22,lineHeight:27,fontWeight:'700'},
+  label: {color:'#687c93',fontSize:10,fontWeight:'700'},
+  activeLabel: {color:'#175fa9',fontWeight:'900'},
 });

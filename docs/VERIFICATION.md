@@ -988,3 +988,19 @@ cannot remove A or other admins, C cannot change group settings or
 pin, and A can demote B or allow C to rejoin. Check that pending
 media remains private until approved. CI and live-device verification
 are not claimed until they run successfully.
+
+### v107 — Consistent navigation and Explore polish
+
+A companion polish pass also updates the shared five-tab navigation
+(Explore / My Events / Chats / Organize / Profile) with more comfortable
+touch targets, a small selection rail, softer blue active states and
+subtle separation from content. The Explore background, heading,
+search bar and shared section cards use consistent rounded surfaces
+and spacing. This is an iterative visual refresh, **not** a claimed
+full design-system overhaul. Unread and friend-request badges and tab
+routing are preserved.
+
+Files: mobile/BottomTabs.tsx, mobile/App.tsx,
+mobile/tests/appVisualPolish107.test.mjs. In mobile, run
+npm run typecheck and npm test. Check five tabs, small screen layout,
+unread badge counts and safe-area/keyboard behavior on device.
