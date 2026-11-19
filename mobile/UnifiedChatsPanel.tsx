@@ -19,7 +19,7 @@ type Props={
 const pinStore = new PinnedChatStore(SecureStore);
 const archiveStore = new ArchivedChatStore(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
-  {value:'all',label:'All'},{value:'archived',label:'Archived'},
+  {value:'all',label:'All'},{value:'pinned',label:'Pinned'},{value:'archived',label:'Archived'},
   {value:'unread',label:'Unread'},{value:'invitations',label:'Invitations'},
   {value:'groups',label:'Groups'},
   {value:'private',label:'Private'},
@@ -68,13 +68,17 @@ export default function UnifiedChatsPanel({
     return()=>{active=false;};
   },[accountId]);
   const rows=useMemo(()=>buildUnifiedChats(groups,directs,pins),[groups,directs,pins]);
-  const visible=useMemo(()=>archivedLoaded?filterUnifiedChats(rows,search,folder,archived):[],
-    [rows,search,folder,archived,archivedLoaded]);
+  // v101: don't tell the user there are no pins before this account's
+  // existing secure pin preferences finish loading.
+  const visible=useMemo(()=>archivedLoaded&&(folder!=='pinned'||pinsLoaded)
+    ?filterUnifiedChats(rows,search,folder,archived):[],
+    [rows,search,folder,archived,archivedLoaded,pinsLoaded]);
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
   const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
   // Global badge/unread totals remain server-authoritative, even for archived chats.
   const unreadChats=rows.filter(row=>row.unread>0).length;
+  const pinnedCount101=activeRows.filter(row=>row.pinned).length;
   const activeUnread=activeRows.filter(row=>row.unread>0).length;
   const groupCount=activeRows.filter(row=>row.kind==='group').length;
   const privateCount=activeRows.length-groupCount;
@@ -173,7 +177,8 @@ export default function UnifiedChatsPanel({
         onPress={()=>setFolder(item.value)}
         style={[styles.folder,folder===item.value&&styles.activeFolder]}>
         <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
-          {item.label}{item.value==='unread'?` ${activeUnread}`
+          {item.label}{item.value==='pinned'?pinsLoaded?` ${pinnedCount101}`:' …'
+            :item.value==='unread'?` ${activeUnread}`
             :item.value==='invitations'?` ${invitationCount75}`
             :item.value==='groups'?` ${groupCount}`
             :item.value==='private'?` ${privateCount}`
@@ -185,13 +190,26 @@ export default function UnifiedChatsPanel({
     {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
     {!!archiveError&&<Text style={styles.error}>{archiveError}</Text>}
     {!!muteError&&<Text style={styles.error}>{muteError}</Text>}
-    {(loading&&rows.length===0||!archivedLoaded)&&<ActivityIndicator size="small"/>}
-    {!loading&&archivedLoaded&&visible.length===0&&<View style={styles.empty}>
-      <Text style={styles.emptyTitle}>{rows.length===0?'No conversations yet':folder==='archived'&&archivedCount===0?'Archive is empty':'No matching conversations'}</Text>
+    {(loading&&rows.length===0||!archivedLoaded||(folder==='pinned'&&!pinsLoaded))&&
+      <ActivityIndicator size="small"/>}
+    {!loading&&archivedLoaded&&(folder!=='pinned'||pinsLoaded)&&
+      visible.length===0&&<View style={styles.empty}>
+      <Text style={styles.emptyTitle}>{rows.length===0?'No conversations yet'
+        :folder==='pinned'&&pinnedCount101===0?'No pinned chats'
+        :folder==='archived'&&archivedCount===0?'Archive is empty'
+        :'No matching conversations'}</Text>
       <Text style={styles.emptyBody}>{rows.length===0
         ?'Join an activity to chat with the group, or message an accepted friend.'
-        :folder==='archived'&&archivedCount===0?'Long-press a chat to archive it. You can unarchive it later.'
+        :folder==='pinned'&&pinnedCount101===0
+          ?'Use the ⋮ menu on a conversation to pin it here. Archived chats do not appear in Pinned.'
+        :folder==='archived'&&archivedCount===0
+          ?'Long-press a chat to archive it. You can unarchive it later.'
         :'Try another folder or clear your search.'}</Text>
+      {(folder!=='all'||!!search.trim())&&<Pressable accessibilityRole="button"
+        accessibilityLabel="Clear chats filters" style={styles.clearFilters101}
+        onPress={()=>{setFolder('all');setSearch('');}}>
+        <Text style={styles.clearFiltersText101}>Clear filters · Show all chats</Text>
+      </Pressable>}
     </View>}
     {visible.map(row=><View key={row.key} style={styles.conversation}>
       <Pressable accessibilityRole="button"
@@ -277,6 +295,9 @@ const styles=StyleSheet.create({
   pinIcon:{fontSize:15},
   unpinned:{color:'#8294a5',fontSize:22},
   empty:{alignItems:'center',padding:25,gap:8},
+  clearFilters101:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:10,backgroundColor:'#e6f1ff',paddingHorizontal:15,marginTop:5},
+  clearFiltersText101:{fontSize:13,fontWeight:'800',color:'#1769c2'},
   emptyTitle:{color:'#224057',fontWeight:'700',fontSize:15},
   emptyBody:{color:'#6b7e90',fontSize:12,lineHeight:18,textAlign:'center'},
   error:{fontSize:12,color:'#a23838'},
