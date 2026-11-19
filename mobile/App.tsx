@@ -138,6 +138,12 @@ export default function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const [chatMembersIntent67,setChatMembersIntent67]=useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
+  // v99: only a user-triggered Details preview remembers its exact chat.
+  // Never persist this navigation context or inherit it after account changes.
+  const [groupChatReturn99,setGroupChatReturn99]=useState<
+    {accountId:string;activityId:string;source:'details'}|
+    {accountId:string;activityId:string;source:'standalone';
+      origin:'joined'|'chats'|'organize'|'calendar';activity:Activity}|null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
   const [directReturn88,setDirectReturn88]=useState<PrivateChatReturn88|null>(null);
   const eventOpenRequest88=useRef(0);
@@ -158,7 +164,7 @@ export default function App() {
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize' | 'calendar'>('joined');
   useEffect(() => {
     setDirectPeer(null);setForwardText(null);setSavedOpen(false);
-    setInviteIntent70(null);setDirectReturn88(null);
+    setInviteIntent70(null);setDirectReturn88(null);setGroupChatReturn99(null);
     eventOpenRequest88.current++;
   }, [userId]);
   const [busy, setBusy] = useState(false);
@@ -293,7 +299,7 @@ export default function App() {
       setBusy(false);
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
-      setJoinedChatActivity(null);
+      setJoinedChatActivity(null);setGroupChatReturn99(null);
       setDirectPeer(null);setDirectReturn88(null);
       setDirectInboxRows([]); setDirectInboxError('');
       setJoinedChatOrigin('joined');
@@ -751,7 +757,7 @@ export default function App() {
     setFavoriteIds([]);setFavoriteLoadedFor(null);setFavoriteError('');setFavoritesOnly(false);
     setReadMarkers(null); setIncomingEvents([]);
     setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
-    setJoinedChatActivity(null);
+    setJoinedChatActivity(null);setGroupChatReturn99(null);
     setDirectPeer(null);setDirectReturn88(null);
     setDirectInboxRows([]); setDirectInboxError('');
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
@@ -1143,7 +1149,7 @@ export default function App() {
 
   function openActivityDetails(activity: Activity, origin: AppScreen63) {
     // A new details route must never inherit another private chat's Back target.
-    setDirectReturn88(null);
+    setDirectReturn88(null);setGroupChatReturn99(null);
     // Switching directly from event A to B must not briefly display A's
     // membership or chat access, even before React's cleanup effects run.
     setMembership(null); setMembershipReady(false); setChat(null);
@@ -1273,11 +1279,30 @@ export default function App() {
               joinedChatOrigin === 'organize' ? 'Back to Organize' :
               joinedChatOrigin === 'calendar' ? 'Back to Calendar' : 'Back to My Events'}
             onBack={() => setJoinedChatActivity(null)}
+            onOpenActivityDetails99={activityId=>{
+              // No new read permissions: this chat already passed the
+              // existing chat-access check in JoinedChatPanel.
+              if(!token||!userId||!joinedChatActivity||
+                 joinedChatActivity.id!==activityId)return;
+              const activity=joinedChatActivity;
+              const origin=joinedChatOrigin;
+              openActivityDetails(activity,origin);
+              setGroupChatReturn99({accountId:userId,activityId,source:'standalone',
+                origin,activity});
+              setJoinedChatActivity(null);
+              setScreen('explore');
+            }}
             onOpenDirectMessage={peer => {
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
         : chatOpen && selected && chat && token
         ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
+            activity99={selected}
+            onOpenActivityDetails99={()=>{
+              if(!token||!userId||!selected||!chat||!chatOpen)return;
+              setGroupChatReturn99({accountId:userId,activityId:selected.id,source:'details'});
+              setChatOpen(false);
+            }}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onReact={reactChatMessage}
             onEditMessage={editChatMessage} onDeleteMessage={deleteChatMessage}
@@ -1302,12 +1327,28 @@ export default function App() {
             membershipReady={membershipReady} token={token} userId={userId} chat={chat}
             unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
             connectionError={connection}
-            backLabel={canReturnToPrivateChat88(directReturn88,userId,selected.id)
+            backLabel={groupChatReturn99?.accountId===userId&&
+              groupChatReturn99.activityId===selected.id?'Back to group chat'
+              :canReturnToPrivateChat88(directReturn88,userId,selected.id)
               ?'Back to private chat'
               :detailsOrigin === 'joined' ? 'Back to My Events'
               :detailsOrigin === 'organize' ? 'Back to Organize'
               :detailsOrigin === 'calendar' ? 'Back to Calendar' : 'Back to Explore'}
             onBack={() => {
+              const returning99=groupChatReturn99?.accountId===userId&&
+                groupChatReturn99.activityId===selected.id?groupChatReturn99:null;
+              setGroupChatReturn99(null);
+              if(returning99?.source==='details'&&token&&chat){
+                setChatOpen(true);
+                return;
+              }
+              if(returning99?.source==='standalone'&&token){
+                setSelected(null);
+                setJoinedChatOrigin(returning99.origin);
+                setJoinedChatActivity(returning99.activity);
+                setScreen(returning99.origin);
+                return;
+              }
               const returning88=canReturnToPrivateChat88(directReturn88,userId,selected.id)
                 ?directReturn88:null;
               setDirectReturn88(null);
