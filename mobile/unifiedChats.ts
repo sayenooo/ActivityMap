@@ -8,7 +8,7 @@ import {isInvitationPreview75} from './invitationInbox75.ts';
 import type { DirectInboxRow, DirectPeer } from './directMessages.ts';
 import type { InboxRow } from './chatInbox';
 
-export type ChatFolder = 'all' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived';
+export type ChatFolder = 'all' | 'pinned' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived';
 export type UnifiedChat =
   | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;group:InboxRow}
   | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;peer:DirectPeer};
@@ -97,6 +97,7 @@ export function filterUnifiedChats(
  const archive=new Set(normalizeArchives(archivedKeys));
  return rows.filter(row=>
    (folder==='archived'?archive.has(row.key):!archive.has(row.key))
+   && (folder !== 'pinned' || row.pinned)
    && (folder !== 'unread' || row.unread > 0)
    && (folder !== 'invitations' ||
      (row.kind === 'private' &&
