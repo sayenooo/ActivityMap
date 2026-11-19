@@ -1182,3 +1182,51 @@ save/resume/discard a private draft; review the public preview and
 schedule warnings; publish only after deliberate confirmation. Also
 open a managed event to edit it. Device and CI acceptance should not
 be claimed until actually executed.
+
+## v112 — ActivityMap premium personal calendar (November 19, 2026)
+
+Calendar inherits the v108 original ActivityMap dark-ink/blue/lime visual
+identity. The existing standalone CalendarScreen63 page gains a premium
+editorial header with accessible existing Back, Refresh and Chats actions.
+The current per-account MyCalendarPanel46 retains the actual
+joined/organized/saved event sources, real next-confirmed reminder and
+its explicit distinction between saved plans and confirmed attendance.
+
+Month and Week are now larger segmented buttons. The next confirmed
+activity is presented in a deep-ink card with its real event title and
+time, while a neutral state explicitly says there is no confirmed
+upcoming event when none exists. Today and Next Event shortcuts,
+Timeline/Cards and month/week preferences retain the same server and
+per-account secure-store contract. The MonthCalendarGrid46 layout is
+restyled with higher-contrast selected/today dates and count/conflict
+badges derived from the existing calendarDayAgenda48 and actual day
+rows. 45-point-tall date buttons and 44-point navigation targets
+reduce missed taps on smaller devices without widening the seven-column
+grid beyond the screen.
+
+Selected-day rows, creation action, schedule conflict warnings,
+Timeline, week planner, free slot choices, chat links and calendar
+navigation still call the same validated handlers. The ability to
+create an event is gated by calendarCreateAvailability55 and
+schedulesReady; saved ★ plans are **not** registered bookings or
+guaranteed free time. No new dependencies, database changes, backend
+endpoints, permissions or fabricated activity data.
+
+Files updated:
+- mobile/CalendarScreen63.tsx
+- mobile/MyCalendarPanel46.tsx
+- mobile/MonthCalendarGrid46.tsx
+- mobile/tests/calendarVisual112.test.mjs (16 new design assertions)
+
+Run from mobile/: npm run typecheck; node
+--experimental-strip-types --test tests/calendarVisual112.test.mjs
+tests/calendarScreen63.test.mjs tests/activityMapCalendar47.test.mjs
+tests/calendarCompact62.test.mjs tests/calendarWeek50.test.mjs
+tests/calendarChatShortcut64.test.mjs; npm test.
+
+Review on a physical iPhone 12 mini: My Events > Calendar, Month
+and Week switching, scrolling to dates, selected and today markers,
+multiple saved vs joined/organized events, conflicting dates, event
+details/Chat navigation, Today/Next Event, available-time suggestion
+expansion and safe Create event with closed/expired schedules.
+Automated test or device success must never be claimed until run.

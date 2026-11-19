@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import {AM108} from './activityMapTheme108';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { localDayKey, monthCalendarDays, shiftCalendarMonth } from './activityMapCalendar46';
 
@@ -34,6 +35,10 @@ export default function MonthCalendarGrid46({
   const days=monthCalendarDays(month);
   return <View style={styles.panel}>
     {!!title && <Text style={styles.heading}>{title}</Text>}
+    <View style={styles.monthKicker112}>
+      <Text style={styles.monthKickerText112}>YOUR MONTH</Text>
+      <View style={styles.monthKickerLine112}/>
+    </View>
     <View style={styles.monthHeader}>
       <Pressable accessibilityRole="button" accessibilityLabel="Previous month"
         disabled={!canPrev} style={[styles.nav,!canPrev&&styles.disabled]}
@@ -89,28 +94,38 @@ export default function MonthCalendarGrid46({
 }
 
 const styles=StyleSheet.create({
-  panel:{backgroundColor:'#fff',borderWidth:1,borderColor:'#dfe9f4',borderRadius:16,padding:11,gap:8},
-  heading:{fontSize:14,fontWeight:'800',color:'#203a58'},
-  monthHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
-  nav:{width:42,height:42,alignItems:'center',justifyContent:'center',borderRadius:11,backgroundColor:'#eaf2fc'},
-  navText:{fontSize:27,fontWeight:'600',color:'#1769c2'},
+  panel:{backgroundColor:AM108.surface,borderWidth:1,borderColor:AM108.border,
+    borderRadius:23,padding:11,gap:11},
+  heading:{fontSize:15,fontWeight:'900',color:AM108.ink},
+  monthKicker112:{flexDirection:'row',alignItems:'center',gap:9},
+  monthKickerText112:{fontSize:9,fontWeight:'900',color:AM108.primary,
+    letterSpacing:1.3},
+  monthKickerLine112:{flex:1,height:1,backgroundColor:AM108.border},
+  monthHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    gap:8,paddingBottom:5},
+  nav:{width:44,height:44,alignItems:'center',justifyContent:'center',
+    borderRadius:14,backgroundColor:AM108.primarySoft},
+  navText:{fontSize:27,fontWeight:'800',color:AM108.primaryDark},
   disabled:{opacity:.32},
-  monthTitle:{fontSize:16,fontWeight:'800',color:'#203a58'},
+  monthTitle:{fontSize:18,fontWeight:'900',color:AM108.ink,
+    letterSpacing:-.35,textAlign:'center',flex:1},
   daysRow:{flexDirection:'row',flexWrap:'wrap'},
-  cell:{width:'14.2857%',height:45,alignItems:'center',justifyContent:'center'},
-  weekday:{fontSize:11,fontWeight:'700',color:'#6c8098'},
-  dayButton:{width:37,height:40,borderRadius:11,alignItems:'center',justifyContent:'center'},
-  today:{borderWidth:1,borderColor:'#1769c2'},
-  selected:{backgroundColor:'#1769c2'},
-  dayText:{fontSize:13,fontWeight:'700',color:'#2a405a'},
-  selectedText:{color:'#fff'},
-  dot:{width:5,height:5,borderRadius:3,backgroundColor:'#27a77a',marginTop:1},
-  selectedDot:{backgroundColor:'#fff'},
-  countDot:{minWidth:17,height:14,paddingHorizontal:2,borderRadius:7,
-    backgroundColor:'#e3f3eb',alignItems:'center',justifyContent:'center'},
-  conflictDot:{backgroundColor:'#f9ddab'},
-  selectedCountDot:{backgroundColor:'#fff'},
-  countText:{fontSize:9,fontWeight:'800',color:'#28734e',lineHeight:11},
-  selectedCountText:{color:'#1769c2'},
-  caption:{textAlign:'center',fontSize:10,color:'#8998a9'},
+  cell:{width:'14.2857%',height:49,alignItems:'center',justifyContent:'center'},
+  weekday:{fontSize:11,fontWeight:'900',color:AM108.muted},
+  dayButton:{width:'100%',maxWidth:43,minHeight:45,borderRadius:13,
+    alignItems:'center',justifyContent:'center',gap:1},
+  today:{borderWidth:1.5,borderColor:AM108.primary},
+  selected:{backgroundColor:AM108.ink},
+  dayText:{fontSize:13,fontWeight:'900',color:AM108.ink},
+  selectedText:{color:'#FFFFFF'},
+  dot:{width:6,height:6,borderRadius:3,backgroundColor:AM108.teal,marginTop:1},
+  selectedDot:{backgroundColor:AM108.lime},
+  countDot:{minWidth:18,minHeight:15,paddingHorizontal:3,borderRadius:8,
+    backgroundColor:AM108.mint,alignItems:'center',justifyContent:'center'},
+  conflictDot:{backgroundColor:'#FFE4BA'},
+  selectedCountDot:{backgroundColor:AM108.lime},
+  countText:{fontSize:9,fontWeight:'900',color:'#176B4B',lineHeight:12},
+  selectedCountText:{color:AM108.ink},
+  caption:{textAlign:'center',fontSize:10,color:AM108.muted,
+    lineHeight:16},
 });
