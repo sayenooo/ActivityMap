@@ -1139,3 +1139,46 @@ Leave always confirms, chat only after access checks, and all
 Directions/Calendar/Share affordances require an explicit tap.
 The no-fake-count policy remains in place. CI and device success
 must not be claimed until executed successfully.
+
+## v111 — Premium organizer creation wizard (November 19, 2026)
+
+The Organizer event creation and editing wizard now uses the same
+ActivityMap v108 visual identity as Explore, category shelf and
+Activity Details, with a deep-ink intro cover, primary electric-blue
+steps, a lime progress indicator, and clearer stage labels:
+01 / THE IDEA, 02 / THE PLAN, 03 / READY TO GO. The real, bounded
+three-step progress exposes an accessible progressbar with now=1..3,
+and the stepper itself is noninteractive; users cannot bypass required
+field validation by tapping future steps. The headline differentiates
+create versus edit without inventing event names, availability or
+member counts.
+
+On Basics, the existing five Sports, Study, Social, Arts and Outdoors
+choices become large, two-column responsive cards with category
+symbols and tints sourced from the existing pure
+`activityCategoryVisual108` palette. The actual category state, the
+custom category input and all validation remain unchanged. On When
+& where, native map pin placement and the existing calendar/slot
+pickers retain their behavior; form controls and time fields receive
+larger rounded surfaces. On Review & publish, preview and schedule
+conflict acknowledgements retain their original secure models and
+request endpoints with new section hierarchy and action styling.
+
+This is a presentation-only change to mobile/OrganizerPanel.tsx,
+plus the new tests in mobile/tests/organizerVisual111.test.mjs.
+No dependencies, database migrations, location permission, server
+authorization changes, draft persistence changes or new endpoints.
+The old create/edit/review flows and autosave remain intact.
+
+Local commands from mobile/: npm run typecheck; node
+--experimental-strip-types --test tests/organizerVisual111.test.mjs
+tests/organizerWizardUI.test.mjs tests/organizerWizard.test.mjs
+tests/organizerDraftStore54.test.mjs tests/organizerScheduleReview52.test.mjs
+tests/organizerPublicPreview53.test.mjs; npm test.
+Device acceptance: on iPhone 12 mini start a new event from Organize;
+choose a card then type a custom category, navigate stages, open native
+date and time picker and confirm invalid inputs still block Next;
+save/resume/discard a private draft; review the public preview and
+schedule warnings; publish only after deliberate confirmation. Also
+open a managed event to edit it. Device and CI acceptance should not
+be claimed until actually executed.

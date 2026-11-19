@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {AM108} from './activityMapTheme108';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -1006,6 +1006,28 @@ export default function OrganizerPanel({
       </View>
     </View>}
     {draft && <View style={styles.editor}>
+      <View style={styles.wizardBanner111}>
+        <View pointerEvents="none" style={styles.wizardOrbit111}/>
+        <View pointerEvents="none" style={styles.wizardOrbitInner111}/>
+        <View style={styles.wizardBannerEyebrow111}>
+          <Text style={styles.wizardBannerEyebrowText111}>ACTIVITYMAP  /  ORGANIZE</Text>
+          <Text style={styles.wizardBannerSpark111}>✦</Text>
+        </View>
+        <Text style={styles.wizardBannerTitle111}>
+          {editing?'Make it even better.':'Bring people together.'}
+        </Text>
+        <Text style={styles.wizardBannerCaption111}>
+          {editing?'Update your activity in three easy steps.':
+            'Plan your next experience in three easy steps.'}
+        </Text>
+        <View accessible accessibilityRole="progressbar"
+          accessibilityLabel="Activity creation progress"
+          accessibilityValue={{min:1,max:3,now:wizardStep+1}}
+          style={styles.wizardProgressTrack111}>
+          <View style={[styles.wizardProgressFill111,
+            {width:wizardStep===0?'33%':wizardStep===1?'66%':'100%'}]}/>
+        </View>
+      </View>
       <View style={styles.editorTop}>
         <Text style={styles.heading}>{editing ? 'Edit activity' : 'Create new activity'}</Text>
         <Text style={styles.hint}>Step {wizardStep + 1} of 3 · {ORGANIZER_STEPS[wizardStep]}</Text>
@@ -1029,14 +1051,21 @@ export default function OrganizerPanel({
       </View>
       <View style={styles.stepTrack}>
         {ORGANIZER_STEPS.map((name, index) => <View key={name}
-          style={[styles.stepItem, index <= wizardStep && styles.stepItemActive]}>
-          <Text style={[styles.stepText, index <= wizardStep && styles.stepTextActive]}>
-            {index + 1}. {name}
-          </Text>
+          accessibilityLabel={`Step ${index+1}: ${name}`}
+          style={[styles.stepItem, index <= wizardStep && styles.stepItemActive,
+            index===wizardStep&&styles.stepItemCurrent111]}>
+          <View style={[styles.stepNumber111,index<=wizardStep&&styles.stepNumberActive111]}>
+            <Text style={[styles.stepNumberText111,index<=wizardStep&&styles.stepNumberTextActive111]}>
+              {index<wizardStep?'✓':String(index+1)}
+            </Text>
+          </View>
+          <Text style={[styles.stepText, index <= wizardStep && styles.stepTextActive]}
+            numberOfLines={2}>{name}</Text>
         </View>)}
       </View>
 
       {wizardStep === 0 && <View style={styles.editorSection}>
+        <Text style={styles.formSectionEyebrow111}>01 / THE IDEA</Text>
         <Text style={styles.formSectionTitle}>Tell people what you are planning</Text>
         <Text style={styles.hint}>Make the title clear, so students know what they are joining.</Text>
         <Text style={styles.label}>Activity title *</Text>
@@ -1051,10 +1080,22 @@ export default function OrganizerPanel({
             <Pressable key={option} accessibilityRole="button"
               accessibilityLabel={`Choose ${option} category`}
               accessibilityState={{ selected: draft.category === option }}
-              style={[styles.categoryOption, draft.category === option && styles.categoryOptionSelected]}
+              style={[styles.categoryOption,
+                draft.category === option && styles.categoryOptionSelected]}
               onPress={() => change('category', option)}>
-              <Text style={[styles.categoryText, draft.category === option && styles.categoryTextSelected]}>
+              <View style={[styles.categoryIcon111,
+                {backgroundColor:activityCategoryVisual108(option).tint}]}>
+                <Text style={styles.categoryEmoji111}>
+                  {activityCategoryVisual108(option).symbol}
+                </Text>
+              </View>
+              <Text style={[styles.categoryText,
+                draft.category === option && styles.categoryTextSelected]}>
                 {option}
+              </Text>
+              <Text style={[styles.categoryArrow111,
+                draft.category === option && styles.categoryArrowActive111]}>
+                {draft.category === option?'✓':'›'}
               </Text>
             </Pressable>)}
         </View>
@@ -1071,6 +1112,7 @@ export default function OrganizerPanel({
       </View>}
 
       {wizardStep === 1 && <View style={styles.editorSection}>
+        <Text style={styles.formSectionEyebrow111}>02 / THE PLAN</Text>
         <Text style={styles.formSectionTitle}>When and where?</Text>
         <Text style={styles.label}>Location name *</Text>
         <TextInput accessibilityLabel="Activity location name" style={styles.input}
@@ -1118,6 +1160,7 @@ export default function OrganizerPanel({
       </View>}
 
       {wizardStep === 2 && <View style={styles.editorSection}>
+        <Text style={styles.formSectionEyebrow111}>03 / READY TO GO</Text>
         <Text style={styles.formSectionTitle}>Final settings and review</Text>
         <Text style={styles.label}>Capacity</Text>
         <TextInput accessibilityLabel="Event capacity" style={styles.input}
@@ -1145,6 +1188,7 @@ export default function OrganizerPanel({
           {renderTimeInput('checkInClosesAt', 'Check-in closes')}
         </>}
         <View style={styles.reviewCard}>
+          <Text style={styles.reviewEyebrow111}>HOW OTHERS WILL SEE IT</Text>
           <Text style={styles.reviewHeading}>Preview before publishing</Text>
           <OrganizerPublicPreview53 draft={draft}
             startAt={reviewSchedule?.start??null}
@@ -1495,18 +1539,21 @@ const styles = StyleSheet.create({
   attendanceFilterText: { color: '#5b7088', fontSize: 12, fontWeight: '700' },
   attendanceFilterTextActive: { color: '#1769c2', fontWeight: '800' },
   error: { color: '#9f2d2d' },
-  input: { borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8, padding: 10 },
+  input:{borderWidth:1,borderColor:AM108.border,borderRadius:15,
+    backgroundColor:AM108.surface,padding:13,color:AM108.ink,fontSize:14},
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   half: { flexGrow: 1, flexBasis: '45%', minWidth: 110, gap: 4 },
-  dateTimePickerButton:{minHeight:66,backgroundColor:'#f2f7ff',borderWidth:1,
-    borderColor:'#cbdff5',borderRadius:12,paddingHorizontal:12,paddingVertical:9,gap:4},
-  pickerActive:{borderColor:'#1769c2',backgroundColor:'#e8f2ff'},
+  dateTimePickerButton:{minHeight:70,backgroundColor:'#F3F6FC',borderWidth:1,
+    borderColor:AM108.border,borderRadius:16,
+    paddingHorizontal:12,paddingVertical:10,gap:5},
+  pickerActive:{borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
   dateTimePickerHint:{fontSize:10,color:'#59789a',fontWeight:'800'},
-  dateTimePickerValue:{fontSize:15,fontWeight:'800',color:'#1c4776'},
+  dateTimePickerValue:{fontSize:15,fontWeight:'900',color:AM108.ink},
   manualScheduleButton:{alignSelf:'flex-start',paddingVertical:9},
   manualScheduleText:{fontSize:12,color:'#1769c2',fontWeight:'700'},
-  timeGroup: { gap: 6, padding: 10, backgroundColor: '#f6f9fd', borderRadius: 10 },
-  map: { height: 220, width: '100%', borderRadius: 10 },
+  timeGroup:{gap:9,padding:13,backgroundColor:'#F7F9FD',
+    borderRadius:18,borderWidth:1,borderColor:AM108.border},
+  map:{height:220,width:'100%',borderRadius:18,overflow:'hidden'},
   organizerActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   createButton:{flexGrow:2,minHeight:48,paddingHorizontal:16,borderRadius:15,
     backgroundColor:AM108.primary,alignItems:'center',justifyContent:'center'},
@@ -1514,22 +1561,61 @@ const styles = StyleSheet.create({
   refreshButton: { flexGrow: 1, minHeight: 44, borderRadius: 12, paddingHorizontal: 12,
     backgroundColor: '#ebf3fd', alignItems: 'center', justifyContent: 'center' },
   refreshButtonText: { color: '#1769c2', fontWeight: '700', fontSize: 13 },
-  editorTop: { gap: 3 },
-  stepTrack: { flexDirection: 'row', gap: 5 },
-  stepItem: { flex: 1, minWidth: 0, borderRadius: 8, paddingVertical: 8,
-    paddingHorizontal: 5, backgroundColor: '#eff2f7' },
-  stepItemActive: { backgroundColor: '#dfeefe' },
-  stepText: { color: '#708298', fontWeight: '600', fontSize: 10, textAlign: 'center' },
-  stepTextActive: { color: '#145baa' },
-  editorSection: { gap: 10, paddingTop: 8 },
-  formSectionTitle: { fontSize: 17, fontWeight: '800', color: '#213750' },
+  wizardBanner111:{borderRadius:22,backgroundColor:AM108.ink,
+    minHeight:174,padding:19,gap:10,position:'relative',overflow:'hidden'},
+  wizardOrbit111:{position:'absolute',width:194,height:194,borderRadius:97,
+    top:-114,right:-74,backgroundColor:AM108.primary,opacity:0.88},
+  wizardOrbitInner111:{position:'absolute',width:74,height:74,borderRadius:37,
+    top:28,right:11,backgroundColor:'#7166F0',opacity:0.85},
+  wizardBannerEyebrow111:{flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',gap:8},
+  wizardBannerEyebrowText111:{color:'#DCE5FF',fontWeight:'900',
+    fontSize:9,letterSpacing:1.3},
+  wizardBannerSpark111:{color:AM108.lime,fontSize:17,fontWeight:'900'},
+  wizardBannerTitle111:{fontSize:25,lineHeight:30,fontWeight:'900',
+    color:'#FFFFFF',letterSpacing:-0.5,maxWidth:'90%'},
+  wizardBannerCaption111:{fontSize:12,color:'#D0DCF5',
+    lineHeight:17,fontWeight:'600',maxWidth:'90%'},
+  wizardProgressTrack111:{height:6,borderRadius:99,
+    backgroundColor:'#34425F',overflow:'hidden',marginTop:5},
+  wizardProgressFill111:{height:6,borderRadius:99,backgroundColor:AM108.lime},
+  editorTop:{gap:8,paddingHorizontal:2},
+  stepTrack:{flexDirection:'row',gap:7},
+  stepItem:{flex:1,minWidth:0,borderRadius:15,paddingVertical:11,
+    paddingHorizontal:5,backgroundColor:'#F2F4F8',alignItems:'center',gap:6,
+    borderWidth:1,borderColor:AM108.border},
+  stepItemActive:{backgroundColor:AM108.primarySoft,borderColor:'#D1DAFF'},
+  stepItemCurrent111:{backgroundColor:AM108.primarySoft,
+    borderColor:AM108.primary},
+  stepNumber111:{width:26,height:26,borderRadius:13,justifyContent:'center',
+    alignItems:'center',backgroundColor:'#E0E5ED'},
+  stepNumberActive111:{backgroundColor:AM108.primary},
+  stepNumberText111:{fontSize:12,fontWeight:'900',color:AM108.muted},
+  stepNumberTextActive111:{color:'#FFFFFF'},
+  stepText:{color:AM108.muted,fontWeight:'800',fontSize:10,
+    lineHeight:13,textAlign:'center'},
+  stepTextActive:{color:AM108.primaryDark},
+  editorSection:{gap:12,paddingTop:10},
+  formSectionEyebrow111:{fontSize:10,fontWeight:'900',letterSpacing:1.4,
+    color:AM108.primary},
+  formSectionTitle:{fontSize:19,fontWeight:'900',color:AM108.ink,
+    letterSpacing:-0.3},
   counter: { fontSize: 10, color: '#788ba1', textAlign: 'right', marginTop: -5 },
   descriptionInput: { minHeight: 100 },
-  categoryOptions: { flexDirection: 'row', gap: 7, flexWrap: 'wrap' },
-  categoryOption: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 11, backgroundColor: '#edf2f8' },
-  categoryOptionSelected: { backgroundColor: '#e0efff', borderWidth: 1, borderColor: '#8dbbe8' },
-  categoryText: { color: '#62768d', fontSize: 12, fontWeight: '700' },
-  categoryTextSelected: { color: '#1769c2' },
+  categoryOptions:{flexDirection:'row',gap:9,flexWrap:'wrap'},
+  categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:126,minHeight:73,
+    flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:10,
+    paddingVertical:10,borderRadius:16,backgroundColor:AM108.surface,
+    borderWidth:1,borderColor:AM108.border},
+  categoryOptionSelected:{backgroundColor:AM108.primarySoft,
+    borderColor:AM108.primary},
+  categoryIcon111:{width:35,height:35,borderRadius:12,
+    alignItems:'center',justifyContent:'center'},
+  categoryEmoji111:{fontSize:19},
+  categoryArrow111:{fontSize:18,fontWeight:'900',color:'#9BA7B6'},
+  categoryArrowActive111:{color:AM108.primary},
+  categoryText:{flex:1,color:AM108.ink,fontSize:12,fontWeight:'900'},
+  categoryTextSelected:{color:AM108.primaryDark},
   linkButton: { paddingVertical: 6 },
   linkText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },
   demoButton: { padding: 12, backgroundColor: '#eef5ff', borderRadius: 11 },
@@ -1537,8 +1623,11 @@ const styles = StyleSheet.create({
   settingRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'center',
     borderWidth: 1, borderColor: '#e7edf5', borderRadius: 12, padding: 12 },
   settingText: { flex: 1, gap: 4 },
-  reviewCard: { gap: 7 },
-  reviewHeading: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
+  reviewCard:{gap:9,padding:12,borderRadius:18,
+    backgroundColor:'#F6F8FE',borderWidth:1,borderColor:AM108.border},
+  reviewEyebrow111:{color:AM108.primary,fontSize:9,fontWeight:'900',
+    letterSpacing:1.1},
+  reviewHeading:{color:AM108.ink,fontWeight:'900',fontSize:15},
   reviewNote: { color: '#576e88', fontSize: 12, marginTop: 3 },
   scheduleReview:{backgroundColor:'#eef7f1',borderWidth:1,borderColor:'#d2e6d9',
     borderRadius:13,padding:13,gap:8},
@@ -1553,11 +1642,12 @@ const styles = StyleSheet.create({
     borderColor:'#cba977',backgroundColor:'#fff',padding:11,justifyContent:'center'},
   scheduleConfirmText:{fontSize:12,fontWeight:'800',color:'#75501a'},
   wizardError: { color: '#a12e35', fontSize: 13, padding: 10, borderRadius: 10, backgroundColor: '#fff2f2' },
-  wizardButtons: { flexDirection: 'row', gap: 8, justifyContent: 'flex-end' },
-  secondaryAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16,
-    borderRadius: 11, backgroundColor: '#eff3f8' },
+  wizardButtons:{flexDirection:'row',gap:9,justifyContent:'flex-end',
+    paddingTop:12,borderTopWidth:1,borderColor:AM108.border},
+  secondaryAction:{minHeight:50,justifyContent:'center',
+    paddingHorizontal:16,borderRadius:15,backgroundColor:'#F0F3FA'},
   secondaryActionText: { color: '#546b85', fontWeight: '700' },
-  primaryAction:{flex:1,minHeight:48,alignItems:'center',justifyContent:'center',
-    backgroundColor:AM108.primary,borderRadius:15,paddingHorizontal:12},
-  primaryActionText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  primaryAction:{flex:1,minHeight:52,alignItems:'center',justifyContent:'center',
+    backgroundColor:AM108.primary,borderRadius:16,paddingHorizontal:12},
+  primaryActionText:{color:'#FFFFFF',fontWeight:'900',fontSize:14},
 });
