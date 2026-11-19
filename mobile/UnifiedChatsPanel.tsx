@@ -2,10 +2,10 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {displayEventTime} from './timeUI';
-import {ArchivedChatStore,buildUnifiedChats,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
+import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
-import type {ChatFolder,ChatSort103,UnifiedChat} from './unifiedChats';
+import type {ChatDensity104,ChatFolder,ChatSort103,UnifiedChat} from './unifiedChats';
 import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow,DirectPeer} from './directMessages';
 
@@ -18,6 +18,7 @@ type Props={
 };
 const pinStore = new PinnedChatStore(SecureStore);
 const archiveStore = new ArchivedChatStore(SecureStore);
+const densityStore104 = new ChatDensityStore104(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
   {value:'all',label:'All'},{value:'pinned',label:'Pinned'},{value:'archived',label:'Archived'},
   {value:'unread',label:'Unread'},{value:'invitations',label:'Invitations'},
@@ -41,6 +42,16 @@ export default function UnifiedChatsPanel({
     accountId,mode:'recent',
   });
   const sortMode103=sortPreference103.accountId===accountId?sortPreference103.mode:'recent';
+  const [density104,setDensity104]=useState<ChatDensity104>('comfortable');
+  const [densityLoadedFor104,setDensityLoadedFor104]=useState<string|null>(null);
+  const [densityError104,setDensityError104]=useState('');
+  const densityQueue104=useRef<Promise<void>>(Promise.resolve());
+  const densityAccount104=useRef(accountId);
+  densityAccount104.current=accountId;
+  const densityReady104=densityLoadedFor104===accountId;
+  const densityMode104=densityReady104?density104:'comfortable';
+  // Pinned retains full-height rows so arrow controls stay accessible.
+  const compact104=densityMode104==='compact'&&folder!=='pinned';
   const [pins,setPins]=useState<string[]>([]);
   const [pinsLoaded,setPinsLoaded]=useState(false);
   const [pinsLoadedFor101,setPinsLoadedFor101]=useState<string|null>(null);
@@ -75,6 +86,30 @@ export default function UnifiedChatsPanel({
     }).finally(()=>{if(active)setArchivedLoaded(true);});
     return()=>{active=false;};
   },[accountId]);
+  useEffect(()=>{
+    let active=true;
+    setDensityLoadedFor104(null);setDensity104('comfortable');setDensityError104('');
+    void densityStore104.load(accountId).then(mode=>{
+      if(active)setDensity104(mode);
+    }).catch(()=>{
+      if(active)setDensityError104('Chat layout preference could not be loaded on this device.');
+    }).finally(()=>{
+      if(active)setDensityLoadedFor104(accountId);
+    });
+    return ()=>{active=false;};
+  },[accountId]);
+  function toggleDensity104(){
+    if(!densityReady104)return;
+    const next:ChatDensity104=densityMode104==='compact'?'comfortable':'compact';
+    setDensity104(next);setDensityError104('');
+    // Serialize rapid taps so the most recent layout wins.
+    densityQueue104.current=densityQueue104.current.catch(()=>{}).then(()=>
+      densityStore104.save(accountId,next));
+    void densityQueue104.current.catch(()=>{
+      if(densityAccount104.current===accountId)
+        setDensityError104('Chat layout change could not be saved on this device.');
+    });
+  }
   // Account-bound pin preferences must not appear while another account's
   // SecureStore read is pending, even for a single render.
   const pinsReady101=pinsLoaded&&pinsLoadedFor101===accountId;
@@ -181,6 +216,15 @@ export default function UnifiedChatsPanel({
         autoCapitalize="none" autoCorrect={false} returnKeyType="search"/>
       {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
         onPress={()=>setSearch('')}><Text style={styles.clear}>×</Text></Pressable>}
+      {folder!=='pinned'&&<Pressable accessibilityRole="button"
+        accessibilityLabel={compact104?'Switch to comfortable chat list':'Switch to compact chat list'}
+        accessibilityState={{selected:compact104,disabled:!densityReady104}}
+        disabled={!densityReady104} onPress={toggleDensity104}
+        style={[styles.densityButton104,compact104&&styles.densitySelected104]}>
+        <Text style={[styles.densityText104,compact104&&styles.densitySelectedText104]}>
+          {compact104?'Compact':'Comfy'}
+        </Text>
+      </Pressable>}
     </View>
     {invitationCount75>0&&folder!=='invitations'&&<Pressable accessibilityRole="button"
       accessibilityLabel={`Review ${invitationCount75} activity invitation conversations`}
@@ -228,6 +272,7 @@ export default function UnifiedChatsPanel({
     {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
     {!!archiveError&&<Text style={styles.error}>{archiveError}</Text>}
     {!!muteError&&<Text style={styles.error}>{muteError}</Text>}
+    {!!densityError104&&<Text style={styles.error}>{densityError104}</Text>}
     {(loading&&rows.length===0||!archivedLoaded||(folder==='pinned'&&!pinsReady101))&&
       <ActivityIndicator size="small"/>}
     {!loading&&archivedLoaded&&(folder!=='pinned'||pinsReady101)&&
@@ -254,22 +299,25 @@ export default function UnifiedChatsPanel({
     </View>}
     {folder==='pinned'&&pinsReady101&&pinnedOrder102.length>1&&!search.trim()&&
       <Text style={styles.reorderHint102}>Use ↑ ↓ to arrange your pinned chats.</Text>}
-    {visible.map(row=><View key={row.key} style={styles.conversation}>
+    {visible.map(row=><View key={row.key}
+      style={[styles.conversation,compact104&&styles.compactConversation104]}>
       <Pressable accessibilityRole="button"
         accessibilityLabel={`Open ${row.kind==='group'?'group':'private'} chat: ${row.title}`}
         onPress={()=>open(row)} onLongPress={()=>showActions(row)}
-        style={styles.openArea}>
-        <View style={[styles.avatar,row.kind==='group'&&styles.groupAvatar]}>
+        style={[styles.openArea,compact104&&styles.compactOpenArea104]}>
+        <View style={[styles.avatar,row.kind==='group'&&styles.groupAvatar,
+          compact104&&styles.compactAvatar104]}>
           <Text style={styles.avatarText}>{row.kind==='group'?'♧':row.title.charAt(0).toUpperCase()||'•'}</Text>
         </View>
-        <View style={styles.textColumn}>
+        <View style={[styles.textColumn,compact104&&styles.compactTextColumn104]}>
           <View style={styles.topLine}>
-            <Text numberOfLines={1} style={styles.name}>{row.title}</Text>
+            <Text numberOfLines={1} style={[styles.name,compact104&&styles.compactName104]}>
+              {row.title}</Text>
             {mutedSet.has(row.key)&&<Text accessibilityLabel="Chat alerts muted" style={styles.muteIcon}>🔕</Text>}
             {!!row.timestamp&&<Text style={styles.time}>{displayEventTime(row.timestamp)}</Text>}
           </View>
           <View style={styles.bottomLine}>
-            <Text numberOfLines={1} style={[styles.preview,
+            <Text numberOfLines={1} style={[styles.preview,compact104&&styles.compactPreview104,
               row.kind==='private'&&
                 (row.unreadInvitations>0||isInvitationPreview75(row.preview))&&styles.invitationPreview75]}>
               {row.kind==='private'&&row.unreadInvitations>0
@@ -301,11 +349,11 @@ export default function UnifiedChatsPanel({
       <Pressable accessibilityRole="button" disabled={!pinsReady101||!archivedLoaded}
         accessibilityLabel={row.pinned&&!archivedSet.has(row.key)?`Unpin chat: ${row.title}`:`Chat actions: ${row.title}`}
         onPress={()=>{if(row.pinned&&!archivedSet.has(row.key))pin(row);else showActions(row);}}
-        style={styles.pin}>
+        style={[styles.pin,compact104&&styles.compactPin104]}>
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Use Comfy or Compact in the search bar to choose chat row spacing. Compact keeps unread badges and chat actions; pinned reordering keeps full-height rows. Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -323,6 +371,11 @@ const styles=StyleSheet.create({
   searchIcon:{fontSize:21,color:'#758a9d',paddingRight:8},
   search:{fontSize:15,color:'#1b334c',flex:1,paddingVertical:11},
   clear:{fontSize:24,color:'#60788f',paddingHorizontal:7},
+  densityButton104:{minHeight:44,minWidth:62,paddingHorizontal:8,alignItems:'center',
+    justifyContent:'center',borderLeftWidth:1,borderColor:'#d1dde9'},
+  densitySelected104:{backgroundColor:'#dcecff',borderRadius:9},
+  densityText104:{fontSize:11,fontWeight:'800',color:'#59748e'},
+  densitySelectedText104:{color:'#1769c2'},
   invitationShortcut75:{borderRadius:13,backgroundColor:'#e9f3ff',borderWidth:1,
     borderColor:'#c6ddf5',paddingVertical:12,paddingHorizontal:14,gap:3,minHeight:58},
   invitationShortcutTitle75:{fontSize:13,color:'#18578b',fontWeight:'800'},
@@ -343,23 +396,31 @@ const styles=StyleSheet.create({
   sortSelectedText103:{color:'#1769c2'},
   conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#fff',
     borderRadius:15,borderWidth:1,borderColor:'#e5edf5',minHeight:75},
+  compactConversation104:{minHeight:60},
   openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:12,
     paddingLeft:10,paddingRight:2,gap:12},
+  compactOpenArea104:{paddingVertical:6,minHeight:60,gap:9},
   avatar:{width:48,height:48,borderRadius:24,backgroundColor:'#e1efff',
     alignItems:'center',justifyContent:'center'},
+  compactAvatar104:{width:38,height:38,borderRadius:19},
   groupAvatar:{backgroundColor:'#dff2e8'},
   avatarText:{fontSize:20,color:'#2270b6',fontWeight:'800'},
   textColumn:{flex:1,gap:7},
+  compactTextColumn104:{gap:3},
   topLine:{flexDirection:'row',alignItems:'center',gap:6},
   name:{flex:1,fontSize:15,fontWeight:'800',color:'#17324c'},
+  compactName104:{fontSize:14},
   muteIcon:{fontSize:12,color:'#7e91a5'},
   time:{fontSize:10,color:'#7d8da1',maxWidth:122},
   bottomLine:{flexDirection:'row',alignItems:'center',gap:6},
   preview:{flex:1,fontSize:12,color:'#667b8d'},
+  compactPreview104:{fontSize:11},
   invitationPreview75:{color:'#186abb',fontWeight:'800'},
   badge:{borderRadius:14,backgroundColor:'#247bc7',paddingHorizontal:8,paddingVertical:3},
   badgeText:{color:'#fff',fontWeight:'800',fontSize:11},
   pin:{paddingHorizontal:10,paddingVertical:19},
+  compactPin104:{minWidth:44,minHeight:44,paddingVertical:8,
+    justifyContent:'center',alignItems:'center'},
   reorderHint102:{fontSize:12,color:'#56718b',paddingHorizontal:5},
   reorderControls102:{flexDirection:'column',alignItems:'center',justifyContent:'center'},
   reorderButton102:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},

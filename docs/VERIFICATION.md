@@ -814,3 +814,28 @@ confirm unread conversations move ahead of other unpinned chats while
 pins and badges remain unchanged, search and filter, then select Recent.
 Sign out and switch accounts to verify the default Recent mode.
 These are test instructions, not completed physical-device verification.
+
+## v104 — Comfortable / Compact chat list (November 19, 2026)
+
+The unified **Chats** search bar includes an accessible **Comfy / Compact**
+display-density toggle. Compact uses smaller avatars and tighter
+name/preview spacing while preserving a **60pt open-chat target** and
+a **44pt action target**. The Pinned folder keeps full-height rows
+to accommodate its ↑/↓ controls; the density toggle is hidden there.
+Both modes preserve unread badges, mute indicators, search and sorting.
+
+Layout preference is a single validated string in Expo SecureStore,
+scoped to the signed-in account UUID. Missing or corrupt preferences
+default to Comfy, load and save failures show device-specific errors,
+and old-account settings do not flash on a new account. Rapid changes
+are serialized. No message contents or server data are stored and
+no new API, migration or device permissions are required.
+
+Files: `mobile/unifiedChats.ts`, `mobile/UnifiedChatsPanel.tsx`,
+and `mobile/tests/chatsDensity104.test.mjs` (15 checks).
+
+Windows: in `mobile`, run `npm run typecheck`,
+`node --experimental-strip-types --test tests/chatsDensity104.test.mjs tests/chatsSort103.test.mjs tests/chatsPinnedReorder102.test.mjs tests/unifiedChats.test.mjs`,
+then `npm test`. On iPhone toggle Comfy/Compact, inspect unread badges
+and previews, open/long-press a chat, check Pinned arrows, then restart
+the app and switch accounts. Real device verification is still pending.

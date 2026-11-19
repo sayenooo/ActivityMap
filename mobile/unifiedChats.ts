@@ -10,6 +10,10 @@ import type { InboxRow } from './chatInbox';
 
 export type ChatFolder = 'all' | 'pinned' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived';
 export type ChatSort103 = 'recent' | 'unread-first';
+export type ChatDensity104 = 'comfortable' | 'compact';
+export function normalizeChatDensity104(value:unknown):ChatDensity104 {
+ return value==='compact'?'compact':'comfortable';
+}
 export type UnifiedChat =
   | {key:string;kind:'group';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;group:InboxRow}
   | {key:string;kind:'private';title:string;preview:string;timestamp:string|null;unread:number;unreadInvitations:number;pinned:boolean;peer:DirectPeer};
@@ -191,4 +195,20 @@ export class PinnedChatStore {
   async save(accountId:string,pins:string[]):Promise<void> {
     await this.storage.setItemAsync(this.key(accountId),JSON.stringify(normalizePins(pins)));
   }
+}
+
+/** Persist one validated, non-sensitive account-specific layout preference. */
+export class ChatDensityStore104 {
+ private readonly storage:PinStorage;
+ constructor(storage:PinStorage){this.storage=storage;}
+ private key(accountId:string):string {
+   if(!accountPattern.test(accountId))throw new Error('Invalid account');
+   return 'activitymap_chat_density_v1_'+accountId.replace(/-/g,'').toLowerCase();
+ }
+ async load(accountId:string):Promise<ChatDensity104> {
+   return normalizeChatDensity104(await this.storage.getItemAsync(this.key(accountId)));
+ }
+ async save(accountId:string,value:ChatDensity104):Promise<void> {
+   await this.storage.setItemAsync(this.key(accountId),normalizeChatDensity104(value));
+ }
 }
