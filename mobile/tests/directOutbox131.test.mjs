@@ -90,7 +90,7 @@ test('v131 sending immediately creates an accessible pending bubble and locks do
  assert.ok(dm.includes('sendLock.current=true;setSending(true);setError(\'\')'));
  assert.ok(dm.includes("delivery:'sending'"));
  assert.ok(dm.includes('setPendingDirect131(rows=>[...rows,optimistic131].slice(-20))'));
- assert.ok(dm.includes("?'Private message sending':'Private message not confirmed'"));
+ assert.ok(dm.includes("pending.delivery==='sent'?'Private message sent':'Private message not confirmed'"));
  assert.ok(dm.includes('disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130}'));
 });
 test('v131 server result is reconciled by saved.id, never content-matched',()=>{
@@ -121,6 +121,8 @@ test('v131 optimistic state is cleared when peer/account changes',()=>{
  assert.ok(dm.includes('},[peerId,userId]);'));
  assert.ok(dm.includes('if(current!==instance.current)return;'));
  assert.ok(dm.includes('if(current===instance.current){'));
+ assert.ok(dm.includes("setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'))"));
+ assert.ok(dm.includes('// Changed session while POST was in flight: never claim delivery.'));
 });
 test('v131 updated files still parse as TypeScript and TSX',()=>{
  for(const [filename,text,kind] of [
