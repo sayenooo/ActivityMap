@@ -495,6 +495,8 @@ export default function ChatScreen({
   const [moreGroupActions129,setMoreGroupActions129]=useState(false);
   // Extra actions never stay open when another message or account is selected.
   useEffect(()=>{setMoreGroupActions129(false);},[actionMessage?.id,photoScope124]);
+  // Never carry a selected private group message into another activity/account.
+  useEffect(()=>{setActionMessage(null);},[activityId,userId,authToken]);
   const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
   async function saveGroupText(message:ChatMessage){
     if(!activityId||!authToken||!copyableMessage(message)||savingMessageId)return;
