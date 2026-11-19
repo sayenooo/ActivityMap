@@ -24,7 +24,10 @@ export function postJoinChat97(
   const hidden:PostJoinChat97={
     kind:'hidden',title:'',description:'',canOpen:false,buttonLabel:null,
   };
-  if(!signedIn||isOrganizer||!membershipReady||!activityId||
+  // Fail closed on blank or malformed runtime identifiers even if an API
+  // accidentally returns a matching non-string membership id.
+  if(!signedIn||isOrganizer||!membershipReady||
+      typeof activityId!=='string'||!activityId.trim()||
       !membership||membership.activity_id!==activityId||
       membership.left_at!==null||
       !['JOINED','CHECKED_IN'].includes(membership.attendance_status))return hidden;
