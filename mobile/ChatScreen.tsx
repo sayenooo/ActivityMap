@@ -737,7 +737,8 @@ export default function ChatScreen({
         </Text>
       </View>
       <Text style={styles.settingsNote}>
-        Only group admins can change these rules. Media review is manual, not automated.
+        Only group admins can change these rules. Media review requires human approval.
+        It does not automatically detect inappropriate content.
         Admins can pin any member's message.
       </Text>
       {(['allow_photos','allow_videos','review_media'] as const).map(key=>
