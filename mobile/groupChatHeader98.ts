@@ -38,7 +38,8 @@ export function groupChatHeader98(
     return {subtitle:'People in this activity',titleHint:'Return to messages'};
   }
   return {
-    subtitle:status==='READ_ONLY'?'Group chat · Read only':'Group chat · Messages open',
+    subtitle:status==='READ_ONLY'?'Group chat · Read only':
+      status==='ACTIVE'?'Group chat · Messages open':'Group chat · Status unavailable',
     titleHint:'View the server-verified participants in this activity',
   };
 }
