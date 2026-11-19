@@ -1614,9 +1614,9 @@ export default function ChatScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
-            disabled={busy || !draft.trim()}
+            disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}
             onPress={sendSelectedReply}
-            style={[styles.send, (busy || !draft.trim()) && styles.sendDisabled]}
+            style={[styles.send, (busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130) && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>{busy ? '…' : 'Send'}</Text>
           </Pressable>
