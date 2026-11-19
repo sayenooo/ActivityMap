@@ -160,7 +160,10 @@ test('v70 Copy works even if a private draft already exists',()=>{
   assert.ok(direct.includes("draft.trim()?'Draft already exists':'Insert invitation'"));
 });
 test('v70 original DM delivery validation and reply lifecycle remain',()=>{
-  assert.ok(direct.includes("setDraft('');setReplyTo(null);"));
+  // v130: a confirmed send cannot erase newer typing or a changed reply.
+  assert.ok(direct.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+  assert.ok(direct.includes("setDraft('');"));
+  assert.ok(direct.includes('if(latestReplyId130.current===replyId)setReplyTo(null);'));
   assert.ok(direct.includes('if(!validDirectMessage(saved))throw'));
   assert.ok(direct.includes('sendLock.current=true'));
   assert.ok(direct.includes('/me/direct-messages/'));
