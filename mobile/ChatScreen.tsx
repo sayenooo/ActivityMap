@@ -32,6 +32,7 @@ import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
+import {CHAT_TEXT_LIMIT130,composerLimitHint130} from './messageComposer130';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
@@ -770,7 +771,7 @@ export default function ChatScreen({
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
   function sendSelectedReply() {
     const content = draft.trim();
-    if (busy || !writable || !userId || !content || submitGuard.current === content) return;
+    if (busy || !writable || !userId || !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
     submitGuard.current = content;
     const replyToId = replyTo?.id;
     const localId = `local-${++pendingSequence.current}`;
@@ -1605,7 +1606,7 @@ export default function ChatScreen({
             multiline
             returnKeyType="default"
             submitBehavior="newline"
-            maxLength={3000}
+            maxLength={CHAT_TEXT_LIMIT130}
             placeholder="Message your group…"
             accessibilityLabel="Message your group"
             textAlignVertical="center"
@@ -1620,6 +1621,8 @@ export default function ChatScreen({
             <Text style={styles.sendText}>{busy ? '…' : 'Send'}</Text>
           </Pressable>
           </View>
+          {!!composerLimitHint130(draft)&&<Text accessibilityLiveRegion="polite"
+            style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>}
         </View>
       : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
     <Modal visible={!!photoSource124} animationType="fade"
@@ -2051,6 +2054,8 @@ const styles = StyleSheet.create({
   messageInput:{flex:1,minWidth:0,minHeight:48,maxHeight:130,borderWidth:1,
     borderColor:AM108.border,borderRadius:19,paddingHorizontal:15,paddingVertical:11,
     color:AM108.ink,backgroundColor:'#F5F7FB',fontSize:15},
+  composerLimitHint130:{fontSize:11,color:AM108.muted,
+    textAlign:'right',paddingHorizontal:14,paddingBottom:5},
   send:{backgroundColor:AM108.primary,minHeight:48,borderRadius:17,
     paddingHorizontal:15,alignItems:'center',justifyContent:'center'},
   sendDisabled:{backgroundColor:'#A3B5D8'},
