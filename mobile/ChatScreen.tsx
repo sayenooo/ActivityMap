@@ -1353,7 +1353,8 @@ export default function ChatScreen({
           {!!item.reactions?.length && <View style={[styles.reactionBadges, mine && styles.reactionBadgesMine]}>
             {item.reactions.map(reaction => <Pressable key={reaction.emoji}
               accessibilityRole="button"
-              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. Tap to react`}
+              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. ${reaction.mine?'Tap to remove your reaction':'Tap to react'}`}
+              accessibilityState={{selected:reaction.mine}}
               onPress={() => void reactToMessage(item.id, reaction.emoji)}
               disabled={!onReact||reactionBusyId128!==null}
               style={[styles.reactionBadge, reaction.mine && styles.ownReactionBadge]}>
