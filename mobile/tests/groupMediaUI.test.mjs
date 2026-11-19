@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {sizeWithinLimit,isValidGroupMedia} from '../groupMediaValidation.ts';
+import {sizeWithinLimit,isValidGroupMedia,galleryVideoMime} from '../groupMediaValidation.ts';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const chat=read('../ChatScreen.tsx');
 const app=read('../App.tsx');
@@ -73,10 +73,16 @@ test('review toggle does NOT falsely claim automatic visual classification',()=>
  assert.ok(backend.includes("rpc('group_media_moderate'"));
 });
 
-test('iPhone MOV video is sent with explicit private raw content type',()=>{
+test('iPhone MOV video resolves QuickTime MIME and uses private raw upload',()=>{
  const helper=read('../groupMedia.ts');
- assert.ok(helper.includes("'video/quicktime'"));
+ // v123 resolves MIME in groupMediaValidation rather than hardcoding MOV
+ // in the upload transport; test the actual resolver and its wiring.
+ assert.equal(galleryVideoMime(null,'clip.MOV','file:///tmp/clip.mov'),'video/quicktime');
+ assert.equal(galleryVideoMime('video/quicktime','old.MOV','file:///tmp/cache'),'video/quicktime');
+ assert.equal(galleryVideoMime('video/quicktime','old.MOV','file:///export.mp4'),'video/mp4');
+ assert.ok(helper.includes('galleryVideoMime(asset.mimeType,asset.fileName,asset.uri)'));
  assert.ok(helper.includes("'Content-Type':media.mime"));
  assert.ok(helper.includes("/media/raw"));
+ assert.ok(helper.includes("Authorization:'Bearer '+token"));
  assert.ok(!helper.includes("public/"));
 });

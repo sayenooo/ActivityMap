@@ -26,7 +26,10 @@ test('HEIC or HEIF gallery photos convert to full-resolution JPEG without size p
  assert.ok(uploader.includes('format:SaveFormat.JPEG'));
  assert.ok(uploader.includes('compress:0.94'));
  assert.ok(!uploader.includes('context.resize('));
- assert.ok(!uploader.includes('3 MB'));
+ // Do not reject at the old 3 MB product cap; only apply backend's 40 MB
+ // cap to the converted native File, not a comment/description string.
+ assert.ok(uploader.includes("if(!sizeWithinLimit(converted.size,'photo'))"));
+ assert.ok(uploader.includes('This photo exceeds 40 MB after conversion.'));
  assert.ok(!uploader.includes('new FormData()'));
  assert.equal(sizeWithinLimit(6000000,'photo'),true);
  assert.equal(sizeWithinLimit(40000000,'photo'),true);
