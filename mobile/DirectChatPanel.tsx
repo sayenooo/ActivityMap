@@ -278,7 +278,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',
         replyId?{content,reply_to_id:replyId}:{content});
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
-      if(current!==instance.current)return;
+      if(current!==instance.current){
+        // Changed session while POST was in flight: never claim delivery.
+        setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
+        return;
+      }
       setMessages(old=>mergeDirectMessages(old,[saved]));
       setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'sent',saved.id));
       // This network response must not erase a newer draft typed while sending.
@@ -293,6 +297,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
         if(latestDraft130.current!==submittedDraft130)
           setFailedPending130(submittedDraft130);
+      }else{
+        // A stale response cannot leave a spinner attached to an old request.
+        setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
       }
     }finally{sendLock.current=false;if(current===instance.current)setSending(false);}
   }
