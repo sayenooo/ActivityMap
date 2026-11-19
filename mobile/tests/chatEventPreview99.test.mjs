@@ -137,7 +137,7 @@ test('v99 Detail-origin chat restores existing chat, not a new Join',()=>{
 });
 test('v99 return state requires matching account and event and is cleared',()=>{
  assert.ok(app.includes('groupChatReturn99?.accountId===userId&&'));
- assert.ok(app.includes('groupChatReturn99.activityId===selected.id'));
+ assert.ok(app.includes('groupChatReturn99?.activityId===selected.id'));
  assert.ok(app.includes('setGroupChatReturn99(null);'));
 });
 test('v99 fresh details route cannot inherit previous chat return',()=>{
@@ -154,6 +154,19 @@ test('v99 preserves member directory, chat search, send and old Back route',()=>
  assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
  assert.ok(app.includes('else setScreen(detailsOrigin);'));
 });
+test('v99 Typescript return guards never dereference a nullable route',()=>{
+ const detail=app.slice(app.indexOf('backLabel={groupChatReturn99?.accountId'),
+  app.indexOf('onJoinLeave={joinLeaveSelectedActivity}',app.indexOf('backLabel={groupChatReturn99?.accountId')));
+ assert.equal(detail.split('groupChatReturn99?.activityId===selected.id').length-1,2);
+ assert.ok(!detail.includes('groupChatReturn99.activityId===selected.id'));
+ assert.ok(detail.includes('const returning99='));
+});
+test('v99 disabled Details style exists and is type-safe',()=>{
+ assert.ok(screen.includes('styles.eventCardDisabled99'));
+ assert.ok(screen.includes('eventCardDisabled99:{opacity:0.5}'));
+ assert.ok(!screen.includes('styles.disabledButton'));
+});
+
 test('v99 standalone chat retains existing authenticated People API',()=>{
  const body=joined.slice(joined.indexOf('if (chat) {'),
   joined.indexOf('return <View style={styles.fallback}>'));
