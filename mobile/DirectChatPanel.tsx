@@ -902,6 +902,52 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </View>}
         </React.Fragment>;
       })}
+      {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
+      {optimisticVisible131.map(message=>{
+        const pending=pendingDirect131.find(row=>row.id===message.id);
+        if(!pending)return null;
+        return <React.Fragment key={pending.id}>
+          <View style={[styles.bubble,styles.mine,styles.optimisticBubble131]}
+            accessibilityLabel={pending.delivery==='sending'
+              ?'Private message sending':'Private message not confirmed'}>
+            <Text style={styles.myText}>{pending.content}</Text>
+            <Text style={styles.myTime}>
+              {pending.delivery==='sending'?'◷ Sending…':
+                pending.delivery==='failed'?'! Not confirmed':'✓ Sent'}
+            </Text>
+          </View>
+          {pending.delivery==='failed'&&<View style={styles.failedBubbleActions131}>
+            <Text style={styles.failedBubbleText131}>
+              Not confirmed. Check the conversation before resending.
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Restore failed private draft"
+              disabled={!!draft.trim()||sending}
+              onPress={()=>{
+                if(draft.trim()||sending)return;
+                changePrivateDraft130(pending.content);
+                if(pending.reply_to_id){
+                  const original=messageById.get(pending.reply_to_id);
+                  if(original&&!original.deleted_at)setReplyTo(original);
+                }
+                setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
+                setFailedPending130(null);
+              }}
+              style={[styles.failedBubbleButton131,(!!draft.trim()||sending)&&styles.disabled]}>
+              <Text style={styles.failedBubbleButtonText131}>Restore</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy failed private message"
+              onPress={()=>void Clipboard.setStringAsync(pending.content)}
+              style={styles.failedBubbleButton131}>
+              <Text style={styles.failedBubbleButtonText131}>Copy</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Dismiss failed private message"
+              onPress={()=>setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id))}
+              style={styles.failedBubbleButton131}>
+              <Text style={styles.failedBubbleButtonText131}>✕</Text>
+            </Pressable>
+          </View>}
+        </React.Fragment>;
+      })}
     </ScrollView>
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
