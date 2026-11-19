@@ -1,3 +1,5 @@
+import {chatWindowOpen119} from './chatWindow119.ts';
+
 /** Participant-owned My Events view. Only render memberships supplied by /me/activities. */
 export type MyEventActivity = {
   id: string;
@@ -6,6 +8,7 @@ export type MyEventActivity = {
   location_name: string;
   start_at: string;
   end_at: string;
+  cancelled_at?: string | null;
   /** Coordinates are supplied only when the API returns a real event pin. */
   latitude?: number | null;
   longitude?: number | null;
@@ -106,6 +109,5 @@ export function myEventStatus(event: MyEventActivity, now = Date.now()): string 
 /** Time-window UI hint only. Actual access must still come from chat-access API. */
 export function canOpenMyEventChat(row: MyEventParticipation, now = Date.now()): boolean {
   if (row.left_at !== null || !row.activity) return false;
-  const endsAt = Date.parse(row.activity.end_at);
-  return Number.isFinite(endsAt) && endsAt + 20 * 60 * 60_000 > now;
+  return chatWindowOpen119(row.activity, now);
 }

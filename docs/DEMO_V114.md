@@ -229,3 +229,26 @@ From CMD:
     npm test
 
 A real device test is still required for the final acceptance.
+
+## v119 — Cancelled-event chat timing for the final demo
+
+Our Postgres chat-access policy measures the 20-hour read-only
+grace period from **cancelled_at** when an activity is cancelled.
+If the activity ended normally, it measures from **end_at**.
+The mobile UI now uses the same hint across My Events, Chats,
+Organizer, and Calendar, instead of continuing to offer a dead
+chat link after an early cancellation.
+
+To rehearse using authorized, already-existing test activities:
+- For active upcoming events, Join and open the group chat from
+  My Events. Confirm the server grants chat-access.
+- For a test-only CANCELLED event, check the chat stays read-only
+  until cancellation + 20h, then no longer advertises a shortcut.
+  Do not cancel real users' activities merely to test the demo.
+- For a COMPLETED event, confirm the end_at + 20h window.
+- Repeat with a second saved test account to confirm no chat
+  access is shared between users.
+
+This change does not add writes, change backend rules or enable
+chat access without server authorization. Run the v119 test
+commands in docs/VERIFICATION.md on the Windows checkout.

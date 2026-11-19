@@ -1,9 +1,12 @@
+import {chatWindowOpen119} from './chatWindow119.ts';
+
 /** Organizer Hub v36.0: local-only summary from authenticated /me/organized rows. */
 export type OrganizerHubActivity = {
   id: string;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
   start_at: string;
   end_at: string;
+  cancelled_at?: string | null;
 };
 export type OrganizerHubSummary<T extends OrganizerHubActivity> = {
   ongoing: number;
@@ -11,8 +14,6 @@ export type OrganizerHubSummary<T extends OrganizerHubActivity> = {
   history: number;
   nextEvent: T | null;
 };
-const CHAT_GRACE_MS = 20 * 60 * 60 * 1000;
-
 function validEventTimes(event: OrganizerHubActivity): { start: number; end: number } | null {
   const start = Date.parse(event.start_at);
   const end = Date.parse(event.end_at);
@@ -23,8 +24,7 @@ function validEventTimes(event: OrganizerHubActivity): { start: number; end: num
 /** Timed UI hint only; the existing chat-access API still decides authorization. */
 export function canOpenOrganizerChat(event: OrganizerHubActivity, now = Date.now()): boolean {
   if (!Number.isFinite(now)) return false;
-  const schedule = validEventTimes(event);
-  return !!schedule && schedule.end + CHAT_GRACE_MS > now;
+  return chatWindowOpen119(event, now);
 }
 
 /** Counts exclude malformed schedules and never imply a participant count. */

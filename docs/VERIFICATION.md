@@ -1500,3 +1500,43 @@ Run on Windows after git pull:
 
 Pass count and successful Expo launch must be confirmed by local
 execution; GitHub Actions may not receive a hosted runner.
+
+## v119 — Canonical group chat close time on cancelled activities (November 19, 2026)
+
+A confirmed client/backend mismatch was found during the pre-demo
+review: server private.chat_readable / chat_access uses
+cancelled_at + 20 hours for CANCELLED activities and end_at + 20
+hours otherwise. My Events, Chats inbox and Organizer instead used
+end_at unconditionally; Calendar previously suppressed cancelled
+and completed chat shortcuts regardless of the actual server window.
+
+Changes:
+- New pure client helper mobile/chatWindow119.ts mirrors only the
+  server's *closing-time hint*, never granting membership or bypassing
+  authenticated chat-access. Requires valid start/end schedule, and
+  fails closed when a cancelled_at timestamp is missing/invalid.
+- My Events, Chats inbox, Organizer and Calendar now share that
+  precise cutoff. An early cancellation cannot leave a false chat
+  shortcut until the unrelated scheduled end.
+- COMPLETED events can still expose the server-authorized chat
+  shortcut until end_at + 20h; cancelled events until
+  cancelled_at + 20h, with the actual chat rendered read-only as
+  the server decides.
+- Added mobile/tests/chatWindow119.test.mjs (14 cases), plus
+  cancellation boundary tests in the existing My Events / Chats
+  model suites, and adjusted legacy Organizer and Calendar tests
+  that encoded the outdated rule.
+- All sources are client-only; no database migration, new API,
+  location permission or server deployment needed.
+
+Local acceptance commands:
+    cd /d C:\Users\sayen\Documents\ActivityMap-demo
+    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    cd mobile
+    npm run typecheck
+    node --experimental-strip-types --test tests/chatWindow119.test.mjs tests/myEvents.test.mjs tests/chatInbox.test.mjs tests/organizerHub36.test.mjs tests/calendarChatShortcut64.test.mjs
+    npm test
+
+A real iPhone account must still test event cancellation behavior
+and chat-access. An offline unit test cannot confirm all historical
+server session states or actual phone network reliability.

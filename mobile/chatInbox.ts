@@ -3,8 +3,11 @@
  * organized activities. It contains NO credentials or message text.
  * Both source lists come from authenticated server endpoints.
  */
+import {chatWindowOpen119} from './chatWindow119.ts';
+
 export type InboxActivity = {
   id: string; title: string; start_at: string; end_at: string;
+  cancelled_at?: string | null;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
 };
 export type InboxParticipation = { activity_id: string; left_at: string | null; activity?: InboxActivity | null };
@@ -24,10 +27,7 @@ export function buildChatInbox(
   now = Date.now(),
 ): InboxRow[] {
   const chats = new Map<string, InboxRow>();
-  const open = (activity: InboxActivity) => {
-    const closes = Date.parse(activity.end_at) + 20 * 60 * 60 * 1000;
-    return Number.isFinite(closes) && closes > now;
-  };
+  const open = (activity: InboxActivity) => chatWindowOpen119(activity, now);
   for (const participation of joined) {
     const activity = participation.activity;
     if (participation.left_at !== null || !activity || !open(activity)) continue;

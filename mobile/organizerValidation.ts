@@ -8,6 +8,7 @@ export type ManagedActivity = {
   location_name: string;
   start_at: string;
   end_at: string;
+  cancelled_at?: string | null;
   capacity: number | null;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
   registration_open: boolean;

@@ -42,11 +42,17 @@ test('v64 20-hour cutoff is exclusive and exact, with no expiry rounding',()=>{
 test('v64 future joined event remains eligible if group chat is server-authorized',()=>{
   assert.equal(eligible('joined',event('a'),Date.parse('2026-11-18T09:00:00Z')),true);
 });
-test('v64 cancelled and completed events never advertise an active chat shortcut',()=>{
-  for(const status of ['COMPLETED','CANCELLED','wrong']){
-    assert.equal(eligible('joined',event('a',status)),false);
-    assert.equal(eligible('organized',event('a',status)),false);
-  }
+test('v119 calendar respects backend completed and cancelled read-only access window',()=>{
+  assert.equal(eligible('joined',event('a','COMPLETED')),true,
+    'completed chat remains readable for 20 hours after end');
+  assert.equal(eligible('organized',event('a','COMPLETED'),END+20*3600_000),false);
+  assert.equal(eligible('joined',event('a','CANCELLED')),false,
+    'missing cancellation timestamp cannot imply chat availability');
+  assert.equal(eligible('joined',event('a','wrong')),false);
+  const cancellationTime=Date.parse('2026-11-17T08:00:00Z');
+  const cancelled={...event('a','CANCELLED'),cancelled_at:new Date(cancellationTime).toISOString()};
+  assert.equal(eligible('organized',cancelled,cancellationTime+20*3600_000-1),true);
+  assert.equal(eligible('organized',cancelled,cancellationTime+20*3600_000),false);
 });
 test('v64 invalid and reversed timestamps never advertise chat access',()=>{
   for(const activity of [

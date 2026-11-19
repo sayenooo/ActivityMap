@@ -66,7 +66,7 @@ import {activityCardFacts89} from './activityCardFacts89';
 
 type Activity = {
   id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
-  location_name: string; start_at: string; end_at: string; capacity: number | null;
+  location_name: string; start_at: string; end_at: string; cancelled_at?: string | null; capacity: number | null;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'; attendance_enabled: boolean; registration_open: boolean;
 };
 type Participation = {

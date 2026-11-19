@@ -69,3 +69,17 @@ test('chat shortcut respects signed-in membership and existing 20h closure', () 
   assert.equal(canOpenMyEventChat({...row, activity:null}, now), false);
   assert.equal(canOpenMyEventChat({...row, activity:event('invalid', {end_at:'broken'})}, now), false);
 });
+
+test('v119 cancellation cutoff matches server timestamp rather than planned end',()=>{
+  const early='2026-11-17T09:00:00Z';
+  const cancelled=participation(event('cancelled-chat',{
+    status:'CANCELLED',cancelled_at:early,
+    end_at:'2026-11-25T12:00:00Z',
+  }));
+  const cutoff=Date.parse(early)+20*3600_000;
+  assert.equal(canOpenMyEventChat(cancelled,cutoff-1),true);
+  assert.equal(canOpenMyEventChat(cancelled,cutoff),false);
+  assert.equal(canOpenMyEventChat(participation(event('cancelled-unknown',{
+    status:'CANCELLED',cancelled_at:null,
+  })),Date.parse(early)),false);
+});

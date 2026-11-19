@@ -67,8 +67,13 @@ test('organizer chat shortcut respects the server chat closing window', () => {
   assert.equal(canOpenOrganizerChat(event({end_at:'bad'}),now),false);
   assert.equal(canOpenOrganizerChat(event({start_at:'bad'}),now),false);
   assert.equal(canOpenOrganizerChat(event(),Number.NaN),false);
-  assert.equal(canOpenOrganizerChat(event({status:'CANCELLED'}),now),true,
-    'do not invent a different status rule from the existing chatInbox contract');
+  assert.equal(canOpenOrganizerChat(event({status:'CANCELLED'}),now),false,
+    'cancelled chats cannot claim time remaining without cancelled_at');
+  const cancellationTime=Date.parse('2026-11-17T11:00:00Z');
+  const cancelled=event({status:'CANCELLED',cancelled_at:new Date(cancellationTime).toISOString(),
+    end_at:'2026-11-24T11:00:00Z'});
+  assert.equal(canOpenOrganizerChat(cancelled,cancellationTime+20*3600_000-1),true);
+  assert.equal(canOpenOrganizerChat(cancelled,cancellationTime+20*3600_000),false);
 });
 
 test('organizer hub is shown only after /me/organized resolves; no fake pending counts', () => {
@@ -112,7 +117,8 @@ test('every eligible card has Messages even with zero unread; unread badge stays
   assert.ok(cards.includes("💬 Messages{unreadLabel ? ` · ${unreadLabel}` : ''}"));
   assert.ok(cards.includes('onPress={() => onOpenMessages(activity)}'));
   assert.ok(!cards.includes('!!unreadLabel && onOpenMessages'));
-  assert.ok(inbox.includes('const closes = Date.parse(activity.end_at) + 20 * 60 * 60 * 1000'));
+  assert.ok(inbox.includes('chatWindowOpen119(activity, now)'));
+  assert.ok(read('../organizerHub36.ts').includes('chatWindowOpen119(event, now)'));
 });
 
 test('existing private chat-access API remains authoritative; no new permission/endpoint', () => {
