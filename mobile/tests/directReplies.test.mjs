@@ -57,7 +57,10 @@ test('DM swipe and long press reply use the same draft and real UUID, not quoted
  assert.ok(dm.includes('function beginDirectReply(message:DirectMessage)'));
  assert.ok(dm.includes('const replyId=replyTo?.id'));
  assert.ok(dm.includes('replyId?{content,reply_to_id:replyId}:{content}'));
- assert.ok(dm.includes('setDraft(\'\');setReplyTo(null);'));
+  // v130: a confirmed send cannot erase newer typing or a changed reply.
+  assert.ok(dm.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+  assert.ok(dm.includes("setDraft('');"));
+  assert.ok(dm.includes('if(latestReplyId130.current===replyId)setReplyTo(null);'));
  assert.ok(dm.includes('onTouchStart={event=>'));
  assert.ok(dm.includes('onTouchEnd={event=>'));
  assert.ok(dm.includes("const gesture=messageSwipe128(dx,dy,!message.deleted_at,"));
