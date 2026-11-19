@@ -124,6 +124,27 @@ test('v131 optimistic state is cleared when peer/account changes',()=>{
  assert.ok(dm.includes("setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'))"));
  assert.ok(dm.includes('// Changed session while POST was in flight: never claim delivery.'));
 });
+test('v131 private composer looks empty immediately but preserves unsent draft on device',()=>{
+ assert.ok(dm.includes("const [hiddenSubmittedDraft131,setHiddenSubmittedDraft131]=useState<string|null>(null)"));
+ assert.ok(dm.includes("const composerValue131=hiddenSubmittedDraft131===draft?'':draft"));
+ assert.ok(dm.includes('setHiddenSubmittedDraft131(submittedDraft130);'));
+ assert.ok(dm.includes('value={composerValue131} onChangeText={changePrivateDraft130}'));
+ assert.ok(dm.includes("useChatDraft(userId,'private',peer.user_id)"));
+});
+test('v131 fresh typing replaces the visible input without appending old sent text',()=>{
+ assert.ok(dm.includes('function changePrivateDraft130(value:string){'));
+ assert.ok(dm.includes('setHiddenSubmittedDraft131(null);'));
+ assert.ok(dm.includes('latestDraft130.current=value;'));
+ assert.ok(dm.includes('setDraft(value);'));
+ assert.ok(dm.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+});
+test('v131 a finished request unhides unsent text on errors and clears only confirmed originals',()=>{
+ assert.ok(dm.includes('}finally{sendLock.current=false;setHiddenSubmittedDraft131(null);'));
+ assert.ok(dm.includes("setDraft('');"));
+ assert.ok(dm.includes("setFailedPending130(submittedDraft130)"));
+ assert.ok(dm.includes('setHiddenSubmittedDraft131(null);'));
+ assert.ok(dm.includes('setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,\'failed\'))'));
+});
 test('v131 updated files still parse as TypeScript and TSX',()=>{
  for(const [filename,text,kind] of [
   ['directOutbox131.ts',source,ts.ScriptKind.TS],
