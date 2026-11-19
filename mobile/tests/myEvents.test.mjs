@@ -62,9 +62,18 @@ test('status is truthful across cancellation, completion, live and ended', () =>
 
 test('chat shortcut respects signed-in membership and existing 20h closure', () => {
   const end = Date.parse('2026-11-17T11:00:00Z');
-  const row = participation(event('near', {end_at: new Date(end).toISOString()}));
+  // The event starts BEFORE its end: the old fixture accidentally started
+  // on Nov 18 but ended on Nov 17, and v119 rightly rejects that schedule.
+  const row = participation(event('near', {
+    start_at: '2026-11-17T09:00:00Z',
+    end_at: new Date(end).toISOString(),
+  }));
   assert.equal(canOpenMyEventChat(row, end + 19 * 3600_000), true);
   assert.equal(canOpenMyEventChat(row, end + 20 * 3600_000), false);
+  assert.equal(canOpenMyEventChat(participation(event('reversed', {
+    end_at: new Date(end).toISOString(),
+  })), end + 19 * 3600_000), false,
+  'the same cutoff cannot make a reversed schedule eligible');
   assert.equal(canOpenMyEventChat(participation(row.activity, {left_at:'2026-11-17T11:30:00Z'}), now), false);
   assert.equal(canOpenMyEventChat({...row, activity:null}, now), false);
   assert.equal(canOpenMyEventChat({...row, activity:event('invalid', {end_at:'broken'})}, now), false);
