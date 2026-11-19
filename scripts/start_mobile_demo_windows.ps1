@@ -17,7 +17,7 @@ $mobile = Join-Path $root 'mobile'
 
 # Check before launching npm or showing a QR; old branches must not silently pass.
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
-$expectedMarker = 'v13.0'
+$expectedMarker = 'v98'
 $expectedDmMarker = 'v17.0'
 $expectedInboxMarker = 'v15.0'
 $expectedExploreMarker = 'Explore v18.0'
@@ -74,6 +74,13 @@ $tabsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'BottomTabs.tsx')
 $friendsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'FriendsPanel.tsx'))
 $inboxSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'UnifiedChatsPanel.tsx'))
 $groupSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'ChatScreen.tsx'))
+# The old v13.0 header label was intentionally removed in v98. Verify
+# actual imports, rendering, and the separate pure model instead of text.
+$groupHeader98Path = Join-Path $mobile 'groupChatHeader98.ts'
+if (-not (Test-Path $groupHeader98Path)) {
+    throw "STALE ACTIVITYMAP FILES: Group Chat v98 header model missing. Run git pull --ff-only, then restart Expo on a NEW port."
+}
+$groupHeader98Source = [System.IO.File]::ReadAllText($groupHeader98Path)
 $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.tsx'))
 if (-not $exploreSource.Contains($expectedExploreMarker)) {
     throw "STALE ACTIVITYMAP EXPLORE: Favorites v18.0 missing. Run git pull --ff-only and restart Expo on a NEW port."
@@ -201,8 +208,15 @@ if (-not $dmSource.Contains('REACTION_EMOJIS.map(emoji=>') -or
     -not $dmSource.Contains('privateChatSubtitle85(messages.length,loading)')) {
     throw "STALE ACTIVITYMAP DIRECT CHAT: reactions or v85 chat polish missing. Run git pull --ff-only and scan the new QR code."
 }
-if (-not $groupSource.Contains($expectedMarker)) {
-    throw "STALE ACTIVITYMAP FILES: Group Chat v13.0 source missing. Run git pull --ff-only, then restart Expo on a NEW port."
+# Fail closed on an incomplete or outdated v98 source checkout before QR.
+# A release label/comment is not enough: the group UI must use the header.
+if (-not $groupSource.Contains("import {groupChatHeader98} from './groupChatHeader98';") -or
+    -not $groupSource.Contains('groupChatHeader98(chat.status,membersOpen,membersLoading,') -or
+    -not $groupSource.Contains('{groupHeader98.subtitle}') -or
+    -not $groupSource.Contains('onLoadMembers ? <Pressable accessibilityRole="button"') -or
+    -not $groupHeader98Source.Contains('export function groupChatHeader98(') -or
+    -not $groupHeader98Source.Contains("status==='READ_ONLY'?'Group chat")) {
+    throw "STALE ACTIVITYMAP FILES: Group Chat v98 header or participant shortcut missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
 $localCommit = (& git -C $root rev-parse --short HEAD)
 Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, $expectedManageNavMarker, $expectedOrganizerListMarker, $expectedOrganizerCardsMarker, $expectedManageCompactMarker, $expectedRosterMarker, $expectedRosterNamesMarker, $expectedQuickCheckInMarker, $expectedOrganizerHubMarker, $expectedSocialConnectionsMarker, $expectedSocialRequestsMarker, $expectedJoiningJourneyMarker, $expectedPinBrowserMarker, $expectedMapQuickActionsMarker, $expectedTodayAgendaMarker, $expectedMyEventsSearchMarker, $expectedQuickActions44Marker, $expectedScheduleConflictsMarker, $expectedMyCalendarMarker, $expectedBookingPickerMarker, $expectedSmartCalendarMarker, $expectedNextUpMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
