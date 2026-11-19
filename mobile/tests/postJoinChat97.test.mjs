@@ -65,8 +65,10 @@ test('v97 a different activity cannot inherit previous private chat',()=>{
  assert.equal(model(membership({activity_id:'event-b'})).kind,'hidden');
 });
 test('v97 empty or missing event identifier cannot reveal chat',()=>{
- for(const id of ['',null,undefined]){
-  assert.equal(model(membership(),true,true,false,chat(),false,id).kind,'hidden');
+ // Call the production function directly: the model() test helper uses a
+ // default ID for undefined and would otherwise hide this edge case.
+ for(const id of ['', '   ', null, undefined, 42]){
+  assert.equal(postJoinChat97(id,membership(),true,true,false,chat(),false).kind,'hidden');
  }
 });
 test('v97 checked-in members retain authorized chat',()=>{
