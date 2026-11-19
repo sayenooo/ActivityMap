@@ -1300,3 +1300,28 @@ Verify on Windows with:
 The previous runner warning MODULE_TYPELESS_PACKAGE_JSON is
 nonfatal and unrelated to the v73 assertion. No test-run success is
 claimed until this patched revision runs.
+
+
+## v115 — Offline API journey and destructive smoke isolation (November 19, 2026)
+
+- Added mobile/tests/demoJourney115.test.mjs (15 transport-level
+  scenarios) running the real mobile API adapter against a **fake**
+  in-memory server, with no connection to Render/Supabase.
+  Covers a fixture user's login, public Explore, server-verified
+  Join, actual chat authorization, single message create/read,
+  unauthorized account isolation, Leave access revocation,
+  double-join response, credential rotation and cancelled group's
+  read-only status.
+- Hardened scripts/smoke_staging.py to require explicit
+  ACTIVITYMAP_ISOLATED_TEST_PROJECT=YES and an exact matching
+  ACTIVITYMAP_TEST_ALLOWED_ORIGIN before any login or write.
+  The known shared ActivityMap Render staging origin is prohibited
+  as a mutating test target. These env flags cannot prove DB
+  isolation; an operator must verify separately.
+- Added four safety tests to scripts/tests/test_smoke_staging.py,
+  including proof that the unsafe path stops before HTTP calls.
+- No mobile app permission, backend endpoint, SQL migration,
+  production event, user message or live account was changed.
+- Run npm test from mobile and
+  python -m unittest discover -s scripts/tests -v from repo root.
+  Do not claim local tests or live integration passed until executed.

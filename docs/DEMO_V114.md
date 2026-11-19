@@ -94,3 +94,52 @@ behavior still need separate checks.
   optional local-emulator flag.
 - mobile/tests/demoReadiness114.test.mjs: 17 offline checks.
 - No new backend API, permissions, migrations or runtime dependency.
+
+
+## v115 — Offline joined activity journey + isolated smoke-test guard
+
+Do not confuse the two levels of verification:
+
+1. The new **offline, fixture-backed client journey tests** call the
+   actual mobile api() adapter with a fake fetch transport. They
+   exercise public Explore, login, member verification, explicit Join,
+   authorized group chat, message creation, Leave, access revocation,
+   and read-only cancelled activity. They compare routes to real FastAPI
+   decorators and App.tsx call sites, without calling the internet or
+   creating real users, activities or messages.
+2. The existing scripts/smoke_staging.py is a **mutating** integration
+   test. It is now fail-closed for the shared ActivityMap Render staging
+   service and demands explicit isolated-project consent and a matching
+   exact allowlisted HTTPS API origin **before authenticating**.
+   Environment confirmations are operator acknowledgements only,
+   **not proof** that the database behind a URL is actually isolated.
+
+Run non-mutating tests from CMD:
+
+    cd /d C:\Users\sayen\Documents\ActivityMap-demo
+    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    cd mobile
+    node --experimental-strip-types --test tests/demoJourney115.test.mjs tests/demoReadiness114.test.mjs tests/activityInvitationCard73.test.mjs
+    npm run typecheck
+    npm test
+    cd ..
+    python -m unittest discover -s scripts/tests -v
+
+Never run a mutating smoke script against shared staging or production.
+If there is a genuinely separate TEST-only Supabase/Auth project and
+matching test API, an operator can set all of the following in their
+private terminal (do not commit values): ACTIVITYMAP_TEST_ONLY=YES,
+ACTIVITYMAP_ISOLATED_TEST_PROJECT=YES,
+ACTIVITYMAP_TEST_ALLOWED_ORIGIN=<exact isolated API origin>,
+ACTIVITYMAP_API_BASE_URL=<same isolated API origin>,
+along with dedicated ACTIVITYMAP_ORGANIZER_EMAIL/PASSWORD and
+ACTIVITYMAP_PARTICIPANT_EMAIL/PASSWORD. The script creates and cancels
+test activities, changes membership, sends test chat and may touch
+attendance records. The default shared Render staging host is explicitly
+denied even when those flags are set.
+
+For read-only deployed API readiness, use:
+    python scripts/check_deployed_api.py
+
+Neither the read-only probe nor offline mocks certify real login, Join
+or chat permissions on Supabase. Record actual results before a live demo.

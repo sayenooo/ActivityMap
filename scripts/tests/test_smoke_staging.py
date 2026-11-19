@@ -7,7 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from smoke_staging import ApiFailure, RefuseRedirect, endpoint_url, request, validated_base_url
+from smoke_staging import (ApiFailure, RefuseRedirect, endpoint_url, request,
+                           validated_base_url, require_isolated_target, main)
 
 
 class SmokeRoutingTest(unittest.TestCase):
@@ -39,6 +40,41 @@ class SmokeRoutingTest(unittest.TestCase):
             with self.subTest(origin=origin):
                 with self.assertRaises(RuntimeError):
                     validated_base_url(origin)
+
+    def test_mutating_smoke_requires_explicit_isolated_project(self):
+        base = "https://isolated-test-api.example"
+        with self.assertRaisesRegex(RuntimeError, "ISOLATED_TEST_PROJECT"):
+            require_isolated_target(base, isolated="", allowed_origin=base)
+        with self.assertRaisesRegex(RuntimeError, "TEST_ALLOWED_ORIGIN"):
+            require_isolated_target(base, isolated="YES", allowed_origin="")
+        with self.assertRaisesRegex(RuntimeError, "does not match"):
+            require_isolated_target(base, isolated="YES",
+                                    allowed_origin="https://wrong.example")
+        require_isolated_target(base, isolated="YES", allowed_origin=base)
+
+    def test_shared_activitymap_staging_cannot_receive_test_writes(self):
+        base = "https://activitymap-api-staging.onrender.com"
+        with self.assertRaisesRegex(RuntimeError, "shared ActivityMap staging"):
+            require_isolated_target(base, isolated="YES", allowed_origin=base)
+
+    def test_invalid_allowlist_never_echoes_token(self):
+        with self.assertRaises(RuntimeError) as raised:
+            require_isolated_target("https://isolated-test-api.example",
+                                    isolated="YES",
+                                    allowed_origin="https://user:private-token@example.com")
+        self.assertNotIn("private-token", str(raised.exception))
+
+    def test_main_refuses_to_authenticate_when_isolation_not_confirmed(self):
+        from unittest.mock import patch
+        environ = {
+            "ACTIVITYMAP_TEST_ONLY": "YES",
+            "ACTIVITYMAP_API_BASE_URL": "https://isolated-test-api.example",
+        }
+        with patch.dict("os.environ", environ, clear=True):
+            with patch("smoke_staging.request") as network:
+                with self.assertRaisesRegex(RuntimeError, "ISOLATED_TEST_PROJECT"):
+                    main()
+                network.assert_not_called()
 
     def test_liveness_and_readiness_are_at_root(self):
         base = "https://staging.example"

@@ -3,7 +3,9 @@
 
 Required environment:
   ACTIVITYMAP_TEST_ONLY=YES
-  ACTIVITYMAP_API_BASE_URL=https://staging-api.example
+  ACTIVITYMAP_ISOLATED_TEST_PROJECT=YES
+  ACTIVITYMAP_TEST_ALLOWED_ORIGIN=https://isolated-test-api.example
+  ACTIVITYMAP_API_BASE_URL=https://isolated-test-api.example
   ACTIVITYMAP_ORGANIZER_EMAIL=...
   ACTIVITYMAP_ORGANIZER_PASSWORD=...
   ACTIVITYMAP_PARTICIPANT_EMAIL=...
@@ -12,8 +14,10 @@ Required environment:
 Optional private invitation leg (explicit opt-in; users must already be friends):
   ACTIVITYMAP_INVITATION_SMOKE=YES
 
-Runs only against a separate TEST Supabase/Auth installation. Creates and
-cancels its own activity. No secrets or participant details are printed.
+Destructive test: requires explicit acknowledgment of an isolated TEST
+Supabase/Auth project and an exact allowlisted origin. Refuses the shared
+ActivityMap staging deployment. Creates and cancels its own activity;
+no secrets or participant details are printed.
 """
 import json
 import os
@@ -66,6 +70,31 @@ def validated_base_url(value: str) -> str:
     raise RuntimeError("Staging API must use HTTPS except for loopback development")
 
 
+# This public shared staging service can hold real users and must never be
+# used as the writable smoke-test target.
+_SHARED_STAGING_ORIGIN = "https://activitymap-api-staging.onrender.com"
+
+
+def require_isolated_target(base: str, *, isolated: str, allowed_origin: str) -> None:
+    """Fail before authentication or mutations unless the test target is explicit.
+
+    Environment flags alone cannot prove database isolation. The operator
+    must additionally select the exact API origin; never print credentials.
+    """
+    if isolated != "YES":
+        raise RuntimeError("Refusing writes: ACTIVITYMAP_ISOLATED_TEST_PROJECT=YES is required")
+    if not allowed_origin:
+        raise RuntimeError("Refusing writes: set ACTIVITYMAP_TEST_ALLOWED_ORIGIN explicitly")
+    try:
+        expected = validated_base_url(allowed_origin)
+    except RuntimeError:
+        raise RuntimeError("Invalid ACTIVITYMAP_TEST_ALLOWED_ORIGIN") from None
+    if base != expected:
+        raise RuntimeError("Refusing writes: API origin does not match isolated test allowlist")
+    if base == _SHARED_STAGING_ORIGIN:
+        raise RuntimeError("Refusing writes: shared ActivityMap staging is not an isolated test project")
+
+
 def endpoint_url(base: str, path: str) -> str:
     """Health/readiness live at the API root; app actions live under /api/v1."""
     if not path.startswith("/") or path.startswith("//"):
@@ -99,6 +128,11 @@ def main() -> None:
     if os.getenv("ACTIVITYMAP_TEST_ONLY") != "YES":
         raise RuntimeError("Refusing to create data without ACTIVITYMAP_TEST_ONLY=YES")
     base = validated_base_url(require("ACTIVITYMAP_API_BASE_URL"))
+    require_isolated_target(
+        base,
+        isolated=os.getenv("ACTIVITYMAP_ISOLATED_TEST_PROJECT", ""),
+        allowed_origin=os.getenv("ACTIVITYMAP_TEST_ALLOWED_ORIGIN", ""),
+    )
     organizer = require("ACTIVITYMAP_ORGANIZER_EMAIL")
     organizer_pw = require("ACTIVITYMAP_ORGANIZER_PASSWORD")
     participant = require("ACTIVITYMAP_PARTICIPANT_EMAIL")
