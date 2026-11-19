@@ -7,10 +7,11 @@ export function composerLimitHint130(value:unknown):string{
   if(typeof value!=='string')return '';
   const length=value.length;
   if(length<CHAT_LIMIT_WARNING_AT130)return '';
-  const count=Math.min(CHAT_TEXT_LIMIT130,length);
-  return length>=CHAT_TEXT_LIMIT130
-    ?`${count} / ${CHAT_TEXT_LIMIT130} · Limit reached`
-    :`${count} / ${CHAT_TEXT_LIMIT130}`;
+  if(length>CHAT_TEXT_LIMIT130)
+    return `${length} / ${CHAT_TEXT_LIMIT130} · Shorten message`;
+  if(length===CHAT_TEXT_LIMIT130)
+    return `${length} / ${CHAT_TEXT_LIMIT130} · Limit reached`;
+  return `${length} / ${CHAT_TEXT_LIMIT130}`;
 }
 
 /** Only discard a confirmed private send if no newer typing has replaced it. */
