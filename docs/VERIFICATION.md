@@ -1279,3 +1279,24 @@ reply swipe, long-press edit, reactions, search, unread, pinned
 messages, READ_ONLY chat, group member access/moderation and
 authorized attachment behavior. Runner and device acceptance
 remains unverified until those tests are actually executed.
+
+## v113.1 — Invitation card regression test updated after messenger redesign
+
+The full local Windows v113 test run reported 1748 passing tests and
+one outdated CSS literal assertion in
+`mobile/tests/activityInvitationCard73.test.mjs`. v113 deliberately
+changed the direct-message invitation card from a hard-coded white
+12px-radius design to the shared AM108 surface, 17px radius and
+13px padding. The previous test asserted an obsolete source string.
+
+The v73 test now checks the actual layout invariants: a bounded
+<=200pt minimum width, at least 12pt corner radius and interior
+padding, a valid original/shared surface style, both bubble
+directions, original invite content and tap action, and >=44pt
+explicit Explore action. No production chat or backend logic changed.
+
+Verify on Windows with:
+`cd mobile && node --experimental-strip-types --test tests/activityInvitationCard73.test.mjs tests/chatVisual113.test.mjs && npm test`.
+The previous runner warning MODULE_TYPELESS_PACKAGE_JSON is
+nonfatal and unrelated to the v73 assertion. No test-run success is
+claimed until this patched revision runs.

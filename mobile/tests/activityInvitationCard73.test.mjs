@@ -63,7 +63,17 @@ test('v73 availability remains unconfirmed; no fake booking or automatic joining
 });
 
 test('v73 compact card remains readable on iPhone mini and for both bubble directions',()=>{
-  assert.ok(chat.includes("invitationCard73:{backgroundColor:'#fff',borderRadius:12,padding:12,"));
+  // v113 refreshed the palette. Preserve the useful v73 compact-layout
+  // guarantees instead of freezing old white, 12px radius and padding.
+  const cardStyle=chat.match(/invitationCard73:\{([^}]+)\}/)?.[1];
+  assert.ok(cardStyle,'Invitation card style is present');
+  assert.match(cardStyle,/backgroundColor:(?:AM108\.surface|'#fff')/);
+  assert.ok(Number(cardStyle.match(/borderRadius:(\d+)/)?.[1])>=12,
+    'Rounded invite card remains readable on small screens');
+  assert.ok(Number(cardStyle.match(/padding:(\d+)/)?.[1])>=12,
+    'Invite card preserves minimum readable spacing');
+  assert.ok(Number(cardStyle.match(/minWidth:(\d+)/)?.[1])<=200,
+    'Invite card must fit narrow message bubbles');
   assert.ok(chat.includes('minWidth:175'));
   assert.ok(chat.includes('invitationTitle73:{color:'));
   assert.ok(chat.includes('invitationDisclaimer73:{fontSize:10'));
