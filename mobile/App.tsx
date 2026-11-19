@@ -1332,7 +1332,7 @@ export default function App() {
             unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
             connectionError={connection}
             backLabel={groupChatReturn99?.accountId===userId&&
-              groupChatReturn99.activityId===selected.id?'Back to group chat'
+              groupChatReturn99?.activityId===selected.id?'Back to group chat'
               :canReturnToPrivateChat88(directReturn88,userId,selected.id)
               ?'Back to private chat'
               :detailsOrigin === 'joined' ? 'Back to My Events'
@@ -1340,7 +1340,7 @@ export default function App() {
               :detailsOrigin === 'calendar' ? 'Back to Calendar' : 'Back to Explore'}
             onBack={() => {
               const returning99=groupChatReturn99?.accountId===userId&&
-                groupChatReturn99.activityId===selected.id?groupChatReturn99:null;
+                groupChatReturn99?.activityId===selected.id?groupChatReturn99:null;
               setGroupChatReturn99(null);
               if(returning99?.source==='details'&&token&&chat){
                 setScreen(returning99.origin);
