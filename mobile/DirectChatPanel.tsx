@@ -27,6 +27,7 @@ import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
+import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import type {DirectMessage,DirectPeer} from './directMessages';
@@ -733,9 +734,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             if(!start||dmLongPressHandled.current)return;
             const dx=event.nativeEvent.pageX-start.x;
             const dy=event.nativeEvent.pageY-start.y;
-            if(dx>65&&Math.abs(dy)<45&&!message.deleted_at){
+            const gesture=messageSwipe128(dx,dy,!message.deleted_at,
+              isForeground&&!reactionLock.current&&quickHeartAllowed128(message));
+            if(gesture==='reply'){
               dmSwipeHandled.current=true;
               beginDirectReply(message);
+            }else if(gesture==='heart'){
+              dmSwipeHandled.current=true;setSelectedMessage(null);
+              void reactToDirectMessage(message,'❤️');
             }
           }}
           onPress={()=>{
@@ -840,6 +846,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     </ScrollView>
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
+        <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
         <View style={styles.reactionChoices}>
           {REACTION_EMOJIS.map(emoji=><Pressable key={emoji}
             accessibilityRole="button" accessibilityLabel={`React to private message ${emoji}`}
@@ -989,6 +996,7 @@ const styles=StyleSheet.create({
   eventReturnAction88:{fontSize:12,fontWeight:'800',color:'#1769c2'},
   messageActions:{padding:10,backgroundColor:'#eff5fc',gap:6},
   reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:5,alignItems:'center'},
+  gestureHint128:{fontSize:11,fontWeight:'700',color:'#657c98',paddingHorizontal:9,paddingVertical:4},
   reactionChoice:{paddingHorizontal:6,paddingVertical:7},
   reactionChoiceText:{fontSize:23},
   reactionBadges:{flexDirection:'row',flexWrap:'wrap',alignSelf:'flex-start',
