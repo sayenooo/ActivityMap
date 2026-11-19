@@ -40,7 +40,8 @@ test('Save actions exist for any authorized confirmed group or direct text messa
  assert.ok(direct.includes('accessibilityLabel="Save private message"'));
  assert.ok(direct.includes("'/me/saved-messages/direct'"));
  assert.ok(direct.includes('peer_id:peerId,message_id:message.id'));
- assert.ok(group.includes('v13.0 · tap to edit · hold to save'));
+ assert.ok(group.includes('{groupHeader98.subtitle}'),
+    'the group header displays live chat status instead of an obsolete version label');
  assert.ok(direct.includes('{privateChatSubtitle85(messages.length,loading)}'));
 });
 test('Saved is reachable from Chats and modal is account-scoped',()=>{
