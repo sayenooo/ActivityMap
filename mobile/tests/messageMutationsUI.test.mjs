@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {attachmentOptions122} from '../chatSurface122.ts';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const group=read('../ChatScreen.tsx');
 const joined=read('../JoinedChatPanel.tsx');
@@ -84,10 +85,18 @@ test('all four endpoints use backend authorization, whitelist edit content and i
  assert.ok(!api.includes('SUPABASE_SERVICE_ROLE'));
 });
 
-test('broken photo/video button is hidden while upload is deliberately deferred',()=>{
+test('v122 suspended photo/video upload is not advertised as available',()=>{
  assert.ok(group.includes('const MEDIA_UPLOADS_PAUSED = true;'));
- assert.ok(group.includes('!!onUploadMedia && !MEDIA_UPLOADS_PAUSED'));
+ assert.ok(group.includes('attachmentOptions122(!!onSendMedia,!!onUploadMedia,MEDIA_UPLOADS_PAUSED)'));
+ assert.ok(group.includes('attachments122.gallery && <Pressable'));
  assert.ok(group.includes('accessibilityLabel="Attach photo or video"'));
+ assert.ok(group.includes('Photo and video upload is temporarily unavailable on iPhone.'));
+ assert.deepEqual(attachmentOptions122(true,true,true),
+  {stickers:true,gif:true,gallery:false,available:true});
+ assert.deepEqual(attachmentOptions122(false,true,true),
+  {stickers:false,gif:false,gallery:false,available:false});
+ assert.equal(attachmentOptions122(true,true,false).gallery,true,
+  'gallery may become available only after the upload pause is lifted');
 });
 
 
