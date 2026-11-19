@@ -143,7 +143,10 @@ test('v77 keeps normal DM search, drafts, editing and manual send intact',()=>{
   assert.ok(chat.includes('findMessageMatches(messages,searchText)'));
   assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
   assert.ok(chat.includes("useChatDraft(userId,'private',peer.user_id)"));
-  assert.ok(chat.includes("setDraft('');setReplyTo(null);"));
+  // v130: a confirmed send cannot erase newer typing or a changed reply.
+  assert.ok(chat.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+  assert.ok(chat.includes("setDraft('');"));
+  assert.ok(chat.includes('if(latestReplyId130.current===replyId)setReplyTo(null);'));
   assert.ok(chat.includes('accessibilityLabel="Edit own private message"'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
   assert.ok(chat.includes('accessibilityLabel="Jump to latest private message"'));
