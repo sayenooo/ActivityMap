@@ -12,6 +12,7 @@ import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
+import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {memberProfilePager100} from './memberProfilePager100';
 import {chatEventPreview99} from './chatEventPreview99';
 import type {ChatEvent99} from './chatEventPreview99';
@@ -407,6 +408,7 @@ export default function ChatScreen({
     ]);
   }
   const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
+  const [mediaToolsOpen121,setMediaToolsOpen121]=useState(false);
   const [gifUrl, setGifUrl] = useState('');
   const [mediaBusy, setMediaBusy] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -628,7 +630,7 @@ export default function ChatScreen({
     setOutbox(previous => [...previous, localMessage]);
     onDraftChange('');
     setReplyTo(null);
-    setMediaPanel(null);
+    setMediaPanel(null);setMediaToolsOpen121(false);
     void Promise.resolve().then(() => onSend(content, replyToId)).then(saved => {
       if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
       setOutbox(previous => previous.map(message => message.id === localId
@@ -663,6 +665,9 @@ export default function ChatScreen({
       <View pointerEvents="none" style={styles.headerRail113}/>
       <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
+      <View style={styles.chatAvatar121} accessibilityLabel="Group avatar">
+        <Text style={styles.chatAvatarText121}>{chatAvatarInitials121(title)}</Text>
+      </View>
       {/* v98: tap the activity title to open the existing authorized
           member directory; leave the explicit Members shortcut intact. */}
       {onLoadMembers ? <Pressable accessibilityRole="button"
@@ -788,16 +793,26 @@ export default function ChatScreen({
         </View>}
       </View>}
     </View>}
-    {!membersOpen && pinnedMessage && <Pressable accessibilityRole="button"
-      accessibilityLabel="Jump to pinned message" style={styles.pinnedBar}
-      onPress={()=>{const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
-        if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.35});}}>
-      <Text style={styles.pinnedText} numberOfLines={1}>📌 {pinnedMessage.content}</Text>
+    {!membersOpen && pinnedMessage && <View style={styles.pinnedBar}>
+      <View pointerEvents="none" style={styles.pinnedRail121}/>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Jump to pinned message" style={styles.pinnedJump121}
+        onPress={()=>{const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
+          if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.35});}}>
+        <Text style={styles.pinnedIcon121}>📌</Text>
+        <View style={styles.pinnedCopy121}>
+          <Text style={styles.pinnedLabel121}>Pinned message</Text>
+          <Text style={styles.pinnedText} numberOfLines={1}>
+            {pinnedMessagePreview121(pinnedMessage)}
+          </Text>
+        </View>
+      </Pressable>
       {groupSettings?.can_manage && <Pressable accessibilityRole="button"
-        accessibilityLabel="Unpin group message" onPress={()=>void changePin(null)}>
+        accessibilityLabel="Unpin group message" style={styles.pinnedUnpin121}
+        onPress={()=>void changePin(null)}>
         <Text style={styles.pinnedClear}>✕</Text>
       </Pressable>}
-    </Pressable>}
+    </View>}
     {!membersOpen && searchOpen && <View style={styles.searchPanel}>
       <TextInput style={styles.searchInput} value={searchQuery}
         onChangeText={value => { setSearchQuery(value); setSelectedMatchId(null); }}
@@ -1259,19 +1274,34 @@ export default function ChatScreen({
             {!!gifUrl && !isSafeGifUrl(gifUrl) &&
               <Text style={styles.mediaHint}>Use a direct HTTPS .gif URL from GIPHY or Tenor.</Text>}
           </View>}
-          <View style={styles.composer}>
+          {mediaToolsOpen121 && (onSendMedia || onUploadMedia) &&
+            <View style={styles.mediaTray121}>
+              <Text style={styles.mediaTrayTitle121}>Share in this group</Text>
           {!!onSendMedia && <Pressable onPress={() => setMediaPanel(mediaPanel === 'stickers' ? null : 'stickers')}
             accessibilityRole="button" accessibilityLabel="Choose stickers" style={styles.mediaToggle}>
             <Text style={styles.mediaToggleText}>☺</Text>
+            <Text style={styles.mediaActionName121}>Stickers</Text>
           </Pressable>}
           {!!onSendMedia && <Pressable onPress={() => setMediaPanel(mediaPanel === 'gif' ? null : 'gif')}
             accessibilityRole="button" accessibilityLabel="Share GIF" style={styles.mediaToggle}>
             <Text style={styles.gifToggleText}>GIF</Text>
+            <Text style={styles.mediaActionName121}>GIFs</Text>
           </Pressable>}
           {!!onUploadMedia && !MEDIA_UPLOADS_PAUSED && <Pressable accessibilityRole="button" accessibilityLabel="Attach photo or video"
             onPress={()=>void chooseGroupUpload()} disabled={uploadBusy||busy}
-            style={styles.mediaToggle}><Text style={styles.mediaToggleText}>{uploadBusy?'…':'＋'}</Text>
+            style={styles.mediaToggle}>
+              <Text style={styles.mediaToggleText}>{uploadBusy?'…':'＋'}</Text>
+              <Text style={styles.mediaActionName121}>Photo / video</Text>
           </Pressable>}
+            </View>}
+          <View style={styles.composer}>
+            {(onSendMedia || onUploadMedia) && <Pressable accessibilityRole="button"
+              accessibilityLabel={mediaToolsOpen121 ? 'Hide chat attachments' : 'Show chat attachments'}
+              accessibilityState={{expanded:mediaToolsOpen121}}
+              onPress={()=>{setMediaToolsOpen121(open=>!open);setMediaPanel(null);}}
+              style={styles.mediaToggle121}>
+              <Text style={styles.mediaToggleLabel121}>{mediaToolsOpen121?'×':'＋'}</Text>
+            </Pressable>}
           <TextInput
             style={styles.messageInput}
             value={draft}
@@ -1309,8 +1339,8 @@ const styles = StyleSheet.create({
   editCancel:{paddingVertical:11,paddingHorizontal:16},
   editSave:{backgroundColor:'#1769c2',paddingVertical:10,paddingHorizontal:20,borderRadius:10},
   editSaveText:{color:'#fff',fontWeight:'800'},
-  header:{flexDirection:'row',alignItems:'center',paddingHorizontal:12,
-    paddingVertical:12,gap:7,borderBottomWidth:1,borderColor:AM108.border,
+  header:{flexDirection:'row',alignItems:'center',paddingHorizontal:10,
+    paddingVertical:9,gap:6,borderBottomWidth:1,borderColor:AM108.border,
     backgroundColor:AM108.surface,position:'relative',
     shadowColor:'#182d4d',shadowOpacity:0.055,shadowOffset:{width:0,height:3},
     shadowRadius:8,elevation:2},
@@ -1319,6 +1349,9 @@ const styles = StyleSheet.create({
   backButton:{minHeight:44,paddingVertical:8,paddingHorizontal:5,
     justifyContent:'center'},
   backLabel:{fontSize:13,color:AM108.primaryDark,fontWeight:'900'},
+  chatAvatar121:{width:34,height:34,borderRadius:17,backgroundColor:AM108.primarySoft,
+    borderWidth:1,borderColor:'#D5E2FF',justifyContent:'center',alignItems:'center'},
+  chatAvatarText121:{color:AM108.primaryDark,fontSize:12,fontWeight:'900'},
   eventCard99:{backgroundColor:AM108.primarySoft,
     borderBottomColor:'#CEDBFF',borderBottomWidth:1},
   eventCardToggle99:{minHeight:44,paddingHorizontal:14,flexDirection:'row',
@@ -1373,10 +1406,18 @@ const styles = StyleSheet.create({
     backgroundColor:'#edf1f6'},
   settingsSave:{backgroundColor:'#1769c2',borderRadius:9,padding:10,alignItems:'center'},
   settingsSaveText:{color:'#fff',fontWeight:'800'},
-  pinnedBar:{flexDirection:'row',alignItems:'center',gap:10,
-    backgroundColor:AM108.primarySoft,padding:12},
-  pinnedText:{color:AM108.primaryDark,fontWeight:'900',fontSize:13,flex:1},
-  pinnedClear:{color:'#1769c2',fontSize:18,paddingHorizontal:8},
+  pinnedBar:{flexDirection:'row',alignItems:'center',backgroundColor:AM108.surface,
+    borderBottomWidth:1,borderBottomColor:AM108.border,minHeight:56,paddingRight:7},
+  pinnedRail121:{width:3,alignSelf:'stretch',backgroundColor:AM108.primary,marginVertical:8,
+    borderRadius:3},
+  pinnedJump121:{flex:1,minWidth:0,minHeight:54,flexDirection:'row',alignItems:'center',
+    gap:10,paddingLeft:12,paddingRight:4},
+  pinnedIcon121:{fontSize:17},
+  pinnedCopy121:{flex:1,minWidth:0,gap:2},
+  pinnedLabel121:{color:AM108.primaryDark,fontWeight:'900',fontSize:12},
+  pinnedText:{color:AM108.muted,fontWeight:'500',fontSize:12,flexShrink:1},
+  pinnedUnpin121:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  pinnedClear:{color:AM108.muted,fontSize:18},
   sharedPhoto:{width:226,height:220,maxWidth:'100%',borderRadius:12,backgroundColor:'#e8edf6'},
   videoCard:{padding:14,backgroundColor:'#143b6b',borderRadius:12},
   videoText:{color:'#fff',fontWeight:'800'},
@@ -1403,7 +1444,7 @@ const styles = StyleSheet.create({
   notice:{backgroundColor:AM108.primarySoft,paddingHorizontal:16,
     paddingVertical:9,gap:3},
   noticeText: { fontSize: 12, color: '#4c617d', textAlign: 'center' },
-  list: { flex: 1 },
+  list: { flex: 1,backgroundColor:'#F3F6FC' },
   listContent:{paddingHorizontal:13,paddingVertical:17,flexGrow:1,
     justifyContent:'flex-end',gap:10},
   empty: { color: '#6b7e97', textAlign: 'center', marginTop: 36, fontSize: 14 },
@@ -1455,7 +1496,17 @@ const styles = StyleSheet.create({
   gifSend: { backgroundColor: '#1769c2', borderRadius: 9, paddingVertical: 10, paddingHorizontal: 12 },
   gifSendText: { color: 'white', fontWeight: '700' },
   mediaHint: { color: '#9f2d2d', fontSize: 11, marginTop: 5 },
-  mediaToggle: { paddingHorizontal: 4, paddingVertical: 9, alignSelf: 'center' },
+  mediaToggle: { minHeight:44,minWidth:56,paddingHorizontal:10,paddingVertical:9,
+    alignSelf:'center',backgroundColor:AM108.primarySoft,borderRadius:14,
+    alignItems:'center',justifyContent:'center' },
+  mediaTray121:{flexDirection:'row',alignItems:'center',gap:10,flexWrap:'wrap',
+    backgroundColor:AM108.surface,paddingHorizontal:12,paddingVertical:10,
+    borderBottomWidth:1,borderBottomColor:AM108.border},
+  mediaTrayTitle121:{color:AM108.muted,fontSize:11,fontWeight:'700',width:'100%'},
+  mediaActionName121:{fontSize:11,fontWeight:'800',color:AM108.primaryDark},
+  mediaToggle121:{minHeight:48,minWidth:44,alignItems:'center',
+    justifyContent:'center',borderRadius:18,backgroundColor:AM108.primarySoft},
+  mediaToggleLabel121:{color:AM108.primaryDark,fontSize:27,fontWeight:'400'},
   mediaToggleText: { fontSize: 22, color: '#1769c2' },
   gifToggleText: { fontSize: 11, color: '#1769c2', fontWeight: '800' },
   ownText: { color: 'white' },
@@ -1482,11 +1533,11 @@ const styles = StyleSheet.create({
     borderRadius:99,backgroundColor:AM108.primarySoft,marginBottom:6,
     justifyContent:'center'},
   jumpText:{color:AM108.primaryDark,fontWeight:'900',fontSize:12},
-  composer:{flexDirection:'row',alignItems:'flex-end',padding:10,gap:7,
+  composer:{flexDirection:'row',alignItems:'flex-end',paddingHorizontal:9,paddingVertical:8,gap:7,
     backgroundColor:AM108.surface},
   messageInput:{flex:1,minWidth:0,minHeight:48,maxHeight:130,borderWidth:1,
     borderColor:AM108.border,borderRadius:19,paddingHorizontal:15,paddingVertical:11,
-    color:AM108.ink,backgroundColor:'#F4F6FB',fontSize:15},
+    color:AM108.ink,backgroundColor:'#F5F7FB',fontSize:15},
   send:{backgroundColor:AM108.primary,minHeight:48,borderRadius:17,
     paddingHorizontal:15,alignItems:'center',justifyContent:'center'},
   sendDisabled:{backgroundColor:'#A3B5D8'},

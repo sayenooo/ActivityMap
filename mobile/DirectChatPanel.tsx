@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
+import {chatAvatarInitials121,chatDayLabel121} from './chatChrome121';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
@@ -322,6 +323,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       <View pointerEvents="none" style={styles.headerRail113}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Back to conversations"
         onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
+      <View style={styles.chatAvatar121} accessibilityLabel="Conversation avatar">
+        <Text style={styles.chatAvatarText121}>{chatAvatarInitials121(peer.display_name)}</Text>
+      </View>
       <View style={styles.headerText}>
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
         <Text style={styles.subtitle}>{privateChatSubtitle85(messages.length,loading)}</Text>
@@ -656,10 +660,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Text>
         <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
       </View>}
-      {messages.map(message=>{
+      {messages.map((message,index)=>{
+        const day121=chatDayLabel121(message.sent_at);
+        const previousDay121=index>0?chatDayLabel121(messages[index-1].sent_at):'';
         const mine=message.sender_id===userId;
         const invitation72=!message.deleted_at?parseActivityInvitation72(message.content):null;
         return <React.Fragment key={message.id}>
+         {!!day121 && day121!==previousDay121 && <Text style={styles.dayChip121}>{day121}</Text>}
          <Pressable
           accessibilityRole="button"
           accessibilityLabel={mine&&!message.deleted_at
@@ -944,7 +951,7 @@ const styles=StyleSheet.create({
   editActions:{flexDirection:'row',gap:10,justifyContent:'flex-end'},
   saveAction:{padding:10,backgroundColor:'#1769c2',borderRadius:9},
   saveText:{fontWeight:'800',color:'#fff'},
-  header:{paddingHorizontal:12,paddingVertical:13,
+  header:{paddingHorizontal:10,paddingVertical:9,
     borderBottomWidth:1,borderBottomColor:AM108.border,
     flexDirection:'row',alignItems:'center',gap:9,
     backgroundColor:AM108.surface,position:'relative'},
@@ -953,6 +960,9 @@ const styles=StyleSheet.create({
   headerText:{flex:1,minWidth:0,gap:3},
   back:{minHeight:44,justifyContent:'center',paddingHorizontal:5},
   backText:{fontSize:13,fontWeight:'900',color:AM108.primaryDark},
+  chatAvatar121:{height:36,width:36,borderRadius:18,backgroundColor:AM108.primarySoft,
+    borderWidth:1,borderColor:'#D5E2FF',alignItems:'center',justifyContent:'center'},
+  chatAvatarText121:{fontSize:12,fontWeight:'900',color:AM108.primaryDark},
   title:{fontSize:18,fontWeight:'900',color:AM108.ink,letterSpacing:-.3},
   subtitle:{fontSize:11,color:AM108.muted,fontWeight:'600'},
   emptyChat85:{alignSelf:'center',maxWidth:290,alignItems:'center',
@@ -1072,10 +1082,13 @@ const styles=StyleSheet.create({
   activeInvitation77:{borderWidth:3,borderColor:'#f59c1b'},
   highlight:{backgroundColor:'#ffe08a',color:'#223c59',fontWeight:'800'},
   myHighlight:{color:'#1d3f69'},
-  list:{flex:1},
-  listContent:{padding:13,gap:11,flexGrow:1,justifyContent:'flex-end'},
+  list:{flex:1,backgroundColor:'#F3F6FC'},
+  listContent:{paddingHorizontal:12,paddingVertical:14,gap:8,flexGrow:1,justifyContent:'flex-end'},
+  dayChip121:{alignSelf:'center',overflow:'hidden',fontSize:11,fontWeight:'800',
+    color:AM108.muted,backgroundColor:'#E5ECF7',borderRadius:99,
+    paddingHorizontal:13,paddingVertical:6,marginVertical:8},
   empty:{alignSelf:'center',marginVertical:4,color:'#7c8b9a',fontSize:13,textAlign:'center'},
-  bubble:{maxWidth:'86%',paddingVertical:12,paddingHorizontal:15,borderRadius:21,gap:6},
+  bubble:{maxWidth:'86%',minHeight:44,paddingVertical:10,paddingHorizontal:14,borderRadius:19,gap:5},
   mine:{alignSelf:'flex-end',backgroundColor:AM108.primary,borderBottomRightRadius:6},
   theirs:{alignSelf:'flex-start',backgroundColor:AM108.surface,
     borderBottomLeftRadius:6,borderWidth:1,borderColor:AM108.border},
@@ -1103,7 +1116,7 @@ const styles=StyleSheet.create({
   replyCancel:{paddingHorizontal:11,paddingVertical:6},
   replyCancelText:{fontSize:22,color:'#326fa9'},
   composer:{borderTopWidth:1,borderTopColor:AM108.border,
-    backgroundColor:AM108.surface,padding:10,
+    backgroundColor:AM108.surface,paddingHorizontal:9,paddingVertical:8,
     flexDirection:'row',alignItems:'flex-end',gap:8},
   invitationCard73:{backgroundColor:AM108.surface,borderRadius:17,padding:13,
     borderWidth:1,borderColor:AM108.border,gap:8,minWidth:175},
@@ -1133,7 +1146,7 @@ const styles=StyleSheet.create({
     backgroundColor:'#1769c2',paddingHorizontal:12,borderRadius:10,flexGrow:1},
   invitePrimaryText70:{fontSize:12,color:'#fff',fontWeight:'800'},
   input:{flex:1,minWidth:0,borderWidth:1,borderColor:AM108.border,
-    backgroundColor:'#F4F6FB',borderRadius:19,paddingHorizontal:14,
+    backgroundColor:'#F5F7FB',borderRadius:19,paddingHorizontal:14,
     paddingVertical:12,minHeight:48,maxHeight:120,fontSize:14,color:AM108.ink},
   send:{minHeight:48,backgroundColor:AM108.primary,borderRadius:17,
     paddingHorizontal:16,paddingVertical:12,justifyContent:'center'},
