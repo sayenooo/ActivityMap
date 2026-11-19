@@ -128,8 +128,11 @@ test('v99 standalone chat opens Details and returns to its original route',()=>{
   assert.ok(app.includes(v),v);
 });
 test('v99 Detail-origin chat restores existing chat, not a new Join',()=>{
- assert.ok(app.includes("setGroupChatReturn99({accountId:userId,activityId:selected.id,source:'details'});"));
+ assert.ok(app.includes("setGroupChatReturn99({accountId:userId,activityId:selected.id,source:'details',"));
+ assert.ok(app.includes('origin:screen}'));
  assert.ok(app.includes("returning99?.source==='details'&&token&&chat"));
+ assert.ok(app.includes('setScreen(returning99.origin);'));
+ assert.ok(app.includes("setScreen('explore');"));
  assert.ok(app.includes('setChatOpen(true);'));
 });
 test('v99 return state requires matching account and event and is cleared',()=>{
