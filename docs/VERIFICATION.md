@@ -711,3 +711,52 @@ search/role filters, a singleton subset, and a sender profile from a
 chat message. The actions must not auto-friend, auto-message or
 change the actual participation. These are user acceptance checks,
 not a claim of a completed physical-device test.
+
+
+## v101 — Pinned chats folder and one-tap search recovery (19 Nov 2026)
+
+The unified **Chats** tab now has a distinct **Pinned** folder next to
+All. It displays only already-authorized, currently visible group and
+private conversations that the signed-in account pinned with the
+existing long-press or action menu. Archived chats remain in Archived;
+they do not appear in Pinned even if an old local pin key survives.
+The All, Unread, Invitations, Groups, Private and Archived filters,
+existing recency/pin ordering, server-owned unread counts and
+friend/chat access rules are unchanged.
+
+The **Pinned N** count reflects only actual nonarchived server-supplied
+rows. While account-specific SecureStore pins are loading, the folder
+shows an ellipsis and spinner rather than reporting a false zero.
+The pin list is withheld until the saved pin preferences have loaded
+for the *current account ID*, so stale preferences from a previous
+signed-in user cannot flash in the new account. Existing pin/archive
+actions are also disabled until that account's pinned preferences
+finish loading. If local preference loading fails, the user sees
+**Pinned chats unavailable** rather than a misleading empty-state
+claim. No new storage key or message-body storage was introduced.
+
+If the selected folder or search query produces no matching chats,
+an accessible 44pt **Clear filters · Show all chats** action restores
+All and clears local search in a single tap. An actually empty Pinned
+folder explains how to pin a conversation using its existing action
+menu. These are presentation-only changes; they never unarchive,
+silently join, send messages or alter membership.
+
+Files:
+- `mobile/unifiedChats.ts` — new `pinned` value in the folder
+  type and filtering on the existing trusted `row.pinned` flag.
+- `mobile/UnifiedChatsPanel.tsx` — Pinned folder and correct counts,
+  per-account pin loading, storage-error states and empty-state recovery.
+- `mobile/tests/chatsPinnedFolder101.test.mjs` — **29 regression
+  tests**, including authorized groups and DMs, archived exclusions,
+  unread consistency, account isolation, and TypeScript syntax.
+
+Windows: in `mobile`, run `npm run typecheck`, then
+`node --experimental-strip-types --test tests/chatsPinnedFolder101.test.mjs tests/unifiedChats.test.mjs tests/archiveChats.test.mjs tests/chatsTab.test.mjs`,
+then `npm test`. Device acceptance: **Chats → long-press a group
+or private conversation → Pin to top → Pinned → Open chat → Back**.
+Then unpin from Chats and verify the Pinned count updates. Test
+archive separately; archive should remove a conversation from
+Pinned without deleting its chat data. Test a no-result search
+and the **Clear filters** button. These are test instructions,
+not proof of a completed physical-device run.
