@@ -1265,7 +1265,7 @@ export default function ChatScreen({
             onTouchEnd={event => {
               const origin = touchStart.current;
               touchStart.current = null;
-              if (!origin || item.id.startsWith('local-')) return;
+              if (!origin || longPressHandled.current || item.id.startsWith('local-')) return;
               const last = event.nativeEvent.changedTouches?.[0];
               if (!last) return;
               const dx = last.pageX - origin.x;
