@@ -17,6 +17,8 @@ import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {photoSwipeTarget125} from './photoSwipe125';
+import {photoZoomScale126,photoTouchDistance126,photoPinchZoom126,photoClampPan126,photoIsDoubleTap126} from './photoZoom126';
+import type {PhotoPan126} from './photoZoom126';
 import {memberProfilePager100} from './memberProfilePager100';
 import {chatEventPreview99} from './chatEventPreview99';
 import type {ChatEvent99} from './chatEventPreview99';
@@ -381,23 +383,51 @@ export default function ChatScreen({
   const [photoLoading124,setPhotoLoading124]=useState(false);
   const [photoFailed124,setPhotoFailed124]=useState(false);
   const photoTouch125=useRef<{x:number;y:number;id:string;scope:string}|null>(null);
+  const [photoZoom126,setPhotoZoom126]=useState(1);
+  const [photoPan126,setPhotoPan126]=useState<PhotoPan126>({x:0,y:0});
+  const [photoViewport126,setPhotoViewport126]=useState({width:0,height:0});
+  const photoZoomRef126=useRef(1);
+  const photoPanRef126=useRef<PhotoPan126>({x:0,y:0});
+  const photoPinch126=useRef<{distance:number;scale:number;id:string;scope:string}|null>(null);
+  const photoDrag126=useRef<{x:number;y:number;pan:PhotoPan126;id:string;scope:string}|null>(null);
+  const photoLastTap126=useRef<{time:number;x:number;y:number;id:string;scope:string}|null>(null);
   const photoPositionCurrent124=photoPosition124(photoIds124,photoSelection124?.id);
   const activePhotoId124=photoSelection124?.scope===photoScope124&&photoPositionCurrent124
     ?photoSelection124.id:null;
   const photoSource124=activePhotoId124&&activityId&&authToken
     ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
+  function applyPhotoZoom126(scale:number,pan:PhotoPan126=photoPanRef126.current){
+    const safeScale=photoZoomScale126(scale);
+    const safePan=photoClampPan126(pan,safeScale,photoViewport126);
+    photoZoomRef126.current=safeScale;photoPanRef126.current=safePan;
+    setPhotoZoom126(safeScale);setPhotoPan126(safePan);
+  }
+  function resetPhotoZoom126(){
+    photoZoomRef126.current=1;photoPanRef126.current={x:0,y:0};
+    setPhotoZoom126(1);setPhotoPan126({x:0,y:0});
+    photoPinch126.current=null;photoDrag126.current=null;
+    photoLastTap126.current=null;photoTouch125.current=null;
+  }
+  function photoTap126(x:number,y:number){
+    if(!activePhotoId124||!Number.isFinite(x)||!Number.isFinite(y))return;
+    const tap={time:Date.now(),x,y,id:activePhotoId124,scope:photoScope124};
+    if(photoIsDoubleTap126(photoLastTap126.current,tap)){
+      photoLastTap126.current=null;
+      applyPhotoZoom126(photoZoomRef126.current>1?1:2,{x:0,y:0});
+    }else photoLastTap126.current=tap;
+  }
   useEffect(()=>{setPhotoSelection124(null);setPhotoLoading124(false);
-    setPhotoFailed124(false);},[activityId,userId,authToken]);
+    setPhotoFailed124(false);resetPhotoZoom126();},[activityId,userId,authToken]);
   function openPhoto124(messageId:string){
     if(!activityId||!authToken||!photoIds124.includes(messageId))return;
-    photoTouch125.current=null;
+    resetPhotoZoom126();
     Keyboard.dismiss();
     setPhotoLoading124(true);setPhotoFailed124(false);
     setPhotoSelection124({id:messageId,scope:photoScope124});
   }
   function movePhoto124(nextId:string|null){
     if(!nextId||!photoIds124.includes(nextId))return;
-    photoTouch125.current=null;
+    resetPhotoZoom126();
     setPhotoLoading124(true);setPhotoFailed124(false);
     setPhotoSelection124({id:nextId,scope:photoScope124});
   }
@@ -1435,7 +1465,7 @@ export default function ChatScreen({
         </View>
       : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
     <Modal visible={!!photoSource124} animationType="fade"
-      onRequestClose={()=>setPhotoSelection124(null)}
+      onRequestClose={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}
       accessibilityLabel="Private group photo viewer">
       <SafeAreaView style={styles.photoViewer124}>
         <View style={styles.photoViewerHeader124}>
@@ -1448,13 +1478,33 @@ export default function ChatScreen({
             </Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Close photo viewer"
-            style={styles.photoClose124} onPress={()=>setPhotoSelection124(null)}>
+            style={styles.photoClose124} onPress={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}>
             <Text style={styles.photoCloseText124}>✕</Text>
           </Pressable>
         </View>
         <View style={styles.photoStage124}
+          onLayout={event=>{
+            const {width,height}=event.nativeEvent.layout;
+            setPhotoViewport126(old=>old.width===width&&old.height===height?old:{width,height});
+          }}
           onTouchStart={event=>{
+            const touches=event.nativeEvent.touches;
+            if(touches?.length===2&&activePhotoId124){
+              photoTouch125.current=null;photoDrag126.current=null;
+              const distance=photoTouchDistance126(touches.map(t=>({x:t.pageX,y:t.pageY})));
+              photoPinch126.current=distance
+                ?{distance,scale:photoZoomRef126.current,id:activePhotoId124,scope:photoScope124}:null;
+              return;
+            }
+            photoPinch126.current=null;
             const touch=event.nativeEvent.touches?.[0];
+            if(photoZoomRef126.current>1&&event.nativeEvent.touches?.length===1&&touch&&activePhotoId124){
+              photoTouch125.current=null;
+              photoDrag126.current={x:touch.pageX,y:touch.pageY,
+                pan:photoPanRef126.current,id:activePhotoId124,scope:photoScope124};
+              return;
+            }
+            photoDrag126.current=null;
             photoTouch125.current=event.nativeEvent.touches?.length===1&&
               touch&&activePhotoId124
               ?{x:touch.pageX,y:touch.pageY,id:activePhotoId124,scope:photoScope124}
@@ -1462,20 +1512,51 @@ export default function ChatScreen({
           }}
           onTouchMove={event=>{
             if(event.nativeEvent.touches?.length>1)photoTouch125.current=null;
+            const touches=event.nativeEvent.touches;
+            if(touches?.length===2&&photoPinch126.current){
+              const pinch=photoPinch126.current;
+              if(pinch.id!==activePhotoId124||pinch.scope!==photoScope124)return;
+              const distance=photoTouchDistance126(touches.map(t=>({x:t.pageX,y:t.pageY})));
+              if(distance)applyPhotoZoom126(photoPinchZoom126(pinch.scale,pinch.distance,distance));
+            }else if(touches?.length===1&&photoDrag126.current&&photoZoomRef126.current>1){
+              const drag=photoDrag126.current;
+              if(drag.id!==activePhotoId124||drag.scope!==photoScope124)return;
+              applyPhotoZoom126(photoZoomRef126.current,{
+                x:drag.pan.x+touches[0].pageX-drag.x,
+                y:drag.pan.y+touches[0].pageY-drag.y,
+              });
+            }
           }}
           onTouchCancel={()=>{photoTouch125.current=null;}}
           onTouchEnd={event=>{
-            const start=photoTouch125.current;
+            if(photoPinch126.current){
+              photoPinch126.current=null;photoDrag126.current=null;
+              photoTouch125.current=null;photoLastTap126.current=null;
+              return;
+            }
+            const drag=photoDrag126.current;
+            photoDrag126.current=null;
+            const start=drag||photoTouch125.current;
             photoTouch125.current=null;
             if(!start||start.scope!==photoScope124||start.id!==activePhotoId124)return;
             const end=event.nativeEvent.changedTouches?.[0];
             if(!end)return;
-            movePhoto124(photoSwipeTarget125(photoPositionCurrent124,start,
-              {x:end.pageX,y:end.pageY}));
+            if(drag){
+              if(Math.hypot(end.pageX-start.x,end.pageY-start.y)<18)
+                photoTap126(end.pageX,end.pageY);
+              return;
+            }
+            const target=photoSwipeTarget125(photoPositionCurrent124,start,
+              {x:end.pageX,y:end.pageY});
+            if(target){photoLastTap126.current=null;movePhoto124(target);return;}
+            if(Math.hypot(end.pageX-start.x,end.pageY-start.y)<18)
+              photoTap126(end.pageX,end.pageY);
           }}>
           {photoSource124 && <Image key={activePhotoId124}
             source={photoSource124}
-            style={styles.photoFullImage124} resizeMode="contain"
+            style={[styles.photoFullImage124,
+              {transform:[{translateX:photoPan126.x},{translateY:photoPan126.y},{scale:photoZoom126}]}]}
+            resizeMode="contain"
             accessibilityLabel="Fullscreen group photo"
             onLoadStart={()=>{setPhotoLoading124(true);setPhotoFailed124(false);}}
             onLoadEnd={()=>setPhotoLoading124(false)}
@@ -1501,8 +1582,30 @@ export default function ChatScreen({
             <Text style={styles.photoNavText124}>Next ›</Text>
           </Pressable>
         </View>
-        <Text style={styles.photoViewerHint124}>{photoPositionCurrent124?.total&&photoPositionCurrent124.total>1
-          ?'Swipe left or right to browse · ':''}Photos from loaded group messages only</Text>
+        <View style={styles.photoZoomControls126}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Zoom out photo"
+            disabled={photoZoom126<=1} style={[styles.photoZoomButton126,
+              photoZoom126<=1&&styles.photoNavDisabled124]}
+            onPress={()=>applyPhotoZoom126(photoZoomRef126.current-0.5)}>
+            <Text style={styles.photoZoomText126}>−</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reset photo zoom"
+            disabled={photoZoom126<=1} style={[styles.photoZoomButton126,
+              photoZoom126<=1&&styles.photoNavDisabled124]}
+            onPress={()=>applyPhotoZoom126(1,{x:0,y:0})}>
+            <Text style={styles.photoZoomValue126}>{Math.round(photoZoom126*100)}%</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Zoom in photo"
+            disabled={photoZoom126>=3} style={[styles.photoZoomButton126,
+              photoZoom126>=3&&styles.photoNavDisabled124]}
+            onPress={()=>applyPhotoZoom126(photoZoomRef126.current+0.5)}>
+            <Text style={styles.photoZoomText126}>+</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.photoViewerHint124}>
+          {photoZoom126>1?'Drag to explore · Double-tap to reset':
+            'Double-tap or pinch to zoom · Swipe to browse'}
+        </Text>
       </SafeAreaView>
     </Modal>
   </View>;
@@ -1619,6 +1722,12 @@ const styles = StyleSheet.create({
     borderRadius:15,backgroundColor:'#213e63'},
   photoNavDisabled124:{opacity:0.35},
   photoNavText124:{fontSize:13,fontWeight:'800',color:'#fff'},
+  photoZoomControls126:{flexDirection:'row',alignItems:'center',justifyContent:'center',
+    gap:9,paddingVertical:5},
+  photoZoomButton126:{minHeight:44,minWidth:58,alignItems:'center',
+    justifyContent:'center',borderRadius:14,backgroundColor:'#1b314b'},
+  photoZoomText126:{color:'#f7faff',fontSize:23,fontWeight:'600'},
+  photoZoomValue126:{color:'#f7faff',fontSize:12,fontWeight:'800'},
   photoViewerHint124:{fontSize:11,textAlign:'center',color:'#a8b9ce',
     paddingBottom:12,paddingHorizontal:12},
   videoCard:{padding:14,backgroundColor:'#143b6b',borderRadius:12},
