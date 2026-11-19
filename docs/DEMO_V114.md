@@ -143,3 +143,35 @@ For read-only deployed API readiness, use:
 
 Neither the read-only probe nor offline mocks certify real login, Join
 or chat permissions on Supabase. Record actual results before a live demo.
+
+
+## v116 — Real staging API release check
+
+The connected Render staging service received a **successful manual
+deployment** on 2026-11-19: commit
+53ba6a6d12b9d8feb21c8bd8e26be6a3fa5dbc7c was LIVE, and
+199 backend pytest checks passed during Docker build. The linked
+Supabase ActivityMap project was ACTIVE_HEALTHY on Postgres 17.11,
+with v107 group moderation migration present.
+
+Render auto-deploy is OFF. GitHub pushes **alone** will not update the
+API in this workspace. Compare deployed commit against branch
+HEAD when making further backend changes. Never assume mobile and
+API deployments match solely because Expo launches.
+
+Public, non-mutating HTTP check (requires network):
+
+    python scripts\check_deployed_api.py --require-group-admin-v107
+
+Expected: /health 200, /ready 200, /api/v1/activities 200,
+two private endpoints without credentials 401, /openapi.json 200,
+four v107 group moderation routes present with expected HTTP methods.
+
+Warnings: historical Render logs showed intermittent 503 on the
+**authenticated** chat-notifications endpoint, before the new deploy.
+The unauthenticated probe does not test or resolve this; retry
+on an authorized test phone/account and inspect current logs if the
+problem continues. Security advisor notices around anonymous
+SECURITY DEFINER key-based RPCs also merit a separate threat-model
+review before production; do not revoke required hardware/auth
+functions during a mobile demo without testing them.

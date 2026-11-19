@@ -6,7 +6,7 @@ import unittest
 from urllib import error, request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_deployed_api import RefuseRedirect, origin, probe
+from check_deployed_api import RefuseRedirect, origin, probe, V107_ROUTES
 
 
 class Reply:
@@ -35,6 +35,7 @@ class FakeOpener:
 def success():
     return [Reply(b'{"status":"ok"}'), Reply(b'{"status":"ready"}'), Reply(b'[]'),
             error.HTTPError('https://example.com/api/v1/me', 401, 'Unauthorized', {}, io.BytesIO(b'')),
+            error.HTTPError('https://example.com/api/v1/me/chat-notifications', 401, 'Unauthorized', {}, io.BytesIO(b'')),
             Reply(b'{"paths":{"/api/v1/activities":{}}}')]
 
 
@@ -47,14 +48,48 @@ class DeployedApiProbeTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 origin(bad)
 
-    def test_reads_only_five_probes_and_checks_unauthorized_me(self):
+    def test_reads_only_six_probes_and_checks_private_me_and_notifications(self):
         mock = FakeOpener(success())
         output = probe('https://example.com', opener=mock)
-        self.assertEqual(len(output), 5)
+        self.assertEqual(len(output), 6)
         self.assertEqual(output[3], ('/api/v1/me', 401))
+        self.assertEqual(output[4], ('/api/v1/me/chat-notifications', 401))
         self.assertTrue(all(req.get_method() == 'GET' for req, _ in mock.requests))
         self.assertTrue(all('Authorization' not in req.headers for req, _ in mock.requests))
         self.assertEqual(mock.requests[0][1], 75)
+
+    def test_deployed_v107_contract_can_be_confirmed_without_auth_or_writes(self):
+        import json
+        replies = success()
+        methods = {route: {verb: {}} for route, verb in V107_ROUTES.items()}
+        replies[5] = Reply(json.dumps({'paths': {'/api/v1/activities': {}, **methods}}).encode())
+        mock = FakeOpener(replies)
+        output = probe('https://example.com', opener=mock, require_group_admin_v107=True)
+        self.assertEqual(len(output), 6)
+        self.assertTrue(all(req.get_method() == 'GET' for req, _ in mock.requests))
+        self.assertTrue(all('Authorization' not in req.headers for req, _ in mock.requests))
+
+    def test_deployed_old_api_cannot_masquerade_as_v107(self):
+        with self.assertRaisesRegex(RuntimeError, 'missing required v107'):
+            probe('https://example.com', opener=FakeOpener(success()),
+                  require_group_admin_v107=True)
+
+    def test_moderation_route_must_support_correct_http_method(self):
+        import json
+        replies = success()
+        methods = {route: {verb: {}} for route, verb in V107_ROUTES.items()}
+        first = next(iter(V107_ROUTES))
+        methods[first] = {'get': {}}
+        replies[5] = Reply(json.dumps({'paths': {'/api/v1/activities': {}, **methods}}).encode())
+        with self.assertRaisesRegex(RuntimeError, 'missing required v107'):
+            probe('https://example.com', opener=FakeOpener(replies),
+                  require_group_admin_v107=True)
+
+    def test_private_notifications_must_reject_anonymous_caller(self):
+        replies = success()
+        replies[4] = Reply(b'[]')
+        with self.assertRaisesRegex(RuntimeError, 'expected HTTP 401'):
+            probe('https://example.com', opener=FakeOpener(replies))
 
     def test_failed_database_readiness_is_not_reported_as_success(self):
         mock = FakeOpener([Reply(b'{"status":"ok"}'),

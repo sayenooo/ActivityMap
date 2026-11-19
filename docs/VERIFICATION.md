@@ -1325,3 +1325,59 @@ claimed until this patched revision runs.
 - Run npm test from mobile and
   python -m unittest discover -s scripts/tests -v from repo root.
   Do not claim local tests or live integration passed until executed.
+
+
+## v116 — Real Render/Supabase deployment alignment (November 19, 2026)
+
+Connected account checks (not local mocks):
+- Supabase ActivityMap project reports ACTIVE_HEALTHY; a SELECT of
+  PostgreSQL version and current timestamp succeeded (Postgres 17.11).
+- Current migration history includes group_admin_moderation_v107,
+  and read-only catalog checks confirmed both group admin/removal tables
+  and all four v107 RPC functions exist. V107 RPC EXECUTE rights were
+  authenticated-only for the four moderation functions checked.
+- The Render activitymap-api-staging service was manually deployed
+  because autoDeploy was OFF. The previously LIVE commit was 34d4831
+  (November 18) while the mobile branch had advanced.
+- Render deploy dep-dbv6nfajnfac73cpabag successfully reached LIVE
+  at 2026-11-19 03:24:21 UTC for commit
+  53ba6a6d12b9d8feb21c8bd8e26be6a3fa5dbc7c.
+- Render Docker build log: 199 backend pytest cases passed, 1 warning.
+  Uvicorn startup and Supabase startup readiness also passed.
+  This does NOT demonstrate every external HTTP probe or user action.
+- Older Render logs (before this redeploy) contain repeated HTTP 503
+  on GET /api/v1/me/chat-notifications, while neighboring My Events
+  and DM requests returned 200. Root cause and post-deploy recurrence
+  not verified. Do not call all notifications healthy from deploy
+  success alone.
+- Supabase security advisors reported WARN findings involving three
+  anonymous-callable SECURITY DEFINER RPCs: hardware_assignment,
+  hardware_check_in, login_email_for_username. Their callers use
+  explicit device-key or shared-secret inputs, so determine intent and
+  exposure before changing grants. Many RLS-on/no-policy tables may
+  be intentionally RPC-only. Security advisor results are not
+  remediation approval.
+
+v116 code:
+- The read-only check_deployed_api.py now verifies six unauthenticated
+  requests, including GET /api/v1/me/chat-notifications expecting 401.
+- Optional --require-group-admin-v107 checks all four backend
+  moderator route signatures in OpenAPI, and fails if serving a stale
+  API. This does not grant chat access or inspect private content.
+- Four additional unit tests in
+  scripts/tests/test_check_deployed_api.py exercise the v107
+  contract, method matching and 401 notification security.
+
+Run from repo root:
+
+    python -m unittest discover -s scripts/tests -v
+    python scripts/check_deployed_api.py --require-group-admin-v107
+
+This makes only GET calls with no credentials or writes. The
+**authenticated** notification endpoint and full Join/Chat/Leave
+journey still need live authorized testing with dedicated accounts;
+do not run mutating smoke_staging.py on shared staging.
+
+Status: deployed backend confirmed LIVE; real Supabase database
+catalog confirmed; live API acceptance probe and physical iPhone
+journey are not yet proven by these results.

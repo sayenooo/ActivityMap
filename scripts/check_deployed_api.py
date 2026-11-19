@@ -13,6 +13,12 @@ import os
 from urllib import error, parse, request
 
 DEFAULT_BASE = 'https://activitymap-api-staging.onrender.com'
+V107_ROUTES = {
+    '/api/v1/activities/{activity_id}/members/{member_id}/admin': 'put',
+    '/api/v1/activities/{activity_id}/members/{member_id}': 'delete',
+    '/api/v1/activities/{activity_id}/removed-members': 'get',
+    '/api/v1/activities/{activity_id}/members/{member_id}/allow-rejoin': 'post',
+}
 
 
 class RefuseRedirect(request.HTTPRedirectHandler):
@@ -34,7 +40,7 @@ def origin(value: str) -> str:
     return parsed.scheme + '://' + parsed.netloc
 
 
-def probe(base: str = DEFAULT_BASE, *, opener=None) -> list[tuple[str, int]]:
+def probe(base: str = DEFAULT_BASE, *, opener=None, require_group_admin_v107=False) -> list[tuple[str, int]]:
     base = origin(base)
     http = opener or request.build_opener(RefuseRedirect())
     results = []
@@ -43,6 +49,7 @@ def probe(base: str = DEFAULT_BASE, *, opener=None) -> list[tuple[str, int]]:
         ('/ready', 200, 25),
         ('/api/v1/activities', 200, 25),
         ('/api/v1/me', 401, 25),
+        ('/api/v1/me/chat-notifications', 401, 25),
         ('/openapi.json', 200, 25),
     ]
     for path, expected, timeout in endpoints:
@@ -77,6 +84,11 @@ def probe(base: str = DEFAULT_BASE, *, opener=None) -> list[tuple[str, int]]:
                     not isinstance(payload, dict) or
                     '/api/v1/activities' not in payload.get('paths', {})):
                 raise RuntimeError(f'{path}: API contract missing activities')
+            if path == '/openapi.json' and require_group_admin_v107:
+                routes = payload.get('paths', {}) if isinstance(payload, dict) else {}
+                for route, method in V107_ROUTES.items():
+                    if not isinstance(routes.get(route), dict) or method not in routes[route]:
+                        raise RuntimeError('Deployed API is missing required v107 group moderation route')
         results.append((path, status))
     return results
 
@@ -84,12 +96,16 @@ def probe(base: str = DEFAULT_BASE, *, opener=None) -> list[tuple[str, int]]:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--base-url', default=os.environ.get('ACTIVITYMAP_API_BASE_URL', DEFAULT_BASE))
+    parser.add_argument('--require-group-admin-v107', action='store_true',
+                        help='Require deployed API schema with v107 group moderation routes')
     args = parser.parse_args()
-    results = probe(args.base_url)
+    results = probe(args.base_url, require_group_admin_v107=args.require_group_admin_v107)
     for path, status in results:
         print(f'PASS HTTP {status}: {path}')
     print('PASS: deployed API liveness, database readiness, public data and authentication guard')
-    print('NOTE: no login/join/chat or device check-in was performed')
+    if args.require_group_admin_v107:
+        print('PASS: required v107 moderation routes are available in the OpenAPI contract')
+    print('NOTE: no authenticated notifications, login, join, chat or check-in were tested')
 
 
 if __name__ == '__main__':
