@@ -35,7 +35,13 @@ test('sender profile access does not hijack message bubble reactions or swipe-to
   assert.ok(chat.includes("if(!item.id.startsWith('local-'))setActionMessage(item);"));
   assert.ok(chat.includes('longPressHandled.current=true;'));
   assert.ok(chat.includes('if(swipeHandled.current||longPressHandled.current)'));
-  assert.ok(chat.includes('dx > 65 && Math.abs(dy) < 45'));
+  // v128 routes both horizontal gestures through one scroll-safe classifier.
+  assert.ok(chat.includes('const gesture=messageSwipe128(dx,dy,'));
+  assert.ok(chat.includes("if(gesture==='reply'){"));
+  assert.ok(chat.includes('setReplyTo(item); setActionMessage(null);'));
+  assert.ok(chat.includes('swipeHandled.current=true;'));
+  assert.ok(chat.includes('longPressHandled.current || item.id.startsWith(\'local-\')'));
+  assert.ok(chat.includes("}else if(gesture==='heart'){"));
   assert.ok(chat.includes('actionMessage?.id === item.id'));
   assert.ok(chat.includes('onPress={sendSelectedReply}'));
   assert.ok(chat.includes('submitBehavior="newline"'));
