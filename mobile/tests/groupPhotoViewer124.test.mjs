@@ -93,7 +93,7 @@ test('v124 group photo tap opens the viewer but does not add nested Pressables',
 });
 test('v124 full screen viewer retains native Back and explicit close buttons',()=>{
  assert.ok(group.includes('<Modal visible={!!photoSource124} animationType="fade"'));
- assert.ok(group.includes('onRequestClose={()=>setPhotoSelection124(null)}'));
+ assert.ok(group.includes('onRequestClose={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}'));
  assert.ok(group.includes('accessibilityLabel="Close photo viewer"'));
  assert.ok(group.includes('accessibilityLabel="Fullscreen group photo"'));
  assert.ok(group.includes('resizeMode="contain"'));
