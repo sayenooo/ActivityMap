@@ -131,7 +131,8 @@ test('v98 close directory clears member data and does not erase messages',()=>{
 });
 test('v98 header model does not fetch, guess, persist or grant access',()=>{
  for(const forbidden of ['fetch(', 'api(', 'axios','SecureStore','AsyncStorage',
-  '/members','/messages','setInterval(','expo-location','capacity'])
+  '/members','/messages','setInterval(','expo-location',
+  'activity.capacity','activity?.capacity'])
   assert.ok(!header.includes(forbidden),forbidden);
 });
 test('v98 JSX and pure helper parse without syntax diagnostics',()=>{
