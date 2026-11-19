@@ -1,0 +1,96 @@
+# ActivityMap v114 · Demo readiness and acceptance
+
+The v114 gate protects a **physical-phone Expo Go demo**, not production
+release approval. It checks the checked-out UX and validates the Expo API
+origin before packages, tests or Metro can start. It never performs a write,
+network call or password-based login.
+
+## Windows launch
+
+Open CMD in the ActivityMap checkout:
+
+    cd /d C:\Users\sayen\Documents\ActivityMap-demo
+    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_mobile_demo_windows.ps1 -SkipInstall -Port 8093
+
+The launcher:
+1. refuses the wrong Git branch or mixed/outdated UX files;
+2. creates .env from the safe example if missing (does not overwrite existing);
+3. invokes the new Node offline v114 API/config and eight-screen guard;
+4. aligns Expo SDK 58, runs TypeScript, all mobile tests and Expo checks;
+5. only then starts fresh Metro and shows the QR.
+
+For targeted verification:
+
+    cd /d C:\Users\sayen\Documents\ActivityMap-demo
+    node .\scripts\demo_readiness_v114.cjs
+    cd mobile
+    npm run typecheck
+    node --experimental-strip-types --test tests/demoReadiness114.test.mjs tests/activityInvitationCard73.test.mjs tests/chatVisual113.test.mjs
+    npm test
+
+### Physical phone versus emulator
+
+For a physical iPhone/Android device, mobile/.env must contain only a
+bare HTTPS API origin. Do not use http://10.0.2.2:8000 or
+http://localhost:8000 or an origin with /api/v1 appended; they break
+phone networking or double-prefix API calls. The gate never prints
+values from .env. Keep tokens, passwords, service-role keys and other
+credentials out of EXPO_PUBLIC_ variables: Expo bundles them in the app.
+
+For local Android emulators only, -AllowLocalApi may be passed to the
+Windows launcher to allow local HTTP origin (localhost, 127.0.0.1,
+10.0.2.2, [::1]). This switch is not for the physical iPhone demo.
+
+### Optional read-only staging readiness check
+
+If Python is installed and staging is intended:
+
+    python scripts\check_deployed_api.py
+
+This checks five read-only public/auth endpoints; it does not use the
+phone .env automatically. For a different known staging origin pass
+--base-url https://your-staging-origin. It does not test writing, login,
+Join or chat. If it fails, do not call the backend demo-ready simply
+because offline tests passed.
+
+## Hands-on demo runbook
+
+Use two dedicated test accounts only. Avoid touching actual users'
+events or running state-changing journey scripts against production.
+Every action should be deliberate.
+
+| Segment | Action | Required observation |
+|---|---|---|
+| Discover | Explore, category, search, Map/List, open event | Real activity and correct title/date/place/status |
+| Join | Participant signs in, checks eligibility and joins, opens My Events | Server confirms membership before Joined appears |
+| Organize | Organizer opens 3-step wizard, calendar/time, reviews and publishes a test event | Validation blocks bad date/pin and warns about overlaps |
+| Chat | Joined account opens group and a dedicated friend's DM, replies/reacts/searches/sends | No duplicate send, no stale permission, iOS input visible |
+| Calendar | My Events > Calendar, Month/Week, select date and event | Joined/organized verified; Saved means not booked |
+| Privacy | Sign out, switch between two test accounts | No previous account's messages or joined state |
+| Closure | Read-only group and Leave confirmation | Read-only cannot send; leaving requires confirmation |
+
+A prerecorded device video can be a fallback but is not proof that the
+live backend is ready. Real phone, backend, auth, chat and keyboard
+behavior still need separate checks.
+
+## Known limitations
+
+- GitHub Actions may fail before any job starts (runner_id=0,
+  steps=0); that is not passing CI. Keep local Windows test results.
+- Staging may sleep or be unavailable. Offline tests do not wake it.
+- The -SkipInstall launcher flag skips normal reinstall but can still
+  repair an outdated Expo SDK 58 lockfile.
+- Physical photo/video upload, check-in and moderation require
+  authorized device/integration testing.
+- Never run scripts/smoke_staging.py against production: it writes
+  test events and requires isolated staging credentials.
+
+## v114 code scope
+
+- scripts/demo_readiness_v114.cjs: pure, read-only API/.env and eight
+  crucial screen checks, with safe errors.
+- scripts/start_mobile_demo_windows.ps1: gate runs before npm/Expo;
+  optional local-emulator flag.
+- mobile/tests/demoReadiness114.test.mjs: 17 offline checks.
+- No new backend API, permissions, migrations or runtime dependency.

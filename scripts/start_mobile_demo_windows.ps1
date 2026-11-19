@@ -5,6 +5,9 @@
 param(
     [switch]$Tunnel,
     [switch]$SkipInstall,
+    # Physical iPhone/Android demo uses HTTPS by default.
+    # Local Android emulator or loopback requires an explicit opt-in.
+    [switch]$AllowLocalApi,
     [ValidateRange(1024, 65535)]
     [int]$Port = 8093
 )
@@ -242,7 +245,23 @@ try {
         Copy-Item '.env.example' '.env'
         Write-Host 'Created mobile/.env from safe staging example.'
     } else {
-        Write-Host 'Keeping existing mobile/.env. Check it points to the correct HTTPS API.'
+        Write-Host 'Keeping existing mobile/.env. Checking API settings safely.'
+    }
+
+    # v114 phone-demo gate: fail BEFORE npm/Expo/QR for a stale mixed checkout,
+    # local-emulator URLs on physical phones, malformed API origins, or leaked
+    # public credential keys. Never output .env values.
+    $demoGate114 = Join-Path $root 'scripts\demo_readiness_v114.cjs'
+    if (-not (Test-Path $demoGate114)) {
+        throw 'ACTIVITYMAP v114 PRECHECK MISSING. Run git pull --ff-only before Expo.'
+    }
+    if ($AllowLocalApi) {
+        & node $demoGate114 $root '--allow-local-api'
+    } else {
+        & node $demoGate114 $root
+    }
+    if ($LASTEXITCODE -ne 0) {
+        throw 'ActivityMap v114 demo preflight failed. Fix mobile/.env or pull the latest branch before scanning QR.'
     }
 
     # Node.js inspects the npm lockfile and installed Expo major version.
@@ -308,7 +327,7 @@ try {
     Write-Host ''
     Write-Host 'Open Expo Go on Android or iPhone and scan ONLY the NEW QR code.' -ForegroundColor Green
     Write-Host "Using a fresh Metro port $Port so the previous SDK 57 server on port 8081 cannot be reused." -ForegroundColor Yellow
-    Write-Host 'This starts a dev preview; it does not build an APK or prove a full user flow.'
+    Write-Host 'v114 offline readiness passed. This is a dev preview, not an APK or a validated end-to-end server journey.'
     # A separate port prevents an old Metro process on :8081 or cached
     # exp:// IP:8081 history entries from being mistaken for this SDK 58 app.
     if ($Tunnel) {
