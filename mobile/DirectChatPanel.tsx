@@ -725,7 +725,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </View>}
       </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
-    {!!failedPending130&&<View style={styles.failedSendNotice130}>
+    {!!failedPending130&&!pendingDirect131.some(row=>row.delivery==='failed')&&<View style={styles.failedSendNotice130}>
       <Text style={styles.failedSendHint130}>
         An earlier message was not confirmed. Your newer draft is safe.
       </Text>
@@ -908,8 +908,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         if(!pending)return null;
         return <React.Fragment key={pending.id}>
           <View style={[styles.bubble,styles.mine,styles.optimisticBubble131]}
-            accessibilityLabel={pending.delivery==='sending'
-              ?'Private message sending':'Private message not confirmed'}>
+            accessibilityLabel={pending.delivery==='sending'?'Private message sending':
+              pending.delivery==='sent'?'Private message sent':'Private message not confirmed'}>
+            {!!pending.reply_to_id&&messageById.has(pending.reply_to_id)&&
+              <Text style={styles.pendingReply131} numberOfLines={1}>
+                ↩ Reply to {messageById.get(pending.reply_to_id)?.sender_id===userId?'you':peer.display_name}
+              </Text>}
             <Text style={styles.myText}>{pending.content}</Text>
             <Text style={styles.myTime}>
               {pending.delivery==='sending'?'◷ Sending…':
@@ -1191,6 +1195,8 @@ const styles=StyleSheet.create({
   title:{fontSize:18,fontWeight:'900',color:AM108.ink,letterSpacing:-.3},
   subtitle:{fontSize:11,color:AM108.muted,fontWeight:'600'},
   optimisticBubble131:{opacity:0.87},
+  pendingReply131:{fontSize:11,fontWeight:'700',color:'#DFE9FF',
+    borderLeftWidth:2,borderLeftColor:'#DFE9FF',paddingLeft:7,marginBottom:4},
   failedBubbleActions131:{alignSelf:'flex-end',maxWidth:'96%',flexDirection:'row',
     flexWrap:'wrap',gap:6,alignItems:'center',paddingHorizontal:10,paddingVertical:6,
     backgroundColor:'#FFF1F0',borderRadius:11,marginBottom:7},
