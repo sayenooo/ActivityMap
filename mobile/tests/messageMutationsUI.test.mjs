@@ -98,7 +98,8 @@ test('tapping your own group text starts editing immediately with a focused inpu
  assert.ok(group.includes('onPress={()=>beginGroupEdit(item)}'));
  assert.ok(group.includes('style={styles.editInput} multiline autoFocus'));
  assert.ok(group.includes('Your group message. Tap to edit. Hold for more options'));
- assert.ok(group.includes('v13.0 · tap to edit · hold to save'));
+ assert.ok(group.includes('{groupHeader98.subtitle}'),
+    'the group header displays live chat status instead of an obsolete version label');
  assert.ok(!group.includes('ownEditShortcut'));
  assert.ok(!group.includes('Message options: Edit or Delete'));
 });
