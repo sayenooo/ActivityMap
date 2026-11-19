@@ -87,6 +87,9 @@ test('launcher checks real DM reactions and v85 header while retaining release g
  assert.ok(launcher.includes("$dmSource.Contains('REACTION_EMOJIS.map(emoji=>'"));
  assert.ok(launcher.includes("$dmSource.Contains('privateChatSubtitle85(messages.length,loading)'"));
  assert.ok(launcher.includes("$expectedDmMarker = 'v17.0'"));
- assert.ok(launcher.includes("$expectedMarker = 'v13.0'"));
+ assert.ok(launcher.includes("$expectedMarker = 'v98'"));
+ assert.ok(launcher.includes("groupChatHeader98.ts"));
+ assert.ok(launcher.includes("groupChatHeader98(chat.status,membersOpen,membersLoading,"));
+ assert.ok(launcher.includes("STALE ACTIVITYMAP FILES: Group Chat v98 header or participant shortcut missing"));
  assert.ok(launcher.includes("$expectedInboxMarker = 'v15.0'"));
 });
