@@ -116,7 +116,7 @@ test('v99 card renders verified model metadata and 44pt tap targets',()=>{
 test('v99 both group chat entries supply their own activity metadata',()=>{
  assert.ok(app.includes('activity99={selected}'));
  assert.ok(joined.includes('activity99={activity}'));
- assert.ok(app.includes('onOpenActivityDetails99={() => {'));
+ assert.ok(app.includes('onOpenActivityDetails99={()=>{'));
  assert.ok(joined.includes('onOpenActivityDetails99={onOpenActivityDetails99'));
 });
 test('v99 standalone chat opens Details and returns to its original route',()=>{
