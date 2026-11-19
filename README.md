@@ -4,7 +4,7 @@
 
 ActivityMap is a mobile-first social discovery app for nearby activities. It combines an OpenStreetMap-powered map, event registration, a personal calendar, group and direct messaging, and organizer tools.
 
-> **Status — 19 November 2026:** Advanced **Expo demo / pre-release prototype**, **not** an app-store release. Latest development milestone: **Chat UX v121** (phone acceptance pending). The backend staging service is live. See the [release-readiness checklist](docs/DEMO_FINAL_V120.md).
+> **Status — 19 November 2026:** Advanced **Expo demo / pre-release prototype**, **not** an app-store release. Latest development milestone: **Chat UX v122** (phone acceptance pending). The backend staging service is live. See the [release-readiness checklist](docs/DEMO_FINAL_V120.md).
 
 ## Product journey
 
@@ -20,7 +20,7 @@ ActivityMap is a mobile-first social discovery app for nearby activities. It com
 | Organizer | Dashboard, roster and check-in, manual attendance, moderator roles, member removal and rejoin controls |
 | Hardware pilot | ESP32 + RC522 RFID station code; **physical board/end-to-end acceptance is not yet confirmed** |
 
-**v121 messenger UX:** more compact headers with account/activity initials, a tappable two-line pinned-message strip (separate Unpin), an opt-in attachment tray to keep typing spacious, and real local-day separators in direct chats. [Design and iPhone checks](docs/CHAT_UX_V121.md). These are ActivityMap visual conventions inspired by familiar messengers, not a copy of Telegram branding or wallpaper.
+**v121–v122 messenger UX:** compact chat headers, account/activity initials, truthful pinned-message previews even when an older pin is outside the loaded history, an accessible attachment drawer with clear close controls and honest iPhone upload availability, and local-day separators in direct messages. [Chat UX v121](docs/CHAT_UX_V121.md) · [v122 reliability and acceptance](docs/CHAT_UX_V122.md). These are ActivityMap visual conventions inspired by familiar messengers, not a copy of Telegram branding or wallpaper.
 
 The **group chat window** is based on verified event state: normally until **20 hours after event end**, or, for cancelled events, until **20 hours after cancellation** (read-only). Authenticated backend and PostgreSQL RLS decide actual access; a client-side shortcut does not grant membership.
 
@@ -73,7 +73,7 @@ Commit the **npm-generated** lockfile and never manually change its version numb
 
 - **Backend:** last confirmed Render Docker build: **203 pytest tests passed** on v117; staging backend commit `151945a` is LIVE and contains v107 moderator routes.
 - **Supabase:** v107 moderation migration applied, project healthy. Authenticated multi-account role testing remains.
-- **Mobile:** latest full Windows log before v121 showed **1834/1834 passed** and local v120 lockfile audit READY. The new v121 chat changes require a fresh full test run and physical iPhone acceptance.
+- **Mobile:** latest full Windows log before v121 showed **1834/1834 passed** and local v120 lockfile audit READY. The newer v121–v122 chat changes require a fresh full test run and physical iPhone acceptance.
 - **CI:** GitHub Actions jobs currently fail **before any steps run** because no runner is assigned (`runner_id=0`).
 - **Device acceptance:** iPhone and two-account chat/role tests still need a recorded walkthrough. See [final runbook](docs/DEMO_FINAL_V120.md).
 

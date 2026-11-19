@@ -12,7 +12,8 @@ import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
-import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
+import {chatAvatarInitials121} from './chatChrome121';
+import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {memberProfilePager100} from './memberProfilePager100';
 import {chatEventPreview99} from './chatEventPreview99';
 import type {ChatEvent99} from './chatEventPreview99';
@@ -258,6 +259,7 @@ export default function ChatScreen({
   }
   const pinnedMessage=groupSettings?.pinned_message_id
     ?messages.find(message=>message.id===groupSettings.pinned_message_id):null;
+  const pin122=pinnedStrip122(groupSettings?.pinned_message_id,pinnedMessage);
 
   const list = useRef<FlatList<ChatViewMessage>>(null);
   // React Native 0.88 uses native *Instance types for function-component refs.
@@ -409,6 +411,7 @@ export default function ChatScreen({
   }
   const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
   const [mediaToolsOpen121,setMediaToolsOpen121]=useState(false);
+  const attachments122=attachmentOptions122(!!onSendMedia,!!onUploadMedia,MEDIA_UPLOADS_PAUSED);
   const [gifUrl, setGifUrl] = useState('');
   const [mediaBusy, setMediaBusy] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
@@ -656,7 +659,7 @@ export default function ChatScreen({
     setMediaBusy(true);
     try {
       const success = await onSendMedia(content);
-      if (success) { setMediaPanel(null); setGifUrl(''); }
+      if (success) { setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl(''); }
     } finally { setMediaBusy(false); }
   }
   return <View ref={chatRootRef} onLayout={remeasureKeyboardOnLayout}
@@ -793,17 +796,21 @@ export default function ChatScreen({
         </View>}
       </View>}
     </View>}
-    {!membersOpen && pinnedMessage && <View style={styles.pinnedBar}>
+    {!membersOpen && pin122.visible && <View style={styles.pinnedBar}>
       <View pointerEvents="none" style={styles.pinnedRail121}/>
       <Pressable accessibilityRole="button"
-        accessibilityLabel="Jump to pinned message" style={styles.pinnedJump121}
-        onPress={()=>{const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
+        accessibilityLabel="Jump to pinned message"
+        accessibilityState={{disabled:!pin122.canJump}}
+        disabled={!pin122.canJump}
+        style={[styles.pinnedJump121,!pin122.canJump&&styles.pinnedDisabled122]}
+        onPress={()=>{if(!pinnedMessage)return;
+          const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
           if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.35});}}>
         <Text style={styles.pinnedIcon121}>📌</Text>
         <View style={styles.pinnedCopy121}>
           <Text style={styles.pinnedLabel121}>Pinned message</Text>
           <Text style={styles.pinnedText} numberOfLines={1}>
-            {pinnedMessagePreview121(pinnedMessage)}
+            {pin122.preview}
           </Text>
         </View>
       </Pressable>
@@ -1252,14 +1259,28 @@ export default function ChatScreen({
             </Pressable>
           </View>}
           {mediaPanel === 'stickers' && <View style={styles.stickerPanel}>
-            <Text style={styles.panelHeading}>Stickers</Text>
+            <View style={styles.mediaPanelHeader122}>
+              <Text style={styles.panelHeading}>Stickers</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close stickers"
+                style={styles.mediaClose122}
+                onPress={()=>setMediaPanel(null)}>
+                <Text style={styles.mediaCloseText122}>✕</Text>
+              </Pressable>
+            </View>
             <View style={styles.stickerGrid}>{STICKER_PACK.map(sticker => <Pressable key={sticker}
               onPress={() => void sendMedia(sticker)} disabled={mediaBusy || busy}
               accessibilityRole="button" accessibilityLabel={`Send sticker ${sticker}`}
               style={styles.stickerOption}><Text style={styles.stickerIcon}>{sticker}</Text></Pressable>)}</View>
           </View>}
           {mediaPanel === 'gif' && <View style={styles.gifPanel}>
-            <Text style={styles.panelHeading}>Share a direct GIF link (GIPHY or Tenor)</Text>
+            <View style={styles.mediaPanelHeader122}>
+              <Text style={styles.panelHeading}>Share a direct GIF link (GIPHY or Tenor)</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close GIF panel"
+                style={styles.mediaClose122}
+                onPress={()=>setMediaPanel(null)}>
+                <Text style={styles.mediaCloseText122}>✕</Text>
+              </Pressable>
+            </View>
             <View style={styles.gifInputRow}>
               <TextInput value={gifUrl} onChangeText={setGifUrl}
                 placeholder="https://media.tenor.com/...gif" autoCapitalize="none"
@@ -1274,31 +1295,45 @@ export default function ChatScreen({
             {!!gifUrl && !isSafeGifUrl(gifUrl) &&
               <Text style={styles.mediaHint}>Use a direct HTTPS .gif URL from GIPHY or Tenor.</Text>}
           </View>}
-          {mediaToolsOpen121 && (onSendMedia || onUploadMedia) &&
+          {mediaToolsOpen121 && attachments122.available &&
             <View style={styles.mediaTray121}>
-              <Text style={styles.mediaTrayTitle121}>Share in this group</Text>
-          {!!onSendMedia && <Pressable onPress={() => setMediaPanel(mediaPanel === 'stickers' ? null : 'stickers')}
+              <View style={styles.mediaPanelHeader122}>
+                <Text style={styles.mediaTrayTitle121}>Share in this group</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close attachment menu"
+                  style={styles.mediaClose122}
+                  onPress={()=>setMediaToolsOpen121(false)}>
+                  <Text style={styles.mediaCloseText122}>✕</Text>
+                </Pressable>
+              </View>
+          {attachments122.stickers && <Pressable onPress={() => {
+            setMediaPanel('stickers');setMediaToolsOpen121(false);
+          }}
             accessibilityRole="button" accessibilityLabel="Choose stickers" style={styles.mediaToggle}>
             <Text style={styles.mediaToggleText}>☺</Text>
             <Text style={styles.mediaActionName121}>Stickers</Text>
           </Pressable>}
-          {!!onSendMedia && <Pressable onPress={() => setMediaPanel(mediaPanel === 'gif' ? null : 'gif')}
+          {attachments122.gif && <Pressable onPress={() => {
+            setMediaPanel('gif');setMediaToolsOpen121(false);
+          }}
             accessibilityRole="button" accessibilityLabel="Share GIF" style={styles.mediaToggle}>
             <Text style={styles.gifToggleText}>GIF</Text>
             <Text style={styles.mediaActionName121}>GIFs</Text>
           </Pressable>}
-          {!!onUploadMedia && !MEDIA_UPLOADS_PAUSED && <Pressable accessibilityRole="button" accessibilityLabel="Attach photo or video"
+          {attachments122.gallery && <Pressable accessibilityRole="button" accessibilityLabel="Attach photo or video"
             onPress={()=>void chooseGroupUpload()} disabled={uploadBusy||busy}
             style={styles.mediaToggle}>
               <Text style={styles.mediaToggleText}>{uploadBusy?'…':'＋'}</Text>
               <Text style={styles.mediaActionName121}>Photo / video</Text>
           </Pressable>}
+          {MEDIA_UPLOADS_PAUSED && !!onUploadMedia && <Text style={styles.mediaPaused122}>
+            Photo and video upload is temporarily unavailable on iPhone.
+          </Text>}
             </View>}
           <View style={styles.composer}>
-            {(onSendMedia || onUploadMedia) && <Pressable accessibilityRole="button"
+            {attachments122.available && <Pressable accessibilityRole="button"
               accessibilityLabel={mediaToolsOpen121 ? 'Hide chat attachments' : 'Show chat attachments'}
               accessibilityState={{expanded:mediaToolsOpen121}}
-              onPress={()=>{setMediaToolsOpen121(open=>!open);setMediaPanel(null);}}
+              onPress={()=>{Keyboard.dismiss();setMediaToolsOpen121(open=>!open);setMediaPanel(null);}}
               style={styles.mediaToggle121}>
               <Text style={styles.mediaToggleLabel121}>{mediaToolsOpen121?'×':'＋'}</Text>
             </Pressable>}
@@ -1306,6 +1341,7 @@ export default function ChatScreen({
             style={styles.messageInput}
             value={draft}
             onChangeText={onDraftChange}
+            onFocus={()=>{setMediaToolsOpen121(false);setMediaPanel(null);}}
             multiline
             returnKeyType="default"
             submitBehavior="newline"
@@ -1417,6 +1453,7 @@ const styles = StyleSheet.create({
   pinnedLabel121:{color:AM108.primaryDark,fontWeight:'900',fontSize:12},
   pinnedText:{color:AM108.muted,fontWeight:'500',fontSize:12,flexShrink:1},
   pinnedUnpin121:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  pinnedDisabled122:{opacity:0.7},
   pinnedClear:{color:AM108.muted,fontSize:18},
   sharedPhoto:{width:226,height:220,maxWidth:'100%',borderRadius:12,backgroundColor:'#e8edf6'},
   videoCard:{padding:14,backgroundColor:'#143b6b',borderRadius:12},
@@ -1502,8 +1539,14 @@ const styles = StyleSheet.create({
   mediaTray121:{flexDirection:'row',alignItems:'center',gap:10,flexWrap:'wrap',
     backgroundColor:AM108.surface,paddingHorizontal:12,paddingVertical:10,
     borderBottomWidth:1,borderBottomColor:AM108.border},
-  mediaTrayTitle121:{color:AM108.muted,fontSize:11,fontWeight:'700',width:'100%'},
+  mediaTrayTitle121:{color:AM108.muted,fontSize:12,fontWeight:'800',flex:1},
+  mediaPanelHeader122:{flexDirection:'row',alignItems:'center',gap:8,justifyContent:'space-between',
+    minHeight:44,width:'100%'},
+  mediaClose122:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  mediaCloseText122:{color:AM108.primaryDark,fontSize:18,fontWeight:'700'},
   mediaActionName121:{fontSize:11,fontWeight:'800',color:AM108.primaryDark},
+  mediaPaused122:{fontSize:11,color:AM108.muted,width:'100%',lineHeight:16,
+    paddingVertical:4},
   mediaToggle121:{minHeight:48,minWidth:44,alignItems:'center',
     justifyContent:'center',borderRadius:18,backgroundColor:AM108.primarySoft},
   mediaToggleLabel121:{color:AM108.primaryDark,fontSize:27,fontWeight:'400'},

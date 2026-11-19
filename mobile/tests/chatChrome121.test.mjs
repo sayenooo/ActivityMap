@@ -74,12 +74,12 @@ test('v121 distant dates are formatted as calendar dates, not online presence',(
  assert.ok(!/online|seen|read/i.test(result));
 });
 test('v121 pinned strip has separate tap target and 44pt Unpin sibling',()=>{
- const start=group.indexOf('{!membersOpen && pinnedMessage && <View style={styles.pinnedBar}>');
+ const start=group.indexOf('{!membersOpen && pin122.visible && <View style={styles.pinnedBar}>');
  const end=group.indexOf('{!membersOpen && searchOpen && <View style={styles.searchPanel}>',start);
  assert.ok(start>=0&&end>start);
  const pinned=group.slice(start,end);
  assert.ok(pinned.includes('Pinned message'));
- assert.ok(pinned.includes('pinnedMessagePreview121(pinnedMessage)'));
+ assert.ok(pinned.includes('pin122.preview'));
  assert.ok(pinned.includes('accessibilityLabel="Jump to pinned message"'));
  assert.ok(pinned.includes('scrollToIndex({index,animated:true,viewPosition:0.35})'));
  assert.ok(pinned.indexOf('</Pressable>')<pinned.indexOf('accessibilityLabel="Unpin group message"'),
@@ -92,12 +92,12 @@ test('v121 group composer exposes one default attachment toggle and opt-in media
  assert.ok(group.includes('accessibilityState={{expanded:mediaToolsOpen121}}'));
  assert.ok(group.includes("'Show chat attachments'"));
  assert.ok(group.includes("'Hide chat attachments'"));
- const start=group.indexOf('{mediaToolsOpen121 && (onSendMedia || onUploadMedia)');
+ const start=group.indexOf('{mediaToolsOpen121 && attachments122.available');
  const end=group.indexOf('<View style={styles.composer}>',start);
  assert.ok(start>=0&&end>start);
  const tray=group.slice(start,end);
  for(const item of ['Choose stickers','Share GIF','Attach photo or video',
-  'Photo / video','Stickers'])assert.ok(tray.includes(item),item);
+  'Photo / video','Stickers','Close attachment menu'])assert.ok(tray.includes(item),item);
  assert.ok(!group.includes('setMediaToolsOpen121(true);void sendSelectedReply()'));
 });
 test('v121 composer keeps guarded send, authenticated uploads and multiline keyboard',()=>{
