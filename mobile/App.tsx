@@ -141,7 +141,7 @@ export default function App() {
   // v99: only a user-triggered Details preview remembers its exact chat.
   // Never persist this navigation context or inherit it after account changes.
   const [groupChatReturn99,setGroupChatReturn99]=useState<
-    {accountId:string;activityId:string;source:'details'}|
+    {accountId:string;activityId:string;source:'details';origin:AppScreen63}|
     {accountId:string;activityId:string;source:'standalone';
       origin:'joined'|'chats'|'organize'|'calendar';activity:Activity}|null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
@@ -1300,8 +1300,12 @@ export default function App() {
             activity99={selected}
             onOpenActivityDetails99={()=>{
               if(!token||!userId||!selected||!chat||!chatOpen)return;
-              setGroupChatReturn99({accountId:userId,activityId:selected.id,source:'details'});
+              setGroupChatReturn99({accountId:userId,activityId:selected.id,source:'details',
+                origin:screen});
               setChatOpen(false);
+              // Activity Details renders on the Explore surface regardless of
+              // which tab originally opened this authorized group chat.
+              setScreen('explore');
             }}
             draft={draft} busy={busy} onDraftChange={setDraft}
             onSend={sendChatMessage} onReact={reactChatMessage}
@@ -1339,6 +1343,7 @@ export default function App() {
                 groupChatReturn99.activityId===selected.id?groupChatReturn99:null;
               setGroupChatReturn99(null);
               if(returning99?.source==='details'&&token&&chat){
+                setScreen(returning99.origin);
                 setChatOpen(true);
                 return;
               }
