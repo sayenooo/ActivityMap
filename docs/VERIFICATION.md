@@ -682,8 +682,9 @@ chat is used: each target is revalidated locally with
 are dropped, and the 100-row directory cap is retained. The displayed
 count represents browsable verified members in the selected filter,
 **not total participant count**. No other group's members, message
-sender snapshots, external user search, new API request or elevated
-privilege is introduced.
+sender snapshots, external user search, new directory request or
+elevated privilege is introduced. Existing authenticated social-profile
+and friendship checks may run for each newly selected profile, as before.
 
 For profiles opened by tapping a message sender name, **Back to chat**
 is preserved; the pager intentionally does not appear. The People
