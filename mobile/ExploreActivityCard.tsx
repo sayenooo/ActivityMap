@@ -30,7 +30,7 @@ function categoryEmoji(value: string): string {
   if (/sport|fit|yoga|basket|lacrosse|soccer|run|gym/.test(text)) return '🏃';
   if (/study|learn|tech|cod|workshop|education/.test(text)) return '📚';
   if (/art|museum|music|dance|paint|creative/.test(text)) return '🎨';
-  if (/hike|nature|walk|outdoor|travel/.test(text)) return '🌿';
+  if (/hik(?:e|ing)|nature|walk|outdoor|travel/.test(text)) return '🌿';
   if (/coffee|food|social|meet/.test(text)) return '☕';
   return '✨';
 }

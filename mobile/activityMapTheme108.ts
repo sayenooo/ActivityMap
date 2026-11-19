@@ -21,7 +21,7 @@ export function activityCategoryVisual108(raw:string):ActivityCategoryVisual108{
    return {accent:AM108.violet,tint:'#F0E9FF',symbol:'📚'};
  if(/art|museum|music|dance|paint|creative/.test(value))
    return {accent:'#D7528D',tint:'#FDE8F2',symbol:'🎨'};
- if(/hike|nature|walk|outdoor|travel/.test(value))
+ if(/hik(?:e|ing)|nature|walk|outdoor|travel/.test(value))
    return {accent:AM108.teal,tint:'#E3F8F2',symbol:'🌿'};
  if(/coffee|food|social|meet/.test(value))
    return {accent:'#C47738',tint:'#FFF0DF',symbol:'☕'};

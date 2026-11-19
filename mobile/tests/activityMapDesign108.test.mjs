@@ -30,6 +30,7 @@ test('v108 activity visuals are distinct and based on public category only',()=>
  assert.equal(activityCategoryVisual108('Tech Workshop').symbol,'📚');
  assert.equal(activityCategoryVisual108('Museum').symbol,'🎨');
  assert.equal(activityCategoryVisual108('Hiking').symbol,'🌿');
+ assert.equal(activityCategoryVisual108('Hike').symbol,'🌿');
  assert.equal(activityCategoryVisual108('Coffee meetup').symbol,'☕');
  assert.equal(activityCategoryVisual108('Unknown').symbol,'✦');
  assert.notEqual(activityCategoryVisual108('Basketball').accent,

@@ -132,10 +132,17 @@ test('v95 compact preview does not acquire a clickable Join action',()=>{
  assert.ok(render.includes('onPress={() => onOpen(activity)}'));
 });
 test('v95 touch targets and flexible row support narrow iPhones',()=>{
- assert.ok(card.includes('cardActions95: { flexDirection: \'row\', flexWrap: \'wrap\''));
- assert.ok(card.includes('primaryAction95: { flex: 1.35, minWidth: 126, minHeight: 46'));
- assert.ok(card.includes('showOnMapButton: { flexDirection: \'row\''));
- assert.ok(card.includes('minHeight: 44'));
+ // v108 made both buttons larger. Preserve the >=44pt guarantee without
+ // asserting the old CSS whitespace or fixed 46pt button height.
+ assert.match(card,/cardActions95:\s*\{\s*flexDirection:\s*'row',\s*flexWrap:\s*'wrap'/);
+ for(const name of ['primaryAction95','showOnMapButton']){
+  const style=card.match(new RegExp(name+'\\s*:\\s*\\{([^}]+)\\}'))?.[1];
+  assert.ok(style,name+' style must exist');
+  const height=Number(style.match(/minHeight:\s*(\d+)/)?.[1]);
+  assert.ok(height>=44,name+' must be at least 44pt, got '+height);
+ }
+ assert.match(card,/primaryAction95:\s*\{\s*flex:\s*1\.35,\s*minWidth:\s*126/);
+ assert.match(card,/showOnMapButton:\s*\{\s*flexDirection:\s*'row'/);
  assert.ok(card.includes('showOnMapInline95: { flex: 1, minWidth: 112'));
 });
 test('v95 truthful status and duration badges remain unchanged in card content',()=>{
