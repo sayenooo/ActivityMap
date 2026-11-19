@@ -10,6 +10,7 @@ import { visibleChatMessages, pruneConfirmedOutbox } from './chatOutbox';
 import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import {filterActivityPeople68} from './activityPeopleSearch68';
+import {groupChatHeader98} from './groupChatHeader98';
 import type {PeopleRole68} from './activityPeopleSearch68';
 import { hasAvatar } from './socialProfile';
 import type { SharedSocialProfile } from './socialProfile';
@@ -243,6 +244,8 @@ export default function ChatScreen({
     filterActivityPeople68(members,memberQuery68,memberRole68),
     [members,memberQuery68,memberRole68]);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const groupHeader98 = groupChatHeader98(chat.status,membersOpen,membersLoading,
+    membersError,members.length,selectedMemberId!==null);
   const [profileFromMessage, setProfileFromMessage] = useState(false);
   const membersRequest = useRef(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -579,10 +582,19 @@ export default function ChatScreen({
     <View style={styles.header}>
       <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
         style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
-      <View style={styles.headerTitle}>
+      {/* v98: tap the activity title to open the existing authorized
+          member directory; leave the explicit Members shortcut intact. */}
+      {onLoadMembers ? <Pressable accessibilityRole="button"
+        accessibilityLabel={membersOpen ? 'Return to group messages' : 'View people in this group'}
+        accessibilityHint={groupHeader98.titleHint}
+        onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}
+        style={styles.headerTitle98}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
-        <Text style={styles.subtitle}>{writable ? 'v13.0 · tap to edit · hold to save' : 'Chat is read-only'}</Text>
-      </View>
+        <Text style={styles.subtitle} numberOfLines={1}>{groupHeader98.subtitle}</Text>
+      </Pressable> : <View style={styles.headerTitle98}>
+        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        <Text style={styles.subtitle} numberOfLines={1}>{groupHeader98.subtitle}</Text>
+      </View>}
       {onLoadMembers && <Pressable accessibilityRole="button"
         accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
         style={styles.searchToggle}
@@ -1103,7 +1115,9 @@ const styles = StyleSheet.create({
   videoCard:{padding:14,backgroundColor:'#143b6b',borderRadius:12},
   videoText:{color:'#fff',fontWeight:'800'},
   removedMedia:{fontSize:13,fontStyle:'italic',color:'#718298'},
-  headerTitle: { flex: 1 }, title: { fontSize: 17, fontWeight: '700', color: '#172b4d' },
+  headerTitle: { flex: 1 }, 
+  headerTitle98:{flex:1,minWidth:0,minHeight:44,justifyContent:'center',gap:1},
+  title: { fontSize: 17, fontWeight: '700', color: '#172b4d' },
   searchToggle: { paddingHorizontal: 8, paddingVertical: 9, backgroundColor: '#edf5ff', borderRadius: 9 },
   searchToggleText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },
   searchPanel: { paddingHorizontal: 12, paddingVertical: 9, gap: 8,
