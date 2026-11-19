@@ -16,7 +16,7 @@ test('quoted replies have explicit selection, preview, cancel, and source-id dis
   assert.ok(chat.includes('const touchStart = useRef<{ x: number; y: number } | null>(null)'));
   assert.ok(chat.includes('onTouchStart={event => {'));
   assert.ok(chat.includes('onTouchEnd={event => {'));
-  assert.ok(chat.includes('if (dx > 65 && Math.abs(dy) < 45) {'));
+  assert.ok(chat.includes("if(gesture==='reply'){"));
   assert.ok(chat.includes('setReplyTo(item); setActionMessage(null);'));
   assert.ok(chat.includes('swipeHandled.current=true;'));
   assert.ok(chat.includes('Reply to selected message'));
