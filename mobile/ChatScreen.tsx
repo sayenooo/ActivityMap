@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108} from './activityMapTheme108';
 import {
-  ActivityIndicator, Alert, FlatList, Image, Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Alert, FlatList, Image, Keyboard, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
@@ -15,6 +15,7 @@ import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121} from './chatChrome121';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
+import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {memberProfilePager100} from './memberProfilePager100';
 import {chatEventPreview99} from './chatEventPreview99';
 import type {ChatEvent99} from './chatEventPreview99';
@@ -371,6 +372,31 @@ export default function ChatScreen({
   const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
   const visibleMessages = useMemo<ChatViewMessage[]>(() =>
     visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
+
+  // Only server-loaded, currently visible media in THIS authorized group.
+  const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages]);
+  const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
+  const [photoSelection124,setPhotoSelection124]=useState<{id:string;scope:string}|null>(null);
+  const [photoLoading124,setPhotoLoading124]=useState(false);
+  const [photoFailed124,setPhotoFailed124]=useState(false);
+  const photoPositionCurrent124=photoPosition124(photoIds124,photoSelection124?.id);
+  const activePhotoId124=photoSelection124?.scope===photoScope124&&photoPositionCurrent124
+    ?photoSelection124.id:null;
+  const photoSource124=activePhotoId124&&activityId&&authToken
+    ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
+  useEffect(()=>{setPhotoSelection124(null);setPhotoLoading124(false);
+    setPhotoFailed124(false);},[activityId,userId,authToken]);
+  function openPhoto124(messageId:string){
+    if(!activityId||!authToken||!photoIds124.includes(messageId))return;
+    Keyboard.dismiss();
+    setPhotoLoading124(true);setPhotoFailed124(false);
+    setPhotoSelection124({id:messageId,scope:photoScope124});
+  }
+  function movePhoto124(nextId:string|null){
+    if(!nextId||!photoIds124.includes(nextId))return;
+    setPhotoLoading124(true);setPhotoFailed124(false);
+    setPhotoSelection124({id:nextId,scope:photoScope124});
+  }
   useEffect(() => {
     setOutbox(previous => pruneConfirmedOutbox(previous, messages));
   }, [messages]);
@@ -1084,14 +1110,17 @@ export default function ChatScreen({
               </Pressable>
             : <Text style={styles.senderLabel}>{getSenderName(item)}</Text>)}
           <Pressable accessibilityRole="button"
-            accessibilityLabel={mine && canEditOwnText(item)
+            accessibilityLabel={photoIds124.includes(item.id)&&activityId&&authToken
+              ? 'Open shared group photo fullscreen'
+              : mine && canEditOwnText(item)
               ? 'Your group message. Tap to edit. Hold for more options'
               : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
             onPress={()=>{
               if(swipeHandled.current||longPressHandled.current){
                 swipeHandled.current=false;longPressHandled.current=false;return;
               }
-              if(mine&&canEditOwnText(item))beginGroupEdit(item);
+              if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id);
+              else if(mine&&canEditOwnText(item))beginGroupEdit(item);
               else if(mine&&canDeleteOwnText(item))setActionMessage(item);
             }}
             onLongPress={() => {
@@ -1401,6 +1430,56 @@ export default function ChatScreen({
           </View>
         </View>
       : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
+    <Modal visible={!!photoSource124} animationType="fade"
+      onRequestClose={()=>setPhotoSelection124(null)}
+      accessibilityLabel="Private group photo viewer">
+      <SafeAreaView style={styles.photoViewer124}>
+        <View style={styles.photoViewerHeader124}>
+          <View style={styles.photoViewerHeaderCopy124}>
+            <Text style={styles.photoViewerTitle124} numberOfLines={1}>{title}</Text>
+            <Text style={styles.photoViewerCounter124}>
+              {photoPositionCurrent124
+                ?`Photo ${photoPositionCurrent124.index+1} of ${photoPositionCurrent124.total}`
+                :'Photo unavailable'}
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close photo viewer"
+            style={styles.photoClose124} onPress={()=>setPhotoSelection124(null)}>
+            <Text style={styles.photoCloseText124}>✕</Text>
+          </Pressable>
+        </View>
+        <View style={styles.photoStage124}>
+          {photoSource124 && <Image key={activePhotoId124}
+            source={photoSource124}
+            style={styles.photoFullImage124} resizeMode="contain"
+            accessibilityLabel="Fullscreen group photo"
+            onLoadStart={()=>{setPhotoLoading124(true);setPhotoFailed124(false);}}
+            onLoadEnd={()=>setPhotoLoading124(false)}
+            onError={()=>{setPhotoFailed124(true);setPhotoLoading124(false);}} />}
+          {photoLoading124&&!photoFailed124 &&
+            <ActivityIndicator size="large" color="#d9e7fa"
+              style={styles.photoSpinner124}/>}
+          {photoFailed124 && <Text style={styles.photoError124}>
+            Could not load the private photo. Close the viewer and try again.
+          </Text>}
+        </View>
+        <View style={styles.photoViewerActions124}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Previous photo"
+            disabled={!photoPositionCurrent124?.previousId}
+            style={[styles.photoNav124,!photoPositionCurrent124?.previousId&&styles.photoNavDisabled124]}
+            onPress={()=>movePhoto124(photoPositionCurrent124?.previousId||null)}>
+            <Text style={styles.photoNavText124}>‹ Previous</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Next photo"
+            disabled={!photoPositionCurrent124?.nextId}
+            style={[styles.photoNav124,!photoPositionCurrent124?.nextId&&styles.photoNavDisabled124]}
+            onPress={()=>movePhoto124(photoPositionCurrent124?.nextId||null)}>
+            <Text style={styles.photoNavText124}>Next ›</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.photoViewerHint124}>Photos from loaded group messages only</Text>
+      </SafeAreaView>
+    </Modal>
   </View>;
 }
 
@@ -1495,6 +1574,28 @@ const styles = StyleSheet.create({
   pinnedDisabled122:{opacity:0.7},
   pinnedClear:{color:AM108.muted,fontSize:18},
   sharedPhoto:{width:226,height:220,maxWidth:'100%',borderRadius:12,backgroundColor:'#e8edf6'},
+  photoViewer124:{flex:1,backgroundColor:'#081525'},
+  photoViewerHeader124:{flexDirection:'row',alignItems:'center',paddingHorizontal:16,
+    paddingVertical:12,gap:12,borderBottomWidth:1,borderBottomColor:'#203349'},
+  photoViewerHeaderCopy124:{flex:1,minWidth:0,gap:3},
+  photoViewerTitle124:{fontSize:15,fontWeight:'800',color:'#f7faff'},
+  photoViewerCounter124:{fontSize:12,fontWeight:'600',color:'#adbed4'},
+  photoClose124:{minWidth:48,minHeight:48,alignItems:'center',justifyContent:'center',
+    borderRadius:18,backgroundColor:'#1a2a40'},
+  photoCloseText124:{fontSize:21,fontWeight:'700',color:'#fff'},
+  photoStage124:{flex:1,alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  photoFullImage124:{width:'100%',height:'100%'},
+  photoSpinner124:{position:'absolute',alignSelf:'center'},
+  photoError124:{position:'absolute',textAlign:'center',color:'#fff',fontSize:13,
+    paddingHorizontal:22,lineHeight:20,backgroundColor:'#081525'},
+  photoViewerActions124:{flexDirection:'row',paddingHorizontal:16,paddingTop:10,
+    paddingBottom:6,gap:12},
+  photoNav124:{minHeight:48,flex:1,alignItems:'center',justifyContent:'center',
+    borderRadius:15,backgroundColor:'#213e63'},
+  photoNavDisabled124:{opacity:0.35},
+  photoNavText124:{fontSize:13,fontWeight:'800',color:'#fff'},
+  photoViewerHint124:{fontSize:11,textAlign:'center',color:'#a8b9ce',
+    paddingBottom:12,paddingHorizontal:12},
   videoCard:{padding:14,backgroundColor:'#143b6b',borderRadius:12},
   videoText:{color:'#fff',fontWeight:'800'},
   removedMedia:{fontSize:13,fontStyle:'italic',color:'#718298'},
