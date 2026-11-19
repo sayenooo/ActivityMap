@@ -615,3 +615,52 @@ loaded participant, tap the header again to return to messages, and
 check that Search, Send and original Back still work. Check a read-only
 conversation as well. These are manual acceptance instructions, not a
 claim of completed physical-device testing.
+
+
+## v99 — collapsible group chat event card and exact-chat Details return (19 Nov 2026)
+
+The shared group chat now has a **collapsed Event info** row beneath the
+header, available only while the server-authorized chat screen is open
+for a matching activity ID. Tap once to expand a compact card showing
+the actual loaded activity title, timezone-aware event start/end and
+venue, plus an explicit cancellation or completion notice if provided.
+Missing or inconsistent dates show **Schedule unavailable**; missing
+venue shows **Venue unavailable**. It does not infer a current
+registration status or guess availability.
+
+**View details** reuses the existing authenticated Activity Details
+view without joining, sending a message or requesting new permissions.
+The navigation remembers the exact account, activity and source route:
+- From Explore → Details → group chat, Back from event Details restores
+  the same currently loaded group chat.
+- From a standalone group chat opened in My Events, Chats, Calendar or
+  Organize, Back restores that same chat and its originating tab.
+- A new unrelated event, logout or account change clears the temporary
+  return context. Group membership, chat read-only and sending remain
+  server-enforced. Standalone group chats recheck chat-access when
+  remounted; this card does not itself grant chat permissions.
+
+The panel is initially collapsed, resets on a different event and
+disappears while browsing the private member directory. It has
+accessible 44-point toggle and Details actions and uses no new
+backend endpoints, persistence, device permission or dependency.
+
+Changed:
+- `mobile/chatEventPreview99.ts` — pure loaded-metadata formatter.
+- `mobile/ChatScreen.tsx` — Event info disclosure and action.
+- `mobile/JoinedChatPanel.tsx` — existing activity metadata and optional
+  Details handler for the independently opened chat.
+- `mobile/App.tsx` — exact-account/event chat return navigation for
+  both entry routes.
+- `mobile/tests/chatEventPreview99.test.mjs` — **27 tests** for bad
+  metadata, no fabricated schedule, event status notices, authorized
+  rendering, and navigation regressions.
+
+Windows: in `mobile` run `npm run typecheck`, then
+`node --experimental-strip-types --test tests/chatEventPreview99.test.mjs tests/groupChatHeader98.test.mjs tests/joinedChatNavigation.test.mjs tests/eventChatNavigation88.test.mjs`,
+then `npm test`. For iPhone acceptance: open a group chat via My Events;
+expand Event info, verify the real time/place, tap View details, then
+Back to the exact group chat. Repeat from Activity Details and Chats.
+Open People to verify the compact event card stays hidden while member
+profiles are shown. Test READ_ONLY if available. This is an acceptance
+checklist, not a claim that a physical device test has run.
