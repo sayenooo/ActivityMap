@@ -16,6 +16,7 @@ import {chatAvatarInitials121} from './chatChrome121';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
+import {photoSwipeTarget125} from './photoSwipe125';
 import {memberProfilePager100} from './memberProfilePager100';
 import {chatEventPreview99} from './chatEventPreview99';
 import type {ChatEvent99} from './chatEventPreview99';
@@ -379,6 +380,7 @@ export default function ChatScreen({
   const [photoSelection124,setPhotoSelection124]=useState<{id:string;scope:string}|null>(null);
   const [photoLoading124,setPhotoLoading124]=useState(false);
   const [photoFailed124,setPhotoFailed124]=useState(false);
+  const photoTouch125=useRef<{x:number;y:number;id:string;scope:string}|null>(null);
   const photoPositionCurrent124=photoPosition124(photoIds124,photoSelection124?.id);
   const activePhotoId124=photoSelection124?.scope===photoScope124&&photoPositionCurrent124
     ?photoSelection124.id:null;
@@ -388,12 +390,14 @@ export default function ChatScreen({
     setPhotoFailed124(false);},[activityId,userId,authToken]);
   function openPhoto124(messageId:string){
     if(!activityId||!authToken||!photoIds124.includes(messageId))return;
+    photoTouch125.current=null;
     Keyboard.dismiss();
     setPhotoLoading124(true);setPhotoFailed124(false);
     setPhotoSelection124({id:messageId,scope:photoScope124});
   }
   function movePhoto124(nextId:string|null){
     if(!nextId||!photoIds124.includes(nextId))return;
+    photoTouch125.current=null;
     setPhotoLoading124(true);setPhotoFailed124(false);
     setPhotoSelection124({id:nextId,scope:photoScope124});
   }
@@ -1448,7 +1452,27 @@ export default function ChatScreen({
             <Text style={styles.photoCloseText124}>✕</Text>
           </Pressable>
         </View>
-        <View style={styles.photoStage124}>
+        <View style={styles.photoStage124}
+          onTouchStart={event=>{
+            const touch=event.nativeEvent.touches?.[0];
+            photoTouch125.current=event.nativeEvent.touches?.length===1&&
+              touch&&activePhotoId124
+              ?{x:touch.pageX,y:touch.pageY,id:activePhotoId124,scope:photoScope124}
+              :null;
+          }}
+          onTouchMove={event=>{
+            if(event.nativeEvent.touches?.length>1)photoTouch125.current=null;
+          }}
+          onTouchCancel={()=>{photoTouch125.current=null;}}
+          onTouchEnd={event=>{
+            const start=photoTouch125.current;
+            photoTouch125.current=null;
+            if(!start||start.scope!==photoScope124||start.id!==activePhotoId124)return;
+            const end=event.nativeEvent.changedTouches?.[0];
+            if(!end)return;
+            movePhoto124(photoSwipeTarget125(photoPositionCurrent124,start,
+              {x:end.pageX,y:end.pageY}));
+          }}>
           {photoSource124 && <Image key={activePhotoId124}
             source={photoSource124}
             style={styles.photoFullImage124} resizeMode="contain"
@@ -1477,7 +1501,8 @@ export default function ChatScreen({
             <Text style={styles.photoNavText124}>Next ›</Text>
           </Pressable>
         </View>
-        <Text style={styles.photoViewerHint124}>Photos from loaded group messages only</Text>
+        <Text style={styles.photoViewerHint124}>{photoPositionCurrent124?.total&&photoPositionCurrent124.total>1
+          ?'Swipe left or right to browse · ':''}Photos from loaded group messages only</Text>
       </SafeAreaView>
     </Modal>
   </View>;
