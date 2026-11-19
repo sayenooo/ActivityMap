@@ -37,6 +37,7 @@ test('v129 group extra tools are an explicit disclosure, not permanently display
  assert.ok(group.includes('accessibilityState={{expanded:moreGroupActions129}}'));
  assert.ok(group.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
  assert.ok(group.includes('},[actionMessage?.id,photoScope124]);'));
+ assert.ok(group.includes('setActionMessage(null);},[activityId,userId,authToken]'));
 });
 test('v129 group save, pin and media moderation retain authorization gating',()=>{
  assert.ok(group.includes('copyableMessage(item)&&activityId&&authToken'));
