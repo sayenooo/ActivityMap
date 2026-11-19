@@ -72,7 +72,9 @@ test('both actual conversation screens persist user drafts and clear on real sen
    'Explore activity chat uses the same account-scoped saved group composer');
  assert.ok(hook.includes('if(active&&!touched.current)setLocalDraft(value)'));
  assert.ok(hook.includes("drafts.save(accountId,kind,threadId,value)"));
- assert.ok(hook.includes('expo-secure-store'));
+ assert.ok(hook.includes('chatDraftVault106'),'hook must use shared vault');
+ assert.ok(read('../chatDraftVault106.ts').includes('expo-secure-store'),
+   'shared vault must remain encrypted on device');
  assert.ok(!hook.includes('AsyncStorage'));
 });
 

@@ -5,6 +5,8 @@ import {displayEventTime} from './timeUI';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
+import {chatDraftVault106} from './chatDraftVault106';
+import {scanDraftIndicators106} from './draftInbox106';
 import type {ChatPreviewPreference105} from './chatPreviewPrivacy105';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {ChatDensity104,ChatFolder,ChatSort103,UnifiedChat} from './unifiedChats';
@@ -23,7 +25,8 @@ const archiveStore = new ArchivedChatStore(SecureStore);
 const densityStore104 = new ChatDensityStore104(SecureStore);
 const previewStore105 = new ChatPreviewStore105(SecureStore);
 const folders: {value:ChatFolder;label:string}[]=[
-  {value:'all',label:'All'},{value:'pinned',label:'Pinned'},{value:'archived',label:'Archived'},
+  {value:'all',label:'All'},{value:'pinned',label:'Pinned'},{value:'drafts',label:'Drafts'},
+  {value:'archived',label:'Archived'},
   {value:'unread',label:'Unread'},{value:'invitations',label:'Invitations'},
   {value:'groups',label:'Groups'},
   {value:'private',label:'Private'},
@@ -162,12 +165,41 @@ export default function UnifiedChatsPanel({
   const pinsReady101=pinsLoaded&&pinsLoadedFor101===accountId;
   const rows=useMemo(()=>buildUnifiedChats(groups,directs,pinsReady101?pins:[]),
     [groups,directs,pins,pinsReady101]);
+  const [draftState106,setDraftState106]=useState<{
+    accountId:string;keys:string[];loaded:boolean
+  }>({accountId,keys:[],loaded:false});
+  const [draftError106,setDraftError106]=useState('');
+  const draftScope106=rows.map(row=>row.key).sort().join('|');
+  useEffect(()=>{
+    let active=true;
+    setDraftState106({accountId,keys:[],loaded:false});
+    setDraftError106('');
+    // There is no draft directory in SecureStore; inspect only chats that
+    // the authenticated API has made available to this inbox.
+    void scanDraftIndicators106(accountId,rows,chatDraftVault106).then(keys=>{
+      if(active)setDraftState106({accountId,keys,loaded:true});
+    }).catch(()=>{
+      if(active){
+        setDraftError106('Could not load saved drafts from this device.');
+        setDraftState106({accountId,keys:[],loaded:true});
+      }
+    });
+    return ()=>{active=false;};
+  },[accountId,draftScope106]);
+  const draftsReady106=draftState106.loaded&&draftState106.accountId===accountId;
+  const draftKeys106=draftsReady106?draftState106.keys:[];
+  const draftSet106=useMemo(()=>new Set(draftKeys106),[draftKeys106]);
   const sortedRows103=useMemo(()=>sortUnifiedChats103(rows,sortMode103),[rows,sortMode103]);
   // Filters/search operate on the same server-authorized rows, only reordered.
-  const visible=useMemo(()=>archivedLoaded&&(folder!=='pinned'||pinsReady101)
+  const visible=useMemo(()=>archivedLoaded&&(folder!=='pinned'||pinsReady101)&&
+    (folder!=='drafts'||draftsReady106)
     ?filterHiddenPreviewSearch105(
-        filterUnifiedChats(sortedRows103,search,folder,archived),search,previewsHidden105):[],
-    [sortedRows103,search,folder,archived,archivedLoaded,pinsReady101,previewsHidden105]);
+        folder==='drafts'
+          ?filterUnifiedChats(sortedRows103,search,folder,archived,draftKeys106)
+          :filterUnifiedChats(sortedRows103,search,folder,archived),
+        search,previewsHidden105):[],
+    [sortedRows103,search,folder,archived,archivedLoaded,pinsReady101,
+      previewsHidden105,draftsReady106,draftKeys106]);
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
   const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
@@ -175,6 +207,7 @@ export default function UnifiedChatsPanel({
   // Global badge/unread totals remain server-authoritative, even for archived chats.
   const unreadChats=rows.filter(row=>row.unread>0).length;
   const pinnedCount101=activeRows.filter(row=>row.pinned).length;
+  const draftCount106=activeRows.filter(row=>draftSet106.has(row.key)).length;
   const activeUnread=activeRows.filter(row=>row.unread>0).length;
   const groupCount=activeRows.filter(row=>row.kind==='group').length;
   const privateCount=activeRows.length-groupCount;
@@ -300,6 +333,7 @@ export default function UnifiedChatsPanel({
         style={[styles.folder,folder===item.value&&styles.activeFolder]}>
         <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
           {item.label}{item.value==='pinned'?pinsReady101?` ${pinnedCount101}`:' …'
+            :item.value==='drafts'?draftsReady106?` ${draftCount106}`:' …'
             :item.value==='unread'?` ${activeUnread}`
             :item.value==='invitations'?` ${invitationCount75}`
             :item.value==='groups'?` ${groupCount}`
@@ -330,16 +364,19 @@ export default function UnifiedChatsPanel({
     {!!densityError104&&<Text style={styles.error}>{densityError104}</Text>}
     {!!previewLoadError105&&<Text style={styles.error}>{previewLoadError105}</Text>}
     {!!previewSaveError105&&<Text style={styles.error}>{previewSaveError105}</Text>}
+    {!!draftError106&&<Text style={styles.error}>{draftError106}</Text>}
     {previewsHidden105&&<Text style={styles.previewHint105}>
       Previews hidden · Search matches chat names only
     </Text>}
-    {(loading&&rows.length===0||!archivedLoaded||(folder==='pinned'&&!pinsReady101))&&
-      <ActivityIndicator size="small"/>}
+    {(loading&&rows.length===0||!archivedLoaded||(folder==='pinned'&&!pinsReady101)||
+      (folder==='drafts'&&!draftsReady106))&&<ActivityIndicator size="small"/>}
     {!loading&&archivedLoaded&&(folder!=='pinned'||pinsReady101)&&
-      visible.length===0&&<View style={styles.empty}>
+      (folder!=='drafts'||draftsReady106)&&visible.length===0&&<View style={styles.empty}>
       <Text style={styles.emptyTitle}>{folder==='pinned'&&!!pinError?'Pinned chats unavailable'
         :rows.length===0?'No conversations yet'
         :folder==='pinned'&&pinnedCount101===0?'No pinned chats'
+        :folder==='drafts'&&!!draftError106?'Drafts unavailable'
+        :folder==='drafts'&&draftCount106===0?'No saved drafts'
         :folder==='archived'&&archivedCount===0?'Archive is empty'
         :'No matching conversations'}</Text>
       <Text style={styles.emptyBody}>{folder==='pinned'&&!!pinError
@@ -348,6 +385,10 @@ export default function UnifiedChatsPanel({
         ?'Join an activity to chat with the group, or message an accepted friend.'
         :folder==='pinned'&&pinnedCount101===0
           ?'Use the ⋮ menu on a conversation to pin it here. Archived chats do not appear in Pinned.'
+        :folder==='drafts'&&!!draftError106
+          ?'Secure draft storage could not be read. Your existing drafts have not been erased.'
+        :folder==='drafts'&&draftCount106===0
+          ?'Start writing in a group or private chat and return here. Unsent messages remain on this device.'
         :folder==='archived'&&archivedCount===0
           ?'Long-press a chat to archive it. You can unarchive it later.'
         :'Try another folder or clear your search.'}</Text>
@@ -373,6 +414,7 @@ export default function UnifiedChatsPanel({
           <View style={styles.topLine}>
             <Text numberOfLines={1} style={[styles.name,compact104&&styles.compactName104]}>
               {row.title}</Text>
+            {draftSet106.has(row.key)&&<Text accessibilityLabel="Unsent draft" style={styles.draftMark106}>✎</Text>}
             {mutedSet.has(row.key)&&<Text accessibilityLabel="Chat alerts muted" style={styles.muteIcon}>🔕</Text>}
             {!!row.timestamp&&<Text style={styles.time}>{displayEventTime(row.timestamp)}</Text>}
           </View>
@@ -381,6 +423,7 @@ export default function UnifiedChatsPanel({
               row.kind==='private'&&
                 (row.unreadInvitations>0||isInvitationPreview75(row.preview))&&styles.invitationPreview75]}>
               {previewsHidden105?HIDDEN_PREVIEW105
+                :draftSet106.has(row.key)?'Draft · Continue writing'
                 :row.kind==='private'&&row.unreadInvitations>0
                   ?`✦ ${row.unreadInvitations} new invitation${row.unreadInvitations===1?'':'s'} · Open chat`
                 :row.kind==='private'&&isInvitationPreview75(row.preview)
@@ -414,7 +457,7 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
-    <Text style={styles.foot}>Use the eye icon to hide inbox previews; this does not hide chat names, unread counts, notifications or messages inside a conversation. Use Comfy or Compact in the search bar to choose chat row spacing. Compact keeps unread badges and chat actions; pinned reordering keeps full-height rows. Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Drafts lists unfinished messages in accessible, nonarchived chats and never shows their text; open a draft chat to continue writing. Use the eye icon to hide inbox previews; this does not hide chat names, unread counts, notifications or messages inside a conversation. Use Comfy or Compact in the search bar to choose chat row spacing. Compact keeps unread badges and chat actions; pinned reordering keeps full-height rows. Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
@@ -476,6 +519,7 @@ const styles=StyleSheet.create({
   topLine:{flexDirection:'row',alignItems:'center',gap:6},
   name:{flex:1,fontSize:15,fontWeight:'800',color:'#17324c'},
   compactName104:{fontSize:14},
+  draftMark106:{fontSize:14,fontWeight:'800',color:'#bc6727'},
   muteIcon:{fontSize:12,color:'#7e91a5'},
   time:{fontSize:10,color:'#7d8da1',maxWidth:122},
   bottomLine:{flexDirection:'row',alignItems:'center',gap:6},

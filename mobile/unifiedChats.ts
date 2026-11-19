@@ -8,7 +8,7 @@ import {isInvitationPreview75} from './invitationInbox75.ts';
 import type { DirectInboxRow, DirectPeer } from './directMessages.ts';
 import type { InboxRow } from './chatInbox';
 
-export type ChatFolder = 'all' | 'pinned' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived';
+export type ChatFolder = 'all' | 'pinned' | 'unread' | 'invitations' | 'groups' | 'private' | 'archived' | 'drafts';
 export type ChatSort103 = 'recent' | 'unread-first';
 export type ChatDensity104 = 'comfortable' | 'compact';
 export function normalizeChatDensity104(value:unknown):ChatDensity104 {
@@ -136,12 +136,14 @@ export function sortUnifiedChats103(rows:UnifiedChat[],mode:ChatSort103):Unified
 }
 
 export function filterUnifiedChats(
- rows:UnifiedChat[],search:string,folder:ChatFolder,archivedKeys:string[]=[],
+ rows:UnifiedChat[],search:string,folder:ChatFolder,archivedKeys:string[]=[],draftKeys:string[]=[],
 ):UnifiedChat[]{
  const needle=search.trim().toLocaleLowerCase();
  const archive=new Set(normalizeArchives(archivedKeys));
+ const drafts=new Set(draftKeys);
  return rows.filter(row=>
    (folder==='archived'?archive.has(row.key):!archive.has(row.key))
+   && (folder!=='drafts'||drafts.has(row.key))
    && (folder !== 'pinned' || row.pinned)
    && (folder !== 'unread' || row.unread > 0)
    && (folder !== 'invitations' ||

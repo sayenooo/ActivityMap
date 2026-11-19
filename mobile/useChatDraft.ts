@@ -1,9 +1,8 @@
 import {useEffect,useRef,useState} from 'react';
-import * as SecureStore from 'expo-secure-store';
-import {ChatDraftStore} from './chatDrafts';
+import {chatDraftVault106} from './chatDraftVault106';
 import type {ChatDraftKind} from './chatDrafts';
 
-const drafts=new ChatDraftStore(SecureStore);
+const drafts=chatDraftVault106;
 
 /** Persistent, per-account composer shared by group and private chat screens. */
 export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string) {

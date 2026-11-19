@@ -873,3 +873,43 @@ masking while badges and chat names stay visible, search for a word
 that appears only in a hidden private preview, then show previews,
 open a conversation, restart the app and switch accounts. Actual
 device verification is pending.
+
+## v106 — Drafts folder for unsent group/private messages (November 19, 2026)
+
+The unified Chats inbox now has a Drafts folder. Draft discovery reads
+the already-existing per-account, per-conversation SecureStore composer
+draft keys for **currently server-authorized** chat rows only. The
+scanner reads up to eight SecureStore keys concurrently and returns
+keys only; plaintext draft bodies do not enter inbox React state,
+appear in preview labels, or leave the device. The composer and inbox
+share one ChatDraftStore instance so the scanner can wait for an
+in-flight composer save after navigating back.
+
+A pencil indicator appears beside the chat title for conversations
+with nonblank drafts. With previews enabled, those rows show the
+generic label "Draft · Continue writing"; if previews are hidden, the
+privacy placeholder stays intact. Drafts count includes only
+nonarchived accessible chats. The Drafts folder supports the existing
+search, sort and open-chat flows. Draft text is not editable or
+deletable from the inbox: open the conversation to resume the draft.
+Sending successfully still deletes the saved draft through the
+existing composer logic.
+
+The folder guards against cross-account stale reads; a storage
+failure displays an explicit error instead of falsely claiming
+there are no drafts. Conversations not returned by the authenticated
+API are never added back using saved keys, including left/closed
+groups or inaccessible blocked DMs. No new backend endpoint,
+database migration, permission, or draft-data migration is required.
+
+Files: mobile/draftInbox106.ts, mobile/chatDraftVault106.ts,
+mobile/useChatDraft.ts, mobile/unifiedChats.ts,
+mobile/UnifiedChatsPanel.tsx, mobile/tests/chatsDraftFolder106.test.mjs.
+
+On Windows, run in mobile: npm run typecheck;
+node --experimental-strip-types --test tests/chatsDraftFolder106.test.mjs tests/chatDrafts.test.mjs tests/unifiedChats.test.mjs;
+then npm test. On iPhone, create unfinished private and group drafts,
+return to Chats, verify pencil indicators and Drafts count, resume
+both drafts, send one and confirm it disappears from Drafts on return,
+then check archived and privacy modes. Physical device checks remain
+user-verifiable and are not claimed here.
