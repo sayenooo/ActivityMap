@@ -82,8 +82,10 @@ test('v137 invalid sender IDs do not produce a new-message hint',()=>{
  }
 });
 test('v137 missing or malformed user IDs fail closed',()=>{
+ // Call the actual helper: the test-only check() fixture defaults userId to 'me'
+ // when explicitly passed undefined, masking the case we intend to verify.
  for(const id of ['',null,undefined,12,{}]){
-  assert.equal(check([...previous,row('c')],true,previous,id),0);
+  assert.equal(countNewIncoming137(previous,[...previous,row('c')],id,true),0);
  }
 });
 test('v137 malformed collections and malformed previous anchor fail closed',()=>{
@@ -94,8 +96,9 @@ test('v137 malformed collections and malformed previous anchor fail closed',()=>
  assert.equal(check([...previous,row('c')],true,[row('a'),row('')]),0);
 });
 test('v137 only literal true history mode may increment the badge',()=>{
+ // Avoid check()'s history=true default for an explicit undefined value.
  for(const value of [undefined,null,0,1,'true',{},[]]){
-  assert.equal(check([...previous,row('c')],value),0);
+  assert.equal(countNewIncoming137(previous,[...previous,row('c')],'me',value),0);
  }
 });
 test('v137 count caps at 100 and 100 is labeled 99+',()=>{
