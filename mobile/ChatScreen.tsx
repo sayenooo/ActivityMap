@@ -16,6 +16,7 @@ import {chatAvatarInitials121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
+import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
@@ -343,6 +344,21 @@ export default function ChatScreen({
   const nearBottom = useRef(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [newIncoming137,setNewIncoming137]=useState(0);
+  const seenGroup137=useRef<{scope:string;rows:ChatMessage[]}>({scope:'',rows:[]});
+  const groupScope137=[activityId??'',userId??'',title,chat.closes_at].join('|');
+  // Notice only NEW server-confirmed incoming messages after the last known
+  // message while reading older history. Initial loads and account switches
+  // baseline silently; editing/reactions cannot increment the counter.
+  useEffect(()=>{
+    const previous=seenGroup137.current;
+    seenGroup137.current={scope:groupScope137,rows:messages};
+    if(previous.scope!==groupScope137){
+      setNewIncoming137(0);return;
+    }
+    const incoming=countNewIncoming137(previous.rows,messages,userId,!nearBottom.current);
+    if(incoming>0)setNewIncoming137(count=>Math.min(100,count+incoming));
+  },[messages,groupScope137,userId]);
   const [inputFocused135,setInputFocused135]=useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [eventCardOpen99,setEventCardOpen99]=useState(false);
@@ -625,6 +641,7 @@ export default function ChatScreen({
     closeSearch();
     nearBottom.current = true;
     setShowJumpToLatest(false);
+    setNewIncoming137(0);
     list.current?.scrollToEnd({ animated: true });
   }
   async function openMembers(memberId: string | null = null, fromMessage = false) {
@@ -1204,6 +1221,7 @@ export default function ChatScreen({
         if(shouldUpdateLatestIndicator135(nearBottom.current,atBottom)){
           nearBottom.current = atBottom;
           setShowJumpToLatest(messages.length > 5 && !atBottom);
+          if(atBottom)setNewIncoming137(0);
         }
       }}
       scrollEventThrottle={200}
@@ -1499,10 +1517,15 @@ export default function ChatScreen({
         </Pressable>
       </View>
     </View>}
-    {!membersOpen && showJumpToLatest && <Pressable accessibilityRole="button"
-      accessibilityLabel="Jump to latest message" onPress={jumpToLatest}
-      style={styles.jumpButton}>
-      <Text style={styles.jumpText}>Latest messages ↓</Text>
+    {!membersOpen && (showJumpToLatest||newIncoming137>0) && <Pressable accessibilityRole="button"
+      accessibilityLabel="Jump to latest message"
+      accessibilityHint={newIncoming137>0
+        ?`${newIncomingLabel137(newIncoming137)} new incoming messages`
+        :'Scroll to the newest group message'}
+      onPress={jumpToLatest} style={styles.jumpButton}>
+      <Text style={styles.jumpText} accessibilityLiveRegion="polite">
+        Latest messages ↓{newIncoming137>0?` · ${newIncomingLabel137(newIncoming137)} new`:''}
+      </Text>
     </Pressable>}
     {!membersOpen && (writable
       ? <View style={styles.composerWrapper}>
