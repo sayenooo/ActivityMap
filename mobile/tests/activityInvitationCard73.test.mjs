@@ -30,29 +30,30 @@ test('v73 real public invitation supplies safe title, time and place for a card'
 test('v73 only a verified nondeleted message may render an invitation card',()=>{
   assert.ok(chrome132.includes('invitation:message.deleted_at?null:parseActivityInvitation72(message.content)'));
   assert.ok(chat.includes('const invitation72=rowChrome132?.invitation??null;'));
-  assert.ok(chat.includes('invitation72&&!searchOpen'));
+  assert.ok(chat.includes('invitationTitle={invitation72?.title??null}'));
+  assert.ok(chat.includes('invitationWhen={invitation72?.when??null}'));
+  assert.ok(chat.includes('invitationLocation={invitation72?.location??null}'));
+  assert.ok(chat.includes('return invitationTitle!==null&&!searchOpen'));
   assert.ok(chat.includes('<View style={styles.invitationCard73}'));
-  assert.ok(chat.includes('invitation72.title'));
-  assert.ok(chat.includes('invitation72.when'));
-  assert.ok(chat.includes('invitation72.location'));
 });
 
 test('v73 card has one heading, date and place without duplicating the raw invitation',()=>{
-  const card=chat.slice(chat.indexOf('invitation72&&!searchOpen'),
+  const card=chat.slice(chat.indexOf('return invitationTitle!==null&&!searchOpen'),
     chat.indexOf(': <Text style={mine?styles.myText:styles.theirText}>'));
   assert.ok(card.includes('✦ ACTIVITY INVITATION'));
   assert.ok(card.includes('styles.invitationTitle73'));
-  assert.ok(card.includes('📅 {invitation72.when}'));
-  assert.ok(card.includes('📍 {invitation72.location}'));
-  assert.equal((card.match(/invitation72\.title}/g)||[]).length,2); // accessible summary + visible title
+  assert.ok(card.includes('📅 {invitationWhen}'));
+  assert.ok(card.includes('📍 {invitationLocation}'));
+  assert.equal((card.match(/invitationTitle}/g)||[]).length,2); // accessible summary + visible title
   assert.ok(!card.includes('message.content'));
 });
 
 test('v73 search preserves original message body and highlighting',()=>{
-  assert.ok(chat.includes('invitation72&&!searchOpen'));
+  assert.ok(chat.includes('return invitationTitle!==null&&!searchOpen'));
   assert.ok(chat.includes('searchOpen&&searchText.trim()'));
-  assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
-  assert.ok(chat.includes(':message.content'));
+  assert.ok(chat.includes('highlightSegments(content,searchText)'));
+  assert.ok(chat.includes(':content}'));
+  assert.ok(chat.includes('content={message.content}'));
   assert.ok(chat.includes('findMessageMatches(messages,searchText)'));
 });
 
