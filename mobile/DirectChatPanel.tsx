@@ -1054,7 +1054,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             mine={mine} timeLabel={rowChrome132?.timeLabel??''}
             read={!!message.read_at} edited={!!message.edited_at}
             deleted={!!message.deleted_at}/>
-</Pressable>
+        </Pressable>
         {!!message.reactions?.length&&!message.deleted_at&&
           <View style={[styles.reactionBadges,mine&&styles.reactionBadgesMine]}>
             {message.reactions.map(reaction=><Pressable key={reaction.emoji}
