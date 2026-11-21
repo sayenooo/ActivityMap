@@ -49,7 +49,7 @@ export function reconcileDirectPoll133(
   // v147: preserve the *entire* array when nothing changed (v133), including
   // its current ordering, so no downstream React work is scheduled.
   if(previous.length===merged.length&&
-     previous.every((row,i)=>sameDirectRow133(row,merged[i])))return previous;
+     previous.every((row,i)=>validDirectMessage(row)&&sameDirectRow133(row,merged[i])))return previous;
 
   // A new message, edit or read receipt must not replace 99 unrelated
   // verified bubble objects. Reuse each unchanged row by server-confirmed ID.
