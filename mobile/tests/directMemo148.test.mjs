@@ -116,8 +116,10 @@ test('v148 Reply links stay outside memoized text with authentication checks',()
  assert.ok(!body.includes('replyToId'));
 });
 test('v148 reactions stay interactive and separate from pure memoized body',()=>{
- assert.ok(rendering.includes('message.reactions.map(reaction=>'));
- assert.ok(rendering.includes('reactToDirectMessage(message,reaction.emoji)'));
+ // v150 moved reactions to a sibling memoized component, not into body text.
+ assert.ok(rendering.includes('<DirectReactionBadges150'));
+ assert.ok(dm.includes('message.reactions.map(reaction=>'));
+ assert.ok(dm.includes('reactToDirectMessage(message,reaction.emoji)'));
  assert.ok(!body.includes('reactToDirectMessage('));
 });
 test('v148 edit, long press and search highlight selection stay on the parent bubble',()=>{
