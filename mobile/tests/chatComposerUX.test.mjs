@@ -62,7 +62,8 @@ test('single chat implementation covers activity details, My Events and Chats in
 });
 
 test('incoming and newly composed messages stay visible as iOS resizes the chat area',()=>{
-  assert.ok(chat.includes('onContentSizeChange={() => {'));
+  assert.ok(chat.includes('onContentSizeChange={(_width,height) => {'));
+  assert.ok(chat.includes('contentHeightChanged138(lastContentHeight138.current,height)'));
   assert.ok(chat.includes('onLayout={() => {'));
   assert.ok(chat.includes('nearBottom.current) list.current?.scrollToEnd({ animated: false })'));
   assert.ok(chat.includes('onScrollToIndexFailed={info =>'));
