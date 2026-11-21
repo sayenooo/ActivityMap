@@ -157,9 +157,10 @@ test('v83 group chips display true totals with accessible selected states',()=>{
 });
 
 test('v83 groups apply after title, sender, sort and upcoming, before paging',()=>{
-  assert.ok(chat.includes('const orderedInvitations82=organizeChatInvitations82('));
+  assert.ok(chat.includes('const orderedInvitations82=useMemo(()=>organizeChatInvitations82('));
   assert.ok(chat.includes('filteredInvitations80,messageById,invitationSort82,invitationWindow82,now82'));
   assert.ok(chat.includes('browseInvitationGroups83(orderedInvitations82,messageById,invitationGroup83,now82)'));
+  assert.ok(chat.includes('const invitationGroups83=useMemo(()=>'));
   assert.ok(chat.includes('invitationPage79(invitationGroups83.rows,invitationListPage79)'));
   assert.ok(chat.includes('invitationGroups83.rows.length===0'));
 });
