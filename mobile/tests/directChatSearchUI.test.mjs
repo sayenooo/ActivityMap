@@ -9,7 +9,7 @@ const chrome132=readFileSync(new URL('../directMessageChrome132.ts',import.meta.
 
 test('DM search only uses the last 100 authenticated messages already in memory',()=>{
  assert.ok(chat.includes('findMessageMatches(messages,searchText)'));
- assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+ assert.ok(chat.includes('highlightSegments(content,searchText)'));
  assert.ok(chat.includes("setSearchText(value.slice(0,100))"));
  assert.ok(chat.includes('Search only the latest 100 loaded messages'));
  assert.ok(chat.includes('accessibilityLabel="Search loaded private messages"'));
