@@ -147,7 +147,7 @@ test('v140 swipe reply and heart still operate only on the message bubble',()=>{
  assert.ok(group.includes('onTouchEnd={event => {'));
  assert.ok(group.includes('const gesture=messageSwipe128(dx,dy,'));
  assert.ok(group.includes("void reactToMessage(item.id,'❤️')"));
- assert.ok(dm.includes("void reactToDirectMessage(message,'❤️')"));
+ assert.ok(dm.includes("void action.react(message,'❤️')"));
 });
 test('v140 no new media upload permissions or API routes are introduced',()=>{
  assert.ok(group.includes('const MEDIA_UPLOADS_PAUSED = true;'));

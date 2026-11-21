@@ -14,7 +14,7 @@ const timeStart=dm.indexOf('const DirectMessageTime148=React.memo(');
 const viewStart=dm.indexOf('export default function DirectChatPanel(');
 const body=dm.slice(bodyStart,dm.indexOf('/** Read receipts and edits change independently',bodyStart));
 const time=dm.slice(timeStart,viewStart);
-const rendering=dm.slice(dm.indexOf('renderItem={({item:message,index})=>{'),
+const rendering=dm.slice(dm.indexOf('const renderDirectMessage161=React.useCallback('),
   dm.indexOf('ListFooterComponent={<'));
 
 test('v148 body is memoized at module scope rather than recreated on every render',()=>{
@@ -113,7 +113,7 @@ test('v148 each timestamp follows the verified existing v132 chrome',()=>{
 });
 test('v148 Reply links stay outside memoized text with authentication checks',()=>{
  assert.ok(rendering.includes('disabled={!replyPlan127}'));
- assert.ok(rendering.includes('jumpToPrivateReply127(message.id)'));
+ assert.ok(rendering.includes('action.jumpReply(message.id)'));
  assert.ok(!body.includes('replyToId'));
 });
 test('v148 reactions stay interactive and separate from pure memoized body',()=>{
@@ -124,7 +124,7 @@ test('v148 reactions stay interactive and separate from pure memoized body',()=>
  assert.ok(!body.includes('reactToDirectMessage('));
 });
 test('v148 edit, long press and search highlight selection stay on the parent bubble',()=>{
- for(const value of ['beginDirectEdit(message)','onLongPress={()=>{',
+ for(const value of ['action.edit(message)','onLongPress={()=>{',
    'currentMatch?.id===message.id&&styles.activeMatch',
    'focusedInvitationId77===message.id&&styles.activeInvitation77'])
   assert.ok(rendering.includes(value),value);

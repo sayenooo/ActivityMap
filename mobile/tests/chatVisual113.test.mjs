@@ -67,8 +67,8 @@ test('v113 group swipe-to-reply and edit/long-press actions are still wired',()=
 });
 test('v113 private swipe replies and secure edit controls remain wired',()=>{
  assert.ok(dm.includes("const gesture=messageSwipe128(dx,dy,"));
- assert.ok(dm.includes('beginDirectReply(message)'));
- assert.ok(dm.includes('beginDirectEdit(message)'));
+ assert.ok(dm.includes('action.reply(message)'));
+ assert.ok(dm.includes('action.edit(message)'));
  assert.ok(dm.includes('setSelectedMessage(message)'));
  assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
 });

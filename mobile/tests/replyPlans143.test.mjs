@@ -173,7 +173,7 @@ test('v143 indexing scans messages linearly rather than per-reply source scans',
 test('v143 original authenticated taps and v127 return routing remain unchanged',()=>{
  assert.ok(groupScreen.includes('jumpToReply127(item.id);'));
  assert.ok(groupScreen.includes('replyReturnIndex127(visibleMessages,activeReplyLink127)'));
- assert.ok(dmScreen.includes('jumpToPrivateReply127(message.id);'));
+ assert.ok(dmScreen.includes('action.jumpReply(message.id);'));
  assert.ok(dmScreen.includes('replyReturnIndex127(messages,activeReplyLink127)'));
  assert.ok(helper.includes('export function replyJump127('));
  assert.ok(helper.includes('export function replyReturnIndex127('));

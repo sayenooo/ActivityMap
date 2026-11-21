@@ -608,6 +608,133 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }},
     ]);
   }
+  // v161: keep the native FlatList row factory stable while composing a draft.
+  // Commands are resolved at tap-time so a memoized cell never invokes stale
+  // edit, Reply, reaction, or search handlers after an unrelated state change.
+  const directRowActions161=useRef<{
+    scope:string;
+    reply:(message:DirectMessage)=>void;
+    edit:(message:DirectMessage)=>boolean;
+    react:(message:DirectMessage,emoji:string)=>Promise<void>;
+    jumpReply:(messageId:string)=>void;
+  }|null>(null);
+  directRowActions161.current={
+    scope:directScope156,reply:beginDirectReply,edit:beginDirectEdit,
+    react:reactToDirectMessage,jumpReply:jumpToPrivateReply127,
+  };
+  const renderDirectMessage161=React.useCallback(
+    ({item:message,index}:{item:DirectMessage;index:number})=>{
+        const rowChrome132=messageChrome132[index];
+        const bubblePosition134=bubblePositions134[index];
+        const replyPlan127=rowChrome132?.replyPlan??null;
+        const day121=rowChrome132?.dayLabel??'';
+        const previousDay121=rowChrome132?.previousDayLabel??'';
+        const mine=message.sender_id===userId;
+        const invitation72=rowChrome132?.invitation??null;
+        return <React.Fragment key={message.id}>
+         {!!day121 && day121!==previousDay121 && <Text style={styles.dayChip121}>{day121}</Text>}
+         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={mine&&!message.deleted_at
+            ?'Your private message. Tap to edit. Hold for options':'Private message'}
+          onPressIn={()=>{dmLongPressHandled.current=false;}}
+          onTouchStart={event=>{
+            dmSwipeHandled.current=false;
+            dmTouchStart.current={x:event.nativeEvent.pageX,y:event.nativeEvent.pageY};
+          }}
+          onTouchEnd={event=>{
+            const start=dmTouchStart.current;dmTouchStart.current=null;
+            if(!start||dmLongPressHandled.current)return;
+            const dx=event.nativeEvent.pageX-start.x;
+            const dy=event.nativeEvent.pageY-start.y;
+            const gesture=messageSwipe128(dx,dy,!message.deleted_at,
+              isForeground&&!reactionLock.current&&quickHeartAllowed128(message));
+            if(gesture==='reply'){
+              dmSwipeHandled.current=true;
+              const action=directRowActions161.current;
+              if(action?.scope===directScope156)action.reply(message);
+            }else if(gesture==='heart'){
+              dmSwipeHandled.current=true;setSelectedMessage(null);
+              const action=directRowActions161.current;
+              if(action?.scope===directScope156)void action.react(message,'❤️');
+            }
+          }}
+          onPress={()=>{
+            if(dmSwipeHandled.current||dmLongPressHandled.current){
+              dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;
+            }
+            if(mine&&!message.deleted_at){
+              const action=directRowActions161.current;
+              if(action?.scope===directScope156&&!action.edit(message))
+                setSelectedMessage(message);
+            }
+          }}
+          onLongPress={()=>{
+            dmLongPressHandled.current=true;
+            if(!message.deleted_at)setSelectedMessage(message);
+          }}
+          style={[styles.bubble,mine?styles.mine:styles.theirs,
+            bubblePosition134?.joinedBefore&&styles.bubbleFollowing134,
+            bubblePosition134?.joinedBefore&&(mine?styles.mineTopJoined134:styles.theirsTopJoined134),
+            bubblePosition134?.joinedAfter&&(mine?styles.mineTailHidden134:styles.theirsTailHidden134),
+            currentMatch?.id===message.id&&styles.activeMatch,
+            focusedInvitationId77===message.id&&styles.activeInvitation77,
+            replyHighlight127===message.id&&styles.replyTargetHighlight127]}>
+          {!!message.reply_to_id&&<Pressable accessibilityRole="button"
+            accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}
+            accessibilityState={{disabled:!replyPlan127}}
+            disabled={!replyPlan127}
+            onPress={event=>{
+              event.stopPropagation();
+              const action=directRowActions161.current;
+              if(action?.scope===directScope156)action.jumpReply(message.id);
+            }}
+            style={[styles.replyQuote,mine&&styles.replyQuoteMine]}>
+            <Text style={[styles.replyAuthor,mine&&styles.replyLight]}>
+              {!messageById.get(message.reply_to_id)?'Unavailable'
+                :messageById.get(message.reply_to_id)?.deleted_at?'Deleted message'
+                :messageById.get(message.reply_to_id)?.sender_id===userId?'You':peer.display_name}
+            </Text>
+            <Text numberOfLines={2} style={[styles.replyBody,mine&&styles.replyLight]}>
+              {messageById.get(message.reply_to_id)?.deleted_at?'Original message deleted'
+               :messageById.get(message.reply_to_id)?.content??'Original message unavailable'}
+            </Text>
+          </Pressable>}
+          <DirectMessageBody148
+            content={message.content} mine={mine}
+            searchOpen={searchOpen} searchText={searchOpen?searchText:''}
+            invitationTitle={invitation72?.title??null}
+            invitationWhen={invitation72?.when??null}
+            invitationLocation={invitation72?.location??null}/>
+          {invitation72&&onFindActivity72&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Find invited activity in Explore"
+            accessibilityHint="Searches current public activities; does not reserve or join"
+            onPress={event=>{
+              event.stopPropagation();
+              if(invitation72.activityId&&onOpenActivity74)onOpenActivity74(invitation72);
+              else onFindActivity72(invitation72.title);
+            }} style={[styles.invitationSearch72,mine&&styles.invitationSearchMine72]}>
+            <Text style={[styles.invitationSearchText72,mine&&styles.invitationSearchTextMine72]}>
+              {invitation72.activityId?'View invited activity ›':'⌕ Find in Explore ›'}
+            </Text>
+          </Pressable>}
+          <DirectMessageTime148
+            mine={mine} timeLabel={rowChrome132?.timeLabel??''}
+            read={!!message.read_at} edited={!!message.edited_at}
+            deleted={!!message.deleted_at}/>
+        </Pressable>
+        <DirectReactionBadges150
+          message={message} mine={mine} disabled={!!reactionBusyId}
+          reactToDirectMessage={stableReactionPress150}/>
+        </React.Fragment>;
+  },
+    [
+      messageChrome132,bubblePositions134,userId,peer.display_name,isForeground,
+      searchOpen,searchText,messageById,currentMatch?.id,focusedInvitationId77,
+      replyHighlight127,reactionBusyId,stableReactionPress150,onFindActivity72,
+      onOpenActivity74,directScope156,
+    ],
+  );
   return <KeyboardAvoidingView style={styles.root}
     behavior={Platform.OS==='ios'?'padding':undefined} keyboardVerticalOffset={0}>
     <View style={styles.header}>
@@ -1073,102 +1200,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Text>
         <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
       </View>:undefined}
-      renderItem={({item:message,index})=>{
-        const rowChrome132=messageChrome132[index];
-        const bubblePosition134=bubblePositions134[index];
-        const replyPlan127=rowChrome132?.replyPlan??null;
-        const day121=rowChrome132?.dayLabel??'';
-        const previousDay121=rowChrome132?.previousDayLabel??'';
-        const mine=message.sender_id===userId;
-        const invitation72=rowChrome132?.invitation??null;
-        return <React.Fragment key={message.id}>
-         {!!day121 && day121!==previousDay121 && <Text style={styles.dayChip121}>{day121}</Text>}
-         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={mine&&!message.deleted_at
-            ?'Your private message. Tap to edit. Hold for options':'Private message'}
-          onPressIn={()=>{dmLongPressHandled.current=false;}}
-          onTouchStart={event=>{
-            dmSwipeHandled.current=false;
-            dmTouchStart.current={x:event.nativeEvent.pageX,y:event.nativeEvent.pageY};
-          }}
-          onTouchEnd={event=>{
-            const start=dmTouchStart.current;dmTouchStart.current=null;
-            if(!start||dmLongPressHandled.current)return;
-            const dx=event.nativeEvent.pageX-start.x;
-            const dy=event.nativeEvent.pageY-start.y;
-            const gesture=messageSwipe128(dx,dy,!message.deleted_at,
-              isForeground&&!reactionLock.current&&quickHeartAllowed128(message));
-            if(gesture==='reply'){
-              dmSwipeHandled.current=true;
-              beginDirectReply(message);
-            }else if(gesture==='heart'){
-              dmSwipeHandled.current=true;setSelectedMessage(null);
-              void reactToDirectMessage(message,'❤️');
-            }
-          }}
-          onPress={()=>{
-            if(dmSwipeHandled.current||dmLongPressHandled.current){
-              dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;
-            }
-            if(mine&&!message.deleted_at&&!beginDirectEdit(message))
-              setSelectedMessage(message);
-          }}
-          onLongPress={()=>{
-            dmLongPressHandled.current=true;
-            if(!message.deleted_at)setSelectedMessage(message);
-          }}
-          style={[styles.bubble,mine?styles.mine:styles.theirs,
-            bubblePosition134?.joinedBefore&&styles.bubbleFollowing134,
-            bubblePosition134?.joinedBefore&&(mine?styles.mineTopJoined134:styles.theirsTopJoined134),
-            bubblePosition134?.joinedAfter&&(mine?styles.mineTailHidden134:styles.theirsTailHidden134),
-            currentMatch?.id===message.id&&styles.activeMatch,
-            focusedInvitationId77===message.id&&styles.activeInvitation77,
-            replyHighlight127===message.id&&styles.replyTargetHighlight127]}>
-          {!!message.reply_to_id&&<Pressable accessibilityRole="button"
-            accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}
-            accessibilityState={{disabled:!replyPlan127}}
-            disabled={!replyPlan127}
-            onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}
-            style={[styles.replyQuote,mine&&styles.replyQuoteMine]}>
-            <Text style={[styles.replyAuthor,mine&&styles.replyLight]}>
-              {!messageById.get(message.reply_to_id)?'Unavailable'
-                :messageById.get(message.reply_to_id)?.deleted_at?'Deleted message'
-                :messageById.get(message.reply_to_id)?.sender_id===userId?'You':peer.display_name}
-            </Text>
-            <Text numberOfLines={2} style={[styles.replyBody,mine&&styles.replyLight]}>
-              {messageById.get(message.reply_to_id)?.deleted_at?'Original message deleted'
-               :messageById.get(message.reply_to_id)?.content??'Original message unavailable'}
-            </Text>
-          </Pressable>}
-          <DirectMessageBody148
-            content={message.content} mine={mine}
-            searchOpen={searchOpen} searchText={searchOpen?searchText:''}
-            invitationTitle={invitation72?.title??null}
-            invitationWhen={invitation72?.when??null}
-            invitationLocation={invitation72?.location??null}/>
-          {invitation72&&onFindActivity72&&<Pressable accessibilityRole="button"
-            accessibilityLabel="Find invited activity in Explore"
-            accessibilityHint="Searches current public activities; does not reserve or join"
-            onPress={event=>{
-              event.stopPropagation();
-              if(invitation72.activityId&&onOpenActivity74)onOpenActivity74(invitation72);
-              else onFindActivity72(invitation72.title);
-            }} style={[styles.invitationSearch72,mine&&styles.invitationSearchMine72]}>
-            <Text style={[styles.invitationSearchText72,mine&&styles.invitationSearchTextMine72]}>
-              {invitation72.activityId?'View invited activity ›':'⌕ Find in Explore ›'}
-            </Text>
-          </Pressable>}
-          <DirectMessageTime148
-            mine={mine} timeLabel={rowChrome132?.timeLabel??''}
-            read={!!message.read_at} edited={!!message.edited_at}
-            deleted={!!message.deleted_at}/>
-        </Pressable>
-        <DirectReactionBadges150
-          message={message} mine={mine} disabled={!!reactionBusyId}
-          reactToDirectMessage={stableReactionPress150}/>
-        </React.Fragment>;
-      }}
+      renderItem={renderDirectMessage161}
       ListFooterComponent={<>
         {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
         {optimisticVisible131.map(message=>{

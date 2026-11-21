@@ -83,7 +83,7 @@ test('v131 local bubbles never feed search, invitations or server-authorized ope
  assert.ok(dm.includes('findMessageMatches(messages,searchText)'));
  assert.ok(dm.includes('listChatInvitations78(messages)'));
  assert.ok(dm.includes('messageById=useMemo(()=>new Map<string,DirectMessage>'));
- assert.ok(dm.includes('renderItem={({item:message,index})=>{'));
+ assert.ok(dm.includes('renderItem={renderDirectMessage161}'));
  assert.ok(dm.includes('optimisticVisible131.map(message=>'));
 });
 test('v131 sending immediately creates an accessible pending bubble and locks double taps',()=>{

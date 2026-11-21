@@ -85,7 +85,7 @@ test('v146 no results cannot create a history navigation',()=>{
 });
 test('v146 search cannot silently fetch or expand the history',()=>{
  assert.ok(direct.includes('findMessageMatches(messages,searchText)'));
- assert.ok(direct.includes('renderItem={({item:message,index})=>{'));
+ assert.ok(direct.includes('renderItem={renderDirectMessage161}'));
  assert.ok(!direct.includes('/me/direct-messages/search'));
 });
 test('v146 manual scrolling still governs Latest and clears incoming counter at bottom',()=>{
@@ -97,7 +97,7 @@ test('v146 Reply and day jumps still force intentional history-reading mode',()=
  assert.ok(direct.includes('function scrollToPrivateReply127(messageId:string){'));
  assert.ok(direct.includes('jumpToVerifiedDirect156(messageId,0.3);'));
  assert.ok(direct.includes('followLatest.current=false;setAtBottom(false);'));
- assert.ok(direct.includes('jumpToPrivateReply127(message.id);'));
+ assert.ok(direct.includes('action.jumpReply(message.id);'));
  assert.ok(direct.includes('loadedDayChoices141(messages,messageChrome132)'));
 });
 test('v146 keyboard layout handling remains nonanimated and preserves search position',()=>{

@@ -81,9 +81,9 @@ test('v128 reaction failure never creates a fake optimistic count',()=>{
 test('v128 DM left swipe reuses the authenticated reaction API and guards edit',()=>{
  assert.ok(dm.includes('const gesture=messageSwipe128(dx,dy,!message.deleted_at,'));
  assert.ok(dm.includes("if(gesture==='reply'){"));
- assert.ok(dm.includes('beginDirectReply(message)'));
+ assert.ok(dm.includes('action.reply(message)'));
  assert.ok(dm.includes("}else if(gesture==='heart'){"));
- assert.ok(dm.includes("void reactToDirectMessage(message,'❤️')"));
+ assert.ok(dm.includes("void action.react(message,'❤️')"));
  assert.ok(dm.includes('dmSwipeHandled.current=true'));
  assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current)'));
  assert.ok(dm.includes('reactionLock.current'));
