@@ -83,7 +83,9 @@ test('v122 one-handed attachment and GIF panels close on explicit taps',()=>{
  assert.ok(group.includes("setMediaPanel('stickers');setMediaToolsOpen121(false);"));
  assert.ok(group.includes("setMediaPanel('gif');setMediaToolsOpen121(false);"));
  assert.ok(group.includes('Keyboard.dismiss();setMediaToolsOpen121(open=>!open);'));
- assert.ok(group.includes('onFocus={()=>{setMediaToolsOpen121(false);setMediaPanel(null);}}'));
+ assert.ok(group.includes('setMediaToolsOpen121(false);setMediaPanel(null);'));
+ assert.ok(group.includes('onFocus={()=>{'));
+ assert.ok(group.includes('if(shouldFollowComposer135(searchOpen,nearBottom.current))'));
 });
 test('v122 successful GIF or sticker shares close panels; failed sends do not claim success',()=>{
  assert.ok(group.includes("if (success) { setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl(''); }"));
