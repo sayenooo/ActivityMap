@@ -108,7 +108,8 @@ test('v148 edits and deletes have independent presentation flags',()=>{
 });
 test('v148 each timestamp follows the verified existing v132 chrome',()=>{
  assert.ok(rendering.includes("timeLabel={rowChrome132?.timeLabel??''}"));
- assert.ok(dm.includes('const messageChrome132=useMemo(()=>directMessageChrome132(messages),[messages,localDay132]);'));
+ assert.ok(dm.includes('const messageChrome132=useMemo(()=>{'));
+ assert.ok(dm.includes('sameDirectChromeKeys154(previous.keys,chromeKeys154)'));
 });
 test('v148 Reply links stay outside memoized text with authentication checks',()=>{
  assert.ok(rendering.includes('disabled={!replyPlan127}'));
