@@ -53,6 +53,60 @@ type Props={
   onOpenActivity74?:(invitation:ActivityInvitation72)=>void;
 };
 
+/**
+ * v148: keep the expensive message body isolated from parent scroll, draft,
+ * reaction and five-second poll updates. Primitive props let React.memo use
+ * its default safe shallow comparison: edits, search and invitation changes
+ * still update the text; unrelated changes cannot reuse stale callbacks.
+ */
+type DirectMessageBody148Props={
+  content:string;mine:boolean;searchOpen:boolean;searchText:string;
+  invitationTitle:string|null;invitationWhen:string|null;invitationLocation:string|null;
+};
+const DirectMessageBody148=React.memo(function DirectMessageBody148({
+  content,mine,searchOpen,searchText,
+  invitationTitle,invitationWhen,invitationLocation,
+}:DirectMessageBody148Props){
+  return invitationTitle!==null&&!searchOpen
+    ? <View style={styles.invitationCard73}
+        accessibilityLabel={`Activity invitation: ${invitationTitle}. ${invitationWhen??''}. ${invitationLocation??''}. Check availability in Explore.`}>
+        <Text style={styles.invitationEyebrow73}>✦ ACTIVITY INVITATION</Text>
+        <Text style={styles.invitationTitle73}>{invitationTitle}</Text>
+        <View style={styles.invitationDetails73}>
+          <Text style={styles.invitationDetail73}>📅 {invitationWhen}</Text>
+          <Text style={styles.invitationDetail73}>📍 {invitationLocation}</Text>
+        </View>
+        <Text style={styles.invitationDisclaimer73}>
+          Preview only · Check current availability in Explore
+        </Text>
+      </View>
+    : <Text style={mine?styles.myText:styles.theirText}>
+        {searchOpen&&searchText.trim()
+          ?highlightSegments(content,searchText).map((segment,index)=>
+            <Text key={index}
+              style={segment.match?[styles.highlight,mine&&styles.myHighlight]:undefined}>
+              {segment.text}
+            </Text>)
+          :content}
+      </Text>;
+});
+
+/** Read receipts and edits change independently of static message content. */
+type DirectMessageTime148Props={
+  mine:boolean;timeLabel:string;read:boolean;edited:boolean;deleted:boolean;
+};
+const DirectMessageTime148=React.memo(function DirectMessageTime148({
+  mine,timeLabel,read,edited,deleted,
+}:DirectMessageTime148Props){
+  return <Text style={mine?styles.myTime:styles.theirTime}>
+    {timeLabel}
+    {mine&&read?' · ✓✓ Read':''}
+    {mine&&!read?' · ✓ Sent':''}
+    {edited&&!deleted?' · edited':''}
+    {deleted?' · deleted':''}
+  </Text>;
+});
+
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
   invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
@@ -978,28 +1032,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                :messageById.get(message.reply_to_id)?.content??'Original message unavailable'}
             </Text>
           </Pressable>}
-          {invitation72&&!searchOpen
-            ? <View style={styles.invitationCard73}
-                accessibilityLabel={`Activity invitation: ${invitation72.title}. ${invitation72.when}. ${invitation72.location}. Check availability in Explore.`}>
-                <Text style={styles.invitationEyebrow73}>✦ ACTIVITY INVITATION</Text>
-                <Text style={styles.invitationTitle73}>{invitation72.title}</Text>
-                <View style={styles.invitationDetails73}>
-                  <Text style={styles.invitationDetail73}>📅 {invitation72.when}</Text>
-                  <Text style={styles.invitationDetail73}>📍 {invitation72.location}</Text>
-                </View>
-                <Text style={styles.invitationDisclaimer73}>
-                  Preview only · Check current availability in Explore
-                </Text>
-              </View>
-            : <Text style={mine?styles.myText:styles.theirText}>
-                {searchOpen&&searchText.trim()
-                  ?highlightSegments(message.content,searchText).map((segment,index)=>
-                    <Text key={index}
-                      style={segment.match?[styles.highlight,mine&&styles.myHighlight]:undefined}>
-                      {segment.text}
-                    </Text>)
-                  :message.content}
-              </Text>}
+          <DirectMessageBody148
+            content={message.content} mine={mine}
+            searchOpen={searchOpen} searchText={searchOpen?searchText:''}
+            invitationTitle={invitation72?.title??null}
+            invitationWhen={invitation72?.when??null}
+            invitationLocation={invitation72?.location??null}/>
           {invitation72&&onFindActivity72&&<Pressable accessibilityRole="button"
             accessibilityLabel="Find invited activity in Explore"
             accessibilityHint="Searches current public activities; does not reserve or join"
@@ -1012,14 +1050,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               {invitation72.activityId?'View invited activity ›':'⌕ Find in Explore ›'}
             </Text>
           </Pressable>}
-          <Text style={mine?styles.myTime:styles.theirTime}>
-            {rowChrome132?.timeLabel??''}
-            {mine&&message.read_at?' · ✓✓ Read':''}
-             {mine&&!message.read_at?' · ✓ Sent':''}
-            {!!message.edited_at&&!message.deleted_at?' · edited':''}
-            {message.deleted_at?' · deleted':''}
-          </Text>
-        </Pressable>
+          <DirectMessageTime148
+            mine={mine} timeLabel={rowChrome132?.timeLabel??''}
+            read={!!message.read_at} edited={!!message.edited_at}
+            deleted={!!message.deleted_at}/>
+</Pressable>
         {!!message.reactions?.length&&!message.deleted_at&&
           <View style={[styles.reactionBadges,mine&&styles.reactionBadgesMine]}>
             {message.reactions.map(reaction=><Pressable key={reaction.emoji}
