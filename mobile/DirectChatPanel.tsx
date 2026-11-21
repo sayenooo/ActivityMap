@@ -159,12 +159,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // Crossing a minute boundary still invalidates upcoming and day grouping.
   const now82=Date.now();
   const invitationMinute142=invitationMinuteKey142(now82);
+  const invitationTimezone142=new Date(now82).getTimezoneOffset();
   const orderedInvitations82=useMemo(()=>organizeChatInvitations82(
     filteredInvitations80,messageById,invitationSort82,invitationWindow82,now82,
-  ),[filteredInvitations80,messageById,invitationSort82,invitationWindow82,invitationMinute142]);
+  ),[filteredInvitations80,messageById,invitationSort82,invitationWindow82,invitationMinute142,invitationTimezone142]);
   const invitationGroups83=useMemo(()=>
     browseInvitationGroups83(orderedInvitations82,messageById,invitationGroup83,now82),
-    [orderedInvitations82,messageById,invitationGroup83,invitationMinute142]);
+    [orderedInvitations82,messageById,invitationGroup83,invitationMinute142,invitationTimezone142]);
   const invitationListSlice79=useMemo(()=>
     invitationPage79(invitationGroups83.rows,invitationListPage79),
     [invitationGroups83.rows,invitationListPage79]);
