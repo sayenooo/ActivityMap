@@ -5,7 +5,10 @@ const chat=readFileSync(new URL('../ChatScreen.tsx',import.meta.url),'utf8');
 const app=readFileSync(new URL('../App.tsx',import.meta.url),'utf8');
 const joined=readFileSync(new URL('../JoinedChatPanel.tsx',import.meta.url),'utf8');
 test('one visible Send control and multiline keyboard Return instead of duplicate Send',()=>{
- const composer=chat.slice(chat.indexOf('style={styles.messageInput}'), chat.indexOf('accessibilityLabel="Message your group"')+160);
+ const start=chat.indexOf('style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}');
+ const end=chat.indexOf('accessibilityLabel="Message your group"',start);
+ assert.ok(start>=0&&end>start,'v135 group composer must remain visible');
+ const composer=chat.slice(start,end+160);
  assert.ok(composer.includes('multiline'));
  assert.ok(composer.includes('returnKeyType="default"'));
  assert.ok(composer.includes('submitBehavior="newline"'));
