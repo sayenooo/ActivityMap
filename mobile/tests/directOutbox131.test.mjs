@@ -121,10 +121,12 @@ test('v131 sent and read status never fabricate a peer read receipt',()=>{
 test('v131 optimistic state is cleared when peer/account changes',()=>{
  assert.ok(dm.includes('setFailedPending130(null);setPendingDirect131([]);'));
  assert.ok(dm.includes('},[peerId,userId]);'));
- assert.ok(dm.includes('if(current!==instance.current)return;'));
- assert.ok(dm.includes('if(current===instance.current){'));
+ assert.ok(dm.includes('if(current!==instance.current||'));
+ assert.ok(dm.includes('!isActiveDirectSend167(sendOwner167.current,directScope156,localId131)'));
+ assert.ok(dm.includes('if(current===instance.current&&'));
+ assert.ok(dm.includes('isActiveDirectSend167(sendOwner167.current,directScope156,localId131)'));
  assert.ok(dm.includes("setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'))"));
- assert.ok(dm.includes('// Changed session while POST was in flight: never claim delivery.'));
+ assert.ok(dm.includes('// Changed session while POST was in flight: do not touch another chat.'));
 });
 test('v131 private composer looks empty immediately but preserves unsent draft on device',()=>{
  assert.ok(dm.includes("const [hiddenSubmittedDraft131,setHiddenSubmittedDraft131]=useState<string|null>(null)"));
@@ -141,7 +143,12 @@ test('v131 fresh typing replaces the visible input without appending old sent te
  assert.ok(dm.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
 });
 test('v131 a finished request unhides unsent text on errors and clears only confirmed originals',()=>{
- assert.ok(dm.includes('}finally{sendLock.current=false;setHiddenSubmittedDraft131(null);'));
+ assert.ok(dm.includes('}finally{'));
+ assert.ok(dm.includes('if(latestDirectScope167.current===directScope156&&'));
+ assert.ok(dm.includes('isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){'));
+ assert.ok(dm.includes('sendOwner167.current=null;'));
+ assert.ok(dm.includes('sendLock.current=false;'));
+ assert.ok(dm.includes('setHiddenSubmittedDraft131(null);'));
  assert.ok(dm.includes("setDraft('');"));
  assert.ok(dm.includes("setFailedPending130(submittedDraft130)"));
  assert.ok(dm.includes('setHiddenSubmittedDraft131(null);'));
