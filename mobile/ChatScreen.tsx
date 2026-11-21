@@ -1,0 +1,2110 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {AM108} from './activityMapTheme108';
+import {
+  ActivityIndicator, Alert, FlatList, Image, Keyboard, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View,
+} from 'react-native';
+import type { ViewInstance } from 'react-native';
+import { displayEventTime, displayMessageTime } from './timeUI';
+import { ApiHttpError, BASE_URL, api } from './api';
+import { chatKeyboardOverlap } from './chatKeyboardLayout';
+import { visibleChatMessages, pruneConfirmedOutbox } from './chatOutbox';
+import MemberProfileCard from './MemberProfileCard';
+import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
+import {filterActivityPeople68} from './activityPeopleSearch68';
+import {groupChatHeader98} from './groupChatHeader98';
+import {chatAvatarInitials121} from './chatChrome121';
+import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
+import {galleryPilotPreflight123} from './galleryPilot123';
+import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
+import {photoSwipeTarget125} from './photoSwipe125';
+import {replyJump127,replyReturnIndex127} from './replyNavigation127';
+import {photoZoomScale126,photoTouchDistance126,photoPinchZoom126,photoClampPan126,photoIsDoubleTap126} from './photoZoom126';
+import type {PhotoPan126} from './photoZoom126';
+import {memberProfilePager100} from './memberProfilePager100';
+import {chatEventPreview99} from './chatEventPreview99';
+import type {ChatEvent99} from './chatEventPreview99';
+import type {PeopleRole68} from './activityPeopleSearch68';
+import { hasAvatar } from './socialProfile';
+import type { SharedSocialProfile } from './socialProfile';
+import type { FriendAction, Friendship } from './friends';
+import type { ReportReason } from './reporting';
+import type { DirectPeer } from './directMessages';
+import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
+import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
+import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
+import {CHAT_TEXT_LIMIT130,composerLimitHint130} from './messageComposer130';
+import * as ImagePicker from 'expo-image-picker';
+import * as Clipboard from 'expo-clipboard';
+import {copyableMessage,forwardableMessage} from './messageForward';
+import {isValidGroupMedia} from './groupMediaValidation';
+import type {GroupSettings} from './groupMediaValidation';
+import {canAssignGroupAdmin107,canRemoveGroupMember107,groupRoleLabel107} from './groupAdmin107';
+
+// The gallery uploader is paused after repeated iOS failures. Leave the
+// code intact for later native-device diagnosis, but don't show a broken action.
+const MEDIA_UPLOADS_PAUSED = true;
+
+export type ChatMessage = {
+  id: string; sender_id: string; content: string; sent_at: string;
+  sender_name?: string | null; reply_to_id?: string | null;
+  media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'};
+  edited_at?:string|null;
+  deleted_at?:string|null;
+  reactions?: { emoji: string; count: number; mine: boolean }[];
+};
+type ChatViewMessage = ChatMessage & {
+  delivery?: 'sending' | 'sent' | 'failed';
+  savedId?: string;
+  deliveryError?: string;
+};
+export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
+export type ChatMember = {
+  user_id: string;
+  display_name: string;
+  role: 'Organizer' | 'Admin' | 'Participant';
+};
+
+type Props = {
+  title: string;
+  userId?: string;
+  chat: ChatAccess;
+  messages: ChatMessage[];
+  draft: string;
+  busy: boolean;
+  onDraftChange: (value: string) => void;
+  onSend: (content: string, replyToId?: string) => Promise<ChatMessage>;
+  onReact?: (messageId: string, emoji: string) => Promise<boolean>;
+  onEditMessage?: (messageId:string,content:string)=>Promise<ChatMessage>;
+  onDeleteMessage?: (messageId:string)=>Promise<ChatMessage>;
+  onForwardText?: (text:string)=>void;
+  onSendMedia?: (content: string) => Promise<boolean>;
+  onUploadMedia?: (asset: ImagePicker.ImagePickerAsset) => Promise<void>;
+  onBack: () => void;
+  backAccessibilityLabel?: string;
+  onLoadMembers?: () => Promise<ChatMember[]>;
+  initialMembersOpen67?: boolean;
+  onLoadSocialProfile?: (memberId: string) => Promise<SharedSocialProfile>;
+  onLoadFriendStatus?: (memberId: string) => Promise<Friendship>;
+  onFriendAction?: (memberId: string, action: FriendAction) => Promise<Friendship>;
+  onOpenDirectMessage?: (peer: DirectPeer) => void;
+  activityId?: string;
+  authToken?: string;
+  activity99?: ChatEvent99;
+  onOpenActivityDetails99?: () => void;
+};
+
+function dayHeader(value: string) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+  }).format(date);
+}
+
+export default function ChatScreen({
+  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack,
+  backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
+  initialMembersOpen67 = false,
+  onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
+  activityId, authToken, activity99, onOpenActivityDetails99,
+}: Props) {
+
+  const [groupSettings,setGroupSettings]=useState<GroupSettings|null>(null);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [editingSettings,setEditingSettings]=useState<GroupSettings|null>(null);
+  const [groupBusy,setGroupBusy]=useState(false);
+  const [uploadBusy,setUploadBusy]=useState(false);
+  const uploadInFlight123=useRef(false);
+  const galleryOwner123=useRef({activityId,authToken});
+  galleryOwner123.current={activityId,authToken};
+  const [memberActionBusy107,setMemberActionBusy107]=useState(false);
+  const [removedOpen107,setRemovedOpen107]=useState(false);
+  const [removedLoading107,setRemovedLoading107]=useState(false);
+  const [removedMembers107,setRemovedMembers107]=useState<{user_id:string;display_name:string}[]>([]);
+  const [removedError107,setRemovedError107]=useState('');
+  const moderationScope107=useRef('');
+  moderationScope107.current=(activityId||'')+':'+(authToken||'');
+  useEffect(()=>{
+    setGroupSettings(null);setEditingSettings(null);setSettingsOpen(false);
+    setRemovedMembers107([]);setRemovedOpen107(false);setRemovedError107('');
+    if(!activityId||!authToken)return;
+    let active=true;
+    async function fetchSettings(){
+      try{
+        const value=await api<GroupSettings>(
+          `/activities/${activityId}/group-settings`,authToken);
+        if(active){setGroupSettings(value);setEditingSettings(current=>
+          current===null?value:current);}
+      }catch{/* Preserve existing settings if network briefly fails. */}
+    }
+    void fetchSettings();
+    const timer=setInterval(()=>{void fetchSettings()},15000);
+    return()=>{active=false;clearInterval(timer);};
+  },[activityId,authToken]);
+  async function updateGroupSettings(){
+    if(!editingSettings||!activityId||!authToken||groupBusy)return;
+    setGroupBusy(true);
+    try{
+      const updated=await api<GroupSettings>(`/activities/${activityId}/group-settings`,
+        authToken,'PUT',{
+          allow_photos:editingSettings.allow_photos,
+          allow_videos:editingSettings.allow_videos,
+          review_media:editingSettings.review_media,
+        });
+      setGroupSettings(updated);setEditingSettings(updated);setSettingsOpen(false);
+    }catch(error){Alert.alert('Group settings',
+      error instanceof Error?error.message:'Settings unavailable.');}
+    finally{setGroupBusy(false);}
+  }
+  async function changePin(messageId:string|null){
+    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy)return;
+    setGroupBusy(true);
+    try{
+      const result=await api<{message_id:string|null}>(
+        `/activities/${activityId}/pinned`,authToken,'POST',{message_id:messageId});
+      setGroupSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
+      setEditingSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
+      setActionMessage(null);
+    }catch(error){Alert.alert('Pin message',error instanceof Error?error.message:'Pin failed.');}
+    finally{setGroupBusy(false);}
+  }
+  async function changeAdmin107(memberId:string,admin:boolean){
+    if(!activityId||!authToken||!groupSettings?.is_organizer||memberActionBusy107)return;
+    setMemberActionBusy107(true);
+    try{
+      await api('/activities/'+activityId+'/members/'+encodeURIComponent(memberId)+'/admin',
+        authToken,'PUT',{admin});
+      const expectedScope=(activityId||'')+':'+(authToken||'');
+      const fresh=await onLoadMembers?.();
+      if(fresh&&moderationScope107.current===expectedScope)setMembers(fresh);
+      setMembersError('');
+    }catch(error){Alert.alert('Admin permissions',
+      error instanceof Error?error.message:'Could not update role.');}
+    finally{setMemberActionBusy107(false);}
+  }
+  function confirmRemove107(member:ChatMember){
+    if(!activityId||!authToken||memberActionBusy107||
+      !canRemoveGroupMember107(!!groupSettings?.can_manage,!!groupSettings?.is_organizer,
+        userId,member))return;
+    Alert.alert('Remove member?',member.display_name+
+      ' will lose access and cannot rejoin until the organizer allows it.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Remove member',style:'destructive',onPress:()=>{
+        setMemberActionBusy107(true);
+        void api('/activities/'+activityId+'/members/'+encodeURIComponent(member.user_id),
+          authToken,'DELETE').then(()=>{
+          setMembers(old=>old.filter(row=>row.user_id!==member.user_id));
+          setSelectedMemberId(null);
+          setProfileFromMessage(false);
+        }).catch(error=>Alert.alert('Remove member',
+          error instanceof Error?error.message:'Unable to remove member.'))
+          .finally(()=>setMemberActionBusy107(false));
+      }},
+    ]);
+  }
+  async function loadRemoved107(){
+    if(!activityId||!authToken||!groupSettings?.can_manage)return;
+    const expectedScope=moderationScope107.current;
+    setRemovedOpen107(true);setRemovedLoading107(true);setRemovedError107('');
+    try{
+      const rows=await api<{user_id:string;display_name:string}[]>(
+        '/activities/'+activityId+'/removed-members',authToken);
+      if(moderationScope107.current===expectedScope)setRemovedMembers107(rows);
+    }catch(error){
+      if(moderationScope107.current===expectedScope)setRemovedError107(
+        error instanceof Error?error.message:'Could not load removed members.');
+    }finally{
+      if(moderationScope107.current===expectedScope)setRemovedLoading107(false);
+    }
+  }
+  async function allowRejoin107(memberId:string){
+    if(!activityId||!authToken||!groupSettings?.is_organizer||memberActionBusy107)return;
+    setMemberActionBusy107(true);
+    try{
+      await api('/activities/'+activityId+'/members/'+encodeURIComponent(memberId)+
+        '/allow-rejoin',authToken,'POST');
+      setRemovedMembers107(old=>old.filter(row=>row.user_id!==memberId));
+    }catch(error){Alert.alert('Allow rejoin',
+      error instanceof Error?error.message:'Unable to restore join permission.');}
+    finally{setMemberActionBusy107(false);}
+  }
+  async function chooseGroupUpload(){
+    if(!onUploadMedia||!activityId||!authToken||chat.status!=='ACTIVE'||
+       uploadInFlight123.current||uploadBusy||busy)return;
+    // Set the synchronous lock BEFORE opening the iOS picker; two taps cannot
+    // open two pickers and submit two private uploads.
+    uploadInFlight123.current=true;
+    setUploadBusy(true);
+    const owner123={activityId,authToken};
+    try{
+      if(!groupSettings)throw Error('Group permissions are still loading. Try again.');
+      const picked=await ImagePicker.launchImageLibraryAsync({
+        mediaTypes:['images','videos'],allowsEditing:false,quality:0.8,
+         preferredAssetRepresentationMode:ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+         videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
+      });
+      if(picked.canceled||!picked.assets?.[0])return;
+      // A user may switch accounts or activities while the native picker is
+      // open. Never use a callback from the previous chat in that case.
+      if(galleryOwner123.current.activityId!==owner123.activityId||
+         galleryOwner123.current.authToken!==owner123.authToken)
+        throw Error('The chat changed while choosing media. Choose the file again.');
+      const asset=picked.assets[0];
+      const preflight123=galleryPilotPreflight123(asset,
+        groupSettings.allow_photos,groupSettings.allow_videos);
+      if(!preflight123.ok)throw Error(preflight123.reason);
+      await onUploadMedia(asset);
+      // Never surface previous-account success in the newly displayed chat.
+      if(galleryOwner123.current.activityId!==owner123.activityId||
+         galleryOwner123.current.authToken!==owner123.authToken)return;
+      setMediaPanel(null);setMediaToolsOpen121(false);
+      Alert.alert('Upload confirmed',
+        'The media was sent to the group. Media review rules may still apply.');
+    }catch(error){Alert.alert('Attach photo or video',
+      error instanceof Error?error.message:'Upload status unknown. Check the chat first.');}
+    finally{uploadInFlight123.current=false;setUploadBusy(false);}
+  }
+  function confirmGalleryPilot123(){
+    if(!onUploadMedia||chat.status!=='ACTIVE'||uploadBusy||busy||!groupSettings)return;
+    Alert.alert('Try photo/video upload · beta',
+      'Gallery uploads are being tested on iPhone. Choosing a file will send it to this private group. Start with a small, non-private photo. If transfer fails, check the chat before retrying.',
+      [{text:'Cancel',style:'cancel'},
+       {text:'Choose file',onPress:()=>{setMediaToolsOpen121(false);
+         void chooseGroupUpload();}}]);
+  }
+  async function openGroupVideo(messageId:string){
+    if(!activityId||!authToken)return;
+    try{
+      const result=await api<{url:string}>(
+        `/activities/${activityId}/media/${messageId}/video-link`,authToken,'POST');
+      if(!result.url.startsWith('https://'))throw Error('Invalid video link.');
+      await Linking.openURL(result.url);
+    }catch(error){Alert.alert('Open video',
+      error instanceof Error?error.message:'Video unavailable.');}
+  }
+  async function moderateMedia(messageId:string,action:'approve'|'remove'){
+    if(!activityId||!authToken||groupBusy)return;
+    setGroupBusy(true);
+    try{
+      await api(`/activities/${activityId}/media/${messageId}/moderate?action=${action}`,
+        authToken,'POST');
+      setActionMessage(null);
+    }catch(error){Alert.alert('Moderate media',
+      error instanceof Error?error.message:'Unable to update attachment.');}
+    finally{setGroupBusy(false);}
+  }
+  const pinnedMessage=groupSettings?.pinned_message_id
+    ?messages.find(message=>message.id===groupSettings.pinned_message_id):null;
+  const pin122=pinnedStrip122(groupSettings?.pinned_message_id,pinnedMessage);
+
+  const list = useRef<FlatList<ChatViewMessage>>(null);
+  // React Native 0.88 uses native *Instance types for function-component refs.
+  const chatRootRef = useRef<ViewInstance>(null);
+  const keyboardTopRef = useRef<number | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  // iPhone/Expo Go may leave the KAV composer behind the software keyboard.
+  // Measure the actual on-screen overlap instead of blindly adding keyboard height.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    let active = true;
+    function measureKeyboardOverlap() {
+      const top = keyboardTopRef.current;
+      if (top === null) return;
+      chatRootRef.current?.measureInWindow((_x, y, _width, height) => {
+        if (active && keyboardTopRef.current === top) {
+          setKeyboardInset(chatKeyboardOverlap(y, height, top));
+        }
+      });
+    }
+    function clearKeyboardOverlap() {
+      keyboardTopRef.current = null;
+      if (active) setKeyboardInset(0);
+    }
+    const changed = Keyboard.addListener('keyboardWillChangeFrame', event => {
+      keyboardTopRef.current = event.endCoordinates.screenY;
+      Keyboard.scheduleLayoutAnimation(event);
+      measureKeyboardOverlap();
+    });
+    const shown = Keyboard.addListener('keyboardDidShow', event => {
+      keyboardTopRef.current = event.endCoordinates.screenY;
+      measureKeyboardOverlap();
+    });
+    const hiding = Keyboard.addListener('keyboardWillHide', clearKeyboardOverlap);
+    const hidden = Keyboard.addListener('keyboardDidHide', clearKeyboardOverlap);
+    return () => {
+      active = false;
+      changed.remove(); shown.remove(); hiding.remove(); hidden.remove();
+    };
+  }, []);
+  function remeasureKeyboardOnLayout() {
+    const top = keyboardTopRef.current;
+    if (Platform.OS !== 'ios' || top === null) return;
+    chatRootRef.current?.measureInWindow((_x, y, _width, height) => {
+      if (keyboardTopRef.current === top) {
+        setKeyboardInset(chatKeyboardOverlap(y, height, top));
+      }
+    });
+  }
+  const nearBottom = useRef(true);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [eventCardOpen99,setEventCardOpen99]=useState(false);
+  const eventPreview99=activity99&&activityId===activity99.id
+    ? chatEventPreview99(activity99):null;
+  useEffect(()=>{setEventCardOpen99(false);},[activityId]);
+  const [membersLoading, setMembersLoading] = useState(false);
+  const [membersError, setMembersError] = useState('');
+  const [members, setMembers] = useState<ChatMember[]>([]);
+  const [memberQuery68,setMemberQuery68]=useState('');
+  const [memberRole68,setMemberRole68]=useState<PeopleRole68>('all');
+  const filteredMembers68=useMemo(()=>
+    filterActivityPeople68(members,memberQuery68,memberRole68),
+    [members,memberQuery68,memberRole68]);
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const groupHeader98 = groupChatHeader98(chat.status,membersOpen,membersLoading,
+    membersError,members.length,selectedMemberId!==null);
+  const [profileFromMessage, setProfileFromMessage] = useState(false);
+  const membersRequest = useRef(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const pendingSequence = useRef(0);
+  const submitGuard = useRef<string | null>(null);
+  useEffect(() => {
+    // Unlock when React applies the cleared composer or the user types again.
+    submitGuard.current = null;
+  }, [draft]);
+  const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
+  const visibleMessages = useMemo<ChatViewMessage[]>(() =>
+    visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
+
+  // Only server-loaded, currently visible media in THIS authorized group.
+  const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages]);
+  const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
+  const reactionLock128=useRef(false);
+  const reactionOwner128=useRef(photoScope124);
+  reactionOwner128.current=photoScope124;
+  const [reactionBusyId128,setReactionBusyId128]=useState<string|null>(null);
+  useEffect(()=>{
+    reactionLock128.current=false;setReactionBusyId128(null);
+  },[activityId,userId,authToken]);
+  const [photoSelection124,setPhotoSelection124]=useState<{id:string;scope:string}|null>(null);
+  const [photoLoading124,setPhotoLoading124]=useState(false);
+  const [photoFailed124,setPhotoFailed124]=useState(false);
+  const photoTouch125=useRef<{x:number;y:number;id:string;scope:string}|null>(null);
+  const [photoZoom126,setPhotoZoom126]=useState(1);
+  const [photoPan126,setPhotoPan126]=useState<PhotoPan126>({x:0,y:0});
+  const [photoViewport126,setPhotoViewport126]=useState({width:0,height:0});
+  const photoZoomRef126=useRef(1);
+  const photoPanRef126=useRef<PhotoPan126>({x:0,y:0});
+  const photoPinch126=useRef<{distance:number;scale:number;id:string;scope:string}|null>(null);
+  const photoDrag126=useRef<{x:number;y:number;pan:PhotoPan126;id:string;scope:string}|null>(null);
+  const photoLastTap126=useRef<{time:number;x:number;y:number;id:string;scope:string}|null>(null);
+  const photoPositionCurrent124=photoPosition124(photoIds124,photoSelection124?.id);
+  const activePhotoId124=photoSelection124?.scope===photoScope124&&photoPositionCurrent124
+    ?photoSelection124.id:null;
+  const photoSource124=activePhotoId124&&activityId&&authToken
+    ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
+  function applyPhotoZoom126(scale:number,pan:PhotoPan126=photoPanRef126.current){
+    const safeScale=photoZoomScale126(scale);
+    const safePan=photoClampPan126(pan,safeScale,photoViewport126);
+    photoZoomRef126.current=safeScale;photoPanRef126.current=safePan;
+    setPhotoZoom126(safeScale);setPhotoPan126(safePan);
+  }
+  function resetPhotoZoom126(){
+    photoZoomRef126.current=1;photoPanRef126.current={x:0,y:0};
+    setPhotoZoom126(1);setPhotoPan126({x:0,y:0});
+    photoPinch126.current=null;photoDrag126.current=null;
+    photoLastTap126.current=null;photoTouch125.current=null;
+  }
+  function photoTap126(x:number,y:number){
+    if(!activePhotoId124||!Number.isFinite(x)||!Number.isFinite(y))return;
+    const tap={time:Date.now(),x,y,id:activePhotoId124,scope:photoScope124};
+    if(photoIsDoubleTap126(photoLastTap126.current,tap)){
+      photoLastTap126.current=null;
+      applyPhotoZoom126(photoZoomRef126.current>1?1:2,{x:0,y:0});
+    }else photoLastTap126.current=tap;
+  }
+  useEffect(()=>{setPhotoSelection124(null);setPhotoLoading124(false);
+    setPhotoFailed124(false);resetPhotoZoom126();},[activityId,userId,authToken]);
+  // v127: quoted replies navigate only within this freshly loaded group history.
+  const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
+  const [replyHighlightId127,setReplyHighlightId127]=useState<string|null>(null);
+  const pendingReplyScroll127=useRef<{id:string;scope:string;retries:number}|null>(null);
+  const replyRetryTimer127=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const activeReplyLink127=replyJourney127
+    ?replyJump127(visibleMessages,replyJourney127.sourceId):null;
+  const canReturnReply127=activeReplyLink127?.targetId===replyJourney127?.targetId&&
+    replyReturnIndex127(visibleMessages,activeReplyLink127)!==null;
+  useEffect(()=>{
+    setReplyJourney127(null);setReplyHighlightId127(null);
+    pendingReplyScroll127.current=null;
+    if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+    replyRetryTimer127.current=null;
+    return()=>{
+      pendingReplyScroll127.current=null;
+      if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+      replyRetryTimer127.current=null;
+    };
+  },[activityId,userId,authToken]);
+  useEffect(()=>{
+    if(!replyHighlightId127)return;
+    const timeout=setTimeout(()=>setReplyHighlightId127(null),2200);
+    return()=>clearTimeout(timeout);
+  },[replyHighlightId127]);
+  function scrollToReplyRow127(id:string){
+    const index=visibleMessages.findIndex(item=>item.id===id&&!item.deleted_at);
+    if(index<0)return;
+    nearBottom.current=false;
+    setShowJumpToLatest(true);
+    pendingReplyScroll127.current={id,scope:photoScope124,retries:0};
+    list.current?.scrollToIndex({index,animated:true,viewPosition:0.38});
+  }
+  function jumpToReply127(sourceId:string){
+    const link=replyJump127(visibleMessages,sourceId);
+    if(!link)return;
+    closeSearch();Keyboard.dismiss();
+    setReplyJourney127({sourceId:link.sourceId,targetId:link.targetId});
+    setReplyHighlightId127(link.targetId);
+    scrollToReplyRow127(link.targetId);
+  }
+  function returnFromReply127(){
+    if(!activeReplyLink127||!canReturnReply127)return;
+    const sourceId=activeReplyLink127.sourceId;
+    setReplyJourney127(null);
+    setReplyHighlightId127(sourceId);
+    scrollToReplyRow127(sourceId);
+  }
+  function openPhoto124(messageId:string){
+    if(!activityId||!authToken||!photoIds124.includes(messageId))return;
+    resetPhotoZoom126();
+    Keyboard.dismiss();
+    setPhotoLoading124(true);setPhotoFailed124(false);
+    setPhotoSelection124({id:messageId,scope:photoScope124});
+  }
+  function movePhoto124(nextId:string|null){
+    if(!nextId||!photoIds124.includes(nextId))return;
+    resetPhotoZoom126();
+    setPhotoLoading124(true);setPhotoFailed124(false);
+    setPhotoSelection124({id:nextId,scope:photoScope124});
+  }
+  useEffect(() => {
+    setOutbox(previous => pruneConfirmedOutbox(previous, messages));
+  }, [messages]);
+  const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  const [moreGroupActions129,setMoreGroupActions129]=useState(false);
+  // Extra actions never stay open when another message or account is selected.
+  useEffect(()=>{setMoreGroupActions129(false);},[actionMessage?.id,photoScope124]);
+  // Never carry a selected private group message into another activity/account.
+  useEffect(()=>{setActionMessage(null);},[activityId,userId,authToken]);
+  const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
+  async function saveGroupText(message:ChatMessage){
+    if(!activityId||!authToken||!copyableMessage(message)||savingMessageId)return;
+    setSavingMessageId(message.id);
+    try{
+      const result=await api<{id:string;already_saved:boolean}>('/me/saved-messages/group',
+        authToken,'POST',{activity_id:activityId,message_id:message.id});
+      if(!result?.id)throw Error('Save was not confirmed.');
+      setActionMessage(null);
+      Alert.alert(result.already_saved?'Already saved':'Saved',
+        result.already_saved?'This message is already in Saved Messages.':'Open Chats → Saved to find it.');
+    }catch(reason){
+      Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
+    }finally{setSavingMessageId(null);}
+  }
+  const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);
+  const [editingText,setEditingText]=useState('');
+  const [editBusy,setEditBusy]=useState(false);
+  const canEditOwnText=(message:ChatMessage)=>
+    message.sender_id===userId&&!message.deleted_at&&!message.media&&
+    chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
+    Number.isFinite(Date.parse(message.sent_at))&&
+    Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
+  async function copyGroupMessage(message:ChatMessage){
+    if(!copyableMessage(message))return;
+    try{
+      await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
+      setActionMessage(null);
+    }catch{Alert.alert('Copy message','Unable to copy the message.');}
+  }
+  function beginGroupEdit(message:ChatMessage){
+    if(!onEditMessage||!canEditOwnText(message)||editBusy)return;
+    setEditingMessage(message);
+    setEditingText(message.content);
+    setActionMessage(null);
+  }
+  const canDeleteOwnText=(message:ChatMessage)=>
+    message.sender_id===userId&&!message.deleted_at&&!message.media&&
+    chat.status==='ACTIVE'&&!message.id.startsWith('local-');
+  async function saveGroupEdit(){
+    const text=editingText.trim();
+    if(!onEditMessage||!editingMessage||!canEditOwnText(editingMessage)
+       ||text.length===0||text.length>2000||editBusy)return;
+    setEditBusy(true);
+    try{
+      await onEditMessage(editingMessage.id,text);
+      setEditingMessage(null);setEditingText('');setActionMessage(null);
+    }catch(reason){Alert.alert('Edit message',reason instanceof Error?reason.message:'Edit failed.');}
+    finally{setEditBusy(false);}
+  }
+  function confirmGroupDelete(message:ChatMessage){
+    if(!onDeleteMessage||!canDeleteOwnText(message)||editBusy)return;
+    Alert.alert('Delete message?','Remove this message for everyone in the group?',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Delete for everyone',style:'destructive',onPress:()=>{
+        setEditBusy(true);
+        void onDeleteMessage(message.id).then(()=>{
+          setActionMessage(null);setEditingMessage(null);
+        }).catch(reason=>Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.'))
+          .finally(()=>setEditBusy(false));
+      }},
+    ]);
+  }
+  const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
+  const [mediaToolsOpen121,setMediaToolsOpen121]=useState(false);
+  const attachments122=attachmentOptions122(!!onSendMedia,!!onUploadMedia,MEDIA_UPLOADS_PAUSED);
+  const [gifUrl, setGifUrl] = useState('');
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const swipeHandled = useRef(false);
+  const longPressHandled=useRef(false);
+  const [currentNames, setCurrentNames] = useState<Record<string, string>>({});
+  const memberLoader = useRef(onLoadMembers);
+  memberLoader.current = onLoadMembers;
+  // Refresh public nicknames independently from historical message snapshots.
+  // Only the authorized members API can supply these user_id -> name pairs.
+  useEffect(() => {
+    let active = true;
+    let loading = false;
+    async function refreshNames() {
+      const loadMembers = memberLoader.current;
+      if (!loadMembers || loading) return;
+      loading = true;
+      try {
+        const rows = await loadMembers();
+        if (!active) return;
+        const names: Record<string, string> = {};
+        rows.forEach(row => { if (row.user_id && row.display_name) names[row.user_id] = row.display_name; });
+        setCurrentNames(names);
+      } catch { /* Keep the message snapshot if the member directory is temporarily unavailable. */ }
+      finally { loading = false; }
+    }
+    void refreshNames();
+    const timer = setInterval(() => { void refreshNames(); }, 20_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [userId, chat.closes_at]);
+  const getSenderName = (message: ChatMessage) =>
+    currentNames[message.sender_id] || message.sender_name?.trim() || 'Participant';
+  const matches = useMemo(() => findMessageMatches(messages, searchQuery), [messages, searchQuery]);
+  const selectedPosition = matches.findIndex(item => item.id === selectedMatchId);
+  const activePosition = selectedPosition < 0 ? matches.length - 1 : selectedPosition;
+  const activeMatchId = matches[activePosition]?.id ?? null;
+
+  // scrollToIndex works for already laid-out rows; for a longer conversation,
+  // FlatList invokes onScrollToIndexFailed and falls back to an estimated
+  // offset. The list remains virtualized rather than rendering all messages.
+  useEffect(() => {
+    if (!searchOpen || !activeMatchId) return;
+    const index = messages.findIndex(item => item.id === activeMatchId);
+    if (index >= 0) list.current?.scrollToIndex({
+      index, animated: true, viewPosition: 0.45,
+    });
+  }, [searchOpen, searchQuery, activeMatchId]);
+
+  function navigateSearch(direction: -1 | 1) {
+    const index = navigateMatchIndex(activePosition, matches.length, direction);
+    if (index >= 0) setSelectedMatchId(matches[index].id);
+  }
+  function closeSearch() {
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSelectedMatchId(null);
+  }
+  function jumpToLatest() {
+    closeSearch();
+    nearBottom.current = true;
+    setShowJumpToLatest(false);
+    list.current?.scrollToEnd({ animated: true });
+  }
+  async function openMembers(memberId: string | null = null, fromMessage = false) {
+    if (!onLoadMembers) return;
+    const generation = ++membersRequest.current;
+    Keyboard.dismiss();
+    setMembersOpen(true);
+    setMembersLoading(true);
+    setMembersError('');
+    setMembers([]);
+    setSelectedMemberId(memberId);
+    setProfileFromMessage(fromMessage);
+    try {
+      // A tapped sender is NOT proof of current membership. Revalidate with
+      // the caller's authorized directory before rendering a profile.
+      const result = await onLoadMembers();
+      if (membersRequest.current === generation) setMembers(result);
+    } catch {
+      if (membersRequest.current === generation) {
+        setMembers([]);
+        setMembersError('Unable to load members. Try again later.');
+      }
+    } finally {
+      if (membersRequest.current === generation) setMembersLoading(false);
+    }
+  }
+  // v67: open the same verified Members directory when navigating from
+  // Activity Details. One-shot on mount: closing People must not reopen it.
+  // The existing onLoadMembers request is the only source of member identity.
+  useEffect(() => {
+    if(initialMembersOpen67 && onLoadMembers && activityId && authToken){
+      void openMembers();
+    }
+    return () => { membersRequest.current += 1; };
+    // The opening intent is consumed only once for this ChatScreen mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  function closeMembers() {
+    membersRequest.current += 1;
+    setMembersOpen(false);
+    setMembers([]);
+    setMemberQuery68('');
+    setMemberRole68('all');
+    setSelectedMemberId(null);
+    setProfileFromMessage(false);
+    setMembersLoading(false);
+    setMembersError('');
+  }
+  function backFromMemberProfile() {
+    if (profileFromMessage) closeMembers();
+    else setSelectedMemberId(null);
+  }
+  const selectedMember = verifiedMemberFromDirectory(members, selectedMemberId);
+  const memberPager100 = memberProfilePager100(filteredMembers68,selectedMemberId);
+  const [sharedSocial, setSharedSocial] = useState<SharedSocialProfile | null>(null);
+  const [sharedBioLoading, setSharedBioLoading] = useState(false);
+  const socialLoader = useRef(onLoadSocialProfile);
+  socialLoader.current = onLoadSocialProfile;
+  useEffect(() => {
+    let active = true;
+    // Fetch only for a VERIFIED member from the authorized group directory.
+    const verifiedId = membersOpen ? selectedMember?.user_id : null;
+    setSharedSocial(null);
+    setSharedBioLoading(false);
+    if (verifiedId && socialLoader.current) {
+      setSharedBioLoading(true);
+      void socialLoader.current(verifiedId)
+        .then(profile => { if (active) setSharedSocial(profile); })
+        .catch(() => { if (active) setSharedSocial(null); })
+        .finally(() => { if (active) setSharedBioLoading(false); });
+    }
+    return () => { active = false; };
+  }, [membersOpen, selectedMember?.user_id]);
+  const [friendship, setFriendship] = useState<Friendship | null>(null);
+  const [friendForId, setFriendForId] = useState<string | null>(null);
+  const friendTargetRef = useRef<string | null>(null);
+  friendTargetRef.current = membersOpen ? selectedMember?.user_id ?? null : null;
+  const [friendshipLoading, setFriendshipLoading] = useState(false);
+  const [friendshipBusy, setFriendshipBusy] = useState(false);
+  const [friendshipError, setFriendshipError] = useState('');
+  const friendStatusLoader = useRef(onLoadFriendStatus);
+  friendStatusLoader.current = onLoadFriendStatus;
+  useEffect(() => {
+    let active = true;
+    const verifiedId = membersOpen ? selectedMember?.user_id : null;
+    setFriendship(null); setFriendForId(null); setFriendshipLoading(false); setFriendshipError('');
+    if (verifiedId && verifiedId !== userId && friendStatusLoader.current) {
+      setFriendshipLoading(true);
+      void friendStatusLoader.current(verifiedId).then(result => {
+        if (active) { setFriendForId(verifiedId); setFriendship(result); }
+      }).catch(() => {
+        if (active) setFriendshipError('Unable to check friend request. Reopen this profile to retry.');
+      }).finally(() => { if (active) setFriendshipLoading(false); });
+    }
+    return () => { active = false; };
+  }, [membersOpen, selectedMember?.user_id, userId]);
+
+  async function changeFriendship(action: FriendAction): Promise<void> {
+    const verifiedId = selectedMember?.user_id;
+    if (!verifiedId || verifiedId === userId || !onFriendAction || friendshipBusy) return;
+    setFriendshipBusy(true); setFriendshipError('');
+    try {
+      const result = await onFriendAction(verifiedId, action);
+      // Async friend actions cannot apply old member A's state to member B.
+      if (friendTargetRef.current === verifiedId) {
+        setFriendForId(verifiedId);
+        setFriendship(result);
+      }
+    } catch (reason) {
+      setFriendshipError(reason instanceof Error ? reason.message : 'Friend request unavailable.');
+    } finally { setFriendshipBusy(false); }
+  }
+
+  async function changeBlock(action: 'block' | 'unblock'): Promise<void> {
+    const verifiedId = selectedMember?.user_id;
+    if (!verifiedId || verifiedId === userId || !authToken || !activityId || friendshipBusy) return;
+    setFriendshipBusy(true); setFriendshipError('');
+    try {
+      const result = await api<Friendship>('/me/blocks/action', authToken, 'POST', {
+        target_id: verifiedId, action, activity_id: activityId,
+      });
+      if (friendTargetRef.current === verifiedId) {
+        setFriendForId(verifiedId);
+        setFriendship(result);
+      }
+    } catch (reason) {
+      if (friendTargetRef.current === verifiedId)
+        setFriendshipError(reason instanceof Error ? reason.message : 'Block action unavailable.');
+    } finally { setFriendshipBusy(false); }
+  }
+
+  async function submitMemberReport(reason: ReportReason, details: string): Promise<void> {
+    const verifiedId = selectedMember?.user_id;
+    if (!verifiedId || verifiedId === userId || friendTargetRef.current !== verifiedId
+        || !activityId || !authToken) throw new Error('Member profile is unavailable.');
+    const result = await api<{status: 'submitted'}>('/me/reports', authToken, 'POST', {
+      target_id: verifiedId, activity_id: activityId, reason, details,
+    });
+    if (result.status !== 'submitted') throw new Error('Report was not confirmed.');
+  }
+
+  const writable = chat.status === 'ACTIVE';
+  // A referenced message can fall outside the last 100 fetched rows.
+  const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
+  function sendSelectedReply() {
+    const content = draft.trim();
+    if (busy || !writable || !userId || !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
+    submitGuard.current = content;
+    const replyToId = replyTo?.id;
+    const localId = `local-${++pendingSequence.current}`;
+    // Optimistic UI: clear the composer and show the outgoing bubble BEFORE
+    // the network finishes; each tap carries a frozen text + reply target.
+    const localMessage: ChatViewMessage = {
+      id: localId, sender_id: userId, sender_name: 'You', content,
+      sent_at: new Date().toISOString(), reply_to_id: replyToId, delivery: 'sending',
+    };
+    nearBottom.current = true;
+    setOutbox(previous => [...previous, localMessage]);
+    onDraftChange('');
+    setReplyTo(null);
+    setMediaPanel(null);setMediaToolsOpen121(false);
+    void Promise.resolve().then(() => onSend(content, replyToId)).then(saved => {
+      if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
+      setOutbox(previous => previous.map(message => message.id === localId
+        ? { ...message, delivery: 'sent' as const, savedId: saved.id } : message));
+    }).catch(reason => {
+      const unsupportedReply = !!replyToId && reason instanceof ApiHttpError && reason.status === 422;
+      const explanation = unsupportedReply
+        ? 'Reply not supported by the current API. No quote was sent.'
+        : 'Not confirmed. Check the chat before sending again.';
+      // Do not automatically retry an ambiguous network error: the server
+      // might have committed the message before the connection failed.
+      setOutbox(previous => previous.map(message => message.id === localId
+        ? { ...message, delivery: 'failed' as const, deliveryError: explanation } : message));
+    });
+  }
+  async function reactToMessage(messageId: string, emoji: string) {
+    // Same backend authorization as before, but never dispatch duplicate taps
+    // while the server is confirming an earlier reaction.
+    if (!onReact || reactionLock128.current ||
+       !REACTION_EMOJIS.some(value=>value===emoji) ||
+       !quickHeartAllowed128(messages.find(item=>item.id===messageId)))return;
+    reactionLock128.current=true;
+    const scope=photoScope124;
+    setReactionBusyId128(messageId);
+    try{
+      const success=await onReact(messageId,emoji);
+      if(success&&reactionOwner128.current===scope)
+        setActionMessage(current=>current?.id===messageId?null:current);
+    }catch{/* Existing authorized sender handles request errors. */}
+    finally{
+      if(reactionOwner128.current===scope){
+        reactionLock128.current=false;setReactionBusyId128(null);
+      }
+    }
+  }
+  async function sendMedia(content: string) {
+    if (!onSendMedia || mediaBusy || busy) return;
+    setMediaBusy(true);
+    try {
+      const success = await onSendMedia(content);
+      if (success) { setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl(''); }
+    } finally { setMediaBusy(false); }
+  }
+  return <View ref={chatRootRef} onLayout={remeasureKeyboardOnLayout}
+    style={[styles.root, keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined]}>
+    <View style={styles.header}>
+      <View pointerEvents="none" style={styles.headerRail113}/>
+      <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
+        style={styles.backButton}><Text style={styles.backLabel}>‹ Back</Text></Pressable>
+      <View style={styles.chatAvatar121} accessibilityLabel="Group avatar">
+        <Text style={styles.chatAvatarText121}>{chatAvatarInitials121(title)}</Text>
+      </View>
+      {/* v98: tap the activity title to open the existing authorized
+          member directory; leave the explicit Members shortcut intact. */}
+      {onLoadMembers ? <Pressable accessibilityRole="button"
+        accessibilityLabel={membersOpen ? 'Return to group messages' : 'View people in this group'}
+        accessibilityHint={groupHeader98.titleHint}
+        onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}
+        style={styles.headerTitle98}>
+        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        <Text style={styles.subtitle} numberOfLines={1}>{groupHeader98.subtitle}</Text>
+      </Pressable> : <View style={styles.headerTitle98}>
+        <Text style={styles.title} numberOfLines={1}>{title}</Text>
+        <Text style={styles.subtitle} numberOfLines={1}>{groupHeader98.subtitle}</Text>
+      </View>}
+      {onLoadMembers && <Pressable accessibilityRole="button"
+        accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
+        style={styles.searchToggle}
+        onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}>
+        <Text style={styles.searchToggleText}>{membersOpen ? 'Chat' : 'Members'}</Text>
+      </Pressable>}
+      {!!activityId && !membersOpen && <Pressable accessibilityRole="button"
+        accessibilityLabel="Group settings" style={[styles.searchToggle,styles.groupSettingsButton107]}
+        onPress={()=>{setSettingsOpen(value=>!value);setEditingSettings(groupSettings);}}>
+        <Text style={styles.searchToggleText}>⚙</Text>
+      </Pressable>}
+      {!membersOpen && <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}
+        style={styles.searchToggle} onPress={() => {
+          if (searchOpen) closeSearch(); else setSearchOpen(true);
+        }}>
+        <Text style={styles.searchToggleText}>{searchOpen ? 'Close' : 'Search'}</Text>
+      </Pressable>}
+    </View>
+
+    {/* v99 uses only the currently displayed, server-authorized activity.
+        Never derive metadata or permissions from message text or a chat title. */}
+    {!membersOpen && eventPreview99 && <View style={styles.eventCard99}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={eventCardOpen99 ? 'Hide group event information' : 'Show group event information'}
+        accessibilityState={{expanded:eventCardOpen99}}
+        style={styles.eventCardToggle99}
+        onPress={()=>{Keyboard.dismiss();setEventCardOpen99(open=>!open);}}>
+        <Text style={styles.eventCardToggleText99} numberOfLines={1}>📅 Event info</Text>
+        <Text style={styles.eventCardArrow99}>{eventCardOpen99?'⌃':'⌄'}</Text>
+      </Pressable>
+      {eventCardOpen99 && <View style={styles.eventCardBody99}>
+        <Text style={styles.eventCardTitle99} numberOfLines={2}>{eventPreview99.title}</Text>
+        <Text style={styles.eventCardInfo99}>🕒 {eventPreview99.schedule}</Text>
+        <Text style={styles.eventCardInfo99}>📍 {eventPreview99.venue}</Text>
+        {!!eventPreview99.notice && <Text style={styles.eventCardWarning99}>
+          {eventPreview99.notice}</Text>}
+        {!!onOpenActivityDetails99 && <Pressable accessibilityRole="button"
+          accessibilityLabel="View activity details from group chat"
+          accessibilityHint="Opens the existing activity details and returns to this conversation on Back"
+          disabled={busy}
+          style={[styles.eventCardDetails99,busy&&styles.eventCardDisabled99]}
+          onPress={onOpenActivityDetails99}>
+          <Text style={styles.eventCardDetailsText99}>View details ›</Text>
+        </Pressable>}
+      </View>}
+    </View>}
+
+    {!membersOpen && settingsOpen && groupSettings && editingSettings && <View style={styles.groupSettingsBox}>
+      <View style={styles.adminHeading107}>
+        <View style={styles.adminHeadingCopy107}>
+          <Text style={styles.adminEyebrow107}>ACTIVITYMAP · GROUP CONTROLS</Text>
+          <Text style={styles.settingsTitle}>⚙  Group settings</Text>
+          <Text style={styles.settingsNote}>{
+            groupSettings.is_organizer?'Organizer · Full admin permissions':
+            groupSettings.can_manage?'Admin · Manage settings and members':
+              'Member · View group rules'
+          }</Text>
+        </View>
+        <Text style={styles.adminRoleBadge107}>
+          {groupSettings.is_organizer?'OWNER':groupSettings.can_manage?'ADMIN':'MEMBER'}
+        </Text>
+      </View>
+      <Text style={styles.settingsNote}>
+        Only group admins can change these rules. Media review requires human approval.
+        It does not automatically detect inappropriate content.
+        Admins can pin any member's message.
+      </Text>
+      {(['allow_photos','allow_videos','review_media'] as const).map(key=>
+        <Pressable key={key} accessibilityRole="button"
+          accessibilityLabel={key==='allow_photos'?'Allow photos':key==='allow_videos'?'Allow videos':'Review media before sharing'}
+          disabled={!groupSettings.can_manage||groupBusy}
+          onPress={()=>setEditingSettings(current=>current?{...current,[key]:!current[key]}:current)}
+          style={[styles.settingRow,!groupSettings.can_manage&&styles.readOnlyRow107]}>
+          <Text style={styles.settingText}>{key==='allow_photos'?'Allow photos':
+            key==='allow_videos'?'Allow videos':'Review media before everyone sees it'}</Text>
+          <Text style={[styles.settingStatus,editingSettings[key]&&styles.settingStatusOn107]}>
+            {editingSettings[key]?'ON':'OFF'}
+          </Text>
+        </Pressable>)}
+      {groupSettings.can_manage && <Pressable accessibilityRole="button"
+        accessibilityLabel="Save group settings" onPress={()=>void updateGroupSettings()}
+        disabled={groupBusy} style={styles.settingsSave}>
+        <Text style={styles.settingsSaveText}>Save settings</Text>
+      </Pressable>}
+      {groupSettings.can_manage && <View style={styles.moderationCard107}>
+        <Text style={styles.moderationTitle107}>🛡  Member moderation</Text>
+        <Text style={styles.settingsNote}>
+          Manage roles from Members → select a person. Only the organizer can appoint admins.
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="View removed group members"
+          style={styles.removedButton107} onPress={()=>void loadRemoved107()}>
+          <Text style={styles.removedButtonText107}>Removed members ›</Text>
+        </Pressable>
+        {removedOpen107 && <View style={styles.removedList107}>
+          {removedLoading107 && <ActivityIndicator size="small"/>}
+          {!!removedError107&&<Text style={styles.memberError}>{removedError107}</Text>}
+          {!removedLoading107&&!removedError107&&removedMembers107.length===0&&
+            <Text style={styles.settingsNote}>No removed members.</Text>}
+          {removedMembers107.map(member=><View key={member.user_id}
+              style={styles.removedRow107}>
+            <Text style={styles.memberName} numberOfLines={1}>{member.display_name}</Text>
+            {groupSettings.is_organizer&&<Pressable accessibilityRole="button"
+              accessibilityLabel={'Allow '+member.display_name+' to rejoin'}
+              disabled={memberActionBusy107}
+              onPress={()=>void allowRejoin107(member.user_id)}
+              style={styles.removedButton107}>
+              <Text style={styles.removedButtonText107}>Allow rejoin</Text>
+            </Pressable>}
+          </View>)}
+        </View>}
+      </View>}
+    </View>}
+    {!membersOpen && pin122.visible && <View style={styles.pinnedBar}>
+      <View pointerEvents="none" style={styles.pinnedRail121}/>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Jump to pinned message"
+        accessibilityState={{disabled:!pin122.canJump}}
+        disabled={!pin122.canJump}
+        style={[styles.pinnedJump121,!pin122.canJump&&styles.pinnedDisabled122]}
+        onPress={()=>{if(!pinnedMessage)return;
+          const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
+          if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.35});}}>
+        <Text style={styles.pinnedIcon121}>📌</Text>
+        <View style={styles.pinnedCopy121}>
+          <Text style={styles.pinnedLabel121}>Pinned message</Text>
+          <Text style={styles.pinnedText} numberOfLines={1}>
+            {pin122.preview}
+          </Text>
+        </View>
+      </Pressable>
+      {groupSettings?.can_manage && <Pressable accessibilityRole="button"
+        accessibilityLabel="Unpin group message" style={styles.pinnedUnpin121}
+        onPress={()=>void changePin(null)}>
+        <Text style={styles.pinnedClear}>✕</Text>
+      </Pressable>}
+    </View>}
+    {!membersOpen && searchOpen && <View style={styles.searchPanel}>
+      <TextInput style={styles.searchInput} value={searchQuery}
+        onChangeText={value => { setSearchQuery(value); setSelectedMatchId(null); }}
+        maxLength={100} autoCapitalize="none" autoCorrect={false}
+        accessibilityLabel="Search chat messages" placeholder="Search recent messages…" />
+      <View style={styles.searchControls}>
+        <Text style={styles.searchCount} accessibilityLiveRegion="polite">
+          {normalizedSearch(searchQuery) ?
+            matches.length ? `${activePosition + 1} of ${matches.length} results` : 'No matching messages'
+            : 'Search the latest 100 messages'}
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous search result"
+          disabled={matches.length === 0} onPress={() => navigateSearch(-1)}
+          style={[styles.resultButton, !matches.length && styles.resultDisabled]}>
+          <Text style={styles.resultButtonText}>↑</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next search result"
+          disabled={matches.length === 0} onPress={() => navigateSearch(1)}
+          style={[styles.resultButton, !matches.length && styles.resultDisabled]}>
+          <Text style={styles.resultButtonText}>↓</Text>
+        </Pressable>
+      </View>
+    </View>}
+    {!membersOpen&&canReturnReply127&&<View style={styles.replyReturnBar127}>
+      <Text style={styles.replyReturnLabel127} numberOfLines={1}>↳ Original message</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to replied group message"
+        style={styles.replyReturnButton127} onPress={returnFromReply127}>
+        <Text style={styles.replyReturnButtonText127}>↩ Back to reply</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss reply navigation"
+        style={styles.replyReturnDismiss127} onPress={()=>setReplyJourney127(null)}>
+        <Text style={styles.replyReturnDismissText127}>×</Text>
+      </Pressable>
+    </View>}
+    {!membersOpen && <View style={styles.notice}>
+      <Text style={styles.noticeText}>Chat closes {displayEventTime(chat.closes_at)}</Text>
+      {!!chat.notice && <Text style={styles.noticeText}>{chat.notice}</Text>}
+    </View>}
+    {membersOpen ? <ScrollView style={styles.memberScroll}
+      contentContainerStyle={styles.memberContent} keyboardShouldPersistTaps="handled">
+      {selectedMemberId ? <>
+        {membersLoading && <ActivityIndicator size="small" />}
+        {!!membersError && <Text style={styles.memberError}>{membersError}</Text>}
+        {/* v100: navigate only the already-filtered, verified member list.
+            Message-sender profile deep links keep their original Back to chat. */}
+        {!membersLoading && !membersError && selectedMember && !profileFromMessage &&
+          memberPager100.position>0 && memberPager100.total>1 &&
+          <View style={styles.memberPager100}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Previous verified member"
+              disabled={!memberPager100.previousId}
+              onPress={()=>{
+                if(!membersOpen||membersLoading||membersError||!memberPager100.previousId)return;
+                setSelectedMemberId(memberPager100.previousId);
+              }}
+              style={[styles.memberPagerButton100,
+                !memberPager100.previousId&&styles.memberPagerDisabled100]}>
+              <Text style={styles.memberPagerButtonText100}>‹ Previous</Text>
+            </Pressable>
+            <Text style={styles.memberPagerCount100} accessibilityLiveRegion="polite">
+              {memberPager100.position} of {memberPager100.total}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Next verified member"
+              disabled={!memberPager100.nextId}
+              onPress={()=>{
+                if(!membersOpen||membersLoading||membersError||!memberPager100.nextId)return;
+                setSelectedMemberId(memberPager100.nextId);
+              }}
+              style={[styles.memberPagerButton100,
+                !memberPager100.nextId&&styles.memberPagerDisabled100]}>
+              <Text style={styles.memberPagerButtonText100}>Next ›</Text>
+            </Pressable>
+          </View>}
+        {!membersLoading && !membersError && selectedMember ?
+          <><MemberProfileCard member={selectedMember} key={`${activityId ?? ''}:${selectedMember.user_id}`}
+            isSelf={selectedMember.user_id === userId}
+            activityTitle={title} socialProfile={sharedSocial} loadingBio={sharedBioLoading}
+            friendship={friendForId === selectedMember.user_id ? friendship : null}
+            friendshipLoading={friendshipLoading}
+            friendshipBusy={friendshipBusy} friendshipError={friendshipError}
+            onFriendAction={onFriendAction ? changeFriendship : undefined}
+            onBlockMember={authToken && activityId ? changeBlock : undefined}
+             onReportMember={authToken && activityId ? submitMemberReport : undefined}
+            onMessageFriend={onOpenDirectMessage
+              && friendForId === selectedMember.user_id && friendship?.status === 'friends'
+              ? () => onOpenDirectMessage({
+                  user_id:selectedMember.user_id,display_name:selectedMember.display_name,
+                }) : undefined}
+            avatarToken={authToken}
+            avatarUri={activityId && authToken && hasAvatar(sharedSocial?.avatar_version)
+              ? `${BASE_URL}/api/v1/activities/${encodeURIComponent(activityId)}/members/${encodeURIComponent(selectedMember.user_id)}/avatar?v=${sharedSocial?.avatar_version}`
+              : null}
+            backLabel={profileFromMessage ? 'Back to chat' : 'Back to members'}
+            onBack={backFromMemberProfile} />
+          {groupSettings?.can_manage&&selectedMember.user_id!==userId&&
+            selectedMember.role!=='Organizer'&&
+            <View style={styles.memberModeration107}>
+              <Text style={styles.moderationTitle107}>🛡  Group admin tools</Text>
+              <Text style={styles.settingsNote}>Role: {groupRoleLabel107(selectedMember.role)}</Text>
+              {canAssignGroupAdmin107(!!groupSettings.is_organizer,userId,selectedMember)&&
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={selectedMember.role==='Admin'?
+                    'Remove admin role':'Make group admin'}
+                  disabled={memberActionBusy107}
+                  style={styles.memberPromote107}
+                  onPress={()=>void changeAdmin107(selectedMember.user_id,
+                    selectedMember.role!=='Admin')}>
+                  <Text style={styles.memberPromoteText107}>
+                    {selectedMember.role==='Admin'?'Remove admin role':'★ Make admin'}
+                  </Text>
+                </Pressable>}
+              {canRemoveGroupMember107(groupSettings.can_manage,!!groupSettings.is_organizer,
+                userId,selectedMember)&&<Pressable accessibilityRole="button"
+                  accessibilityLabel={'Remove '+selectedMember.display_name+' from activity'}
+                  disabled={memberActionBusy107}
+                  onPress={()=>confirmRemove107(selectedMember)}
+                  style={styles.memberRemove107}>
+                  <Text style={styles.memberRemoveText107}>Remove from group</Text>
+                </Pressable>}
+            </View>}
+          </> : null}
+        {!membersLoading && !membersError && !selectedMember &&
+          <Text style={styles.memberSubtitle}>
+            This member profile is unavailable in the current activity directory.
+          </Text>}
+        {!!membersError && <Pressable accessibilityRole="button"
+          accessibilityLabel="Retry member profile" onPress={() => void openMembers(selectedMemberId, profileFromMessage)}
+          style={styles.memberRetry}><Text style={styles.memberRetryText}>Retry</Text></Pressable>}
+        {!selectedMember && <Pressable accessibilityRole="button"
+          accessibilityLabel={profileFromMessage ? 'Back to chat' : 'Back to members'}
+          onPress={backFromMemberProfile} style={styles.memberRetry}>
+          <Text style={styles.memberRetryText}>{profileFromMessage ? 'Back to chat' : 'Back to members'}</Text>
+        </Pressable>}
+      </> : <>
+      <Text style={styles.memberHeading}>People in this activity</Text>
+      <Text style={styles.memberSubtitle}>
+        {membersLoading ? 'Loading people…' :
+          members.length === 100 ? 'Showing the first 100 people' : `${members.length} people`}
+      </Text>
+      {!!membersError && <Text style={styles.memberError}>{membersError}</Text>}
+      {!membersLoading && !!membersError && <Pressable accessibilityRole="button"
+        accessibilityLabel="Retry loading members" onPress={() => void openMembers()}
+        style={styles.memberRetry}><Text style={styles.memberRetryText}>Retry</Text></Pressable>}
+      {!membersLoading && !membersError && <>
+        <View style={styles.peopleSearchRow68}>
+          <TextInput accessibilityLabel="Search activity participants"
+            placeholder="Find people by name…" placeholderTextColor="#8b9bab"
+            autoCapitalize="none" autoCorrect={false}
+            maxLength={80} value={memberQuery68} onChangeText={setMemberQuery68}
+            style={styles.peopleSearchInput68}/>
+          {!!memberQuery68 && <Pressable accessibilityRole="button"
+            accessibilityLabel="Clear people search" onPress={()=>setMemberQuery68('')}
+            style={styles.peopleClear68}>
+            <Text style={styles.peopleClearText68}>Clear</Text>
+          </Pressable>}
+        </View>
+        <View style={styles.peopleFilters68} accessibilityRole="tablist">
+          {(['all','Organizer','Admin','Participant'] as PeopleRole68[]).map(role=>
+            <Pressable key={role} accessibilityRole="tab"
+              accessibilityLabel={role==='all'?'All people':role==='Organizer'?'Organizers':role==='Admin'?'Admins':'Participants'}
+              accessibilityState={{selected:memberRole68===role}}
+              onPress={()=>setMemberRole68(role)}
+              style={[styles.peopleFilter68,memberRole68===role&&styles.peopleFilterActive68]}>
+              <Text style={[styles.peopleFilterText68,
+                memberRole68===role&&styles.peopleFilterActiveText68]}>
+                {role==='all'?'All':role==='Organizer'?'Organizer':role==='Admin'?'Admins':'Participants'}
+              </Text>
+            </Pressable>)}
+        </View>
+        <Text style={styles.peopleCount68} accessibilityLiveRegion="polite">
+          {filteredMembers68.length} of {members.length} people
+        </Text>
+      </>}
+      {!selectedMemberId && filteredMembers68.map(member => <Pressable key={member.user_id} accessibilityRole="button"
+        accessibilityLabel={`View member: ${member.display_name}`}
+        onPress={() => { setSelectedMemberId(member.user_id); setProfileFromMessage(false); }}
+        style={styles.memberRow}>
+        <View style={styles.memberAvatar}>
+          <Text style={styles.memberInitial}>{memberAvatarInitial(member.display_name)}</Text>
+        </View>
+        <View style={styles.memberDetails}>
+          <Text style={styles.memberName} numberOfLines={1}>
+            {member.display_name}{member.user_id === userId ? ' (You)' : ''}
+          </Text>
+          <Text style={[styles.memberRole,member.role==='Admin'&&styles.memberAdminRole107]}>
+            {member.role==='Admin'?'★ Admin':member.role}
+          </Text>
+        </View>
+        <Text style={styles.memberArrow}>›</Text>
+      </Pressable>)}
+      {!selectedMemberId && !membersLoading && members.length === 0 && !membersError &&
+        <Text style={styles.memberSubtitle}>No active members to display.</Text>}
+      {!selectedMemberId && !membersLoading && !membersError && members.length > 0 &&
+        filteredMembers68.length === 0 &&
+        <View style={styles.peopleEmpty68}>
+          <Text style={styles.memberSubtitle}>No people match these filters.</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reset people filters"
+            onPress={()=>{setMemberQuery68('');setMemberRole68('all');}}
+            style={styles.memberRetry}>
+            <Text style={styles.memberRetryText}>Show all people</Text>
+          </Pressable>
+        </View>}
+      </>}
+    </ScrollView> : <FlatList<ChatViewMessage>
+      ref={list}
+      style={styles.list}
+      contentContainerStyle={styles.listContent}
+      data={visibleMessages}
+      keyExtractor={item => item.id}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      onScroll={event => {
+        const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
+        const atBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
+        nearBottom.current = atBottom;
+        setShowJumpToLatest(messages.length > 5 && !atBottom);
+      }}
+      scrollEventThrottle={200}
+      onContentSizeChange={() => {
+        if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: true });
+      }}
+      onLayout={() => {
+        // When the keyboard appears, keep the newest conversation in view.
+        if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: false });
+      }}
+      onScrollToIndexFailed={info => {
+        list.current?.scrollToOffset({
+          offset: Math.max(0, info.averageItemLength * info.index),
+          animated: false,
+        });
+        // Virtualized rows beyond the initial viewport are not measured yet.
+        // Retry only the verified v127 target, at most twice, without fetching.
+        const pending=pendingReplyScroll127.current;
+        if(!pending||pending.scope!==photoScope124||pending.retries>=2)return;
+        if(!visibleMessages.some(item=>item.id===pending.id&&!item.deleted_at))return;
+        pending.retries++;
+        if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+        replyRetryTimer127.current=setTimeout(()=>{
+          if(pendingReplyScroll127.current!==pending||pending.scope!==photoScope124)return;
+          const index=visibleMessages.findIndex(item=>item.id===pending.id&&!item.deleted_at);
+          if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.38});
+        },120);
+      }}
+      ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
+      renderItem={({ item, index }) => {
+        const mine = !!userId && item.sender_id === userId;
+        const replyPlan127=item.reply_to_id?replyJump127(visibleMessages,item.id):null;
+        const day = dayHeader(item.sent_at);
+        const previous = index ? dayHeader(visibleMessages[index - 1].sent_at) : '';
+        return <View>
+          {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
+          {!mine && (onLoadMembers
+            ? <Pressable accessibilityRole="button"
+                accessibilityLabel={`View member profile: ${getSenderName(item)}`}
+                onPress={() => { closeSearch(); void openMembers(item.sender_id, true); }}
+                style={styles.senderLink}>
+                <Text style={styles.senderLinkText}>{getSenderName(item)}  ›</Text>
+              </Pressable>
+            : <Text style={styles.senderLabel}>{getSenderName(item)}</Text>)}
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={photoIds124.includes(item.id)&&activityId&&authToken
+              ? 'Open shared group photo fullscreen'
+              : mine && canEditOwnText(item)
+              ? 'Your group message. Tap to edit. Hold for more options'
+              : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
+            onPress={()=>{
+              if(swipeHandled.current||longPressHandled.current){
+                swipeHandled.current=false;longPressHandled.current=false;return;
+              }
+              if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id);
+              else if(mine&&canEditOwnText(item))beginGroupEdit(item);
+              else if(mine&&canDeleteOwnText(item))setActionMessage(item);
+            }}
+            onLongPress={() => {
+              longPressHandled.current=true;
+              if(!item.id.startsWith('local-'))setActionMessage(item);
+            }}
+            onTouchStart={event => {
+              swipeHandled.current=false;
+              longPressHandled.current=false;
+              touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+            }}
+            onTouchEnd={event => {
+              const origin = touchStart.current;
+              touchStart.current = null;
+              if (!origin || longPressHandled.current || item.id.startsWith('local-')) return;
+              const last = event.nativeEvent.changedTouches?.[0];
+              if (!last) return;
+              const dx = last.pageX - origin.x;
+              const dy = last.pageY - origin.y;
+              const gesture=messageSwipe128(dx,dy,
+                writable&&!item.deleted_at,
+                writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item));
+              if(gesture==='reply'){
+                swipeHandled.current=true;
+                setReplyTo(item); setActionMessage(null);
+              }else if(gesture==='heart'){
+                swipeHandled.current=true;setActionMessage(null);
+                void reactToMessage(item.id,'❤️');
+              }
+            }}
+            style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
+              searchOpen && activeMatchId === item.id && styles.activeMatchBubble,
+              replyHighlightId127===item.id&&styles.replyTargetHighlight127]}>
+            {!!item.reply_to_id && <Pressable accessibilityRole="button"
+              accessibilityLabel={replyPlan127?'Jump to replied group message':'Original group message unavailable'}
+              accessibilityState={{disabled:!replyPlan127}}
+              disabled={!replyPlan127}
+              onPress={event=>{event.stopPropagation();jumpToReply127(item.id);}}
+              style={[styles.replyQuote,mine&&styles.ownReplyQuote]}>
+              {messagesById.get(item.reply_to_id)?.deleted_at
+                ? <Text style={[styles.replyQuoteBody,mine&&styles.ownText]}>
+                    Original message deleted
+                  </Text>
+                : messagesById.get(item.reply_to_id) ? <>
+                <Text style={[styles.replyQuoteName, mine && styles.ownText]} numberOfLines={1}>
+                  {getSenderName(messagesById.get(item.reply_to_id)!)}
+                </Text>
+                <Text style={[styles.replyQuoteBody, mine && styles.ownText]} numberOfLines={2}>
+                  {messagesById.get(item.reply_to_id)!.content}
+                </Text>
+              </> : <Text style={[styles.replyQuoteBody, mine && styles.ownText]}>Original message unavailable</Text>}
+            </Pressable>}
+            {isValidGroupMedia(item.media) && item.media.status === 'removed'
+              ? <Text style={styles.removedMedia}>Attachment removed</Text>
+              : isValidGroupMedia(item.media) && item.media.status === 'pending'
+                && !mine && !groupSettings?.can_manage
+              ? <Text style={styles.removedMedia}>Media awaiting organizer review</Text>
+              : isValidGroupMedia(item.media) && item.media.kind === 'photo'
+                && activityId && authToken
+              ? <Image source={{uri:`${BASE_URL}/api/v1/activities/${activityId}/media/${item.id}`,
+                  headers:{Authorization:`Bearer ${authToken}`}}}
+                  style={styles.sharedPhoto} resizeMode="cover"
+                  accessibilityLabel="Shared group photo" />
+              : isValidGroupMedia(item.media) && item.media.kind === 'video'
+              ? <Pressable accessibilityRole="button"
+                  accessibilityLabel="Open shared video" onPress={()=>void openGroupVideo(item.id)}
+                  style={styles.videoCard}><Text style={styles.videoText}>▶ Play video</Text></Pressable>
+              : isSafeGifUrl(item.content) ?
+              <Image source={{ uri: item.content.trim() }} style={styles.gifImage}
+                accessibilityLabel="Shared animated GIF" resizeMode="contain" /> :
+              <Text style={[styles.body, mine && styles.ownText]}>
+                {searchOpen && normalizedSearch(searchQuery)
+                  ? highlightSegments(item.content, searchQuery).map((part, partIndex) =>
+                    <Text key={partIndex} style={part.match ? styles.searchHighlight : undefined}>{part.text}</Text>)
+                  : item.content}
+              </Text>}
+            <View style={styles.bubbleFooter}>
+              <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
+              {!!item.edited_at&&!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>edited</Text>}
+              {!!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>deleted</Text>}
+               {'delivery' in item && <Text style={[styles.time, mine && styles.ownTime]}>
+                {item.delivery === 'sending' ? 'Sending…' :
+                  item.delivery === 'sent' ? '✓' : 'Not confirmed'}
+              </Text>}
+            </View>
+          </Pressable>
+          {'delivery' in item && item.delivery === 'failed' && <Pressable
+            accessibilityRole="button" accessibilityLabel="Restore unsent message"
+            style={styles.failedMessageAction}
+            onPress={() => {
+              // Restore into an empty composer, never overwrite a newer draft.
+              if (!draft.trim()) {
+                onDraftChange(item.content);
+                setReplyTo(messagesById.get(item.reply_to_id || '') ?? null);
+                setOutbox(previous => previous.filter(message => message.id !== item.id));
+              }
+            }}>
+            <Text style={styles.failedMessageText}>{item.deliveryError} Tap to restore draft</Text>
+          </Pressable>}
+          {!!item.reactions?.length && <View style={[styles.reactionBadges, mine && styles.reactionBadgesMine]}>
+            {item.reactions.map(reaction => <Pressable key={reaction.emoji}
+              accessibilityRole="button"
+              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. ${reaction.mine?'Tap to remove your reaction':'Tap to react'}`}
+              accessibilityState={{selected:reaction.mine}}
+              onPress={() => void reactToMessage(item.id, reaction.emoji)}
+              disabled={!onReact||reactionBusyId128!==null}
+              style={[styles.reactionBadge, reaction.mine && styles.ownReactionBadge]}>
+              <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
+            </Pressable>)}
+          </View>}
+          {actionMessage?.id === item.id && <View style={[styles.actionMenu,mine&&styles.ownActionMenu]}>
+            {/* v129: phone-sized contextual controls, without hiding authorized options. */}
+            <View style={styles.actionMenuHeader129}>
+              <View style={styles.actionMenuHeading129}>
+                <Text style={styles.actionMenuTitle129}>Message options</Text>
+                <Text style={styles.actionMenuPreview129} numberOfLines={1}>
+                  {item.deleted_at?'Deleted message':item.content || 'Attachment'}
+                </Text>
+              </View>
+              <Pressable onPress={()=>setActionMessage(null)} accessibilityRole="button"
+                accessibilityLabel="Close message menu" style={styles.actionMenuDismiss129}>
+                <Text style={styles.actionClose}>✕</Text>
+              </Pressable>
+            </View>
+            <View style={styles.reactionChoices}>
+              {REACTION_EMOJIS.map(emoji => <Pressable key={emoji}
+                onPress={() => void reactToMessage(item.id, emoji)} disabled={!onReact||reactionBusyId128!==null||!!item.deleted_at}
+                accessibilityRole="button" accessibilityLabel={`React ${emoji}`}
+                accessibilityState={{selected:!!item.reactions?.find(reaction=>reaction.emoji===emoji&&reaction.mine)}}
+                style={[styles.reactionChoice,
+                  item.reactions?.some(reaction=>reaction.emoji===emoji&&reaction.mine)&&styles.selectedReaction129]}>
+                <Text style={styles.reactionChoiceText}>{emoji}</Text>
+              </Pressable>)}
+            </View>
+            <View style={styles.actionQuickGrid129}>
+              {writable&&!item.deleted_at&&<Pressable
+                onPress={()=>{setReplyTo(item);setActionMessage(null);}}
+                accessibilityRole="button" accessibilityLabel="Reply to selected message"
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>↩ Reply</Text>
+              </Pressable>}
+              {copyableMessage(item)&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Copy group message"
+                onPress={()=>void copyGroupMessage(item)}
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>⧉ Copy</Text>
+              </Pressable>}
+              {forwardableMessage(item)&&onForwardText&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Forward group message"
+                onPress={()=>{setActionMessage(null);onForwardText(item.content);}}
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>↗ Forward</Text>
+              </Pressable>}
+              {canEditOwnText(item)&&onEditMessage&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Edit own group message"
+                onPress={()=>beginGroupEdit(item)}
+                style={[styles.actionReply,styles.actionQuick129]}>
+                <Text style={styles.actionReplyText}>✎ Edit</Text>
+              </Pressable>}
+            </View>
+            {(copyableMessage(item)&&!!activityId&&!!authToken||
+              canDeleteOwnText(item)&&!!onDeleteMessage||
+              !!groupSettings?.can_manage&&!item.deleted_at&&!item.id.startsWith('local-')||
+              isValidGroupMedia(item.media)&&
+                (item.media.status==='pending'&&!!groupSettings?.can_manage||
+                 item.media.status!=='removed'&&(mine||!!groupSettings?.can_manage)))&&
+              <Pressable accessibilityRole="button" accessibilityLabel="More group message actions"
+                accessibilityState={{expanded:moreGroupActions129}}
+                onPress={()=>setMoreGroupActions129(value=>!value)}
+                style={styles.actionMoreToggle129}>
+                <Text style={styles.actionMoreText129}>
+                  {moreGroupActions129?'Less options  ⌃':'More options  ⌄'}
+                </Text>
+              </Pressable>}
+            {moreGroupActions129&&<View style={styles.actionExtraGrid129}>
+              {copyableMessage(item)&&activityId&&authToken&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Save group message" disabled={savingMessageId===item.id}
+                onPress={()=>void saveGroupText(item)} style={[styles.actionReply,styles.actionExtra129]}>
+                <Text style={styles.actionReplyText}>
+                  {savingMessageId===item.id?'Saving…':'☆ Save message'}
+                </Text>
+              </Pressable>}
+              {groupSettings?.can_manage&&!item.deleted_at&&!item.id.startsWith('local-')&&
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}
+                  onPress={()=>void changePin(groupSettings.pinned_message_id===item.id?null:item.id)}
+                  style={[styles.actionReply,styles.actionExtra129]}>
+                  <Text style={styles.actionReplyText}>
+                    {groupSettings.pinned_message_id===item.id?'Unpin':'📌 Pin message'}
+                  </Text>
+                </Pressable>}
+              {isValidGroupMedia(item.media)&&item.media.status==='pending'&&groupSettings?.can_manage&&
+                <Pressable accessibilityRole="button" accessibilityLabel="Approve group media"
+                  onPress={()=>void moderateMedia(item.id,'approve')}
+                  style={[styles.actionReply,styles.actionExtra129]}>
+                  <Text style={styles.actionReplyText}>✓ Approve media</Text>
+                </Pressable>}
+              {isValidGroupMedia(item.media)&&item.media.status!=='removed'&&
+                (mine||groupSettings?.can_manage)&&
+                <Pressable accessibilityRole="button" accessibilityLabel="Remove group media"
+                  onPress={()=>Alert.alert('Remove attachment?','This cannot be undone.',[
+                    {text:'Cancel',style:'cancel'},
+                    {text:'Remove',style:'destructive',onPress:()=>{void moderateMedia(item.id,'remove');}},
+                  ])} style={[styles.actionReply,styles.actionExtra129]}>
+                  <Text style={styles.actionDanger129}>Remove media</Text>
+                </Pressable>}
+              {canDeleteOwnText(item)&&onDeleteMessage&&<Pressable accessibilityRole="button"
+                accessibilityLabel="Delete own group message"
+                onPress={()=>confirmGroupDelete(item)}
+                style={[styles.actionReply,styles.actionExtra129]}>
+                <Text style={styles.actionDanger129}>Delete for everyone</Text>
+              </Pressable>}
+            </View>}
+            <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
+          </View>}
+        </View>;
+      }}
+    />}
+    {!membersOpen && editingMessage && <View style={styles.editBox}>
+      <Text style={styles.editHeading}>Edit message</Text>
+      <TextInput accessibilityLabel="Edit group message text"
+        value={editingText} onChangeText={setEditingText}
+        style={styles.editInput} multiline autoFocus maxLength={2000} editable={!editBusy}/>
+      <View style={styles.editActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel group message edit"
+          onPress={()=>{setEditingMessage(null);setEditingText('');}} style={styles.editCancel}>
+          <Text style={styles.actionReplyText}>Cancel</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Save group message edit"
+          disabled={editBusy||!editingText.trim()}
+          onPress={()=>void saveGroupEdit()} style={styles.editSave}>
+          <Text style={styles.editSaveText}>{editBusy?'Saving…':'Save edit'}</Text>
+        </Pressable>
+      </View>
+    </View>}
+    {!membersOpen && showJumpToLatest && <Pressable accessibilityRole="button"
+      accessibilityLabel="Jump to latest message" onPress={jumpToLatest}
+      style={styles.jumpButton}>
+      <Text style={styles.jumpText}>Latest messages ↓</Text>
+    </Pressable>}
+    {!membersOpen && (writable
+      ? <View style={styles.composerWrapper}>
+          {!!replyTo && <View style={styles.composerReply}>
+            <View style={styles.composerReplyText}>
+              <Text style={styles.composerReplyName} numberOfLines={1}>Reply to {getSenderName(replyTo)}</Text>
+              <Text style={styles.composerReplyBody} numberOfLines={1}>{replyTo.content}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply"
+              style={styles.cancelReply} onPress={() => setReplyTo(null)}>
+              <Text style={styles.cancelReplyText}>✕</Text>
+            </Pressable>
+          </View>}
+          {mediaPanel === 'stickers' && <View style={styles.stickerPanel}>
+            <View style={styles.mediaPanelHeader122}>
+              <Text style={styles.panelHeading}>Stickers</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close stickers"
+                style={styles.mediaClose122}
+                onPress={()=>setMediaPanel(null)}>
+                <Text style={styles.mediaCloseText122}>✕</Text>
+              </Pressable>
+            </View>
+            <View style={styles.stickerGrid}>{STICKER_PACK.map(sticker => <Pressable key={sticker}
+              onPress={() => void sendMedia(sticker)} disabled={mediaBusy || busy}
+              accessibilityRole="button" accessibilityLabel={`Send sticker ${sticker}`}
+              style={styles.stickerOption}><Text style={styles.stickerIcon}>{sticker}</Text></Pressable>)}</View>
+          </View>}
+          {mediaPanel === 'gif' && <View style={styles.gifPanel}>
+            <View style={styles.mediaPanelHeader122}>
+              <Text style={styles.panelHeading}>Share a direct GIF link (GIPHY or Tenor)</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close GIF panel"
+                style={styles.mediaClose122}
+                onPress={()=>setMediaPanel(null)}>
+                <Text style={styles.mediaCloseText122}>✕</Text>
+              </Pressable>
+            </View>
+            <View style={styles.gifInputRow}>
+              <TextInput value={gifUrl} onChangeText={setGifUrl}
+                placeholder="https://media.tenor.com/...gif" autoCapitalize="none"
+                autoCorrect={false} keyboardType="url" style={styles.gifInput}
+                accessibilityLabel="GIF URL" />
+              <Pressable accessibilityRole="button" accessibilityLabel="Send GIF"
+                disabled={!isSafeGifUrl(gifUrl) || mediaBusy || busy}
+                onPress={() => void sendMedia(gifUrl.trim())} style={styles.gifSend}>
+                <Text style={styles.gifSendText}>Send</Text>
+              </Pressable>
+            </View>
+            {!!gifUrl && !isSafeGifUrl(gifUrl) &&
+              <Text style={styles.mediaHint}>Use a direct HTTPS .gif URL from GIPHY or Tenor.</Text>}
+          </View>}
+          {mediaToolsOpen121 && attachments122.available &&
+            <View style={styles.mediaTray121}>
+              <View style={styles.mediaPanelHeader122}>
+                <Text style={styles.mediaTrayTitle121}>Share in this group</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close attachment menu"
+                  style={styles.mediaClose122}
+                  onPress={()=>setMediaToolsOpen121(false)}>
+                  <Text style={styles.mediaCloseText122}>✕</Text>
+                </Pressable>
+              </View>
+          {attachments122.stickers && <Pressable onPress={() => {
+            setMediaPanel('stickers');setMediaToolsOpen121(false);
+          }}
+            accessibilityRole="button" accessibilityLabel="Choose stickers" style={styles.mediaToggle}>
+            <Text style={styles.mediaToggleText}>☺</Text>
+            <Text style={styles.mediaActionName121}>Stickers</Text>
+          </Pressable>}
+          {attachments122.gif && <Pressable onPress={() => {
+            setMediaPanel('gif');setMediaToolsOpen121(false);
+          }}
+            accessibilityRole="button" accessibilityLabel="Share GIF" style={styles.mediaToggle}>
+            <Text style={styles.gifToggleText}>GIF</Text>
+            <Text style={styles.mediaActionName121}>GIFs</Text>
+          </Pressable>}
+          {attachments122.gallery && <Pressable accessibilityRole="button" accessibilityLabel="Attach photo or video"
+            onPress={()=>void chooseGroupUpload()} disabled={uploadBusy||busy}
+            style={styles.mediaToggle}>
+              <Text style={styles.mediaToggleText}>{uploadBusy?'…':'＋'}</Text>
+              <Text style={styles.mediaActionName121}>Photo / video</Text>
+          </Pressable>}
+          {MEDIA_UPLOADS_PAUSED && !!onUploadMedia && <Text style={styles.mediaPaused122}>
+            Photo/video sending is paused by default on iPhone. Beta testing is optional.
+          </Text>}
+          {MEDIA_UPLOADS_PAUSED && !!onUploadMedia && <Pressable
+            accessibilityRole="button" accessibilityLabel="Try gallery upload beta"
+            disabled={uploadBusy||busy||!groupSettings}
+            accessibilityState={{disabled:uploadBusy||busy||!groupSettings}}
+            style={[styles.galleryPilot123,(uploadBusy||busy||!groupSettings)&&styles.galleryPilotDisabled123]}
+            onPress={confirmGalleryPilot123}>
+            <Text style={styles.galleryPilotText123}>
+              {uploadBusy?'Opening gallery or sending…':'Try gallery upload · beta'}
+            </Text>
+          </Pressable>}
+            </View>}
+          <View style={styles.composer}>
+            {attachments122.available && <Pressable accessibilityRole="button"
+              accessibilityLabel={mediaToolsOpen121 ? 'Hide chat attachments' : 'Show chat attachments'}
+              accessibilityState={{expanded:mediaToolsOpen121}}
+              onPress={()=>{Keyboard.dismiss();setMediaToolsOpen121(open=>!open);setMediaPanel(null);}}
+              style={styles.mediaToggle121}>
+              <Text style={styles.mediaToggleLabel121}>{mediaToolsOpen121?'×':'＋'}</Text>
+            </Pressable>}
+          <TextInput
+            style={styles.messageInput}
+            value={draft}
+            onChangeText={onDraftChange}
+            onFocus={()=>{setMediaToolsOpen121(false);setMediaPanel(null);}}
+            multiline
+            returnKeyType="default"
+            submitBehavior="newline"
+            maxLength={CHAT_TEXT_LIMIT130}
+            placeholder="Message your group…"
+            accessibilityLabel="Message your group"
+            textAlignVertical="center"
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}
+            onPress={sendSelectedReply}
+            style={[styles.send, (busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130) && styles.sendDisabled]}
+          >
+            <Text style={styles.sendText}>{busy ? '…' : 'Send'}</Text>
+          </Pressable>
+          </View>
+          {!!composerLimitHint130(draft)&&<Text accessibilityLiveRegion="polite"
+            style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>}
+        </View>
+      : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
+    <Modal visible={!!photoSource124} animationType="fade"
+      onRequestClose={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}
+      accessibilityLabel="Private group photo viewer">
+      <SafeAreaView style={styles.photoViewer124}>
+        <View style={styles.photoViewerHeader124}>
+          <View style={styles.photoViewerHeaderCopy124}>
+            <Text style={styles.photoViewerTitle124} numberOfLines={1}>{title}</Text>
+            <Text style={styles.photoViewerCounter124}>
+              {photoPositionCurrent124
+                ?`Photo ${photoPositionCurrent124.index+1} of ${photoPositionCurrent124.total}`
+                :'Photo unavailable'}
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close photo viewer"
+            style={styles.photoClose124} onPress={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}>
+            <Text style={styles.photoCloseText124}>✕</Text>
+          </Pressable>
+        </View>
+        <View style={styles.photoStage124}
+          onLayout={event=>{
+            const {width,height}=event.nativeEvent.layout;
+            setPhotoViewport126(old=>old.width===width&&old.height===height?old:{width,height});
+          }}
+          onTouchStart={event=>{
+            const touches=event.nativeEvent.touches;
+            if(touches?.length===2&&activePhotoId124){
+              photoTouch125.current=null;photoDrag126.current=null;
+              const distance=photoTouchDistance126(touches.map(t=>({x:t.pageX,y:t.pageY})));
+              photoPinch126.current=distance
+                ?{distance,scale:photoZoomRef126.current,id:activePhotoId124,scope:photoScope124}:null;
+              return;
+            }
+            photoPinch126.current=null;
+            const touch=event.nativeEvent.touches?.[0];
+            if(photoZoomRef126.current>1&&event.nativeEvent.touches?.length===1&&touch&&activePhotoId124){
+              photoTouch125.current=null;
+              photoDrag126.current={x:touch.pageX,y:touch.pageY,
+                pan:photoPanRef126.current,id:activePhotoId124,scope:photoScope124};
+              return;
+            }
+            photoDrag126.current=null;
+            photoTouch125.current=event.nativeEvent.touches?.length===1&&
+              touch&&activePhotoId124
+              ?{x:touch.pageX,y:touch.pageY,id:activePhotoId124,scope:photoScope124}
+              :null;
+          }}
+          onTouchMove={event=>{
+            if(event.nativeEvent.touches?.length>1)photoTouch125.current=null;
+            const touches=event.nativeEvent.touches;
+            if(touches?.length===2&&photoPinch126.current){
+              const pinch=photoPinch126.current;
+              if(pinch.id!==activePhotoId124||pinch.scope!==photoScope124)return;
+              const distance=photoTouchDistance126(touches.map(t=>({x:t.pageX,y:t.pageY})));
+              if(distance)applyPhotoZoom126(photoPinchZoom126(pinch.scale,pinch.distance,distance));
+            }else if(touches?.length===1&&photoDrag126.current&&photoZoomRef126.current>1){
+              const drag=photoDrag126.current;
+              if(drag.id!==activePhotoId124||drag.scope!==photoScope124)return;
+              applyPhotoZoom126(photoZoomRef126.current,{
+                x:drag.pan.x+touches[0].pageX-drag.x,
+                y:drag.pan.y+touches[0].pageY-drag.y,
+              });
+            }
+          }}
+          onTouchCancel={()=>{photoTouch125.current=null;}}
+          onTouchEnd={event=>{
+            if(photoPinch126.current){
+              photoPinch126.current=null;photoDrag126.current=null;
+              photoTouch125.current=null;photoLastTap126.current=null;
+              return;
+            }
+            const drag=photoDrag126.current;
+            photoDrag126.current=null;
+            const start=drag||photoTouch125.current;
+            photoTouch125.current=null;
+            if(!start||start.scope!==photoScope124||start.id!==activePhotoId124)return;
+            const end=event.nativeEvent.changedTouches?.[0];
+            if(!end)return;
+            if(drag){
+              if(Math.hypot(end.pageX-start.x,end.pageY-start.y)<18)
+                photoTap126(end.pageX,end.pageY);
+              return;
+            }
+            const target=photoSwipeTarget125(photoPositionCurrent124,start,
+              {x:end.pageX,y:end.pageY});
+            if(target){photoLastTap126.current=null;movePhoto124(target);return;}
+            if(Math.hypot(end.pageX-start.x,end.pageY-start.y)<18)
+              photoTap126(end.pageX,end.pageY);
+          }}>
+          {photoSource124 && <Image key={activePhotoId124}
+            source={photoSource124}
+            style={[styles.photoFullImage124,
+              {transform:[{translateX:photoPan126.x},{translateY:photoPan126.y},{scale:photoZoom126}]}]}
+            resizeMode="contain"
+            accessibilityLabel="Fullscreen group photo"
+            onLoadStart={()=>{setPhotoLoading124(true);setPhotoFailed124(false);}}
+            onLoadEnd={()=>setPhotoLoading124(false)}
+            onError={()=>{setPhotoFailed124(true);setPhotoLoading124(false);}} />}
+          {photoLoading124&&!photoFailed124 &&
+            <ActivityIndicator size="large" color="#d9e7fa"
+              style={styles.photoSpinner124}/>}
+          {photoFailed124 && <Text style={styles.photoError124}>
+            Could not load the private photo. Close the viewer and try again.
+          </Text>}
+        </View>
+        <View style={styles.photoViewerActions124}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Previous photo"
+            disabled={!photoPositionCurrent124?.previousId}
+            style={[styles.photoNav124,!photoPositionCurrent124?.previousId&&styles.photoNavDisabled124]}
+            onPress={()=>movePhoto124(photoPositionCurrent124?.previousId||null)}>
+            <Text style={styles.photoNavText124}>‹ Previous</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Next photo"
+            disabled={!photoPositionCurrent124?.nextId}
+            style={[styles.photoNav124,!photoPositionCurrent124?.nextId&&styles.photoNavDisabled124]}
+            onPress={()=>movePhoto124(photoPositionCurrent124?.nextId||null)}>
+            <Text style={styles.photoNavText124}>Next ›</Text>
+          </Pressable>
+        </View>
+        <View style={styles.photoZoomControls126}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Zoom out photo"
+            disabled={photoZoom126<=1} style={[styles.photoZoomButton126,
+              photoZoom126<=1&&styles.photoNavDisabled124]}
+            onPress={()=>applyPhotoZoom126(photoZoomRef126.current-0.5)}>
+            <Text style={styles.photoZoomText126}>−</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reset photo zoom"
+            disabled={photoZoom126<=1} style={[styles.photoZoomButton126,
+              photoZoom126<=1&&styles.photoNavDisabled124]}
+            onPress={()=>applyPhotoZoom126(1,{x:0,y:0})}>
+            <Text style={styles.photoZoomValue126}>{Math.round(photoZoom126*100)}%</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Zoom in photo"
+            disabled={photoZoom126>=3} style={[styles.photoZoomButton126,
+              photoZoom126>=3&&styles.photoNavDisabled124]}
+            onPress={()=>applyPhotoZoom126(photoZoomRef126.current+0.5)}>
+            <Text style={styles.photoZoomText126}>+</Text>
+          </Pressable>
+        </View>
+        <Text style={styles.photoViewerHint124}>
+          {photoZoom126>1?'Drag to explore · Double-tap to reset':
+            'Double-tap or pinch to zoom · Swipe to browse'}
+        </Text>
+      </SafeAreaView>
+    </Modal>
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  root:{flex:1,backgroundColor:AM108.canvas},
+  editBox:{padding:12,backgroundColor:'#fff',gap:9,borderTopWidth:1,borderColor:'#d5e2f0'},
+  editHeading:{color:'#193e62',fontSize:13,fontWeight:'800'},
+  editInput:{backgroundColor:'#f7faff',borderRadius:10,borderWidth:1,borderColor:'#c5d8ed',
+    fontSize:14,color:'#17324d',minHeight:55,maxHeight:150,padding:10},
+  editActions:{flexDirection:'row',justifyContent:'flex-end',gap:12},
+  editCancel:{paddingVertical:11,paddingHorizontal:16},
+  editSave:{backgroundColor:'#1769c2',paddingVertical:10,paddingHorizontal:20,borderRadius:10},
+  editSaveText:{color:'#fff',fontWeight:'800'},
+  header:{flexDirection:'row',alignItems:'center',paddingHorizontal:10,
+    paddingVertical:9,gap:6,borderBottomWidth:1,borderColor:AM108.border,
+    backgroundColor:AM108.surface,position:'relative',
+    shadowColor:'#182d4d',shadowOpacity:0.055,shadowOffset:{width:0,height:3},
+    shadowRadius:8,elevation:2},
+  headerRail113:{position:'absolute',bottom:0,left:0,right:0,height:2,
+    backgroundColor:AM108.primary},
+  backButton:{minHeight:44,paddingVertical:8,paddingHorizontal:5,
+    justifyContent:'center'},
+  backLabel:{fontSize:13,color:AM108.primaryDark,fontWeight:'900'},
+  chatAvatar121:{width:34,height:34,borderRadius:17,backgroundColor:AM108.primarySoft,
+    borderWidth:1,borderColor:'#D5E2FF',justifyContent:'center',alignItems:'center'},
+  chatAvatarText121:{color:AM108.primaryDark,fontSize:12,fontWeight:'900'},
+  eventCard99:{backgroundColor:AM108.primarySoft,
+    borderBottomColor:'#CEDBFF',borderBottomWidth:1},
+  eventCardToggle99:{minHeight:44,paddingHorizontal:14,flexDirection:'row',
+    alignItems:'center',justifyContent:'space-between',gap:10},
+  eventCardToggleText99:{flex:1,fontSize:12,fontWeight:'900',color:AM108.primaryDark},
+  eventCardArrow99:{fontSize:18,color:'#215585'},
+  eventCardBody99:{paddingHorizontal:14,paddingBottom:12,gap:7},
+  eventCardTitle99:{fontSize:14,fontWeight:'800',color:'#203c59'},
+  eventCardInfo99:{fontSize:12,lineHeight:18,color:'#4c6780'},
+  eventCardWarning99:{fontSize:12,fontWeight:'700',color:'#ad4d29'},
+  eventCardDetails99:{minHeight:44,backgroundColor:AM108.primary,
+    borderRadius:14,paddingHorizontal:15,alignSelf:'flex-start',justifyContent:'center'},
+  eventCardDisabled99:{opacity:0.5},
+  eventCardDetailsText99:{fontSize:12,fontWeight:'800',color:'#fff'},
+  groupSettingsBox:{backgroundColor:'#f4f8ff',marginHorizontal:10,marginTop:10,
+    padding:15,gap:12,borderRadius:18,borderWidth:1,borderColor:'#d7e6f5'},
+  adminHeading107:{flexDirection:'row',alignItems:'center',gap:8},
+  adminHeadingCopy107:{flex:1,gap:4},
+  adminEyebrow107:{fontSize:10,fontWeight:'800',letterSpacing:1,color:'#4a7baf'},
+  adminRoleBadge107:{fontSize:10,fontWeight:'900',color:'#1769c2',paddingHorizontal:9,
+    paddingVertical:7,backgroundColor:'#dcecff',borderRadius:10,overflow:'hidden'},
+  readOnlyRow107:{opacity:0.7},
+  settingStatusOn107:{backgroundColor:'#d8f6e7',color:'#14744b'},
+  groupSettingsButton107:{backgroundColor:'#daeaff'},
+  moderationCard107:{backgroundColor:'#fff',borderRadius:14,borderWidth:1,
+    borderColor:'#d9e5f1',padding:12,gap:8},
+  moderationTitle107:{fontSize:14,fontWeight:'800',color:'#174363'},
+  removedButton107:{backgroundColor:'#e8f1fc',borderRadius:10,paddingVertical:10,
+    paddingHorizontal:12,alignItems:'center',minHeight:44,justifyContent:'center'},
+  removedButtonText107:{fontSize:12,fontWeight:'800',color:'#175fa6'},
+  removedList107:{gap:8},
+  removedRow107:{flexDirection:'row',alignItems:'center',gap:9,
+    backgroundColor:'#f7faff',padding:8,borderRadius:10},
+  memberModeration107:{padding:16,borderRadius:18,gap:10,backgroundColor:'#f3f8ff',
+    borderWidth:1,borderColor:'#d4e4f4'},
+  memberPromote107:{minHeight:44,backgroundColor:'#1f69b9',borderRadius:12,
+    alignItems:'center',justifyContent:'center'},
+  memberPromoteText107:{color:'#fff',fontWeight:'800',fontSize:13},
+  memberRemove107:{minHeight:44,borderRadius:12,backgroundColor:'#fff0f0',
+    borderWidth:1,borderColor:'#f3c8c8',alignItems:'center',justifyContent:'center'},
+  memberRemoveText107:{color:'#b44444',fontWeight:'800',fontSize:13},
+  memberAdminRole107:{color:'#175c9b',backgroundColor:'#e7f3ff',
+    paddingHorizontal:6,paddingVertical:2,borderRadius:8,overflow:'hidden'},
+  settingsTitle:{fontSize:17,fontWeight:'800',color:'#17334f'},
+  settingsNote:{color:'#677b90',fontSize:12,lineHeight:18},
+  settingRow:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',
+    minHeight:49,paddingVertical:10,paddingHorizontal:11,borderRadius:12,
+    backgroundColor:'#fff',borderWidth:1,borderColor:'#e0e8f2',gap:12},
+  settingText:{flex:1,fontWeight:'700',color:'#254663',fontSize:12},
+  settingStatus:{fontWeight:'800',color:'#607991',fontSize:12,
+    overflow:'hidden',borderRadius:9,paddingHorizontal:9,paddingVertical:5,
+    backgroundColor:'#edf1f6'},
+  settingsSave:{backgroundColor:'#1769c2',borderRadius:9,padding:10,alignItems:'center'},
+  settingsSaveText:{color:'#fff',fontWeight:'800'},
+  pinnedBar:{flexDirection:'row',alignItems:'center',backgroundColor:AM108.surface,
+    borderBottomWidth:1,borderBottomColor:AM108.border,minHeight:56,paddingRight:7},
+  pinnedRail121:{width:3,alignSelf:'stretch',backgroundColor:AM108.primary,marginVertical:8,
+    borderRadius:3},
+  pinnedJump121:{flex:1,minWidth:0,minHeight:54,flexDirection:'row',alignItems:'center',
+    gap:10,paddingLeft:12,paddingRight:4},
+  pinnedIcon121:{fontSize:17},
+  pinnedCopy121:{flex:1,minWidth:0,gap:2},
+  pinnedLabel121:{color:AM108.primaryDark,fontWeight:'900',fontSize:12},
+  pinnedText:{color:AM108.muted,fontWeight:'500',fontSize:12,flexShrink:1},
+  pinnedUnpin121:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  pinnedDisabled122:{opacity:0.7},
+  pinnedClear:{color:AM108.muted,fontSize:18},
+  sharedPhoto:{width:226,height:220,maxWidth:'100%',borderRadius:12,backgroundColor:'#e8edf6'},
+  photoViewer124:{flex:1,backgroundColor:'#081525'},
+  photoViewerHeader124:{flexDirection:'row',alignItems:'center',paddingHorizontal:16,
+    paddingVertical:12,gap:12,borderBottomWidth:1,borderBottomColor:'#203349'},
+  photoViewerHeaderCopy124:{flex:1,minWidth:0,gap:3},
+  photoViewerTitle124:{fontSize:15,fontWeight:'800',color:'#f7faff'},
+  photoViewerCounter124:{fontSize:12,fontWeight:'600',color:'#adbed4'},
+  photoClose124:{minWidth:48,minHeight:48,alignItems:'center',justifyContent:'center',
+    borderRadius:18,backgroundColor:'#1a2a40'},
+  photoCloseText124:{fontSize:21,fontWeight:'700',color:'#fff'},
+  photoStage124:{flex:1,alignItems:'center',justifyContent:'center',overflow:'hidden'},
+  photoFullImage124:{width:'100%',height:'100%'},
+  photoSpinner124:{position:'absolute',alignSelf:'center'},
+  photoError124:{position:'absolute',textAlign:'center',color:'#fff',fontSize:13,
+    paddingHorizontal:22,lineHeight:20,backgroundColor:'#081525'},
+  photoViewerActions124:{flexDirection:'row',paddingHorizontal:16,paddingTop:10,
+    paddingBottom:6,gap:12},
+  photoNav124:{minHeight:48,flex:1,alignItems:'center',justifyContent:'center',
+    borderRadius:15,backgroundColor:'#213e63'},
+  photoNavDisabled124:{opacity:0.35},
+  photoNavText124:{fontSize:13,fontWeight:'800',color:'#fff'},
+  photoZoomControls126:{flexDirection:'row',alignItems:'center',justifyContent:'center',
+    gap:9,paddingVertical:5},
+  photoZoomButton126:{minHeight:44,minWidth:58,alignItems:'center',
+    justifyContent:'center',borderRadius:14,backgroundColor:'#1b314b'},
+  photoZoomText126:{color:'#f7faff',fontSize:23,fontWeight:'600'},
+  photoZoomValue126:{color:'#f7faff',fontSize:12,fontWeight:'800'},
+  photoViewerHint124:{fontSize:11,textAlign:'center',color:'#a8b9ce',
+    paddingBottom:12,paddingHorizontal:12},
+  videoCard:{padding:14,backgroundColor:'#143b6b',borderRadius:12},
+  videoText:{color:'#fff',fontWeight:'800'},
+  removedMedia:{fontSize:13,fontStyle:'italic',color:'#718298'},
+  headerTitle: { flex: 1 }, 
+  headerTitle98:{flex:1,minWidth:0,minHeight:44,justifyContent:'center',gap:1},
+  title:{fontSize:17,fontWeight:'900',color:AM108.ink,letterSpacing:-.3},
+  searchToggle:{minHeight:44,minWidth:44,paddingHorizontal:8,paddingVertical:9,
+    backgroundColor:AM108.primarySoft,borderRadius:14,
+    alignItems:'center',justifyContent:'center'},
+  searchToggleText:{color:AM108.primaryDark,fontWeight:'900',fontSize:11},
+  searchPanel: { paddingHorizontal: 12, paddingVertical: 9, gap: 8,
+    backgroundColor: '#fff', borderBottomWidth: 1, borderColor: '#e2e8f0' },
+  searchInput: { borderWidth: 1, borderColor: '#cad9e9', backgroundColor: '#f8fbff',
+    paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, color: '#152337',
+    fontSize: 14 },
+  searchControls: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  searchCount: { flex: 1, color: '#536579', fontSize: 12 },
+  resultButton: { backgroundColor: '#edf5ff', paddingHorizontal: 14,
+    paddingVertical: 8, borderRadius: 8 },
+  resultDisabled: { opacity: 0.4 },
+  resultButtonText: { color: '#1769c2', fontWeight: '700', fontSize: 18 },
+  subtitle:{fontSize:11,color:AM108.muted,marginTop:2,fontWeight:'600'},
+  notice:{backgroundColor:AM108.primarySoft,paddingHorizontal:16,
+    paddingVertical:9,gap:3},
+  noticeText: { fontSize: 12, color: '#4c617d', textAlign: 'center' },
+  list: { flex: 1,backgroundColor:'#F3F6FC' },
+  listContent:{paddingHorizontal:13,paddingVertical:17,flexGrow:1,
+    justifyContent:'flex-end',gap:10},
+  empty: { color: '#6b7e97', textAlign: 'center', marginTop: 36, fontSize: 14 },
+  dayHeader:{alignSelf:'center',marginVertical:11,color:AM108.muted,
+    fontSize:10,fontWeight:'900',letterSpacing:.5,
+    backgroundColor:'#E9EEF7',paddingHorizontal:13,paddingVertical:6,
+    borderRadius:99,overflow:'hidden'},
+  bubble:{maxWidth:'83%',borderRadius:21,paddingHorizontal:15,
+    paddingVertical:12,gap:6},
+  ownBubble:{backgroundColor:AM108.primary,alignSelf:'flex-end',
+    borderBottomRightRadius:6},
+  activeMatchBubble: { borderWidth: 2, borderColor: '#e8a72d' },
+  replyTargetHighlight127:{borderWidth:3,borderColor:'#4C9CE5',
+    shadowColor:'#1769c2',shadowOpacity:0.19,shadowRadius:9,elevation:3},
+  replyReturnBar127:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:12,paddingVertical:5,backgroundColor:'#E5F2FF',
+    borderBottomWidth:1,borderColor:'#C8DCF3'},
+  replyReturnLabel127:{flex:1,fontSize:12,fontWeight:'800',color:'#315575'},
+  replyReturnButton127:{minHeight:44,justifyContent:'center',
+    paddingHorizontal:11,borderRadius:12,backgroundColor:'#1769C2'},
+  replyReturnButtonText127:{fontSize:12,fontWeight:'900',color:'#fff'},
+  replyReturnDismiss127:{minHeight:44,minWidth:44,justifyContent:'center',
+    alignItems:'center'},
+  replyReturnDismissText127:{fontSize:22,color:'#416482'},
+  searchHighlight: { backgroundColor: '#ffe59a', color: '#142437' },
+  otherBubble:{backgroundColor:AM108.surface,alignSelf:'flex-start',
+    borderBottomLeftRadius:6,borderWidth:1,borderColor:AM108.border,
+    shadowColor:'#1a375b',shadowOpacity:0.04,shadowOffset:{width:0,height:2},
+    shadowRadius:5,elevation:1},
+  sender: { fontWeight: '600', color: '#526784', fontSize: 12 },
+  senderLink:{alignSelf:'flex-start',marginBottom:3,paddingVertical:6,
+    paddingHorizontal:10,borderRadius:11,backgroundColor:AM108.primarySoft},
+  senderLinkText:{color:AM108.primaryDark,fontWeight:'900',fontSize:12},
+  senderLabel: { color: '#526784', fontSize: 12, fontWeight: '600', marginBottom: 2 },
+  body:{fontSize:15,lineHeight:22,color:AM108.ink},
+  gifImage: { width: 210, height: 155, borderRadius: 12 },
+  actionMenu:{alignSelf:'flex-start',width:'92%',maxWidth:360,
+    padding:10,borderRadius:18,backgroundColor:AM108.surface,
+    borderWidth:1,borderColor:AM108.border,gap:8,
+    shadowColor:'#15294d',shadowOpacity:0.12,shadowRadius:12,
+    shadowOffset:{width:0,height:4},elevation:4},
+  ownActionMenu:{alignSelf:'flex-end'},
+  actionMenuHeader129:{flexDirection:'row',alignItems:'center',gap:6},
+  actionMenuHeading129:{flex:1,minWidth:0,gap:2},
+  actionMenuTitle129:{fontSize:13,fontWeight:'900',color:AM108.ink},
+  actionMenuPreview129:{fontSize:11,color:AM108.muted},
+  actionMenuDismiss129:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
+  actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
+  actionExtraGrid129:{gap:5},
+  actionQuick129:{width:'48%',minHeight:44,justifyContent:'center',alignItems:'center',
+    backgroundColor:AM108.primarySoft,borderRadius:11},
+  actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:13,
+    backgroundColor:'#F1F5FA',borderRadius:11},
+  actionMoreToggle129:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:11,borderWidth:1,borderColor:AM108.border},
+  actionMoreText129:{color:AM108.primaryDark,fontSize:12,fontWeight:'800'},
+  actionDanger129:{fontSize:12,color:'#B13844',fontWeight:'800'},
+  actionReply:{paddingVertical:8,paddingHorizontal:10},
+  actionReplyText:{color:AM108.primaryDark,fontWeight:'800',fontSize:12},
+  actionClose:{color:AM108.muted,fontSize:18},
+  gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,
+    textAlign:'center',paddingVertical:3},
+  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:4,justifyContent:'space-between'},
+  reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
+    justifyContent:'center',alignItems:'center',borderRadius:11},
+  selectedReaction129:{backgroundColor:AM108.primarySoft},
+  reactionChoiceText:{fontSize:22},
+  reactionBadges: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'flex-start', gap: 4, marginTop: 2 },
+  reactionBadgesMine: { alignSelf: 'flex-end' },
+  reactionBadge:{backgroundColor:AM108.surface,paddingHorizontal:10,paddingVertical:6,
+    borderColor:AM108.border,borderWidth:1,borderRadius:99},
+  ownReactionBadge:{borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
+  reactionBadgeText: { fontSize: 12, color: '#254666' },
+  panelHeading: { color: '#536579', fontWeight: '700', fontSize: 12, marginBottom: 8 },
+  stickerPanel: { paddingHorizontal: 12, paddingTop: 10 },
+  stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  stickerOption: { minWidth: 39, padding: 4, alignItems: 'center' },
+  stickerIcon: { fontSize: 30 },
+  gifPanel: { padding: 12 },
+  gifInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  gifInput: { flex: 1, minHeight: 39, borderWidth: 1, borderColor: '#d0ddec',
+    borderRadius: 9, paddingHorizontal: 9, color: '#142437' },
+  gifSend: { backgroundColor: '#1769c2', borderRadius: 9, paddingVertical: 10, paddingHorizontal: 12 },
+  gifSendText: { color: 'white', fontWeight: '700' },
+  mediaHint: { color: '#9f2d2d', fontSize: 11, marginTop: 5 },
+  mediaToggle: { minHeight:44,minWidth:56,paddingHorizontal:10,paddingVertical:9,
+    alignSelf:'center',backgroundColor:AM108.primarySoft,borderRadius:14,
+    alignItems:'center',justifyContent:'center' },
+  mediaTray121:{flexDirection:'row',alignItems:'center',gap:10,flexWrap:'wrap',
+    backgroundColor:AM108.surface,paddingHorizontal:12,paddingVertical:10,
+    borderBottomWidth:1,borderBottomColor:AM108.border},
+  mediaTrayTitle121:{color:AM108.muted,fontSize:12,fontWeight:'800',flex:1},
+  mediaPanelHeader122:{flexDirection:'row',alignItems:'center',gap:8,justifyContent:'space-between',
+    minHeight:44,width:'100%'},
+  mediaClose122:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  mediaCloseText122:{color:AM108.primaryDark,fontSize:18,fontWeight:'700'},
+  mediaActionName121:{fontSize:11,fontWeight:'800',color:AM108.primaryDark},
+  mediaPaused122:{fontSize:11,color:AM108.muted,width:'100%',lineHeight:16,
+    paddingVertical:4},
+  galleryPilot123:{minHeight:44,width:'100%',backgroundColor:AM108.primarySoft,
+    borderRadius:13,alignItems:'center',justifyContent:'center',paddingHorizontal:12},
+  galleryPilotDisabled123:{opacity:0.45},
+  galleryPilotText123:{fontSize:12,color:AM108.primaryDark,fontWeight:'800'},
+  mediaToggle121:{minHeight:48,minWidth:44,alignItems:'center',
+    justifyContent:'center',borderRadius:18,backgroundColor:AM108.primarySoft},
+  mediaToggleLabel121:{color:AM108.primaryDark,fontSize:27,fontWeight:'400'},
+  mediaToggleText: { fontSize: 22, color: '#1769c2' },
+  gifToggleText: { fontSize: 11, color: '#1769c2', fontWeight: '800' },
+  ownText: { color: 'white' },
+  replyQuote:{minHeight:44,justifyContent:'center',borderLeftWidth:3,borderLeftColor:AM108.primary,
+    backgroundColor:AM108.primarySoft,borderRadius:9,
+    paddingVertical:7,paddingHorizontal:10},
+  ownReplyQuote:{backgroundColor:AM108.primaryDark,borderLeftColor:AM108.lime},
+  replyQuoteName:{fontWeight:'900',fontSize:11,color:AM108.primaryDark},
+  replyQuoteBody: { fontSize: 12, color: '#526784' },
+  bubbleFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 24 },
+  replyAction: { fontSize: 11, fontWeight: '600', color: '#507eaf', paddingVertical: 3 },
+  composerWrapper:{backgroundColor:AM108.surface,borderTopWidth:1,
+    borderColor:AM108.border},
+  composerReply:{flexDirection:'row',alignItems:'center',paddingHorizontal:16,
+    paddingTop:12,paddingBottom:9,gap:12,backgroundColor:AM108.primarySoft},
+  composerReplyText:{flex:1,borderLeftWidth:3,borderLeftColor:AM108.primary,
+    paddingLeft:10},
+  composerReplyName:{fontSize:12,color:AM108.primaryDark,fontWeight:'900'},
+  composerReplyBody: { fontSize: 12, color: '#687b93' },
+  cancelReply: { padding: 8 }, cancelReplyText: { fontSize: 16, color: '#687b93' },
+  time: { alignSelf: 'flex-end', color: '#78899b', fontSize: 10 },
+  ownTime: { color: '#e2efff' },
+  jumpButton:{alignSelf:'center',minHeight:44,paddingHorizontal:16,paddingVertical:10,
+    borderRadius:99,backgroundColor:AM108.primarySoft,marginBottom:6,
+    justifyContent:'center'},
+  jumpText:{color:AM108.primaryDark,fontWeight:'900',fontSize:12},
+  composer:{flexDirection:'row',alignItems:'flex-end',paddingHorizontal:9,paddingVertical:8,gap:7,
+    backgroundColor:AM108.surface},
+  messageInput:{flex:1,minWidth:0,minHeight:48,maxHeight:130,borderWidth:1,
+    borderColor:AM108.border,borderRadius:19,paddingHorizontal:15,paddingVertical:11,
+    color:AM108.ink,backgroundColor:'#F5F7FB',fontSize:15},
+  composerLimitHint130:{fontSize:11,color:AM108.muted,
+    textAlign:'right',paddingHorizontal:14,paddingBottom:5},
+  send:{backgroundColor:AM108.primary,minHeight:48,borderRadius:17,
+    paddingHorizontal:15,alignItems:'center',justifyContent:'center'},
+  sendDisabled:{backgroundColor:'#A3B5D8'},
+  sendText:{color:'#FFFFFF',fontWeight:'900',fontSize:14},
+  failedMessageAction: { alignSelf: 'flex-end', paddingHorizontal: 10, paddingVertical: 6,
+    backgroundColor: '#fff0ef', borderRadius: 10 },
+  failedMessageText: { color: '#ad3e3b', fontSize: 12, fontWeight: '700' },
+  memberScroll: { flex: 1, backgroundColor: '#f7f9fc' },
+  memberContent: { padding: 15, gap: 10, paddingBottom: 36 },
+  memberHeading: { fontSize: 20, fontWeight: '700', color: '#172b4d' },
+  memberPager100:{flexDirection:'row',alignItems:'center',gap:8,
+    backgroundColor:'#edf5ff',borderRadius:12,padding:7},
+  memberPagerButton100:{minHeight:44,flex:1,alignItems:'center',
+    justifyContent:'center',borderRadius:9,backgroundColor:'#dcecff',paddingHorizontal:5},
+  memberPagerDisabled100:{opacity:0.35},
+  memberPagerButtonText100:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  memberPagerCount100:{fontSize:12,color:'#355979',fontWeight:'800',textAlign:'center',
+    minWidth:47},
+  peopleSearchRow68:{flexDirection:'row',alignItems:'center',gap:8},
+  peopleSearchInput68:{flex:1,minHeight:46,borderWidth:1,borderColor:'#d5e2f0',
+    borderRadius:11,backgroundColor:'#fff',paddingHorizontal:13,
+    color:'#1c304b',fontSize:14},
+  peopleClear68:{minHeight:44,justifyContent:'center',
+    borderRadius:10,paddingHorizontal:12,backgroundColor:'#eaf2fc'},
+  peopleClearText68:{color:'#1769c2',fontSize:12,fontWeight:'800'},
+  peopleFilters68:{flexDirection:'row',gap:7,flexWrap:'wrap'},
+  peopleFilter68:{minHeight:44,flexGrow:1,alignItems:'center',
+    justifyContent:'center',backgroundColor:'#eef3fa',
+    borderRadius:11,paddingHorizontal:10},
+  peopleFilterActive68:{backgroundColor:'#1769c2'},
+  peopleFilterText68:{fontSize:12,fontWeight:'800',color:'#476a8c'},
+  peopleFilterActiveText68:{color:'#fff'},
+  peopleCount68:{fontSize:12,color:'#617993',fontWeight:'600'},
+  peopleEmpty68:{alignItems:'flex-start',gap:10,paddingVertical:12},
+  memberSubtitle: { color: '#5c7088', fontSize: 12 },
+  memberError: { color: '#9f2d2d', fontSize: 13 },
+  memberRetry: { alignSelf: 'flex-start', backgroundColor: '#e0eefd', borderRadius: 10,
+    paddingHorizontal: 16, paddingVertical: 10 },
+  memberRetryText: { color: '#1769c2', fontWeight: '700' },
+  memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#fff', borderWidth: 1, borderColor: '#e1e8f2',
+    borderRadius: 12, padding: 11 },
+  memberAvatar: { height: 42, width: 42, borderRadius: 21, backgroundColor: '#dfeafb',
+    alignItems: 'center', justifyContent: 'center' },
+  memberInitial: { color: '#1769c2', fontSize: 18, fontWeight: '700' },
+  memberDetails: { flex: 1, gap: 3 },
+  memberName: { fontSize: 15, fontWeight: '600', color: '#172b4d' },
+  memberRole: { color: '#687b93', fontSize: 12 },
+  memberArrow: { color: '#7c90ab', fontSize: 23 },
+  closed: { backgroundColor: '#fff', padding: 18 },
+  closedText: { textAlign: 'center', color: '#657890' },
+});

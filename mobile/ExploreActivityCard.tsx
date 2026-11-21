@@ -1,0 +1,180 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { displayEventTime } from './timeUI';
+import { activityTimeBadge } from './activityCardPresentation';
+import { activityCardFacts89 } from './activityCardFacts89';
+import { activityCardAction95 } from './activityCardAction95';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+
+export type ExploreCardEvent = {
+  id: string; title: string; description: string; category: string;
+  location_name: string; start_at: string; end_at: string;
+  capacity: number | null; registration_open: boolean;
+  status?: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
+  attendance_enabled: boolean;
+};
+
+type Props = {
+  activity: ExploreCardEvent;
+  onOpen: (activity: ExploreCardEvent) => void;
+  compact?: boolean;
+  /** v53: identical card visuals but no navigation when shown as a draft preview. */
+  preview?: boolean;
+  /** Caller clock is shared with Explore's 30-second freshness tick. */
+  now?: number;
+  onShowOnMap?: (activity: ExploreCardEvent) => void;
+};
+
+function categoryEmoji(value: string): string {
+  const text = value.toLowerCase();
+  if (/sport|fit|yoga|basket|lacrosse|soccer|run|gym/.test(text)) return '🏃';
+  if (/study|learn|tech|cod|workshop|education/.test(text)) return '📚';
+  if (/art|museum|music|dance|paint|creative/.test(text)) return '🎨';
+  if (/hik(?:e|ing)|nature|walk|outdoor|travel/.test(text)) return '🌿';
+  if (/coffee|food|social|meet/.test(text)) return '☕';
+  return '✨';
+}
+
+/** A lightweight card: real activity data only, with no invented rating/image. */
+export default function ExploreActivityCard({ activity, onOpen, compact = false, preview = false, now = Date.now(), onShowOnMap }: Props) {
+  const category = activity.category.trim() || 'Activity';
+  const visual108=activityCategoryVisual108(category);
+  const description = activity.description?.trim();
+  // Activity Card v23.0: schedule labels are based on event instants, not guesses about open spots.
+  const schedule = activityTimeBadge(activity, now);
+  const facts89 = activityCardFacts89(activity, now);
+  const action95 = activityCardAction95(activity, now);
+  // Preview and Explore share the exact same content and styles. A draft
+  // renders inside View, never a dummy clickable Pressable.
+  const cardContent = <>
+    <View style={styles.topRow}>
+      <View style={[styles.emojiCircle,{backgroundColor:visual108.tint}]}>
+        <Text style={styles.emoji}>{categoryEmoji(category)}</Text>
+      </View>
+      <View style={styles.titleGroup}>
+        <View style={styles.badgeRow}>
+          <Text style={[styles.category,
+            {backgroundColor:visual108.tint,color:visual108.accent}]}>{category}</Text>
+          <Text accessibilityLabel={`Activity schedule: ${schedule.label}`}
+            style={[styles.scheduleBadge,
+              schedule.tone === 'live' && styles.scheduleLive,
+              schedule.tone === 'soon' && styles.scheduleSoon]}>
+            {schedule.label}
+          </Text>
+        </View>
+        <Text style={styles.title} numberOfLines={2}>{activity.title}</Text>
+      </View>
+      <Text style={styles.chevron}>›</Text>
+    </View>
+    {!compact && !!description && <Text style={styles.description} numberOfLines={2}>{description}</Text>}
+    <View style={styles.infoRow}>
+      <Text style={styles.info} numberOfLines={2}>📅 {displayEventTime(activity.start_at)}</Text>
+      <Text style={styles.info} numberOfLines={2}>📍 {activity.location_name}</Text>
+    </View>
+    <View style={styles.footer89}>
+      <View style={styles.statusRow89}>
+        <Text accessibilityLabel={`Activity registration: ${facts89.statusLabel}`}
+          style={[styles.status89,
+            facts89.statusTone === 'open' && styles.statusOpen89,
+            facts89.statusTone === 'closed' && styles.statusClosed89]}>
+          {facts89.statusLabel}
+        </Text>
+        <Text style={styles.duration89} numberOfLines={1}>⏱ {facts89.durationLabel}</Text>
+      </View>
+      <Text accessibilityLabel={`Activity capacity limit: ${facts89.capacityLabel}`}
+        style={styles.capacity89}>{facts89.capacityLabel}</Text>
+      {!compact&&facts89.showAvailabilityNote&&
+        <Text style={styles.availabilityNote89}>
+          Registration is not a confirmed place. Check details before joining.
+        </Text>}
+    </View>
+  </>;
+  return <View style={[styles.card, compact && styles.compact]}>
+    <View style={[styles.accent108,{backgroundColor:visual108.accent}]}/>
+    {preview ? <View style={styles.cardBody}>{cardContent}</View> :
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`View activity: ${activity.title}`}
+        onPress={() => onOpen(activity)} style={styles.cardBody}>
+        {cardContent}
+      </Pressable>}
+    {!preview && !compact && <View style={styles.cardActions95}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`${action95.label}: ${activity.title}`}
+        accessibilityHint={action95.hint}
+        onPress={() => onOpen(activity)}
+        style={[styles.primaryAction95,
+          action95.tone === 'available' && styles.primaryActionAvailable95]}>
+        <Text style={[styles.primaryActionText95,
+          action95.tone === 'available' && styles.primaryActionTextAvailable95]}
+          numberOfLines={2}>{action95.label}</Text>
+        <Text style={[styles.primaryActionArrow95,
+          action95.tone==='available'&&styles.primaryActionArrowAvailable108]}>›</Text>
+      </Pressable>
+      {!!onShowOnMap && <Pressable accessibilityRole="button"
+        accessibilityLabel={`Show ${activity.title} on map`}
+        onPress={() => onShowOnMap(activity)}
+        style={[styles.showOnMapButton,styles.showOnMapInline95]}>
+        <Text style={styles.showOnMapText}>⌖ Show on map</Text>
+        <Text style={styles.showOnMapArrow}>›</Text>
+      </Pressable>}
+    </View>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  card:{backgroundColor:AM108.surface,borderRadius:AM108.radius.card,
+    borderWidth:1,borderColor:AM108.border,padding:16,gap:12,
+    shadowColor:'#1A3155',shadowOpacity:0.055,shadowRadius:10,
+    shadowOffset:{width:0,height:4},elevation:2},
+  accent108:{width:50,height:5,borderRadius:5,marginBottom:-4},
+  compact: { padding: 12, gap: 8 },
+  cardBody: { gap: 10, minHeight: 44 },
+  cardActions95: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8 },
+  primaryAction95:{flex:1.35,minWidth:126,minHeight:48,
+    flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    borderRadius:15,paddingHorizontal:14,borderWidth:1,
+    borderColor:'#DCE5FF',backgroundColor:AM108.primarySoft},
+  primaryActionAvailable95:{borderColor:AM108.primary,backgroundColor:AM108.primary},
+  primaryActionText95: { fontSize: 12, fontWeight: '800', color: '#1769c2', flexShrink: 1 },
+  primaryActionTextAvailable95:{color:'#FFFFFF'},
+  primaryActionArrow95:{fontSize:23,color:AM108.primary,marginLeft:4},
+  primaryActionArrowAvailable108:{color:'#FFFFFF'},
+  showOnMapButton:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    minHeight:48,paddingHorizontal:12,borderRadius:15,backgroundColor:'#F1F4FB'},
+  showOnMapInline95: { flex: 1, minWidth: 112, paddingHorizontal: 9 },
+  showOnMapText: { color: '#1769c2', fontSize: 13, fontWeight: '700' },
+  showOnMapArrow: { color: '#1769c2', fontSize: 23 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  emojiCircle:{width:54,height:54,backgroundColor:'#EAF2FD',
+    borderRadius:18,justifyContent:'center',alignItems:'center'},
+  emoji: { fontSize: 24 },
+  titleGroup: { flex: 1, gap: 5 },
+  badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  category:{color:AM108.primary,fontSize:10,fontWeight:'900',
+    overflow:'hidden',paddingHorizontal:9,paddingVertical:5,borderRadius:99},
+  scheduleBadge: { color: '#596f88', fontSize: 11, fontWeight: '700',
+    backgroundColor: '#eef2f6', borderRadius: 8, overflow: 'hidden',
+    paddingHorizontal: 8, paddingVertical: 4 },
+  scheduleLive: { color: '#176944', backgroundColor: '#e1f6e9' },
+  scheduleSoon: { color: '#a45a14', backgroundColor: '#fff1db' },
+  title:{color:AM108.ink,fontSize:18,lineHeight:24,fontWeight:'900',
+    letterSpacing:-0.35},
+  chevron: { color: '#6c85a6', fontSize: 29, fontWeight: '400' },
+  description: { color: '#4c6079', fontSize: 13, lineHeight: 20 },
+  infoRow: { gap: 7 },
+  info: { color: '#4f657e', fontSize: 12, lineHeight: 18 },
+  footer89:{borderTopWidth:1,borderColor:'#edf1f6',paddingTop:10,gap:7},
+  statusRow89:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
+  status89:{fontSize:11,fontWeight:'800',paddingHorizontal:9,paddingVertical:5,
+    borderRadius:8,overflow:'hidden',backgroundColor:'#eef2f6',color:'#50667f'},
+  statusOpen89:{backgroundColor:'#e5f6ec',color:'#176746'},
+  statusClosed89:{backgroundColor:'#fff1e6',color:'#99622b'},
+  duration89:{fontSize:11,color:'#536c86',fontWeight:'700'},
+  capacity89:{fontSize:11,color:'#536c86',fontWeight:'700'},
+  availabilityNote89:{fontSize:11,lineHeight:16,color:'#76879a'},
+  footer: { borderTopWidth: 1, borderColor: '#edf1f6', paddingTop: 9,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  status: { color: '#176746', fontWeight: '700', fontSize: 11 },
+  closed: { color: '#a1632d' },
+  capacity: { color: '#718298', fontSize: 11 },
+});

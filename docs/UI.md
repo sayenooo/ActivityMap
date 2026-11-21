@@ -10,7 +10,7 @@ Keep the Android interface light: white background, readable labels and restrain
 | Join/Leave | API actions with state display | Full device lifecycle testing |
 | Participant chat | Text messages, polling, read-only cancellation notice | Sender display names, pagination and usability polish |
 | Own arrival status | JOINED/CHECKED_IN, timestamp, method; two-second polling | Measure real card-to-screen delay |
-| Organizer | Publish/edit/state/attendance/station APIs | Mobile forms, station picker and attendance list |
+| Organizer | Publish/edit/state/attendance/station APIs; mobile create/edit/manage, attendance and station picker | Device integration, form usability and full live verification |
 | Administrator | Card pairing and activity removal APIs | Mobile/admin interface; pilot can use FastAPI `/docs` |
 
 A card is paired once in the supervised pilot procedure. Organizers enable attendance when publishing an event, choose the available station, verify the station's reported event, and admit scans. Participants without a usable card ask the organizer for manual confirmation.

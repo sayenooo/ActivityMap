@@ -1,1 +1,26 @@
-{"expo":{"name":"ActivityMap","slug":"activitymap","version":"0.2.0","orientation":"portrait","userInterfaceStyle":"light","platforms":["android"]}}
+{
+  "expo": {
+    "name": "ActivityMap",
+    "slug": "activitymap",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "android": {
+      "package": "com.sayenooo.activitymap"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a profile photo to share with your activity groups only when you opt in.",
+          "microphonePermission": false,
+          "cameraPermission": "ActivityMap does not need camera access to choose a profile picture."
+        }
+      ]
+    ]
+  }
+}

@@ -1,10 +1,72 @@
-import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Button, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import React, { useEffect, useRef, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
+import { ActivityIndicator, Alert, AppState, Button, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
+import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
+import { Platform } from 'react-native';
+import { TILE_URL } from './mapTiles';
+import OrganizerPanel from './OrganizerPanel';
+import {calendarCreateDraft55} from './calendarCreate55';
+import {calendarChatEligible64} from './calendarChatShortcut64';
+import ChatScreen from './ChatScreen';
+import {uploadGroupMedia} from './groupMedia';
+import type * as ImagePicker from 'expo-image-picker';
+import {useChatDraft} from './useChatDraft';
+import type { ChatMember } from './ChatScreen';
+import JoinedChatPanel from './JoinedChatPanel';
+import UnifiedChatsPanel from './UnifiedChatsPanel';
+import DirectChatPanel from './DirectChatPanel';
+import ForwardMessagePicker from './ForwardMessagePicker';
+import SavedMessagesPanel from './SavedMessagesPanel';
+import {MutedChatStore,firstUnmutedGroup,firstUnmutedPrivate,unmutedGroupCount,unmutedPrivateCount,MAX_MUTED_CHATS,toggleMuted} from './muteChats';
+import type {ForwardTarget} from './messageForward';
+import {validForwardTarget} from './messageForward';
+import { directUnreadTotal, validDirectInbox } from './directMessages';
+import type { DirectInboxRow, DirectPeer, DirectMessage } from './directMessages';
+import ActivityDetailsPanel from './ActivityDetailsPanel';
+import {canShareActivity,buildActivityInvitation} from './activityShare';
+import {findPublicInvitedActivity74} from './activityInvitation74';
+import MyEventsPanel from './MyEventsPanel';
+import {prepareMyEventInvite87} from './myEventsInvite87';
+import {canReturnToPrivateChat88} from './eventChatNavigation88';
+import type {PrivateChatReturn88} from './eventChatNavigation88';
+import CalendarScreen63 from './CalendarScreen63';
+import { buildChatInbox } from './chatInbox';
+import type { InboxRow } from './chatInbox';
+import BottomTabs from './BottomTabs';
+import DiscoverHero108 from './DiscoverHero108';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {categoryCounts109,categoryCountText109} from './categoryCounts109';
+import type { MainTab } from './BottomTabs';
+import ProfilePanel from './ProfilePanel';
+import { profileActivitySummary } from './profileSummary';
+import type { SocialProfile, SocialProfileUpdate, SharedSocialProfile } from './socialProfile';
+import type { FriendAction, Friendship } from './friends';
+import { incomingFriendRequestCount } from './friendRequests38';
+import { displayEventTime } from './timeUI';
+import { api, ApiHttpError } from './api';
+import { SessionEpoch } from './sessionEpoch';
+import { SessionVault } from './sessionVault';
+import { QuickAccountVault } from './quickAccountVault';
+import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
+import {nextNotificationPollDelay117,verifiedIncomingNotifications117} from './notificationResilience117';
+import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
+import { filterDiscoverableActivities } from './discovery';
+import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
+import { filterExploreTime, sortExploreActivities, rankExploreSearch, filterExploreJoinable, sortExploreResults } from './exploreFilters';
+import type { ExploreTimeFilter, ExploreSortMode } from './exploreFilters';
+import { summarizeExploreFilters } from './compactExploreFilters';
+import ExploreActivityCard from './ExploreActivityCard';
+import { CAMPUS_MAP_REGION, findVisibleMapFocus, hasValidActivityCoordinates, regionForActivity, viewportForVisibleActivities } from './mapNavigation';
+import { mapPinPosition, relativeMapPinId } from './mapPinBrowser40';
+import {mapQuickPage91} from './mapQuickPicker91';
+import {mapPickerPageTarget92} from './mapPickerPage92';
+import {mapListTarget93} from './mapListTarget93';
+import {activityCardFacts89} from './activityCardFacts89';
 
 type Activity = {
-  id: string; title: string; description: string; category: string; latitude: number; longitude: number;
-  location_name: string; start_at: string; end_at: string; capacity: number | null;
+  id: string; organizer_id?: string; title: string; description: string; category: string; latitude: number; longitude: number;
+  location_name: string; start_at: string; end_at: string; cancelled_at?: string | null; capacity: number | null;
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED'; attendance_enabled: boolean; registration_open: boolean;
 };
 type Participation = {
@@ -12,59 +74,661 @@ type Participation = {
   checked_in_at: string | null; check_in_method: 'RFID' | 'MANUAL' | null; activity?: Activity | null;
 };
 type Chat = { chat_id: string; status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
-type Message = { id: string; sender_id: string; content: string; sent_at: string };
-const BASE_URL = process.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL ?? 'http://10.0.2.2:8000';
+type Message = { id: string; sender_id: string; content: string; sent_at: string;
+  edited_at?:string|null; deleted_at?:string|null; sender_name?: string | null; reply_to_id?: string | null; media?: {kind:'photo'|'video';status:'visible'|'pending'|'removed'}; reactions?: { emoji: string; count: number; mine: boolean }[] };
+type AuthSession = { access_token: string; refresh_token: string; expires_in: number; token_type: string; email?: string };
 
-async function api<T>(path: string, token?: string, method = 'GET', body?: unknown): Promise<T> {
-  const response = await fetch(BASE_URL + '/api/v1' + path, {
-    method,
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
-    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(response.status === 401 ? 'Please sign in again.' :
-    typeof result.detail === 'string' ? result.detail : 'Please check the entered values.');
-  return result as T;
-}
+type AppScreen63=MainTab|'calendar';
 
 export default function App() {
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
+  const [registrationUsername, setRegistrationUsername] = useState('');
+  const [username, setUsername] = useState<string | null>(null);
   const [password, setPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+  const [quickEmails, setQuickEmails] = useState<string[]>([]);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const [token, setToken] = useState<string>();
+  const [userId, setUserId] = useState<string>();
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = useState<string>();
+  const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
   const [items, setItems] = useState<Activity[]>([]);
   const [mine, setMine] = useState<Participation[]>([]);
+  const [organizedChats, setOrganizedChats] = useState<Activity[]>([]);
+  const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
+  // v63 remembers the selected day only for this signed-in session.
+  const [calendarDay63,setCalendarDay63]=useState<{accountId:string;dayKey:string}|null>(null);
+  // v55 navigation request is scoped to the authenticated account and consumed once.
+  const [calendarCreateIntent55,setCalendarCreateIntent55]=useState<{
+    accountId:string;dayKey:string;requestId:number;startMinutes?:number;durationMinutes?:number
+  }|null>(null);
+  const calendarCreateSequence55=useRef(0);
+  const [inboxLoading, setInboxLoading] = useState(false);
+  const [inboxError, setInboxError] = useState('');
+  const [inboxRefreshTick, setInboxRefreshTick] = useState(0);
+  const [directInboxRows, setDirectInboxRows] = useState<DirectInboxRow[]>([]);
+  const [directInboxLoading, setDirectInboxLoading] = useState(true);
+  const [directInboxError, setDirectInboxError] = useState('');
+  const [directInboxRefreshTick, setDirectInboxRefreshTick] = useState(0);
   const [category, setCategory] = useState('');
+  const [search, setSearch] = useState('');
+  const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
+  const [mapFocusId, setMapFocusId] = useState<string | null>(null);
+  const [mapIsReady, setMapIsReady] = useState(false);
+  // v94: hide the large optional pin picker until explicitly requested.
+  const [mapPickerExpanded94, setMapPickerExpanded94] = useState(false);
+  const [timeFilter, setTimeFilter] = useState<ExploreTimeFilter>('all');
+  const [registrationOpenOnly, setRegistrationOpenOnly] = useState(false);
+  const [exploreSortMode, setExploreSortMode] = useState<ExploreSortMode>('relevance');
+  const [filtersExpanded, setFiltersExpanded] = useState(false);
+  const [visibleLimit, setVisibleLimit] = useState(20);
+  const [favoritesOnly,setFavoritesOnly]=useState(false);
+  const [favoriteIds,setFavoriteIds]=useState<string[]>([]);
+  const [favoriteLoadedFor,setFavoriteLoadedFor]=useState<string|null>(null);
+  const [favoriteError,setFavoriteError]=useState('');
+  const [favoriteBusy,setFavoriteBusy]=useState(false);
+  const [favoriteRefresh,setFavoriteRefresh]=useState(0);
+  const favoriteLock=useRef(false);
   const [selected, setSelected] = useState<Activity | null>(null);
+  const [detailsOrigin, setDetailsOrigin] = useState<AppScreen63>('explore');
+  const [membershipReady, setMembershipReady] = useState(false);
   const [membership, setMembership] = useState<Participation | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useChatDraft(userId ?? '', 'group', selected?.id ?? '');
+  const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatMembersIntent67,setChatMembersIntent67]=useState(false);
+  const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
+  // v99: only a user-triggered Details preview remembers its exact chat.
+  // Never persist this navigation context or inherit it after account changes.
+  const [groupChatReturn99,setGroupChatReturn99]=useState<
+    {accountId:string;activityId:string;source:'details';origin:AppScreen63}|
+    {accountId:string;activityId:string;source:'standalone';
+      origin:'joined'|'chats'|'organize'|'calendar';activity:Activity}|null>(null);
+  const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
+  const [directReturn88,setDirectReturn88]=useState<PrivateChatReturn88|null>(null);
+  const eventOpenRequest88=useRef(0);
+  const [inviteIntent70,setInviteIntent70]=useState<{
+    accountId:string;peerId:string;activityId:string;text:string;
+    origin?:'details'|'my-events'
+  }|null>(null);
+  const [forwardText,setForwardText]=useState<string|null>(null);
+  const [savedOpen,setSavedOpen]=useState(false);
+  const [mutedKeys,setMutedKeys]=useState<string[]>([]);
+  const [muteLoaded,setMuteLoaded]=useState(false);
+  const [muteForAccount,setMuteForAccount]=useState<string|null>(null);
+  const [muteError,setMuteError]=useState('');
+  const muteRef=useRef<string[]>([]);
+  const muteAccountRef=useRef<string|null>(null);
+  const muteStore=useRef(new MutedChatStore(SecureStore));
+  const muteQueue=useRef<Promise<void>>(Promise.resolve());
+  const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize' | 'calendar'>('joined');
+  useEffect(() => {
+    setDirectPeer(null);setForwardText(null);setSavedOpen(false);
+    setInviteIntent70(null);setDirectReturn88(null);setGroupChatReturn99(null);
+    eventOpenRequest88.current++;
+  }, [userId]);
   const [busy, setBusy] = useState(false);
+  const [restoringSession, setRestoringSession] = useState(true);
+  const sessionVault = useRef(new SessionVault(SecureStore));
+  const quickVault = useRef(new QuickAccountVault(SecureStore));
+  const readTracker = useRef(new ReadTracker(SecureStore));
+  const [readMarkers, setReadMarkers] = useState<ReadMarkers | null>(null);
+  const [incomingEvents, setIncomingEvents] = useState<IncomingChatEvent[]>([]);
+  const actionInFlight = useRef(false);
+  const mainScrollRef = useRef<ScrollViewInstance>(null);
+  const exploreMapRef = useRef<MapView>(null);
+  const exploreSectionY = useRef(0);
+  const pendingMapScroll = useRef(false);
+  const pendingListScroll93 = useRef(false);
+  const sessionEpoch = useRef(new SessionEpoch());
+  const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
+  const [screen, setScreen] = useState<AppScreen63>('explore');
+  const [incomingFriendRequests, setIncomingFriendRequests] = useState<number | null>(null);
+  const [friendRequestsRefreshTick, setFriendRequestsRefreshTick] = useState(0);
+  const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
+  const [discoveryNow, setDiscoveryNow] = useState(Date.now());
 
-  async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
-  async function loadMine() { if (token) setMine(await api<Participation[]>('/me/activities', token)); }
-  async function action(work: () => Promise<void>) {
-    setBusy(true);
-    try { await work(); } catch (err) { Alert.alert('ActivityMap', err instanceof Error ? err.message : 'Request failed'); }
-    finally { setBusy(false); }
+  // Mute is only a local preference for IN-APP unread banners. The
+  // authenticated unread counters, group access and chat polling stay intact.
+  useEffect(()=>{
+    let active=true;
+    muteAccountRef.current=userId??null;
+    setMuteLoaded(false);setMuteForAccount(null);setMuteError('');muteRef.current=[];setMutedKeys([]);
+    if(!userId)return()=>{active=false;};
+    void muteStore.current.load(userId).then(values=>{
+      if(!active)return;
+      muteRef.current=values;setMutedKeys(values);setMuteForAccount(userId);
+    }).catch(()=>{
+      if(active){setMuteForAccount(userId);setMuteError('Mute preferences are unavailable on this device.');}
+    }).finally(()=>{if(active)setMuteLoaded(true);});
+    return()=>{active=false;};
+  },[userId]);
+
+  function toggleChatMute(key:string){
+    if(!userId||!muteLoaded||muteForAccount!==userId)return;
+    const previous=muteRef.current;
+    const next=toggleMuted(previous,key);
+    if(!previous.includes(key)&&next.length===previous.length){
+      Alert.alert('Mute limit',`You can mute up to ${MAX_MUTED_CHATS} chats on this phone.`);
+      return;
+    }
+    muteRef.current=next;setMutedKeys(next);setMuteError('');
+    const account=userId;
+    muteQueue.current=muteQueue.current.catch(()=>{}).then(()=>
+      muteStore.current.save(account,next));
+    void muteQueue.current.catch(() => {
+      if(muteAccountRef.current===account)
+        setMuteError('Mute preference could not be saved. Try the action again.');
+    });
   }
-  useEffect(() => { void loadActivities().catch(() => setConnection('Unable to load activities. Tap Refresh.')); }, []);
+
+  // Never poll a hidden app. Resume the selected activity on returning to it.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', next => {
+      setIsForeground(next === 'active');
+    });
+    return () => subscription.remove();
+  }, []);
+
+  // Expired activities disappear even without another network request.
+  // Do not schedule a timer while the app is in the background.
+  useEffect(() => {
+    if (!isForeground) return;
+    setDiscoveryNow(Date.now());
+    const interval = setInterval(() => setDiscoveryNow(Date.now()), 30_000);
+    return () => clearInterval(interval);
+  }, [isForeground]);
+
+  // The picker reveals only saved account email labels; refresh credentials
+  // are retrieved from encrypted SecureStore only on explicit user tap.
   useEffect(() => {
     let active = true;
-    if (!token) { setMine([]); return; }
-    void api<Participation[]>('/me/activities', token).then(rows => { if (active) setMine(rows); }).catch(() => {});
+    void quickVault.current.listEmails().then(emails => {
+      if (active) setQuickEmails(emails);
+    }).catch(() => { if (active) setQuickEmails([]); });
+    return () => { active = false; };
+  }, []);
+
+  // Rehydrate through the server: a saved refresh token is not by itself
+  // an authenticated account. Never restore a cached access token.
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    void (async () => {
+      try {
+        const saved = await sessionVault.current.load();
+        if (!active || !sessionEpoch.current.isCurrent(generation) || !saved) return;
+        setEmail(saved.email);
+        try {
+          const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
+            { refresh_token: saved.refreshToken });
+          if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+          setEmail(saved.email);
+          acceptSession(renewed, true, saved.email);
+          setConnection('');
+        } catch (reason) {
+          if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+          if (reason instanceof Error && reason.message === 'Please sign in again.') {
+            await sessionVault.current.clear();
+            const emails = await quickVault.current.forget(saved.email);
+            if (active && sessionEpoch.current.isCurrent(generation)) setQuickEmails(emails);
+          } else {
+            // Network errors must not erase a valid saved session.
+            setConnection('Saved sign-in could not be restored. Connect and sign in normally.');
+          }
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Secure session storage is unavailable. Sign in normally.');
+        }
+      } finally {
+        if (active) setRestoringSession(false);
+      }
+    })();
+    return () => { active = false; };
+  }, []);
+
+  // A fresh login changes the account generation; routine token rotation does not.
+  function acceptSession(session: AuthSession, freshLogin = false, sessionEmail = email) {
+    if (freshLogin) {
+      sessionEpoch.current.invalidate();
+      // Login intentionally advances the generation while inside action().
+      // Release its busy lock here, otherwise the old action's finally ignores it.
+      actionInFlight.current = false;
+      setBusy(false);
+      setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
+      setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
+      setJoinedChatActivity(null);setGroupChatReturn99(null);
+      setDirectPeer(null);setDirectReturn88(null);
+      setDirectInboxRows([]); setDirectInboxError('');
+      setJoinedChatOrigin('joined');
+      setOrganizedChats([]); setInboxError('');
+    }
+    if (sessionEmail.trim()) setEmail(sessionEmail.trim());
+    setRefreshToken(session.refresh_token);
+    setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
+    setToken(session.access_token);
+    setConnection('');
+    if (sessionEmail.trim()) {
+      // Serialize writes with sign-out so a delayed token rotation cannot
+      // bring back the credentials of an account that already logged out.
+      const generation = sessionEpoch.current.snapshot();
+      const account = { email: sessionEmail.trim(), refreshToken: session.refresh_token };
+      void sessionVault.current.remember(account).catch(() => {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Unable to save sign-in securely. You may need to sign in again after restarting.');
+        }
+      });
+      void quickVault.current.remember(account).then(emails => {
+        if (sessionEpoch.current.isCurrent(generation)) setQuickEmails(emails);
+      }).catch(() => {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Quick account switching is unavailable on this device.');
+        }
+      });
+    }
+  }
+  // Cloud-synced favorites. Never display saved IDs until loaded for this user.
+  useEffect(()=>{
+    let active=true;
+    setFavoriteLoadedFor(null);setFavoriteIds([]);setFavoriteError('');
+    if(!token||!userId)return()=>{active=false;};
+    const account=userId;
+    void api<unknown>('/me/favorite-activities',token).then(payload=>{
+      if(!active)return;
+      if(!Array.isArray(payload))throw Error('Favorites response was invalid.');
+      const ids=normalizeFavoriteIds(payload);
+      if(ids.length!==payload.length)throw Error('Favorites response was invalid.');
+      setFavoriteIds(ids);setFavoriteLoadedFor(account);
+    }).catch(reason=>{
+      if(active)setFavoriteError(reason instanceof Error?reason.message:'Could not load favorites.');
+    });
+    return()=>{active=false;};
+  },[token,userId,favoriteRefresh]);
+
+  async function toggleFavorite(activityId:string){
+    if(!token||!userId||favoriteLoadedFor!==userId||favoriteLock.current)return;
+    const generation=sessionEpoch.current.snapshot();
+    favoriteLock.current=true;setFavoriteBusy(true);
+    try{
+      const result=await api<{activity_id:string;favorite:boolean}>(
+        `/me/favorite-activities/${encodeURIComponent(activityId)}/toggle`,token,'POST');
+      if(result?.activity_id!==activityId||typeof result.favorite!=='boolean')
+        throw Error('Favorite update not confirmed.');
+      if(!sessionEpoch.current.isCurrent(generation))return;
+      setFavoriteIds(before=>normalizeFavoriteIds(
+        result.favorite?[...before,activityId]:before.filter(id=>id!==activityId)));
+      setFavoriteError('');
+    }catch(reason){
+      if(sessionEpoch.current.isCurrent(generation))
+        Alert.alert('Favorite activity',reason instanceof Error?reason.message:'Could not update favorite.');
+    }finally{
+      favoriteLock.current=false;
+      if(sessionEpoch.current.isCurrent(generation))setFavoriteBusy(false);
+    }
+  }
+
+  function clearUnavailableFavorites(){
+    if(!token||!userId||favoriteLoadedFor!==userId||favoriteLock.current)return;
+    Alert.alert('Remove unavailable favorites?',
+      'Only ended, cancelled or hidden saved activities will be removed.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Remove unavailable',style:'destructive',onPress:()=>{
+        if(favoriteLock.current)return;
+        favoriteLock.current=true;setFavoriteBusy(true);
+        const generation=sessionEpoch.current.snapshot();
+        void api<{removed:number}>('/me/favorite-activities/unavailable',token,'DELETE')
+          .then(result=>{
+            if(!Number.isSafeInteger(result?.removed)||result.removed<0)
+              throw Error('Favorites cleanup not confirmed.');
+            if(sessionEpoch.current.isCurrent(generation))setFavoriteRefresh(n=>n+1);
+          }).catch(reason=>{
+            if(sessionEpoch.current.isCurrent(generation))
+              Alert.alert('Favorite activities',
+                reason instanceof Error?reason.message:'Cleanup failed.');
+          }).finally(()=>{
+            favoriteLock.current=false;
+            if(sessionEpoch.current.isCurrent(generation))setFavoriteBusy(false);
+          });
+      }},
+    ]);
+  }
+  async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
+  async function loadMine() {
+    if (!token) return;
+    const generation = sessionEpoch.current.snapshot();
+    const rows = await api<Participation[]>('/me/activities', token);
+    if (sessionEpoch.current.isCurrent(generation)) setMine(rows);
+  }
+  async function action(work: () => Promise<void>) {
+    // React state updates are asynchronous. A ref blocks a second tap immediately.
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
+    const generation = sessionEpoch.current.snapshot();
+    setBusy(true);
+    try { await work(); }
+    catch (err) {
+      if (sessionEpoch.current.isCurrent(generation)) {
+        Alert.alert('ActivityMap', err instanceof Error ? err.message : 'Request failed');
+      }
+    } finally {
+      if (sessionEpoch.current.isCurrent(generation)) {
+        actionInFlight.current = false; setBusy(false);
+      }
+    }
+  }
+  // Fetch discovery again after returning from the background: other organizers
+  // may have published/cancelled events while the app was suspended.
+  // Ignore responses from an obsolete foreground cycle.
+  useEffect(() => {
+    if (!isForeground) return;
+    let active = true;
+    void api<Activity[]>('/activities')
+      .then(rows => {
+        if (!active) return;
+        setItems(rows);
+        setConnection(previous => previous === 'Unable to load activities. Tap Refresh.' ? '' : previous);
+      })
+      .catch(() => {
+        if (active) setConnection('Unable to load activities. Tap Refresh.');
+      });
+    return () => { active = false; };
+  }, [isForeground]);
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    if (!token) { setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); return; }
+    void api<{ id: string; display_name?: string | null; username?: string | null }>('/me', token)
+      .then(profile => {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setUserId(profile.id); setDisplayName(profile.display_name?.trim() || null);
+          setUsername(profile.username || null);
+        }
+      })
+      .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to verify account profile.'); });
     return () => { active = false; };
   }, [token]);
+
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    if (!token) { setMine([]); return; }
+    void api<Participation[]>('/me/activities', token)
+      .then(rows => { if (active && sessionEpoch.current.isCurrent(generation)) setMine(rows); })
+      .catch(() => { if (active && sessionEpoch.current.isCurrent(generation)) setConnection('Unable to load joined activities. Tap Refresh.'); });
+    return () => { active = false; };
+  }, [token]);
+
+  // Owner-private social settings: never mix old account data into a new session.
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    if (!token || !userId) { setSocialProfile(null); return; }
+    void api<SocialProfile>('/me/social-profile', token)
+      .then(profile => {
+        if (active && sessionEpoch.current.isCurrent(generation)) setSocialProfile(profile);
+      }).catch(() => {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Unable to load About me. Check the social profile service.');
+        }
+      });
+    return () => { active = false; };
+  }, [token, userId]);
+
+  // Social Requests v38.0: metadata-only incoming count from authenticated
+  // /me/friends. Poll only while foregrounded, never in the background.
+  // Null denotes unknown after network/validation errors, never a false zero.
+  useEffect(() => {
+    setIncomingFriendRequests(null);
+    if (!token || !userId || !isForeground) return;
+    let active = true;
+    let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
+    async function refreshFriendRequests() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const response = await api<unknown>('/me/friends', token);
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setIncomingFriendRequests(incomingFriendRequestCount(response));
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setIncomingFriendRequests(null);
+        }
+      } finally { inFlight = false; }
+    }
+    void refreshFriendRequests();
+    const timer = setInterval(() => { void refreshFriendRequests(); }, 60_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, userId, isForeground, friendRequestsRefreshTick]);
+
+  // Chat inbox includes both joined activities and the caller's own organized
+  // events. Fetch only on its tab while foregrounded; do not enumerate other
+  // users' events or download message bodies for the inbox.
+  useEffect(() => {
+    if (!token || !userId || !isForeground || screen !== 'chats') return;
+    let active = true;
+    let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
+    async function refreshInbox() {
+      if (inFlight) return;
+      inFlight = true;
+      setInboxLoading(true);
+      try {
+        const [organized, joinedRows] = await Promise.all([
+          api<Activity[]>('/me/organized', token),
+          api<Participation[]>('/me/activities', token),
+        ]);
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setOrganizedChats(organized);
+          setMine(joinedRows);
+          setInboxError('');
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setInboxError('Unable to refresh the chat list. Showing the last loaded chats.');
+        }
+      } finally {
+        if (active) setInboxLoading(false);
+        inFlight = false;
+      }
+    }
+    void refreshInbox();
+    const timer = setInterval(() => { void refreshInbox(); }, 30_000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, userId, screen, isForeground, inboxRefreshTick]);
+
+  useEffect(() => {
+    // Never render previously cached organizer events when switching accounts.
+    setOrganizedChats([]); setCalendarOrganizedFor(null); setCalendarDay63(null);
+  }, [userId]);
+
+  // My Calendar v46.0: refresh organizer-owned rows using the existing
+  // authorized endpoint when opening My Events or the dedicated Calendar tab.
+  // Do not depend on visiting Chats.
+  useEffect(() => {
+    if (!token || !userId || !isForeground || (screen !== 'joined' && screen !== 'calendar')) return;
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    void api<Activity[]>('/me/organized', token).then(rows => {
+      if (active && sessionEpoch.current.isCurrent(generation) && Array.isArray(rows)) {
+        setOrganizedChats(rows); setCalendarOrganizedFor(userId);
+      }
+    }).catch(() => { /* Keep the last verified list; never invent activities. */ });
+    return () => { active = false; };
+  }, [token, userId, isForeground, screen]);
+
+  // One authenticated inbox feed powers the Chats tab and in-app DM badges.
+  // No background polling, persistent plaintext storage or cross-account cache.
+  useEffect(() => {
+    setDirectInboxRows([]);
+    setDirectInboxError('');
+    setDirectInboxLoading(true);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!token || !userId || !isForeground) return;
+    let active = true;
+    let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
+    async function refreshDirectInbox() {
+      if (inFlight) return;
+      inFlight = true;
+      setDirectInboxLoading(true);
+      try {
+        const result = await api<unknown>('/me/direct-messages', token);
+        if (!Array.isArray(result)) throw new Error('Invalid private inbox response');
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setDirectInboxRows(result.filter(validDirectInbox));
+          setDirectInboxError('');
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          // Network errors must not falsely claim messages were read.
+          setDirectInboxError('Unable to refresh private chats. Showing last known conversations.');
+        }
+      } finally {
+        inFlight = false;
+        if (active && sessionEpoch.current.isCurrent(generation)) setDirectInboxLoading(false);
+      }
+    }
+    void refreshDirectInbox();
+    const timer = setInterval(() => { void refreshDirectInbox(); }, 12000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, userId, isForeground, directInboxRefreshTick]);
+
+  // Read watermarks are device-local, scoped to this verified account and
+  // stored separately from authentication credentials.
+  useEffect(() => {
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    setReadMarkers(null); setIncomingEvents([]);
+    if (!userId) return () => { active = false; };
+    void readTracker.current.load(userId).then(value => {
+      if (active && sessionEpoch.current.isCurrent(generation)) setReadMarkers(value);
+    }).catch(() => {
+      if (active && sessionEpoch.current.isCurrent(generation)) {
+        // Secure storage can be unavailable in a dev environment; badges work
+        // in memory for this session but cannot promise restart persistence.
+        setReadMarkers({ baseline: new Date().toISOString(), reads: {} });
+        setConnection('Unread markers are not available in secure storage on this device.');
+      }
+    });
+    return () => { active = false; };
+  }, [userId]);
+
+  // Poll lightweight RLS-scoped message metadata only while the app is open.
+  // No message body or sensitive account information is fetched for badges.
+  useEffect(() => {
+    if (!token || !userId || !readMarkers || !isForeground) return;
+    let active = true;
+    let failures117 = 0;
+    let nextTimer117: ReturnType<typeof setTimeout> | undefined;
+    const generation = sessionEpoch.current.snapshot();
+    async function poll() {
+      if (!active) return;
+      try {
+        const rows = await api<IncomingChatEvent[]>('/me/chat-notifications', token);
+        const verified117 = verifiedIncomingNotifications117(rows);
+        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+        setIncomingEvents(verified117);
+        failures117 = 0;
+      } catch {
+        // A temporary 503 must not erase the last verified unread counts or
+        // poll repeatedly at full speed. No fake zero or user-facing secret.
+        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+        failures117 = Math.min(3, failures117 + 1);
+      } finally {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          nextTimer117 = setTimeout(() => { void poll(); },
+            nextNotificationPollDelay117(failures117));
+        }
+      }
+    }
+    void poll();
+    return () => { active = false; if (nextTimer117) clearTimeout(nextTimer117); };
+  }, [token, userId, readMarkers?.baseline, isForeground]);
+
+  // Only messages ACTUALLY loaded in an open chat are marked read. Opening
+  // details or browsing the map never clears someone else's unread messages.
+  useEffect(() => {
+    if (!chatOpen || !selected || !userId || !readMarkers || !isForeground) return;
+    const latest = messages.filter(message => message.sender_id !== userId)
+      .map(message => message.sent_at)
+      .filter(value => Number.isFinite(Date.parse(value)))
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    if (!latest) return;
+    const seen = readMarkers.reads[selected.id] ?? readMarkers.baseline;
+    if (Date.parse(latest) <= Date.parse(seen)) return;
+    let active = true;
+    const generation = sessionEpoch.current.snapshot();
+    void readTracker.current.markRead(userId, selected.id, latest).then(updated => {
+      if (active && sessionEpoch.current.isCurrent(generation)) setReadMarkers(updated);
+    }).catch(() => {
+      if (active && sessionEpoch.current.isCurrent(generation)) {
+        setConnection('Unable to save chat read position on this device.');
+      }
+    });
+    return () => { active = false; };
+  }, [chatOpen, selected?.id, userId, messages, readMarkers, isForeground]);
+
+  // Rotate the short-lived JWT before expiry. Access tokens remain in memory;
+  // each new refresh token replaces the previous one in native secure storage.
+  // Offline refresh failures are retried without deleting saved credentials.
+  useEffect(() => {
+    if (!token || !refreshToken || !sessionExpiresAt) return;
+    let cancelled = false;
+    const generation = sessionEpoch.current.snapshot();
+    const delay = Math.max(10_000, sessionExpiresAt - Date.now() - 90_000);
+    const timeout = setTimeout(() => {
+      void api<AuthSession>('/auth/refresh', undefined, 'POST', { refresh_token: refreshToken })
+        .then(session => {
+          if (!cancelled && sessionEpoch.current.isCurrent(generation)) {
+            acceptSession(session); setConnection('');
+          }
+        })
+        .catch(reason => {
+          if (cancelled || !sessionEpoch.current.isCurrent(generation)) return;
+          if (reason instanceof Error && reason.message === 'Please sign in again.') {
+            void expireSession(email);
+            Alert.alert('Session ended', 'Your saved login expired. Choose another saved account or sign in with your password.');
+          } else {
+            setConnection('Connection unavailable; retrying session refresh shortly.');
+            setSessionExpiresAt(Date.now() + 25_000);
+          }
+        });
+    }, delay);
+    return () => { cancelled = true; clearTimeout(timeout); };
+  }, [token, refreshToken, sessionExpiresAt]);
+
+  // A refreshed JWT is still the same user's session. Keep an in-progress
+  // chat message through refresh and temporary navigation to Organize.
+  // Clear per-activity state only when the selected event changes.
+  useEffect(() => {
+    setMembership(null); setMembershipReady(false); setChat(null); setMessages([]); setChatOpen(false);
+  }, [selected?.id]);
+
+  selectedEventId.current = selected?.id ?? null;
+
+  // Reset the one-shot People deep link whenever the chat closes or the
+  // selected activity changes. It must never follow another account or event.
+  useEffect(() => {
+    if(!chatOpen) setChatMembersIntent67(false);
+  }, [chatOpen,selected?.id]);
 
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
-    setMembership(null); setChat(null); setMessages([]); setDraft(''); setConnection('');
-    if (!token || !selected) return;
+    if (!token || !selected || screen !== 'explore' || !isForeground) return;
     let active = true;
     let inFlight = false;
+    const generation = sessionEpoch.current.snapshot();
     const id = selected.id;
     async function refresh() {
       if (inFlight) return;
@@ -74,114 +738,1803 @@ export default function App() {
           api<Participation | null>(`/activities/${id}/participation`, token),
           api<Activity>(`/activities/${id}`, token),
         ]);
-        if (!active) return;
-        setMembership(p); setSelected(details); setConnection('');
+        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+        setMembership(p); setMembershipReady(true); setSelected(details); setConnection('');
+        // Keep the Explore list in sync with changes observed in a selected event.
+        setItems(previous => previous.map(item => item.id === details.id ? details : item));
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
-          if (active) { setChat(access); setMessages(rows); }
-        } catch { if (active) { setChat(null); setMessages([]); } }
-      } catch { if (active) { setConnection('Connection unavailable. Status may be out of date.'); setChat(null); setMessages([]); } }
+          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(access); setMessages(rows); }
+        } catch {
+          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(null); setMessages([]); }
+        }
+      } catch {
+        if (active && sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Connection unavailable. Status may be out of date.');
+          setChat(null); setMessages([]);
+        }
+      }
       finally { inFlight = false; }
     }
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 2000);
     return () => { active = false; clearInterval(timer); };
-  }, [token, selected?.id]);
+  }, [token, selected?.id, screen, isForeground]);
+
+  function clearLiveAccount() {
+    sessionEpoch.current.invalidate();
+    actionInFlight.current = false;
+    setBusy(false);
+    setConnection('');
+    setToken(undefined); setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setRefreshToken(undefined); setSessionExpiresAt(undefined);
+    setFavoriteIds([]);setFavoriteLoadedFor(null);setFavoriteError('');setFavoritesOnly(false);
+    setReadMarkers(null); setIncomingEvents([]);
+    setEmail(''); setName(''); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
+    setJoinedChatActivity(null);setGroupChatReturn99(null);
+    setDirectPeer(null);setDirectReturn88(null);
+    setDirectInboxRows([]); setDirectInboxError('');
+    setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
+    setCalendarCreateIntent55(null);
+    setAuthMode('signin');
+    setScreen('explore');
+  }
+
+  async function switchAccount() {
+    // Explicit account switching keeps the saved refresh tokens encrypted,
+    // but clears the active bearer token and all account-scoped UI immediately.
+    clearLiveAccount();
+    setSwitchingAccount(true);
+    try {
+      await sessionVault.current.clear();
+      setQuickEmails(await quickVault.current.listEmails());
+    } catch {
+      Alert.alert('ActivityMap', 'Could not clear the active session securely. Try again.');
+    } finally {
+      setSwitchingAccount(false);
+    }
+  }
 
   function logout() {
-    setToken(undefined); setPassword(''); setSelected(null); setMine([]); setMembership(null); setChat(null); setMessages([]);
+    // Full sign-out is distinct from switching: remove EVERY locally saved
+    // login token so the next person with the phone cannot sign in as them.
+    clearLiveAccount();
+    setQuickEmails([]);
+    setSwitchingAccount(true);
+    void Promise.all([sessionVault.current.clear(), quickVault.current.clear()])
+      .catch(() => {
+        Alert.alert('Sign-out storage warning',
+          'Some saved credentials could not be erased. Retry Sign out when secure storage is available.');
+      }).finally(() => setSwitchingAccount(false));
   }
-  const visible = items.filter(a => a.category.toLowerCase().includes(category.toLowerCase()));
-  const joined = membership !== null && membership.left_at === null;
+
+  async function expireSession(expiredEmail: string) {
+    // A single expired account must not delete other deliberately saved
+    // testing accounts. Only explicit full Sign out forgets every account.
+    clearLiveAccount();
+    setSwitchingAccount(true);
+    try {
+      await sessionVault.current.clear();
+      const emails = await quickVault.current.forget(expiredEmail);
+      setQuickEmails(emails);
+    } catch {
+      setConnection('Saved credentials could not be cleared. Please try Sign out.');
+    } finally {
+      setSwitchingAccount(false);
+    }
+  }
+
+  function signInWithSavedAccount(savedEmail: string) {
+    void action(async () => {
+      const saved = await quickVault.current.get(savedEmail);
+      if (!saved) throw new Error('This account is no longer saved on this device.');
+      setEmail(saved.email);
+      try {
+        const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
+          { refresh_token: saved.refreshToken });
+        acceptSession(renewed, true, saved.email);
+        setPassword('');
+      } catch (reason) {
+        if (reason instanceof Error && reason.message === 'Please sign in again.') {
+          const emails = await quickVault.current.forget(saved.email);
+          setQuickEmails(emails);
+          throw new Error('This saved login expired. Use your password once to sign in again.');
+        }
+        throw reason;
+      }
+    });
+  }
+  const favoriteReady=!!userId&&favoriteLoadedFor===userId;
+  const liveDiscoverable=filterDiscoverableActivities(items,'','',discoveryNow);
+  const unavailableFavorites=favoriteReady
+    ?countUnavailableFavorites(favoriteIds,liveDiscoverable):0;
+  const visible = filterFavoriteActivities(
+    filterDiscoverableActivities(items, category, search, discoveryNow),
+    favoriteReady?favoriteIds:[],favoritesOnly);
+  // Search v20.0 and Explore Filters v24.0 use the same authorized, time-valid list.
+  // Compact Filters v25.0 keeps selected filters visible even when controls are folded.
+  const compactFilterSummary = summarizeExploreFilters(timeFilter, registrationOpenOnly, exploreSortMode);
+  const chronologicalResults = sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow));
+  const exploreResults = sortExploreResults(
+    rankExploreSearch(
+      filterExploreJoinable(chronologicalResults, registrationOpenOnly, discoveryNow), search),
+    exploreSortMode);
+  const quickMatches = search.trim().length >= 2 ? exploreResults.slice(0, 3) : [];
+  // Map v21.0: never focus a hidden/expired/filtered event or invalid coordinates.
+  const focusedMapActivity = findVisibleMapFocus(exploreResults, mapFocusId);
+  // v93 uses the same truthful fact model as public Explore cards.
+  const focusedMapFacts93 = focusedMapActivity
+    ? activityCardFacts89(focusedMapActivity, discoveryNow) : null;
+  // Pin Browser v40.0: only cycle through currently visible, valid map pins.
+  const focusedPinPosition = mapPinPosition(exploreResults, mapFocusId);
+  const quickMapPage91 = mapQuickPage91(exploreResults, mapFocusId);
+  // Map v22.0: fit only pins from the same filtered, authorized Explore results.
+  const visibleMapViewport = viewportForVisibleActivities(exploreResults);
+  const visiblePinCount = exploreResults.filter(hasValidActivityCoordinates).length;
+  const focusedMapRegion = focusedMapActivity
+    ? regionForActivity(focusedMapActivity) ?? CAMPUS_MAP_REGION
+    : CAMPUS_MAP_REGION;
+  useEffect(() => {
+    if (mapFocusId && !focusedMapActivity) {
+      setMapFocusId(null);
+      // Filters may remove the selected pin while the map stays mounted.
+      if (exploreMode === 'map') exploreMapRef.current?.animateToRegion(CAMPUS_MAP_REGION, 350);
+    }
+  }, [mapFocusId, focusedMapActivity, exploreMode]);
+  useEffect(() => {
+    if (exploreMode !== 'map' || !focusedMapActivity) return;
+    const target = regionForActivity(focusedMapActivity);
+    if (target) exploreMapRef.current?.animateToRegion(target, 350);
+  }, [exploreMode, focusedMapActivity?.id, focusedMapActivity?.latitude, focusedMapActivity?.longitude]);
+  function showActivityOnMap(activity: Activity) {
+    if (!findVisibleMapFocus(exploreResults, activity.id)) {
+      Alert.alert('Map unavailable', 'This activity has no valid map location.');
+      return;
+    }
+    pendingMapScroll.current = exploreMode !== 'map';
+    setMapFocusId(activity.id);
+    setExploreMode('map');
+  }
+  function browseMapPin(direction: -1 | 1) {
+    // Map Quick Actions v41.0: start browsing without tapping tiny native pins.
+    const id = relativeMapPinId(exploreResults, mapFocusId, direction);
+    if (id) setMapFocusId(id);
+  }
+  function jumpMapPickerPage92(direction: -1 | 1) {
+    // v92: page buttons choose the first verified pin on an adjacent page;
+    // no wrap, auto-join, navigation away, or unfiltered map lookup.
+    const id = mapPickerPageTarget92(exploreResults, mapFocusId, direction);
+    if (id) setMapFocusId(id);
+  }
+  function showFocusedInList93() {
+    const target=mapListTarget93(exploreResults,mapFocusId);
+    if(!target)return;
+    // Ensure events beyond the first 20 are in the List; the selected
+    // result also receives a visible shortcut above the list cards.
+    setVisibleLimit(current=>Math.max(current,target.visibleLimit));
+    pendingListScroll93.current=true;
+    setExploreMode('list');
+  }
+  function showAllVisiblePins() {
+    // A cancelled/expired/filtered activity never enters this current viewport.
+    if (!mapIsReady || !exploreMapRef.current || visibleMapViewport.kind === 'empty') return;
+    setMapFocusId(null); // Remove v21.0 highlight and focused-details banner.
+    if (visibleMapViewport.kind === 'single') {
+      exploreMapRef.current.animateToRegion(visibleMapViewport.region, 350);
+    } else {
+      exploreMapRef.current.fitToCoordinates(visibleMapViewport.coordinates, {
+        edgePadding: { top: 48, right: 48, bottom: 48, left: 48 },
+        animated: true,
+      });
+    }
+  }
+  useEffect(() => {
+    if (exploreMode !== 'map') setMapIsReady(false);
+  }, [exploreMode]);
+  const availableCategories = Array.from(new Map(
+    filterDiscoverableActivities(items, '', '', discoveryNow)
+      .map(activity => activity.category.trim())
+      .filter(Boolean)
+      .map(name => [name.toLocaleLowerCase(), name] as const)
+  ).values()).sort((a, b) => a.localeCompare(b));
+  // v109 category counts are real, public discovery records (before search,
+  // date and joinability filters); these are discoverable, not guaranteed spots.
+  const categoryTotals109=categoryCounts109(liveDiscoverable);
+  const unreadCounts = unreadByActivity(incomingEvents, readMarkers);
+  const allUnread = unreadCount(unreadCounts);
+  const directUnread = directUnreadTotal(directInboxRows);
+  const combinedUnread = allUnread + directUnread;
+  const inboxRows = buildChatInbox(mine, organizedChats, incomingEvents, unreadCounts, discoveryNow);
+  const profileSummary = profileActivitySummary(mine, discoveryNow);
+  const joinedIds = new Set(mine.map(row => row.activity_id));
+  const joinedUnread = Object.entries(unreadCounts)
+    .filter(([id]) => joinedIds.has(id)).reduce((sum, [, count]) => sum + count, 0);
+  const organizerUnread = allUnread - joinedUnread;
+  const muteReady=muteLoaded&&muteForAccount===userId;
+  const newMessageActivity = muteReady ? firstUnmutedGroup(unreadCounts,mutedKeys) : undefined;
+  const newDirectMessage = muteReady ? firstUnmutedPrivate(directInboxRows,mutedKeys) : undefined;
+  const bannerGroupUnread = muteReady ? unmutedGroupCount(unreadCounts,mutedKeys) : 0;
+  const bannerDirectUnread = muteReady ? unmutedPrivateCount(directInboxRows,mutedKeys) : 0;
+  // The organizer callback must retain the account generation of this render,
+  // not capture a newer generation after an old request eventually finishes.
+  const renderedGeneration = sessionEpoch.current.snapshot();
+
+  async function saveProfileName(value: string): Promise<void> {
+    if (!token || !refreshToken || !userId) throw new Error('Sign in before updating your profile.');
+    if (actionInFlight.current) throw new Error('Finish the current action and retry.');
+    const generation = sessionEpoch.current.snapshot();
+    actionInFlight.current = true;
+    setBusy(true);
+    try {
+      const updated = await api<{ id: string; display_name: string }>('/me', token, 'PUT',
+        { display_name: value });
+      if (!sessionEpoch.current.isCurrent(generation) || updated.id !== userId) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      setDisplayName(updated.display_name);
+      // New sender names are snapshotted from JWT user_metadata at send time.
+      // Rotate after editing to update that claim without requiring re-login.
+      try {
+        const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
+          { refresh_token: refreshToken });
+        if (sessionEpoch.current.isCurrent(generation)) {
+          acceptSession(renewed);
+          setConnection('');
+        }
+      } catch {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Name saved. Sign in again if the chat still shows your previous name.');
+        }
+      }
+    } finally {
+      if (sessionEpoch.current.isCurrent(generation)) {
+        actionInFlight.current = false;
+        setBusy(false);
+      }
+    }
+  }
+
+  async function saveUsername(value: string): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in to set your username.');
+    const generation = sessionEpoch.current.snapshot();
+    const result = await api<{username: string}>('/me/username', token, 'PUT',
+      { username: value });
+    if (!sessionEpoch.current.isCurrent(generation)) throw new Error('Account changed. Try again.');
+    setUsername(result.username);
+  }
+
+  async function saveSocialProfile(value: SocialProfileUpdate): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in before changing About me.');
+    const generation = sessionEpoch.current.snapshot();
+    const saved = await api<SocialProfile>('/me/social-profile', token, 'PUT', value);
+    if (!sessionEpoch.current.isCurrent(generation)) {
+      throw new Error('Account changed. Reopen your profile.');
+    }
+    setSocialProfile(saved);
+  }
+
+  async function uploadProfilePhoto(base64: string): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in before uploading a photo.');
+    const generation = sessionEpoch.current.snapshot();
+    const saved = await api<{ avatar_version: number; avatar_is_shared: boolean }>(
+      '/me/avatar', token, 'POST', { base64 });
+    if (!sessionEpoch.current.isCurrent(generation)) {
+      throw new Error('Account changed. Reopen your profile.');
+    }
+    setSocialProfile(previous => previous ? {
+      ...previous, avatar_version: saved.avatar_version,
+      avatar_is_shared: saved.avatar_is_shared,
+    } : null);
+  }
+
+  async function deleteProfilePhoto(): Promise<void> {
+    if (!token || !userId) throw new Error('Sign in before removing a photo.');
+    const generation = sessionEpoch.current.snapshot();
+    await api('/me/avatar', token, 'DELETE');
+    if (!sessionEpoch.current.isCurrent(generation)) {
+      throw new Error('Account changed. Reopen your profile.');
+    }
+    setSocialProfile(previous => previous ? {
+      ...previous, avatar_version: 0, avatar_is_shared: false,
+    } : null);
+  }
+
+  function openChatFromInbox(row: InboxRow) {
+    const activity = organizedChats.find(item => item.id === row.activity.id) ??
+      mine.find(item => item.activity_id === row.activity.id)?.activity;
+    if (!activity) return;
+    setJoinedChatOrigin('chats');
+    setJoinedChatActivity(activity);
+  }
+
+  function markJoinedChatRead(activityId: string, newestIncomingAt: string) {
+    if (!userId) return;
+    const generation = sessionEpoch.current.snapshot();
+    void readTracker.current.markRead(userId, activityId, newestIncomingAt)
+      .then(updated => {
+        if (sessionEpoch.current.isCurrent(generation)) setReadMarkers(updated);
+      })
+      .catch(() => {
+        if (sessionEpoch.current.isCurrent(generation)) {
+          setConnection('Unable to save the read position for this chat.');
+        }
+      });
+  }
+
+  async function sendChatMessage(content: string, replyToId?: string): Promise<Message> {
+    const text = content.trim();
+    if (!token || !selected || chat?.status !== 'ACTIVE' || !userId || !text) {
+      throw new Error('Chat is not currently writable.');
+    }
+    const eventId = selected.id;
+    const generation = sessionEpoch.current.snapshot();
+    // Each request freezes its own content and reply target. No global
+    // actionInFlight lock: typing a second message must never wait for GET.
+    // A 422 reply error is reported as failed, never silently sent as a quote.
+    const saved = await api<Message>(`/activities/${eventId}/messages`, token, 'POST',
+      replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+    if (!saved?.id) throw new Error('Server did not confirm your message.');
+    if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+      setMessages(previous => previous.some(message => message.id === saved.id)
+        ? previous : [...previous, saved]);
+    }
+    return saved;
+  }
+
+  async function editChatMessage(messageId:string,content:string):Promise<Message>{
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const saved=await api<Message>(
+      `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
+      token,'PATCH',{content});
+    if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
+  async function deleteChatMessage(messageId:string):Promise<Message>{
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const saved=await api<Message>(
+      `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
+      token,'DELETE');
+    if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion not confirmed.');
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
+  async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+    if(!token||!userId||!selected||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    const activityId=selected.id;
+    const generation=sessionEpoch.current.snapshot();
+    const saved=await uploadGroupMedia<Message>(activityId,token,asset);
+    if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId)
+      setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+  }
+
+  async function sendChatMedia(content: string): Promise<boolean> {
+    try {
+      await sendChatMessage(content);
+      return true;
+    } catch (reason) {
+      Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
+      return false;
+    }
+  }
+
+  async function reactChatMessage(messageId: string, emoji: string): Promise<boolean> {
+    if (!token || !selected || actionInFlight.current) return false;
+    let saved = false;
+    await action(async () => {
+      const eventId = selected.id;
+      const generation = sessionEpoch.current.snapshot();
+      await api(`/activities/${eventId}/messages/reactions`, token, 'POST',
+        { message_id: messageId, emoji });
+      if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
+      saved = true;
+      const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
+      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+        setMessages(updated);
+      }
+    });
+    return saved;
+  }
+
+  async function sendForwardText(target:ForwardTarget,content:string):Promise<void>{
+    if(!token||!userId||!isForeground||!validForwardTarget(target))throw Error('Cannot forward while signed out.');
+    const verified=userId,session=sessionEpoch.current.snapshot();
+    if(target.kind==='group'){
+      const eligible=inboxRows.some(row=>row.activity.id===target.id&&row.activity.status==='ACTIVE');
+      if(!eligible)throw Error('This activity chat is no longer available.');
+      const saved=await api<Message>(
+        `/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content});
+      if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
+        throw Error('Forward status is unknown. Check the destination chat first.');
+      if(selectedEventId.current===target.id&&chatOpen)
+        setMessages(rows=>rows.some(row=>row.id===saved.id)?rows:[...rows,saved]);
+      setInboxRefreshTick(value=>value+1);
+    }else{
+      const eligible=directInboxRows.some(row=>row.user_id===target.id&&validDirectInbox(row));
+      if(!eligible)throw Error('This friend conversation is no longer available.');
+      const saved=await api<DirectMessage>(
+        `/me/direct-messages/${encodeURIComponent(target.id)}`,token,'POST',{content});
+      if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
+        throw Error('Forward status is unknown. Check the destination chat first.');
+      setDirectInboxRefreshTick(value=>value+1);
+    }
+  }
+
+  function openActivityDetails(activity: Activity, origin: AppScreen63) {
+    // A new details route must never inherit another private chat's Back target.
+    setDirectReturn88(null);setGroupChatReturn99(null);
+    // Switching directly from event A to B must not briefly display A's
+    // membership or chat access, even before React's cleanup effects run.
+    setMembership(null); setMembershipReady(false); setChat(null);
+    setMessages([]); setChatOpen(false);
+    setMapIsReady(false); // Details unmounts the map; await native readiness on return.
+    setDetailsOrigin(origin);
+    setSelected(activity);
+  }
+
+  function joinLeaveSelectedActivity() {
+    if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;
+    const wasJoined = membership !== null && membership.left_at === null;
+    if (!wasJoined && (selected.status !== 'ACTIVE' || !selected.registration_open ||
+        Date.parse(selected.end_at) <= Date.now())) return;
+    void action(async () => {
+      const eventId = selected.id;
+      const generation = sessionEpoch.current.snapshot();
+      await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST');
+      if (!sessionEpoch.current.isCurrent(generation)) return;
+      if (wasJoined && selectedEventId.current === eventId) {
+        setChat(null); setMessages([]); setChatOpen(false);
+      }
+      const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
+      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+        setMembership(updated);
+        setMembershipReady(true);
+      }
+      await loadMine();
+    });
+  }
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      {directPeer && token && userId
+        ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
+            token={token} userId={userId} peer={directPeer}
+            isForeground={isForeground}
+            onForwardText={setForwardText}
+            invitationDraft70={inviteIntent70?.accountId===userId &&
+              inviteIntent70.peerId===directPeer.user_id?inviteIntent70.text:undefined}
+            onBack={() => {
+              const returningInvite=inviteIntent70?.accountId===userId &&
+                inviteIntent70.peerId===directPeer.user_id;
+              const returnToDetails=returningInvite&&inviteIntent70?.origin!=='my-events'&&
+                inviteIntent70?.activityId===selected?.id;
+              const returnToMyEvents=returningInvite&&inviteIntent70?.origin==='my-events';
+              setInviteIntent70(null);
+              eventOpenRequest88.current++;
+              setDirectPeer(null);
+              setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');
+              setDirectInboxRefreshTick(value => value + 1);
+            }}
+            onFindActivity72={title=>{
+              // Invitations contain only public search text, never a trusted event ID.
+              // Explore still verifies its own visible active events and Join policy.
+              if(typeof title!=='string'||!title.trim()||title.length>120)return;
+              eventOpenRequest88.current++;
+              setInviteIntent70(null);
+              setDirectPeer(null);
+              setSelected(null);
+              setChatOpen(false);
+              setJoinedChatActivity(null);
+              setScreen('explore');
+              setFavoritesOnly(false);
+              setCategory('');
+              setTimeFilter('all');
+              setRegistrationOpenOnly(false);
+              setExploreSortMode('relevance');
+              setExploreMode('list');
+              setVisibleLimit(20);
+              setFiltersExpanded(false);
+              setSearch(title);
+            }}
+            onOpenActivity74={invitation=>{
+              if(!token||!userId||!directPeer||!invitation.activityId)return;
+              const originPeer88=directPeer;
+              const originAccount88=userId;
+              const requestId88=++eventOpenRequest88.current;
+              const generation=sessionEpoch.current.snapshot();
+              // A chat message is untrusted. Resolve a public UUID from a FRESH
+              // discoverable list, not from a private endpoint or cached invite.
+              void api<Activity[]>('/activities').then(rows=>{
+                if(!sessionEpoch.current.isCurrent(generation)||
+                  eventOpenRequest88.current!==requestId88)return;
+                if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
+                const now=Date.now();
+                const publicEvents=filterDiscoverableActivities(rows,'','',now);
+                const found=findPublicInvitedActivity74(publicEvents,invitation.activityId,now);
+                if(!found){
+                  Alert.alert('Activity unavailable',
+                    'This event is no longer discoverable. Ask your friend for an updated invitation.');
+                  return;
+                }
+                setItems(rows);
+                setInviteIntent70(null);
+                setDirectPeer(null);
+                setJoinedChatActivity(null);
+                setFavoritesOnly(false);
+                setCategory('');
+                setSearch('');
+                setTimeFilter('all');
+                setRegistrationOpenOnly(false);
+                setExploreSortMode('relevance');
+                setExploreMode('list');
+                setVisibleLimit(20);
+                setFiltersExpanded(false);
+                setScreen('explore');
+                openActivityDetails(found,'explore');
+                // Back from these details returns to the exact verified DM peer.
+                setDirectReturn88({accountId:originAccount88,
+                  activityId:found.id,peer:originPeer88});
+              }).catch(reason=>{
+                if(sessionEpoch.current.isCurrent(generation)&&
+                  eventOpenRequest88.current===requestId88)
+                  Alert.alert('Unable to open activity',
+                    reason instanceof Error?reason.message:'Please try again.');
+              });
+            }}
+            onRead={() => setDirectInboxRefreshTick(value => value + 1)} />
+        : joinedChatActivity && token && userId
+        ? <JoinedChatPanel key={userId + ':' + joinedChatActivity.id}
+            activity={joinedChatActivity} token={token} userId={userId}
+            isForeground={isForeground} request={api}
+            onIncomingRead={markJoinedChatRead}
+            onForwardText={setForwardText}
+            backAccessibilityLabel={joinedChatOrigin === 'chats' ? 'Back to Chats' :
+              joinedChatOrigin === 'organize' ? 'Back to Organize' :
+              joinedChatOrigin === 'calendar' ? 'Back to Calendar' : 'Back to My Events'}
+            onBack={() => setJoinedChatActivity(null)}
+            onOpenActivityDetails99={activityId=>{
+              // No new read permissions: this chat already passed the
+              // existing chat-access check in JoinedChatPanel.
+              if(!token||!userId||!joinedChatActivity||
+                 joinedChatActivity.id!==activityId)return;
+              const activity=joinedChatActivity;
+              const origin=joinedChatOrigin;
+              openActivityDetails(activity,origin);
+              setGroupChatReturn99({accountId:userId,activityId,source:'standalone',
+                origin,activity});
+              setJoinedChatActivity(null);
+              setScreen('explore');
+            }}
+            onOpenDirectMessage={peer => {
+              setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
+            }} />
+        : chatOpen && selected && chat && token
+        ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
+            activity99={selected}
+            onOpenActivityDetails99={()=>{
+              if(!token||!userId||!selected||!chat||!chatOpen)return;
+              setGroupChatReturn99({accountId:userId,activityId:selected.id,source:'details',
+                origin:screen});
+              setChatOpen(false);
+              // Activity Details renders on the Explore surface regardless of
+              // which tab originally opened this authorized group chat.
+              setScreen('explore');
+            }}
+            draft={draft} busy={busy} onDraftChange={setDraft}
+            onSend={sendChatMessage} onReact={reactChatMessage}
+            onEditMessage={editChatMessage} onDeleteMessage={deleteChatMessage}
+            onForwardText={setForwardText}
+            onSendMedia={sendChatMedia} onUploadMedia={uploadChatMedia}
+            onOpenDirectMessage={peer => {
+              setChatOpen(false); setDirectPeer(peer); setScreen('chats');
+            }}
+            onBack={() => setChatOpen(false)}
+            initialMembersOpen67={chatMembersIntent67}
+            onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
+            activityId={selected.id} authToken={token}
+            onLoadFriendStatus={memberId => api<Friendship>(
+              `/me/friends/${encodeURIComponent(memberId)}`, token)}
+            onFriendAction={(memberId: string, action: FriendAction) => api<Friendship>(
+              '/me/friends/action', token, 'POST',
+              { target_id: memberId, action, activity_id: selected.id })}
+            onLoadSocialProfile={memberId => api<SharedSocialProfile>(
+              `/activities/${selected.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
+        : selected && (!token || screen === 'explore')
+        ? <ActivityDetailsPanel activity={selected} membership={membership}
+            membershipReady={membershipReady} token={token} userId={userId} chat={chat}
+            unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
+            connectionError={connection}
+            backLabel={groupChatReturn99?.accountId===userId&&
+              groupChatReturn99?.activityId===selected.id?'Back to group chat'
+              :canReturnToPrivateChat88(directReturn88,userId,selected.id)
+              ?'Back to private chat'
+              :detailsOrigin === 'joined' ? 'Back to My Events'
+              :detailsOrigin === 'organize' ? 'Back to Organize'
+              :detailsOrigin === 'calendar' ? 'Back to Calendar' : 'Back to Explore'}
+            onBack={() => {
+              const returning99=groupChatReturn99?.accountId===userId&&
+                groupChatReturn99?.activityId===selected.id?groupChatReturn99:null;
+              setGroupChatReturn99(null);
+              if(returning99?.source==='details'&&token&&chat){
+                setScreen(returning99.origin);
+                setChatOpen(true);
+                return;
+              }
+              if(returning99?.source==='standalone'&&token){
+                setSelected(null);
+                setJoinedChatOrigin(returning99.origin);
+                setJoinedChatActivity(returning99.activity);
+                setScreen(returning99.origin);
+                return;
+              }
+              const returning88=canReturnToPrivateChat88(directReturn88,userId,selected.id)
+                ?directReturn88:null;
+              setDirectReturn88(null);
+              setSelected(null);
+              if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}
+              else setScreen(detailsOrigin);
+            }}
+            onJoinLeave={joinLeaveSelectedActivity}
+            onLeaveConfirmed={eventId => {
+              if (selectedEventId.current === eventId) joinLeaveSelectedActivity();
+            }}
+            isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
+            favoriteBusy={favoriteBusy||!favoriteReady}
+            onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
+            onOpenChat={() => setChatOpen(true)}
+            onOpenMyEvents97={() => {
+              // v97: only the currently authenticated, verified member can
+              // navigate to their own private My Events account section.
+              if(!token||!userId||!selected||!membershipReady||busy)return;
+              if(!membership||membership.activity_id!==selected.id||membership.left_at!==null||
+                 !['JOINED','CHECKED_IN'].includes(membership.attendance_status))return;
+              setSelected(null);
+              setScreen('joined');
+            }}
+            onOpenMembers67={() => {
+              // A People shortcut must never grant membership, discover a
+              // private roster or bypass the authenticated chat-access guard.
+              if(!selected||!token||!userId||busy||!membershipReady||!chat)return;
+              const isMember=membership!==null&&membership.left_at===null;
+              const isOrganizer=selected.organizer_id===userId;
+              if(!isMember&&!isOrganizer)return;
+              setChatMembersIntent67(true);
+              setChatOpen(true);
+            }}
+            onInviteFriend70={peer=>{
+              if(!selected||!token||!userId||!canShareActivity(selected,Date.now()))
+                return;
+              // Public invitation metadata only; no fabricated event URL
+              // and no direct-message POST until the user taps Send in DM.
+              let text:string;
+              try{text=buildActivityInvitation(selected,Date.now());}
+              catch{return;}
+              if(!text||text.length>2000)return;
+              setInviteIntent70({accountId:userId,peerId:peer.user_id,
+                activityId:selected.id,text,origin:'details'});
+              setDirectPeer(peer);
+              setScreen('chats');
+            }} />
+        : <>
+        <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.heading}>ActivityMap</Text>
         <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
-        {!token ? <View style={styles.section}>
-          <Text style={styles.subtitle}>Sign in</Text>
-          <TextInput style={styles.input} placeholder="Display name for registration" value={name} onChangeText={setName} />
-          <TextInput style={styles.input} placeholder="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} />
-          <TextInput style={styles.input} placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
-          <View style={styles.buttons}>
-            <Button title="Register" disabled={busy} onPress={() => void action(async () => {
-              await api('/auth/register', undefined, 'POST', { display_name: name, email, password });
-              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
-            })} />
+        {token && userId && newDirectMessage && screen !== 'chats' &&
+          <Pressable accessibilityRole="button"
+            accessibilityLabel="View new private messages" style={styles.unreadBanner}
+            onPress={() => {
+              setDirectPeer({user_id: newDirectMessage.user_id,
+                display_name: newDirectMessage.display_name});
+              setScreen('chats');
+            }}>
+            <Text style={styles.unreadBannerText}>
+              🔔 {bannerDirectUnread > 99 ? '99+' : bannerDirectUnread} new private messages ·
+              {' '}{newDirectMessage.display_name} · Open
+            </Text>
+          </Pressable>}
+        {token && newMessageActivity && <Pressable accessibilityRole="button"
+          accessibilityLabel="View new group messages" style={styles.unreadBanner}
+          onPress={() => void action(async () => {
+            const id = newMessageActivity;
+            const generation = sessionEpoch.current.snapshot();
+            const known = organizedChats.find(row => row.id === id) ??
+              mine.find(row => row.activity_id === id)?.activity ??
+              items.find(row => row.id === id);
+            const activity = known ?? await api<Activity>(`/activities/${id}`, token);
+            if (!sessionEpoch.current.isCurrent(generation)) return;
+            setJoinedChatOrigin('chats');
+            setScreen('chats');
+            setJoinedChatActivity(activity);
+          })}>
+          <Text style={styles.unreadBannerText}>🔔 {bannerGroupUnread > 99 ? '99+' : bannerGroupUnread} new group messages · View</Text>
+        </Pressable>}
+        {restoringSession || switchingAccount ? <View style={styles.section}>
+          <ActivityIndicator />
+          <Text style={styles.muted}>Restoring your secure sign-in…</Text>
+        </View> : !token ? <View style={styles.section}>
+          <Text style={styles.subtitle}>{authMode === 'signin' ? 'Welcome back' : 'Create an account'}</Text>
+          {authMode === 'signin' && quickEmails.length > 0 && <View style={styles.quickAccounts}>
+            <Text style={styles.quickTitle}>Saved test accounts</Text>
+            <Text style={styles.muted}>Choose a saved account to sign in without a password.</Text>
+            {quickEmails.map(savedEmail => <Pressable key={savedEmail}
+              accessibilityRole="button" accessibilityLabel={`Sign in as ${savedEmail}`}
+              style={styles.quickAccount} disabled={busy}
+              onPress={() => signInWithSavedAccount(savedEmail)}>
+              <Text style={styles.quickAccountEmail} numberOfLines={1}>{savedEmail}</Text>
+              <Text style={styles.quickAccountArrow}>›</Text>
+            </Pressable>)}
+          </View>}
+          {authMode === 'register' && <TextInput style={styles.input}
+            placeholder="Display name for registration" value={name} onChangeText={setName}
+            autoCapitalize="words" autoComplete="name" />}
+          {authMode === 'register' && <TextInput style={styles.input}
+            placeholder="Choose username (e.g. sayenooo)" value={registrationUsername}
+            onChangeText={setRegistrationUsername} autoCapitalize="none"
+            autoCorrect={false} maxLength={30} />}
+          <TextInput style={styles.input}
+            placeholder={authMode === 'signin' ? 'Email or username' : 'Email'}
+            autoCapitalize="none"
+            keyboardType="default" autoCorrect={false}
+            autoComplete="email" textContentType="username"
+            value={email} onChangeText={setEmail} />
+          <TextInput style={styles.input} placeholder="Password" secureTextEntry
+            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+            textContentType={authMode === 'register' ? 'newPassword' : 'password'}
+            value={password} onChangeText={setPassword} />
+          {authMode === 'signin' ? <View style={styles.buttons}>
             <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
-              const result = await api<{ access_token: string }>('/auth/login', undefined, 'POST', { email, password });
-              setToken(result.access_token); setPassword('');
+              const normalizedEmail = email.trim();
+              const result = await api<AuthSession>('/auth/login', undefined, 'POST',
+                { identifier: normalizedEmail, password });
+              acceptSession(result, true, result.email ?? normalizedEmail); setPassword('');
             })} />
-          </View>
-        </View> : <Button title="Sign out" onPress={logout} />}
+            <Button title="Forgot password?" disabled={busy} onPress={() => void action(async () => {
+              if (!email.trim()) throw new Error('Enter your account email above first.');
+              if (email.trim().startsWith('@') || !email.includes('@')) {
+                throw new Error('For password recovery, enter your email address rather than username.');
+              }
+              await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
+              Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
+            })} />
+            <Button title="Create account" disabled={busy} onPress={() => {
+              setAuthMode('register'); setPassword('');
+            }} />
+          </View> : <View style={styles.buttons}>
+            <Button title="Register" disabled={busy} onPress={() => void action(async () => {
+              const requestedHandle = registrationUsername.trim().toLowerCase().replace(/^@/, '');
+              if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
+                throw new Error('Username must have 3–30 letters, numbers or underscores.');
+              }
+              await api('/auth/register', undefined, 'POST', {
+                display_name: name, email: email.trim(), password, username: requestedHandle,
+              });
+              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
+              setAuthMode('signin'); setPassword('');
+            })} />
+            <Button title="Back to sign in" disabled={busy} onPress={() => {
+              setAuthMode('signin'); setPassword('');
+            }} />
+          </View>}
+          <Text style={styles.muted}>Only refresh tokens are saved in iPhone secure storage, never passwords. Use Switch account in Profile to change test accounts without typing again.</Text>
+        </View> : null}
         {busy && <ActivityIndicator />}
-        <View style={styles.section}>
-          <View style={styles.buttons}>
-            <Text style={styles.subtitle}>Explore</Text>
-            <Button title="Refresh" disabled={busy} onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })} />
+
+        {(!token || screen === 'explore') && <View style={styles.exploreSection}
+          onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
+          <View style={styles.exploreHeader}>
+            <View style={styles.exploreIntro}>
+              <Text style={styles.exploreHeading}>Explore activities</Text>
+              {/* Launcher compatibility markers belong in source, not on a small phone screen:
+                  Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0 */}
+              <Text style={styles.exploreSubheading}>Discover activities, people and places.</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
+              onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
+              style={[styles.refreshButton, busy && styles.refreshDisabled]}>
+              <Text style={styles.refreshText}>↻</Text>
+            </Pressable>
           </View>
-          <TextInput style={styles.input} placeholder="Filter by category" value={category} onChangeText={setCategory} />
-          <MapView style={styles.map} initialRegion={{ latitude: 37.5503, longitude: 127.0731, latitudeDelta: 0.04, longitudeDelta: 0.04 }}>
-            {visible.map(a => <Marker key={a.id} coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-              title={a.title} description={a.location_name} onPress={() => setSelected(a)} />)}
-          </MapView>
-          {!visible.length && <Text>No matching activities.</Text>}
-        </View>
-        {token && <View style={styles.section}>
-          <Text style={styles.subtitle}>My Activities</Text>
-          {!mine.length && <Text>Activities you join appear here.</Text>}
-          {mine.map(p => p.activity && <Button key={p.activity_id} title={p.activity.title} onPress={() => setSelected(p.activity!)} />)}
-        </View>}
-        {!!connection && <Text style={styles.error}>{connection}</Text>}
-        {selected && <View style={styles.section}>
-          <Text style={styles.subtitle}>{selected.title}</Text>
-          <Text>{selected.description}</Text>
-          <Text>{selected.category} · {selected.location_name}</Text>
-          <Text>{new Date(selected.start_at).toLocaleString()} – {new Date(selected.end_at).toLocaleString()}</Text>
-          <Text>Capacity: {selected.capacity ?? 'No limit'} · {selected.status}</Text>
-          <Text>{selected.attendance_enabled ? 'Arrival confirmation available at this event.' : 'No arrival check-in required.'}</Text>
-          {membership?.attendance_status === 'CHECKED_IN' && <Text style={styles.confirmed}>
-            Checked-In · {membership.check_in_method} · {new Date(membership.checked_in_at!).toLocaleString()}
-          </Text>}
-          {joined && membership.attendance_status === 'JOINED' && <Text>Joined{selected.attendance_enabled ? ' · arrival unconfirmed' : ''}</Text>}
-          {!token ? <Text>Sign in to join and access participant chat.</Text> : <View style={styles.buttons}>
-            <Button title={joined ? 'Leave activity' : 'Join activity'} disabled={busy || (!joined && (!selected.registration_open || selected.status !== 'ACTIVE' || Date.parse(selected.end_at) <= Date.now()))}
-              onPress={() => void action(async () => {
-                await api(`/activities/${selected.id}/join`, token, joined ? 'DELETE' : 'POST');
-                if (joined) { setChat(null); setMessages([]); }
-                setMembership(await api<Participation | null>(`/activities/${selected.id}/participation`, token));
-                await loadMine();
-              })} />
+
+          {!favoritesOnly&&<DiscoverHero108 total={exploreResults.length}
+            mode={exploreMode} onMap={()=>setExploreMode('map')}
+            onList={()=>{setExploreMode('list');setVisibleLimit(20);}}/>}
+          {token&&userId&&<View style={styles.favoriteTabs} accessibilityRole="tablist">
+            <Pressable accessibilityRole="tab" accessibilityLabel="All explore activities"
+              accessibilityState={{selected:!favoritesOnly}}
+              onPress={()=>{setFavoritesOnly(false);setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);setFiltersExpanded(false);}}
+              style={[styles.favoriteTab,!favoritesOnly&&styles.favoriteTabActive]}>
+              <Text style={[styles.favoriteTabText,!favoritesOnly&&styles.favoriteTabTextActive]}>All activities</Text>
+            </Pressable>
+            <Pressable accessibilityRole="tab" accessibilityLabel="Favorite activities"
+              accessibilityState={{selected:favoritesOnly}}
+              onPress={()=>{setFavoritesOnly(true);setExploreMode('list');setCategory('');setSearch('');setTimeFilter('all');setRegistrationOpenOnly(false);setExploreSortMode('relevance');setVisibleLimit(20);setFiltersExpanded(false);}}
+              style={[styles.favoriteTab,favoritesOnly&&styles.favoriteTabActive]}>
+              <Text style={[styles.favoriteTabText,favoritesOnly&&styles.favoriteTabTextActive]}>⭐ Favorites {favoriteReady?favoriteIds.length:''}</Text>
+            </Pressable>
           </View>}
-          {chat && <View style={styles.section}>
-            <Text style={styles.subtitle}>Participant chat</Text>
-            {!!chat.notice && <Text>{chat.notice}</Text>}
-            <Text style={styles.muted}>Available until {new Date(chat.closes_at).toLocaleString()}</Text>
-            {messages.map(message => <View key={message.id} style={styles.message}>
-              <Text>{message.content}</Text><Text style={styles.muted}>{new Date(message.sent_at).toLocaleTimeString()}</Text>
-            </View>)}
-            {chat.status === 'ACTIVE' && <>
-              <TextInput style={styles.input} placeholder="Message participants" value={draft} onChangeText={setDraft} maxLength={3000} multiline />
-              <Button title="Send" disabled={busy || !draft.trim()} onPress={() => void action(async () => {
-                await api(`/activities/${selected.id}/messages`, token, 'POST', { content: draft.trim() });
-                setDraft(''); setMessages(await api<Message[]>(`/activities/${selected.id}/messages`, token));
-              })} />
+          {favoritesOnly&&!favoriteReady&&<View style={styles.favoritesNotice}>
+            <Text style={styles.favoritesNoticeText}>{favoriteError||'Loading your favorites…'}</Text>
+            {!!favoriteError&&<Pressable accessibilityRole="button" accessibilityLabel="Retry loading favorites"
+              onPress={()=>setFavoriteRefresh(n=>n+1)}><Text style={styles.favoriteNoticeAction}>Retry</Text></Pressable>}
+          </View>}
+          {favoritesOnly&&favoriteReady&&unavailableFavorites>0&&<View style={styles.favoritesNotice}>
+            <Text style={styles.favoritesNoticeText}>
+              {unavailableFavorites} saved {unavailableFavorites===1?'activity is':'activities are'} no longer available.
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear unavailable favorite activities"
+              disabled={favoriteBusy} onPress={clearUnavailableFavorites}>
+              <Text style={styles.favoriteNoticeAction}>Clear unavailable</Text>
+            </Pressable>
+          </View>}
+
+          <View style={styles.exploreSearchRow}>
+            <Text style={styles.searchGlyph}>⌕</Text>
+            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places"
+              accessibilityLabel="Search activities or places" value={search}
+              onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
+              autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
+            {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
+              onPress={() => { setSearch(''); setVisibleLimit(20); }} style={styles.clearSearch}>
+              <Text style={styles.clearSearchText}>✕</Text>
+            </Pressable>}
+          </View>
+
+          {/* v90 Quick Discover: one-tap local filters, backed by the SAME public list. */}
+          <View style={styles.quickDiscover90}>
+            <View style={styles.quickDiscoverHeading90}>
+              <Text style={styles.quickDiscoverTitle90}>Quick discover</Text>
+              <Text style={styles.quickDiscoverCount90}>
+                {exploreResults.length} matching {exploreResults.length===1?'activity':'activities'}
+              </Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.quickDiscoverChips90}>
+              {([
+                ['now','⚡ Happening now'],
+                ['today','☀ Today'],
+                ['week','🗓 Next 7 days'],
+              ] as const).map(([value,label])=><Pressable key={value}
+                accessibilityRole="button"
+                accessibilityLabel={`Quick filter: ${label}`}
+                accessibilityHint="Tap again to clear this time filter"
+                accessibilityState={{selected:timeFilter===value}}
+                onPress={()=>{
+                  setTimeFilter(current=>current===value?'all':value);
+                  setVisibleLimit(20);setMapFocusId(null);
+                }}
+                style={[styles.quickDiscoverChip90,
+                  timeFilter===value&&styles.quickDiscoverChipActive90]}>
+                <Text style={[styles.quickDiscoverChipText90,
+                  timeFilter===value&&styles.quickDiscoverChipTextActive90]}>{label}</Text>
+              </Pressable>)}
+              <Pressable accessibilityRole="switch"
+                accessibilityLabel="Quick filter: Registration open only"
+                accessibilityHint="Registration does not guarantee a free place"
+                accessibilityState={{checked:registrationOpenOnly}}
+                onPress={()=>{
+                  setRegistrationOpenOnly(current=>!current);
+                  setVisibleLimit(20);setMapFocusId(null);
+                }}
+                style={[styles.quickDiscoverChip90,
+                  registrationOpenOnly&&styles.quickDiscoverChipActive90]}>
+                <Text style={[styles.quickDiscoverChipText90,
+                  registrationOpenOnly&&styles.quickDiscoverChipTextActive90]}>
+                  {registrationOpenOnly?'✓ Open registration':'○ Open registration'}
+                </Text>
+              </Pressable>
+            </ScrollView>
+            {exploreMode==='map'&&exploreResults.length>0&&
+              <Pressable accessibilityRole="button"
+                accessibilityLabel={`View ${exploreResults.length} matching activities in list`}
+                onPress={()=>{setExploreMode('list');setVisibleLimit(20);}}
+                style={styles.quickDiscoverList90}>
+                <Text style={styles.quickDiscoverListText90}>See matching events in List ›</Text>
+              </Pressable>}
+          </View>
+
+          {quickMatches.length > 0 && <View style={styles.quickMatches}>
+            <Text style={styles.quickMatchesLabel}>Quick matches</Text>
+            {quickMatches.map(activity => <Pressable key={activity.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Open matching activity: ${activity.title}`}
+              onPress={() => openActivityDetails(activity, 'explore')}
+              style={styles.quickMatchRow}>
+              <View style={styles.quickMatchCopy}>
+                <Text style={styles.quickMatchTitle} numberOfLines={1}>{activity.title}</Text>
+                <Text style={styles.quickMatchLocation} numberOfLines={1}>📍 {activity.location_name}</Text>
+              </View>
+              <Text style={styles.quickMatchArrow}>›</Text>
+            </Pressable>)}
+          </View>}
+
+          {availableCategories.length > 0 && <View style={styles.categoryShowcase109}>
+            <View style={styles.categoryHeadingRow109}>
+              <View style={styles.categoryHeadingCopy109}>
+                <Text accessibilityRole="header" style={styles.categoryHeading109}>Find your vibe</Text>
+                <Text style={styles.categorySubheading109}>Explore activities by interest</Text>
+              </View>
+              {!!category && <Pressable accessibilityRole="button"
+                accessibilityLabel="Clear selected activity category"
+                onPress={() => setCategory('')} style={styles.categoryClear109}>
+                <Text style={styles.categoryClearText109}>Clear ✕</Text>
+              </Pressable>}
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              style={styles.chips} contentContainerStyle={styles.chipContent}
+              keyboardShouldPersistTaps="handled">
+              <Pressable accessibilityRole="button" accessibilityLabel="All categories"
+                accessibilityState={{selected:!category}}
+                onPress={() => setCategory('')}
+                style={[styles.chip,styles.categoryTile109,!category&&styles.activeChip]}>
+                <View style={[styles.categoryIcon109,
+                  !category&&styles.categoryIconSelected109]}>
+                  <Text style={styles.categoryEmoji109}>✦</Text>
+                </View>
+                <Text style={[styles.chipLabel,!category&&styles.activeChipLabel]}
+                  numberOfLines={2}>All activities</Text>
+                <Text style={[styles.categoryCount109,
+                  !category&&styles.categoryCountSelected109]}
+                  numberOfLines={1}>{categoryCountText109(liveDiscoverable.length)}</Text>
+              </Pressable>
+              {availableCategories.map(option => {
+                const selectedChip = option.toLocaleLowerCase() === category.trim().toLocaleLowerCase();
+                const visual=activityCategoryVisual108(option);
+                const count=categoryTotals109.get(option.toLocaleLowerCase())||0;
+                return <Pressable key={option} accessibilityRole="button"
+                  accessibilityLabel={`Filter by ${option}`}
+                  accessibilityState={{selected:selectedChip}}
+                  onPress={() => setCategory(option)}
+                  style={[styles.chip,styles.categoryTile109,selectedChip&&styles.activeChip]}>
+                  <View style={[styles.categoryIcon109,{backgroundColor:visual.tint}]}>
+                    <Text style={styles.categoryEmoji109}>{visual.symbol}</Text>
+                  </View>
+                  <Text style={[styles.chipLabel,selectedChip&&styles.activeChipLabel]}
+                    numberOfLines={2}>{option}</Text>
+                  <Text style={[styles.categoryCount109,
+                    selectedChip&&styles.categoryCountSelected109]}
+                    numberOfLines={1}>{categoryCountText109(count)}</Text>
+                </Pressable>;
+              })}
+            </ScrollView>
+            {!!category && <View style={styles.categorySelectedNote109}>
+              <Text style={styles.categorySelectedText109} numberOfLines={2}>
+                Showing {category} · {exploreResults.length} matching {exploreResults.length===1?'activity':'activities'}
+              </Text>
+            </View>}
+          </View>}
+
+          <View style={styles.compactFiltersHeader}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Filters and sort: ${compactFilterSummary.text}`}
+              accessibilityHint="Expand or collapse date, registration and sorting options"
+              accessibilityState={{ expanded: filtersExpanded }}
+              onPress={() => setFiltersExpanded(expanded => !expanded)}
+              style={styles.compactFiltersToggle}>
+              <View style={styles.compactFiltersCopy}>
+                <Text style={styles.compactFiltersTitle}>
+                  ⚙ Filters & sort{compactFilterSummary.activeCount > 0 ? ` · ${compactFilterSummary.activeCount} active` : ''}
+                </Text>
+                <Text numberOfLines={1} style={styles.compactFiltersSummary}>
+                  {compactFilterSummary.text}
+                </Text>
+              </View>
+              <Text style={styles.compactFiltersChevron}>{filtersExpanded ? '⌃' : '⌄'}</Text>
+            </Pressable>
+            {compactFilterSummary.activeCount > 0 &&
+              <Pressable accessibilityRole="button" accessibilityLabel="Reset date, registration and sorting"
+                onPress={() => { setTimeFilter('all'); setRegistrationOpenOnly(false);
+                  setExploreSortMode('relevance'); setVisibleLimit(20); setFiltersExpanded(false); }}
+                style={styles.compactFiltersClear}>
+                <Text style={styles.compactFiltersClearText}>Reset</Text>
+              </Pressable>}
+          </View>
+          {filtersExpanded && <View style={styles.compactFiltersPanel}>
+            <View style={styles.timeFilterRow}>
+              {([
+                ['all', 'Any time'], ['today', 'Today'], ['week', 'Next 7 days'], ['now','Happening now'],
+              ] as const).map(([value, label]) => (
+                <Pressable key={value} accessibilityRole="button" accessibilityLabel={`Show ${label.toLowerCase()} activities`}
+                  accessibilityState={{ selected: timeFilter === value }}
+                  onPress={() => { setTimeFilter(value); setVisibleLimit(20); }}
+                  style={[styles.timeFilter, timeFilter === value && styles.timeFilterActive]}>
+                  <Text style={[styles.timeFilterText, timeFilter === value && styles.timeFilterTextActive]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <View style={styles.refineControls}>
+              <Pressable accessibilityRole="switch" accessibilityLabel="Registration open only"
+                accessibilityState={{ checked: registrationOpenOnly }}
+                onPress={() => { setRegistrationOpenOnly(current => !current); setVisibleLimit(20); }}
+                style={[styles.registrationToggle,
+                  registrationOpenOnly && styles.registrationToggleActive]}>
+                <Text style={[styles.registrationToggleText,
+                  registrationOpenOnly && styles.registrationToggleTextActive]}>
+                  {registrationOpenOnly ? '✓ ' : '○ '}Registration open only
+                </Text>
+              </Pressable>
+              <Text style={styles.registrationHint}>Open sign-ups; available places are not guaranteed.</Text>
+            </View>
+            <View style={styles.sortControls}>
+              <Text style={styles.sortLabel}>Sort</Text>
+              {([
+                ['relevance', 'Best match'],
+                ['soonest', 'Soonest'],
+                ['title', 'A–Z'],
+              ] as const).map(([mode, label]) => (
+                <Pressable key={mode} accessibilityRole="button"
+                  accessibilityLabel={`Sort activities by ${label}`}
+                  accessibilityState={{ selected: exploreSortMode === mode }}
+                  onPress={() => { setExploreSortMode(mode); setVisibleLimit(20); }}
+                  style={[styles.sortChip, exploreSortMode === mode && styles.sortChipActive]}>
+                  <Text style={[styles.sortChipText,
+                    exploreSortMode === mode && styles.sortChipTextActive]}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>}
+
+          <View style={styles.resultsHeader}>
+            <Text style={styles.resultsLabel}>{exploreResults.length} {exploreResults.length === 1 ? 'activity' : 'activities'} found</Text>
+            <View style={styles.modeToggle} accessibilityRole="tablist">
+              <Pressable accessibilityRole="tab" accessibilityLabel="Map view"
+                accessibilityState={{ selected: exploreMode === 'map' }}
+                onPress={() => setExploreMode('map')}
+                style={[styles.modeButton, exploreMode === 'map' && styles.modeButtonActive]}>
+                <Text style={[styles.modeText, exploreMode === 'map' && styles.modeTextActive]}>⌖ Map</Text>
+              </Pressable>
+              <Pressable accessibilityRole="tab" accessibilityLabel="List view"
+                accessibilityState={{ selected: exploreMode === 'list' }}
+                onPress={() => setExploreMode('list')}
+                style={[styles.modeButton, exploreMode === 'list' && styles.modeButtonActive]}>
+                <Text style={[styles.modeText, exploreMode === 'list' && styles.modeTextActive]}>☷ List</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {exploreMode === 'map' && <View style={styles.mapToolbar}>
+            <Text style={styles.mapToolbarSummary}>{visiblePinCount} {visiblePinCount === 1 ? 'pin' : 'pins'} in results</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Browse visible map activities"
+              accessibilityState={{ disabled: !mapIsReady || visiblePinCount === 0 }}
+              disabled={!mapIsReady || visiblePinCount === 0}
+              onPress={() => browseMapPin(1)}
+              style={[styles.mapBrowseStartButton,
+                (!mapIsReady || visiblePinCount === 0) && styles.mapShowAllDisabled]}>
+              <Text style={styles.mapBrowseStartText}>Browse ›</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Show all visible map pins"
+              accessibilityState={{ disabled: !mapIsReady || visibleMapViewport.kind === 'empty' }}
+              disabled={!mapIsReady || visibleMapViewport.kind === 'empty'}
+              onPress={showAllVisiblePins}
+              style={[styles.mapShowAllButton,
+                (!mapIsReady || visibleMapViewport.kind === 'empty') && styles.mapShowAllDisabled]}>
+              <Text style={styles.mapShowAllText}>⊞ Show all pins</Text>
+            </Pressable>
+          </View>}
+
+          {exploreMode === 'map' && <View style={styles.mapContainer}
+            onLayout={event => {
+              if (pendingMapScroll.current) {
+                pendingMapScroll.current = false;
+                const y = Math.max(0, exploreSectionY.current + event.nativeEvent.layout.y - 12);
+                mainScrollRef.current?.scrollTo({ y, animated: true });
+              }
+            }}>
+            {mapIsReady && quickMapPage91.total > 0 && <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Toggle map event strip"
+              accessibilityHint="Expand the optional event picker; the map and Browse remain usable when collapsed"
+              accessibilityState={{expanded:mapPickerExpanded94}}
+              onPress={()=>setMapPickerExpanded94(expanded=>!expanded)}
+              style={styles.mapPickerToggle94}>
+              <Text style={styles.mapPickerToggleTitle94}>☷ Event strip</Text>
+              <Text style={styles.mapPickerToggleSummary94}>
+                {quickMapPage91.total} {quickMapPage91.total===1?'pin':'pins'} · {mapPickerExpanded94?'Hide':'Show'}
+              </Text>
+              <Text style={styles.mapPickerToggleArrow94}>{mapPickerExpanded94?'⌃':'⌄'}</Text>
+            </Pressable>}
+            {mapPickerExpanded94 && <>
+            {mapIsReady && quickMapPage91.total > 0 && <View style={styles.mapQuickPicker91}>
+              <View style={styles.mapQuickPickerHeader91}>
+                <Text style={styles.mapQuickPickerTitle91}>Choose an event on the map</Text>
+                <Text style={styles.mapQuickPickerCount91}>
+                  {quickMapPage91.startIndex + 1}–{quickMapPage91.startIndex + quickMapPage91.items.length}
+                  {' of '}{quickMapPage91.total} pins
+                </Text>
+              </View>
+              <ScrollView key={quickMapPage91.page} horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.mapQuickPickerRow91}>
+                {quickMapPage91.items.map(pin => <Pressable key={pin.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Focus map event: ${pin.title}`}
+                  accessibilityHint="Selects this visible event pin and updates its map preview"
+                  accessibilityState={{selected:mapFocusId===pin.id}}
+                  onPress={()=>setMapFocusId(pin.id)}
+                  style={[styles.mapQuickPickerChip91,
+                    mapFocusId===pin.id&&styles.mapQuickPickerSelected91]}>
+                  <Text style={[styles.mapQuickPickerName91,
+                    mapFocusId===pin.id&&styles.mapQuickPickerNameSelected91]}
+                    numberOfLines={1}>{pin.title}</Text>
+                  <Text style={styles.mapQuickPickerPlace91} numberOfLines={1}>
+                    📍 {pin.location_name}
+                  </Text>
+                </Pressable>)}
+              </ScrollView>
+              {quickMapPage91.pages>1&&<View style={styles.mapQuickPageNav92}>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel="Previous five map events"
+                  accessibilityHint="Focus the first event on the previous page"
+                  accessibilityState={{disabled:quickMapPage91.page<=1}}
+                  disabled={quickMapPage91.page<=1}
+                  onPress={()=>jumpMapPickerPage92(-1)}
+                  style={[styles.mapQuickPageButton92,
+                    quickMapPage91.page<=1&&styles.mapQuickPageDisabled92]}>
+                  <Text style={styles.mapQuickPageText92}>‹ Previous 5</Text>
+                </Pressable>
+                <Text accessibilityLabel={`Map events page ${quickMapPage91.page} of ${quickMapPage91.pages}`}
+                  style={styles.mapQuickPickerHint91}>
+                  Page {quickMapPage91.page} of {quickMapPage91.pages}
+                </Text>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel="Next five map events"
+                  accessibilityHint="Focus the first event on the next page"
+                  accessibilityState={{disabled:quickMapPage91.page>=quickMapPage91.pages}}
+                  disabled={quickMapPage91.page>=quickMapPage91.pages}
+                  onPress={()=>jumpMapPickerPage92(1)}
+                  style={[styles.mapQuickPageButton92,
+                    quickMapPage91.page>=quickMapPage91.pages&&styles.mapQuickPageDisabled92]}>
+                  <Text style={styles.mapQuickPageText92}>Next 5 ›</Text>
+                </Pressable>
+              </View>}
+            </View>}
             </>}
+            {focusedMapActivity && <View style={styles.mapFocusBanner}>
+              <View style={styles.mapFocusCopy}>
+                <Text style={styles.mapFocusCounter}>
+                  Pin {focusedPinPosition.index + 1} of {focusedPinPosition.total}
+                  {' · '}{focusedMapFacts93?.statusLabel ?? 'Registration unavailable'}
+                </Text>
+                <Text style={styles.mapFocusTitle} numberOfLines={2}>📍 {focusedMapActivity.title}</Text>
+                <Text style={styles.mapFocusLocation} numberOfLines={1}>{focusedMapActivity.location_name}</Text>
+                <Text style={styles.mapFocusLocation} numberOfLines={1}>
+                  📅 {displayEventTime(focusedMapActivity.start_at)}
+                </Text>
+                <Text style={styles.mapFocusLocation93} numberOfLines={1}>
+                  ⏱ {focusedMapFacts93?.durationLabel ?? 'Duration unavailable'}
+                </Text>
+              </View>
+              <View style={styles.mapFocusActions}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Open focused activity details"
+                  style={styles.mapFocusOpen}
+                  onPress={() => openActivityDetails(focusedMapActivity, 'explore')}>
+                  <Text style={styles.mapFocusOpenText}>Details ›</Text>
+                </Pressable>
+                {!!token && !!userId && <Pressable accessibilityRole="button"
+                  accessibilityLabel={!favoriteReady
+                    ? (favoriteError ? 'Retry loading saved activities' : 'Loading saved activities')
+                    : (favoriteIds.includes(focusedMapActivity.id)
+                      ? 'Remove focused activity from favorites' : 'Save focused activity to favorites')}
+                  accessibilityState={{ disabled: favoriteBusy || (!favoriteReady && !favoriteError) }}
+                  disabled={favoriteBusy || (!favoriteReady && !favoriteError)}
+                  onPress={() => {
+                    if (!favoriteReady) {
+                      if (favoriteError) setFavoriteRefresh(value => value + 1);
+                      return;
+                    }
+                    void toggleFavorite(focusedMapActivity.id);
+                  }}
+                  style={[styles.mapFocusSave,
+                    (favoriteBusy || (!favoriteReady && !favoriteError)) && styles.mapShowAllDisabled]}>
+                  <Text style={styles.mapFocusSaveText}>
+                    {!favoriteReady ? (favoriteError ? 'Retry saved' : 'Loading saves…') :
+                      favoriteBusy ? 'Saving…' :
+                      favoriteIds.includes(focusedMapActivity.id) ? '★ Saved' : '☆ Save'}
+                  </Text>
+                </Pressable>}
+              </View>
+            </View>}
+            {focusedMapActivity && <View style={styles.mapFocusShortcuts93}>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Show selected map activity in list"
+                onPress={showFocusedInList93}
+                style={styles.mapFocusShortcutButton93}>
+                <Text style={styles.mapFocusShortcutText93}>☷ Show in List</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Close selected map preview"
+                onPress={()=>{setMapFocusId(null);if(mapIsReady)showAllVisiblePins();}}
+                style={styles.mapFocusShortcutButton93}>
+                <Text style={styles.mapFocusShortcutText93}>✕ Close preview</Text>
+              </Pressable>
+            </View>}
+            {focusedMapActivity && focusedPinPosition.total > 1 && <View style={styles.mapPinBrowseRow}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Previous map activity"
+                style={styles.mapPinBrowseButton} onPress={() => browseMapPin(-1)}>
+                <Text style={styles.mapPinBrowseText}>‹ Previous</Text>
+              </Pressable>
+              <Text style={styles.mapPinBrowseHint}>Browse filtered map pins</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Next map activity"
+                style={styles.mapPinBrowseButton} onPress={() => browseMapPin(1)}>
+                <Text style={styles.mapPinBrowseText}>Next ›</Text>
+              </Pressable>
+            </View>}
+            <MapView ref={exploreMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+              style={styles.exploreMap}
+              mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
+              onMapReady={() => setMapIsReady(true)}
+              initialRegion={focusedMapRegion}>
+              {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
+              {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
+                coordinate={{ latitude: a.latitude, longitude: a.longitude }}
+                pinColor={focusedMapActivity?.id === a.id ? '#1769c2' : undefined}
+                title={a.title} description={a.location_name}
+                onPress={() => setMapFocusId(a.id)} />)}
+            </MapView>
+            {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
           </View>}
+
+          {exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}
+            onLayout={event=>{
+              if(pendingListScroll93.current){
+                pendingListScroll93.current=false;
+                const y=Math.max(0,exploreSectionY.current+event.nativeEvent.layout.y-12);
+                mainScrollRef.current?.scrollTo({y,animated:true});
+              }
+            }}>
+            <View style={styles.mapListReturnCopy93}>
+              <Text style={styles.mapListReturnOverline93}>Selected from map</Text>
+              <Text style={styles.mapListReturnTitle93} numberOfLines={2}>
+                {focusedMapActivity.title}
+              </Text>
+              <Text style={styles.mapListReturnMeta93} numberOfLines={1}>
+                📍 {focusedMapActivity.location_name}
+              </Text>
+            </View>
+            <View style={styles.mapListReturnActions93}>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Open selected list activity details"
+                onPress={()=>openActivityDetails(focusedMapActivity,'explore')}
+                style={styles.mapListReturnButton93}>
+                <Text style={styles.mapListReturnButtonText93}>Details</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Return to selected event on map"
+                onPress={()=>showActivityOnMap(focusedMapActivity)}
+                style={styles.mapListReturnButton93}>
+                <Text style={styles.mapListReturnButtonText93}>⌖ Map</Text>
+              </Pressable>
+              <Pressable accessibilityRole="button"
+                accessibilityLabel="Dismiss selected event from list"
+                onPress={()=>setMapFocusId(null)}
+                style={styles.mapListReturnDismiss93}>
+                <Text style={styles.mapListReturnButtonText93}>✕</Text>
+              </Pressable>
+            </View>
+          </View>}
+
+          {!exploreResults.length ? <View style={styles.exploreEmpty}>
+            <Text style={styles.emptyEmoji}>🧭</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':'No activities match these filters'}</Text>
+            <Text style={styles.emptyDescription}>{favoritesOnly
+              ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
+              :'Try a different category, date or search phrase.'}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
+              onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setRegistrationOpenOnly(false); setExploreSortMode('relevance'); setVisibleLimit(20); setFiltersExpanded(false); }}
+              style={styles.resetFilters}>
+              <Text style={styles.resetFiltersText}>Clear filters</Text>
+            </Pressable>
+          </View> : <>
+            {exploreMode === 'map' && <Text style={styles.previewLabel}>{search.trim() ? 'Best matches' : 'Coming up soon'}</Text>}
+            {(exploreMode === 'map' ? exploreResults.slice(0, 3) : exploreResults.slice(0, visibleLimit))
+              .map(activity => <ExploreActivityCard key={activity.id}
+                activity={activity} compact={exploreMode === 'map'} now={discoveryNow}
+                onOpen={() => openActivityDetails(activity, 'explore')}
+                onShowOnMap={exploreMode === 'list' && hasValidActivityCoordinates(activity)
+                  ? () => showActivityOnMap(activity) : undefined} />)}
+            {exploreMode === 'map' && exploreResults.length > 3 &&
+              <Pressable accessibilityRole="button" accessibilityLabel="See all activities in list view"
+                onPress={() => { setExploreMode('list'); setVisibleLimit(20); }}
+                style={styles.moreButton}>
+                <Text style={styles.moreButtonText}>See all {exploreResults.length} activities in List →</Text>
+              </Pressable>}
+            {exploreMode === 'list' && exploreResults.length > visibleLimit &&
+              <Pressable accessibilityRole="button" accessibilityLabel="Load more activities"
+                onPress={() => setVisibleLimit(count => count + 20)} style={styles.moreButton}>
+                <Text style={styles.moreButtonText}>Show more ({exploreResults.length - visibleLimit} remaining)</Text>
+              </Pressable>}
+          </>}
         </View>}
+        {token && screen === 'joined' && <MyEventsPanel key={userId}
+          accountId={userId??''}
+          participations={mine} unreadCounts={unreadCounts} now={discoveryNow}
+          calendarOrganized={calendarOrganizedFor === userId ? organizedChats : []}
+          calendarSaved={favoriteReady ? items.filter(a => favoriteIds.includes(a.id)) : []}
+          calendarSchedulesReady={calendarOrganizedFor===userId}
+          onCreateCalendarEvent={(dayKey,startMinutes) => {
+            const prepared=startMinutes===undefined?
+              calendarCreateDraft55(dayKey,Date.now()):
+              calendarCreateDraft55(dayKey,Date.now(),startMinutes);
+            if(!userId || !prepared){
+              Alert.alert('Cannot create on this day',
+                'Choose an upcoming day within the next 14 days.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              ...(startMinutes===undefined?{}:{startMinutes}),
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
+          }}
+          onCreateCalendarDuration59={(dayKey,startMinutes,durationMinutes)=>{
+            // v59 uses a separately validated, account-bound duration intent.
+            // The existing two-hour shortcut above remains backward compatible.
+            const prepared=calendarCreateDraft55(
+              dayKey,Date.now(),startMinutes,durationMinutes);
+            if(!userId||calendarOrganizedFor!==userId||!prepared){
+              Alert.alert('Cannot create in this time window',
+                'Choose a valid free time within the next 14 days.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              startMinutes,durationMinutes,
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
+          }}
+          onOpenCalendarEvent={activityId => {
+            const activity = mine.find(p => p.activity_id === activityId && p.left_at === null)?.activity
+              ?? organizedChats.find(a => a.id === activityId)
+              ?? (favoriteReady && favoriteIds.includes(activityId)
+                ? items.find(a => a.id === activityId) : undefined);
+            if (!activity) return;
+            openActivityDetails(activity, 'joined'); setScreen('explore');
+          }}
+          busy={busy} chatEnabled={!!userId}
+          onRefresh={() => void action(async () => { await loadMine(); })}
+          onBrowse={() => { setSelected(null); setScreen('explore'); }}
+          onOpenFullCalendar={()=>{
+            setSelected(null);
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('calendar');
+          }}
+          onOpenCalendarDate65={dayKey=>{
+            if(!userId)return;
+            setCalendarDay63({accountId:userId,dayKey});
+            setSelected(null);
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('calendar');
+          }}
+          onOpenChat={p => {
+            if (!userId || busy || p.left_at !== null) return;
+            setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity);
+          }}
+          onOpenDetails={p => {
+            openActivityDetails(p.activity, 'joined'); setScreen('explore');
+          }}
+          inviteToken87={token}
+          onInviteFriend87={(row,peer)=>{
+            if(!userId||!token||busy||
+              !mine.some(p=>p.activity_id===row.activity_id&&p.left_at===null))return;
+            const prepared=prepareMyEventInvite87(row,peer,userId,Date.now());
+            if(!prepared){
+              Alert.alert('Invitation unavailable',
+                'This activity cannot be shared right now. Refresh My Events.');
+              return;
+            }
+            // Only a local unsent composer preview. Sender still taps Send.
+            setInviteIntent70(prepared);
+            setSelected(null);
+            setDirectPeer(peer);
+            setScreen('chats');
+          }} />}
+        {token && userId && screen === 'calendar' && <CalendarScreen63
+          key={userId} accountId={userId} participations={mine}
+          initialSelectedDay63={calendarDay63?.accountId===userId?calendarDay63.dayKey:null}
+          onSelectedDayChange63={dayKey=>setCalendarDay63({accountId:userId,dayKey})}
+          organized={calendarOrganizedFor===userId?organizedChats:[]}
+          saved={favoriteReady?items.filter(a=>favoriteIds.includes(a.id)):[]}
+          now={discoveryNow} schedulesReady={calendarOrganizedFor===userId}
+          refreshing={busy}
+          onBack={()=>{
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('joined');
+          }}
+          onRefresh={()=>void action(async()=>{
+            const generation=sessionEpoch.current.snapshot();
+            const account=userId;
+            const [rows]=await Promise.all([
+              api<Activity[]>('/me/organized',token),loadMine(),
+            ]);
+            if(!sessionEpoch.current.isCurrent(generation)||!Array.isArray(rows))return;
+            setOrganizedChats(rows);
+            setCalendarOrganizedFor(account);
+          })}
+          onOpen={activityId=>{
+            const activity=mine.find(p=>p.activity_id===activityId&&p.left_at===null)?.activity
+              ?? (calendarOrganizedFor===userId?organizedChats.find(a=>a.id===activityId):undefined)
+              ?? (favoriteReady&&favoriteIds.includes(activityId)
+                ?items.find(a=>a.id===activityId):undefined);
+            if(!activity)return;
+            openActivityDetails(activity,'calendar');
+            setScreen('explore');
+          }}
+          onOpenChats64={()=>{
+            setSelected(null);
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('chats');
+          }}
+          onOpenChat64={activityId=>{
+            if(busy||!userId)return;
+            // Only the currently signed-in user's membership or verified
+            // organizer feed can authorize presenting this shortcut. Never
+            // turn a Saved ★ favorite into membership.
+            const membership=mine.find(row=>
+              row.activity_id===activityId&&row.left_at===null);
+            const joined=membership?.activity;
+            const organized=calendarOrganizedFor===userId?
+              organizedChats.find(row=>row.id===activityId):undefined;
+            const activity=joined??organized;
+            const kind=joined?'joined':organized?'organized':null;
+            if(!activity||!kind||
+              !calendarChatEligible64(kind,activity,Date.now())){
+              Alert.alert('Chat unavailable',
+                'Join an active event or check its chat closing time.');
+              return;
+            }
+            setJoinedChatOrigin('calendar');
+            setJoinedChatActivity(activity);
+          }}
+          onCreateOnDay={(dayKey,startMinutes)=>{
+            const prepared=startMinutes===undefined?
+              calendarCreateDraft55(dayKey,Date.now()):
+              calendarCreateDraft55(dayKey,Date.now(),startMinutes);
+            if(calendarOrganizedFor!==userId||!prepared){
+              Alert.alert('Cannot create on this day',
+                'Choose a future time within 14 days once your calendar is ready.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              ...(startMinutes===undefined?{}:{startMinutes}),
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
+          }}
+          onCreateWithDuration59={(dayKey,startMinutes,durationMinutes)=>{
+            const prepared=calendarCreateDraft55(dayKey,Date.now(),startMinutes,durationMinutes);
+            if(calendarOrganizedFor!==userId||!prepared){
+              Alert.alert('Cannot create in this time window',
+                'Choose a valid free time within the next 14 days.');
+              return;
+            }
+            setCalendarCreateIntent55({
+              accountId:userId,dayKey,requestId:++calendarCreateSequence55.current,
+              startMinutes,durationMinutes,
+            });
+            mainScrollRef.current?.scrollTo({y:0,animated:false});
+            setScreen('organize');
+          }} />}
+        {token && screen === 'chats' && userId && <UnifiedChatsPanel key={userId}
+          accountId={userId} groups={inboxRows} directs={directInboxRows}
+          loading={inboxLoading || directInboxLoading}
+          error={[inboxError, directInboxError].filter(Boolean).join(' ')}
+          isForeground={isForeground}
+          onRefresh={() => {
+            setInboxRefreshTick(value => value + 1);
+            setDirectInboxRefreshTick(value => value + 1);
+          }}
+          onOpenGroup={openChatFromInbox}
+          onOpenPrivate={peer => setDirectPeer(peer)}
+          onOpenSaved={()=>setSavedOpen(true)}
+          mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}
+          muteError={muteError} onToggleMute={toggleChatMute} />}
+        {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
+          incomingRequests={incomingFriendRequests}
+          onFriendsChanged={() => setFriendRequestsRefreshTick(current => current + 1)}
+          onScrollToRequests={sectionY => mainScrollRef.current?.scrollTo({
+            y: Math.max(0, sectionY - 8), animated: true,
+          })}
+          activeEvents={mine.filter(event => event.left_at === null).length}
+          checkedInEvents={mine.filter(event => event.left_at === null && event.attendance_status === 'CHECKED_IN').length}
+          upcomingEvents={profileSummary.upcoming} nextEvent={profileSummary.nextEvent}
+          onOpenMyEvents={() => {
+            mainScrollRef.current?.scrollTo({ y: 0, animated: false });
+            setScreen('joined');
+          }}
+          onExplore={() => {
+            // Explore always opens discovery, never an old selected detail.
+            setSelected(null);
+            mainScrollRef.current?.scrollTo({ y: 0, animated: false });
+            setScreen('explore');
+          }}
+          onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username}
+          socialProfile={socialProfile} onSaveSocial={saveSocialProfile} authToken={token}
+          onUploadAvatar={uploadProfilePhoto} onDeleteAvatar={deleteProfilePhoto}
+          onOpenDirectMessage={peer => {setDirectPeer(peer);setScreen('chats');}}
+          onSignOut={logout}
+          onSwitchAccount={() => { void switchAccount(); }} />}
+        {token && userId && screen === 'organize' && <OrganizerPanel key={userId} token={token} accountId={userId}
+          calendarCreateIntent={calendarCreateIntent55?.accountId===userId?calendarCreateIntent55:null}
+          onCalendarCreateHandled={()=>setCalendarCreateIntent55(null)}
+          onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
+          onManagementOpen={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
+          isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
+          onOpenMessages={activity => {
+            setJoinedChatOrigin('organize'); setJoinedChatActivity(activity);
+          }}
+          onSaved={async (activity, openAfterSave = true) => {
+            if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
+            const generation = renderedGeneration;
+            const refreshes = await Promise.allSettled([loadActivities(), loadMine()]);
+            if (!sessionEpoch.current.isCurrent(generation)) return;
+            if (refreshes.some(result => result.status === 'rejected')) {
+              setConnection('Activity saved. Some lists could not refresh; try Refresh later.');
+            }
+            if (openAfterSave) {
+              openActivityDetails(activity, 'organize'); setScreen('explore');
+            } else {
+              setSelected(previous => previous?.id === activity.id ? activity : previous);
+            }
+          }} />}
+        {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
+      {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}
+        joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
+        profileRequests={incomingFriendRequests} />}
+      </>}
+      {token&&userId&&savedOpen&&<SavedMessagesPanel
+        key={userId} token={token} accountId={userId}
+        onClose={()=>setSavedOpen(false)}/>}
+      {token&&userId&&forwardText!==null&&<ForwardMessagePicker
+        key={userId} text={forwardText} groups={inboxRows} directs={directInboxRows}
+        onClose={()=>setForwardText(null)} onSend={sendForwardText}/>}
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' }, content: { padding: 16, gap: 16 },
+  container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
+  exploreSection: { gap:16,paddingHorizontal:2,paddingVertical:8 },
+  favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
+  favoriteTab:{backgroundColor:'#EFF2F8',paddingVertical:11,
+    paddingHorizontal:16,borderRadius:22,minHeight:44,justifyContent:'center'},
+  favoriteTabActive:{backgroundColor:AM108.primarySoft,borderColor:AM108.primary,borderWidth:1},
+  favoriteTabText:{color:'#526881',fontSize:12,fontWeight:'700'},
+  favoriteTabTextActive:{color:'#176cb7',fontWeight:'800'},
+  favoritesNotice:{flexDirection:'row',gap:9,padding:11,backgroundColor:'#fff6e8',borderRadius:10,alignItems:'center'},
+  favoritesNoticeText:{flex:1,color:'#694f28',fontSize:12},
+  favoriteNoticeAction:{color:'#1d6bb5',fontSize:12,fontWeight:'800'},
+  exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  exploreIntro: { flex: 1, gap: 3 },
+  exploreHeading: {fontSize:27,fontWeight:'900',color:AM108.ink,letterSpacing:-0.8},
+  exploreSubheading: {fontSize:12,color:AM108.muted,lineHeight:18},
+  refreshButton: { width: 39, height: 39, backgroundColor: '#edf5ff',
+    alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  refreshDisabled: { opacity: 0.45 },
+  refreshText: { fontSize: 27, color: '#1769c2', lineHeight: 30 },
+  mapPickerToggle94:{minHeight:44,flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',paddingHorizontal:12,paddingVertical:7,
+    backgroundColor:'#f3f8ff',borderBottomWidth:1,borderColor:'#dfebfa',gap:8},
+  mapPickerToggleTitle94:{fontSize:12,fontWeight:'800',color:'#2b4f73',flex:1},
+  mapPickerToggleSummary94:{fontSize:11,color:'#587b9b',fontWeight:'700'},
+  mapPickerToggleArrow94:{fontSize:20,color:'#3b79b8',minWidth:18,textAlign:'center'},
+  mapQuickPicker91:{padding:10,borderRadius:13,borderColor:'#dce8f5',
+    borderWidth:1,backgroundColor:'#fff',gap:8},
+  mapQuickPickerHeader91:{flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',gap:8},
+  mapQuickPickerTitle91:{fontSize:12,fontWeight:'800',color:'#23446c',flexShrink:1},
+  mapQuickPickerCount91:{fontSize:11,fontWeight:'700',color:'#617d99'},
+  mapQuickPickerRow91:{gap:8,paddingVertical:2,paddingRight:5},
+  mapQuickPickerChip91:{minWidth:142,maxWidth:172,minHeight:58,
+    paddingHorizontal:11,paddingVertical:9,borderRadius:11,justifyContent:'center',
+    backgroundColor:'#f4f8fd',borderWidth:1,borderColor:'#e1eaf4',gap:4},
+  mapQuickPickerSelected91:{backgroundColor:'#e1efff',borderColor:'#3488da'},
+  mapQuickPickerName91:{fontSize:12,color:'#34526e',fontWeight:'800'},
+  mapQuickPickerNameSelected91:{color:'#135fa9'},
+  mapQuickPickerPlace91:{fontSize:10,color:'#677e96'},
+  mapQuickPickerHint91:{fontSize:10,color:'#6d8196',textAlign:'center'},
+  mapFocusLocation93:{fontSize:11,color:'#587391',fontWeight:'700'},
+  mapFocusShortcuts93:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:10,paddingVertical:8,backgroundColor:'#f5f9ff'},
+  mapFocusShortcutButton93:{flex:1,minHeight:44,alignItems:'center',
+    justifyContent:'center',backgroundColor:'#e4f0ff',borderRadius:10,
+    paddingHorizontal:6},
+  mapFocusShortcutText93:{color:'#1769c2',fontWeight:'800',fontSize:12},
+  mapListReturn93:{backgroundColor:'#eef5ff',borderRadius:13,
+    padding:12,borderWidth:1,borderColor:'#cfe1f7',gap:8},
+  mapListReturnCopy93:{gap:3},
+  mapListReturnOverline93:{fontSize:10,color:'#4d7ca8',fontWeight:'800'},
+  mapListReturnTitle93:{fontSize:14,color:'#163c66',fontWeight:'800'},
+  mapListReturnMeta93:{fontSize:11,color:'#536f8a'},
+  mapListReturnActions93:{flexDirection:'row',alignItems:'center',gap:8},
+  mapListReturnButton93:{flex:1,minHeight:44,justifyContent:'center',
+    alignItems:'center',backgroundColor:'#dcecff',borderRadius:10},
+  mapListReturnDismiss93:{minWidth:44,minHeight:44,justifyContent:'center',
+    alignItems:'center',backgroundColor:'#e6effa',borderRadius:10},
+  mapListReturnButtonText93:{fontWeight:'800',fontSize:12,color:'#1769c2'},
+  mapQuickPageNav92:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:5},
+  mapQuickPageButton92:{minHeight:44,justifyContent:'center',alignItems:'center',
+    paddingHorizontal:10,backgroundColor:'#eaf3ff',borderRadius:10},
+  mapQuickPageDisabled92:{opacity:0.4},
+  mapQuickPageText92:{fontSize:11,fontWeight:'800',color:'#1769c2'},
+  exploreSearchRow: { flexDirection:'row',alignItems:'center',
+    backgroundColor:'#fff',borderRadius:16,borderWidth:1,
+    borderColor:'#d9e6f4',minHeight:52,paddingHorizontal:13,gap:8,
+    shadowColor:'#24466e',shadowOpacity:0.04,shadowOffset:{width:0,height:3},
+    shadowRadius:6,elevation:1 },
+  searchGlyph: { fontSize: 25, color: '#6d84a0' },
+  exploreSearchInput: { flex: 1, fontSize: 14, color: '#1a2c45', paddingVertical: 10 },
+  clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
+  quickDiscover90:{gap:11,backgroundColor:AM108.surface,borderRadius:20,
+    borderWidth:1,borderColor:AM108.border,paddingVertical:14,paddingHorizontal:13},
+  quickDiscoverHeading90:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:'#25496e'},
+  quickDiscoverCount90:{fontSize:11,color:'#607994',flexShrink:1},
+  quickDiscoverChips90:{gap:7,alignItems:'center',paddingVertical:2,paddingRight:4},
+  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:14,
+    borderRadius:22,borderWidth:1,borderColor:AM108.border,backgroundColor:'#F6F8FC'},
+  quickDiscoverChipActive90:{backgroundColor:AM108.primarySoft,borderColor:'#A5B7FF'},
+  quickDiscoverChipText90:{fontSize:12,color:'#53718d',fontWeight:'700'},
+  quickDiscoverChipTextActive90:{color:'#1668ae',fontWeight:'800'},
+  quickDiscoverList90:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:10,backgroundColor:'#eef5ff',paddingHorizontal:12},
+  quickDiscoverListText90:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  quickMatches: { backgroundColor: '#fff', borderRadius: 13, padding: 10,
+    borderWidth: 1, borderColor: '#dfebfa', gap: 5 },
+  quickMatchesLabel: { color: '#4a6d94', fontWeight: '700', fontSize: 12, padding: 3 },
+  quickMatchRow: { flexDirection: 'row', alignItems: 'center', gap: 9,
+    minHeight: 49, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9,
+    backgroundColor: '#f6f9fe' },
+  quickMatchCopy: { flex: 1, gap: 3 },
+  quickMatchTitle: { color: '#203850', fontWeight: '700', fontSize: 13 },
+  quickMatchLocation: { color: '#677e96', fontSize: 11 },
+  quickMatchArrow: { color: '#487cb2', fontSize: 22 },
+  compactFiltersHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  compactFiltersToggle: { flex: 1, minHeight: 58, borderRadius: 13,
+    backgroundColor: '#f1f6fe', borderColor: '#dbe8f7', borderWidth: 1,
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
+  compactFiltersCopy: { flex: 1, gap: 2 },
+  compactFiltersTitle: { color: '#1e426c', fontSize: 13, fontWeight: '800' },
+  compactFiltersSummary: { color: '#607895', fontSize: 11 },
+  compactFiltersChevron: { color: '#427dbb', fontSize: 23, paddingLeft: 8 },
+  compactFiltersClear: { minHeight: 44, paddingHorizontal: 11,
+    borderRadius: 11, backgroundColor: '#eef3fa', justifyContent: 'center' },
+  compactFiltersClearText: { color: '#356da8', fontSize: 12, fontWeight: '800' },
+  compactFiltersPanel: { backgroundColor: '#f9fbff', borderColor: '#e2ebf7',
+    borderWidth: 1, borderRadius: 13, padding: 11, gap: 12 },
+  timeFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  timeFilter: { paddingHorizontal: 12, paddingVertical: 8,
+    backgroundColor: '#f3f6fb', borderRadius: 11, borderWidth: 1, borderColor: '#e7edf5' },
+  timeFilterActive: { backgroundColor: '#e9f2ff', borderColor: '#c0d8fa' },
+  timeFilterText: { color: '#637890', fontWeight: '600', fontSize: 12 },
+  timeFilterTextActive: { color: '#1769c2', fontWeight: '800' },
+  refineControls: { gap: 4 },
+  registrationToggle: { alignSelf: 'flex-start', minHeight: 43, justifyContent: 'center',
+    backgroundColor: '#f1f5fb', borderRadius: 12, borderWidth: 1,
+    borderColor: '#dce5f1', paddingVertical: 10, paddingHorizontal: 13 },
+  registrationToggleActive: { backgroundColor: '#e7f5ed', borderColor: '#a4dcc0' },
+  registrationToggleText: { color: '#526982', fontSize: 13, fontWeight: '700' },
+  registrationToggleTextActive: { color: '#17734b' },
+  registrationHint: { color: '#65768b', fontSize: 11 },
+  sortControls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
+  sortLabel: { fontSize: 12, color: '#657991', fontWeight: '700', marginRight: 3 },
+  sortChip: { backgroundColor: '#f1f5fb', borderRadius: 11,
+    paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: '#e3eaf4' },
+  sortChipActive: { backgroundColor: '#e6f1ff', borderColor: '#a9cbf2' },
+  sortChipText: { fontSize: 12, color: '#5b7087', fontWeight: '700' },
+  sortChipTextActive: { color: '#1769c2', fontWeight: '800' },
+  resultsHeader: { flexDirection: 'row', alignItems: 'center',
+    justifyContent: 'space-between', gap: 10 },
+  resultsLabel:{color:AM108.ink,fontSize:14,fontWeight:'900',flex:1},
+  modeToggle:{flexDirection:'row',padding:4,gap:3,
+    backgroundColor:'#EDF0F6',borderRadius:18},
+  modeButton:{paddingHorizontal:13,paddingVertical:9,minHeight:40,
+    justifyContent:'center',borderRadius:14},
+  modeButtonActive:{backgroundColor:AM108.surface},
+  modeText: { color: '#677e99', fontSize: 12, fontWeight: '700' },
+  modeTextActive: { color: '#1769c2' },
+  mapToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    gap: 9, paddingHorizontal: 3 },
+  mapToolbarSummary: { color: '#617792', fontSize: 12, fontWeight: '700', flex: 1 },
+  mapBrowseStartButton: { backgroundColor: '#e7f5ed', borderRadius: 11,
+    paddingHorizontal: 10, minHeight: 41, justifyContent: 'center' },
+  mapBrowseStartText: { color: '#20744d', fontSize: 12, fontWeight: '800' },
+  mapShowAllButton: { backgroundColor: '#e6f0ff', borderRadius: 11,
+    paddingHorizontal: 12, paddingVertical: 10, minHeight: 41, justifyContent: 'center' },
+  mapShowAllDisabled: { opacity: 0.45 },
+  mapShowAllText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
+  mapContainer:{backgroundColor:AM108.surface,borderRadius:22,overflow:'hidden',
+    borderWidth:1,borderColor:AM108.border},
+  exploreMap: { height: 315, width: '100%' },
+  mapFocusBanner: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: '#eef5ff', borderBottomWidth: 1, borderColor: '#d5e5f8' },
+  mapFocusCounter: { fontSize: 11, fontWeight: '700', color: '#28649a' },
+  mapPinBrowseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: '#f8fbff', paddingHorizontal: 10, paddingVertical: 5, gap: 6 },
+  mapPinBrowseButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10,
+    borderRadius: 9, backgroundColor: '#e6f0ff' },
+  mapPinBrowseText: { fontSize: 12, fontWeight: '800', color: '#1769c2' },
+  mapPinBrowseHint: { flex: 1, textAlign: 'center', fontSize: 10, color: '#6b8199' },
+  mapFocusCopy: { flex: 1, gap: 3 },
+  mapFocusTitle: { fontSize: 13, fontWeight: '800', color: '#193a62' },
+  mapFocusLocation: { fontSize: 11, color: '#5b7694' },
+  mapFocusActions: { gap: 7, alignItems: 'stretch' },
+  mapFocusOpen: { backgroundColor: '#1769c2', borderRadius: 9,
+    paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },
+  mapFocusSave: { backgroundColor: '#fff', borderRadius: 9,
+    borderWidth: 1, borderColor: '#b5cdec', minHeight: 41,
+    paddingHorizontal: 9, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
+  mapFocusSaveText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
+  mapFocusOpenText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  mapAttribution: { fontSize: 10, padding: 6, color: '#6a7c90' },
+  previewLabel: { fontSize: 16, fontWeight: '800', color: '#1a2c45', marginTop: 2 },
+  exploreEmpty: { backgroundColor: '#fff', alignItems: 'center', gap: 9,
+    padding: 25, borderRadius: 16 },
+  emptyEmoji: { fontSize: 34 },
+  emptyTitle: { color: '#253a54', fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  emptyDescription: { color: '#637890', textAlign: 'center', fontSize: 13 },
+  resetFilters: { marginTop: 7, backgroundColor: '#eaf3ff', borderRadius: 12,
+    paddingVertical: 11, paddingHorizontal: 17 },
+  resetFiltersText: { color: '#1769c2', fontWeight: '700' },
+  moreButton: { backgroundColor: '#edf5ff', padding: 14, borderRadius: 13, alignItems: 'center' },
+  moreButtonText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
+  content: { padding: 16, gap: 16, paddingBottom: 28 },
+  quickAccounts: { gap: 9, backgroundColor: '#eef5ff', padding: 13,
+    borderRadius: 12, borderWidth: 1, borderColor: '#d0e1f5' },
+  quickTitle: { color: '#19395e', fontSize: 15, fontWeight: '700' },
+  quickAccount: { backgroundColor: '#fff', borderRadius: 10,
+    paddingHorizontal: 13, paddingVertical: 12,
+    flexDirection: 'row', alignItems: 'center', gap: 8 },
+  quickAccountEmail: { flex: 1, color: '#1769c2', fontSize: 14, fontWeight: '600' },
+  quickAccountArrow: { color: '#1769c2', fontSize: 22, fontWeight: '600' },
+  unreadBanner: { backgroundColor: '#eef4ff', borderColor: '#c7d9f8', borderWidth: 1,
+    padding: 12, borderRadius: 10 },
+  unreadBannerText: { color: '#1258a4', fontWeight: '700', fontSize: 13 },
+  activityTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  unreadInline: { color: '#fff', backgroundColor: '#c63b57',
+    overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12,
+    fontSize: 11, fontWeight: '700' },
+  categoryShowcase109:{gap:12,paddingTop:5},
+  categoryHeadingRow109:{flexDirection:'row',alignItems:'center',gap:9},
+  categoryHeadingCopy109:{flex:1,gap:3},
+  categoryHeading109:{fontSize:21,fontWeight:'900',color:AM108.ink,letterSpacing:-0.4},
+  categorySubheading109:{fontSize:12,color:AM108.muted,fontWeight:'600'},
+  categoryClear109:{minHeight:44,minWidth:64,borderRadius:16,
+    paddingHorizontal:11,backgroundColor:AM108.primarySoft,
+    justifyContent:'center',alignItems:'center'},
+  categoryClearText109:{color:AM108.primaryDark,fontSize:12,fontWeight:'800'},
+  chips:{flexGrow:0},
+  chipContent:{gap:10,paddingRight:12,paddingVertical:4},
+  chip:{backgroundColor:AM108.surface,paddingHorizontal:13,paddingVertical:11,
+    borderRadius:20,borderWidth:1,borderColor:AM108.border},
+  categoryTile109:{width:139,minHeight:130,justifyContent:'space-between',gap:7,
+    shadowColor:'#1A3155',shadowOpacity:0.045,shadowRadius:7,
+    shadowOffset:{width:0,height:3},elevation:1},
+  activeChip:{backgroundColor:AM108.ink,borderRadius:20,borderColor:AM108.ink},
+  categoryIcon109:{width:43,height:43,borderRadius:15,
+    backgroundColor:AM108.primarySoft,justifyContent:'center',alignItems:'center'},
+  categoryIconSelected109:{backgroundColor:AM108.lime},
+  categoryEmoji109:{fontSize:23},
+  chipLabel:{fontSize:13,fontWeight:'900',color:AM108.ink,minHeight:17},
+  activeChipLabel:{color:'#FFFFFF'},
+  categoryCount109:{color:AM108.muted,fontSize:10,fontWeight:'800'},
+  categoryCountSelected109:{color:'#D7E2F6'},
+  categorySelectedNote109:{backgroundColor:AM108.primarySoft,
+    borderRadius:12,paddingVertical:10,paddingHorizontal:13},
+  categorySelectedText109:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
   heading: { fontWeight: '700', fontSize: 28 }, subtitle: { fontWeight: '600', fontSize: 18 },
-  section: { gap: 10, padding: 12, borderWidth: 1, borderColor: '#dce4ed', borderRadius: 12 },
+  section: { gap:10,padding:14,borderWidth:1,borderColor:'#e0e9f3',borderRadius:18,
+    backgroundColor:'#fff' },
   input: { padding: 10, borderWidth: 1, borderColor: '#ccd6e0', borderRadius: 8 },
   buttons: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
   muted: { color: '#586574', fontSize: 12 }, error: { color: '#9f2d2d' }, confirmed: { color: '#17653d', fontWeight: '600' },
   map: { height: 300, width: '100%' }, message: { padding: 10, backgroundColor: '#f1f5f9', borderRadius: 8 },
+  chatEntry: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 12, backgroundColor: '#eef4fc', gap: 8 },
+  chatEntryText: { flex: 1, gap: 4 },
 });

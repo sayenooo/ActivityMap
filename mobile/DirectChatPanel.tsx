@@ -1,0 +1,1430 @@
+import React,{useEffect,useMemo,useRef,useState} from 'react';
+import {AM108} from './activityMapTheme108';
+import {chatAvatarInitials121,chatDayLabel121} from './chatChrome121';
+import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
+  ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {api} from './api';
+import * as Clipboard from 'expo-clipboard';
+import {copyableMessage,forwardableMessage} from './messageForward';
+import {parseActivityInvitation72} from './activityInvitation72';
+import {findLatestUnreadInvitation77} from './invitationJump77';
+import {listChatInvitations78,navigateChatInvitation78} from './invitationBrowse78';
+import type {ChatInvitation78} from './invitationBrowse78';
+import {invitationPage79} from './invitationList79';
+import {filterChatInvitations80} from './invitationFilter80';
+import type {InvitationDirection80} from './invitationFilter80';
+import {displayEventTime} from './timeUI';
+import {invitationCardDetails81,invitationQuickAction81} from './invitationCard81';
+import {organizeChatInvitations82,invitationTimeHint82} from './invitationSchedule82';
+import type {InvitationSort82,InvitationWindow82} from './invitationSchedule82';
+import {browseInvitationGroups83} from './invitationGroups83';
+import type {InvitationGroupFilter83} from './invitationGroups83';
+import {compactInvitationSummary84} from './invitationCompact84';
+import {eventChatShortcut88} from './eventChatNavigation88';
+import {privateChatSubtitle85,invitationEmptyHint85,canClearMessageSearch85} from './chatPolish85';
+import type {ActivityInvitation72} from './activityInvitation72';
+import {useChatDraft} from './useChatDraft';
+import type { ScrollViewInstance } from 'react-native';
+import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
+import {REACTION_EMOJIS} from './chatMedia';
+import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
+import {visibleDirectMessages131,pruneDirectOutbox131,markDirectOutbox131} from './directOutbox131';
+import type {DirectOutboxMessage131} from './directOutbox131';
+import {CHAT_TEXT_LIMIT130,composerLimitHint130,shouldClearConfirmedDraft130} from './messageComposer130';
+import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
+import {replyJump127,replyReturnIndex127} from './replyNavigation127';
+import type {DirectMessage,DirectPeer} from './directMessages';
+
+type Props={
+  token:string;userId:string;peer:DirectPeer;isForeground:boolean;onBack:()=>void;
+  onRead?:()=>void;
+  onForwardText?: (text:string)=>void;
+  invitationDraft70?:string;
+  onFindActivity72?:(title:string)=>void;
+  onOpenActivity74?:(invitation:ActivityInvitation72)=>void;
+};
+
+export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
+  invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
+  const [messages,setMessages]=useState<DirectMessage[]>([]);
+  // Provisional bubbles are never used as authenticated, searchable messages.
+  const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([]);
+  const pendingSequence131=useRef(0);
+  const optimisticVisible131=useMemo(()=>
+    visibleDirectMessages131(messages,pendingDirect131).slice(messages.length),
+    [messages,pendingDirect131]);
+  useEffect(()=>{setPendingDirect131(rows=>pruneDirectOutbox131(rows,messages));},[messages]);
+  const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
+  const [hiddenSubmittedDraft131,setHiddenSubmittedDraft131]=useState<string|null>(null);
+  // Keep the original saved draft until server confirmation, but display an
+  // empty input immediately. Fresh typing never includes the submitted text.
+  const composerValue131=hiddenSubmittedDraft131===draft?'':draft;
+  const latestDraft130=useRef(draft);
+  latestDraft130.current=draft;
+  function changePrivateDraft130(value:string){
+    setHiddenSubmittedDraft131(null);
+    latestDraft130.current=value;
+    setDraft(value);
+  }
+  const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
+  const previewInvite73=invitationDraft70?parseActivityInvitation72(invitationDraft70):null;
+  const [loading,setLoading]=useState(true);
+  const [sending,setSending]=useState(false);
+  const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [morePrivateActions129,setMorePrivateActions129]=useState(false);
+  const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
+  const latestReplyId130=useRef<string|null>(null);
+  latestReplyId130.current=replyTo?.id??null;
+  const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
+  const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
+  const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
+  const [editingText,setEditingText]=useState('');
+  const [mutating,setMutating]=useState(false);
+  const [error,setError]=useState('');
+  // If a slow send fails after new typing, keep the older unsent text recoverable.
+  const [failedPending130,setFailedPending130]=useState<string|null>(null);
+  const [refresh,setRefresh]=useState(0);
+  const [searchOpen,setSearchOpen]=useState(false);
+  const [atBottom,setAtBottom]=useState(true);
+  const [searchText,setSearchText]=useState('');
+  const [activeMatchId,setActiveMatchId]=useState<string|null>(null);
+  const [unreadInvitationId77,setUnreadInvitationId77]=useState<string|null>(null);
+  const [focusedInvitationId77,setFocusedInvitationId77]=useState<string|null>(null);
+  const [invitationListOpen79,setInvitationListOpen79]=useState(false);
+  const [invitationListPage79,setInvitationListPage79]=useState(0);
+  const [invitationSearch80,setInvitationSearch80]=useState('');
+  const [invitationDirection80,setInvitationDirection80]=useState<InvitationDirection80>('all');
+  const [invitationSort82,setInvitationSort82]=useState<InvitationSort82>('recent');
+  const [invitationWindow82,setInvitationWindow82]=useState<InvitationWindow82>('all');
+  const [invitationGroup83,setInvitationGroup83]=useState<InvitationGroupFilter83>('all');
+  const [invitationAdvanced84,setInvitationAdvanced84]=useState(false);
+  const bubbleOffset=useRef<Record<string,number>>({});
+  const pendingInvitationJump77=useRef<string|null>(null);
+  const followLatest=useRef(true);
+  const scroll=useRef<ScrollViewInstance>(null);
+  const instance=useRef(0);
+  const sendLock=useRef(false);
+  const reactionLock=useRef(false);
+  const dmLongPressHandled=useRef(false);
+  const dmSwipeHandled=useRef(false);
+  const dmTouchStart=useRef<{x:number;y:number}|null>(null);
+  const onReadRef=useRef(onRead);
+  onReadRef.current=onRead;
+  const peerId=peer.user_id;
+  useEffect(()=>{setMorePrivateActions129(false);},[selectedMessage?.id,peerId,userId]);
+  const messageById=useMemo(()=>new Map<string,DirectMessage>(
+    messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
+  const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
+  // Browse only verified invitation cards from this peer's loaded DM history.
+  const invitationCards78=useMemo(()=>listChatInvitations78(messages),[messages]);
+  const eventShortcut88=eventChatShortcut88(invitationDraft70,invitationCards78,messages);
+  const activeInvitationIndex78=invitationCards78.findIndex(row=>row.id===focusedInvitationId77);
+  const filteredInvitations80=useMemo(()=>filterChatInvitations80(
+    invitationCards78,messages,userId,invitationSearch80,invitationDirection80,
+  ),[invitationCards78,messages,userId,invitationSearch80,invitationDirection80]);
+  const now82=Date.now();
+  const orderedInvitations82=organizeChatInvitations82(
+    filteredInvitations80,messageById,invitationSort82,invitationWindow82,now82,
+  );
+  const invitationGroups83=browseInvitationGroups83(orderedInvitations82,messageById,invitationGroup83,now82);
+  const invitationListSlice79=invitationPage79(invitationGroups83.rows,invitationListPage79);
+  const invitationSummary84=compactInvitationSummary84(
+    invitationSearch80,invitationDirection80,invitationSort82,invitationWindow82,
+  );
+  // v127: never navigate to a DM outside the 100 currently loaded messages.
+  const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
+  const [replyHighlight127,setReplyHighlight127]=useState<string|null>(null);
+  const pendingReplyJump127=useRef<string|null>(null);
+  const activeReplyLink127=replyJourney127?replyJump127(messages,replyJourney127.sourceId):null;
+  const canReturnReply127=activeReplyLink127?.targetId===replyJourney127?.targetId&&
+    replyReturnIndex127(messages,activeReplyLink127)!==null;
+  useEffect(()=>{
+    setReplyJourney127(null);setReplyHighlight127(null);
+    pendingReplyJump127.current=null;
+  },[peerId,userId,token]);
+  useEffect(()=>{
+    if(!replyHighlight127)return;
+    const timeout=setTimeout(()=>setReplyHighlight127(null),2200);
+    return()=>clearTimeout(timeout);
+  },[replyHighlight127]);
+  function scrollToPrivateReply127(messageId:string){
+    if(!messages.some(row=>row.id===messageId&&!row.deleted_at))return;
+    followLatest.current=false;setAtBottom(false);
+    const y=bubbleOffset.current[messageId];
+    if(typeof y==='number'){
+      pendingReplyJump127.current=null;
+      scroll.current?.scrollTo({y:Math.max(0,y-56),animated:true});
+    }else pendingReplyJump127.current=messageId;
+  }
+  function jumpToPrivateReply127(sourceId:string){
+    const link=replyJump127(messages,sourceId);
+    if(!link)return;
+    setReplyJourney127({sourceId:link.sourceId,targetId:link.targetId});
+    setReplyHighlight127(link.targetId);
+    scrollToPrivateReply127(link.targetId);
+  }
+  function returnFromPrivateReply127(){
+    if(!activeReplyLink127||!canReturnReply127)return;
+    const sourceId=activeReplyLink127.sourceId;
+    setReplyJourney127(null);
+    setReplyHighlight127(sourceId);
+    scrollToPrivateReply127(sourceId);
+  }
+  function navigateInvitation78(direction:-1|1){
+    const next=navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction);
+    if(!next)return;
+    focusInvitation79(next);
+  }
+  function focusInvitation79(next:ChatInvitation78){
+    // The selected card must come from the latest validated local DM list.
+    if(!invitationCards78.some(card=>card.id===next.id))return;
+    followLatest.current=false;setAtBottom(false);
+    setFocusedInvitationId77(next.id);
+    const y=bubbleOffset.current[next.id];
+    if(typeof y==='number'){
+      pendingInvitationJump77.current=null;
+      scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+    }else pendingInvitationJump77.current=next.id;
+  }
+  const inviteTarget77=unreadInvitationId77?messageById.get(unreadInvitationId77):undefined;
+  const canJumpInvitation77=!!inviteTarget77&&!inviteTarget77.deleted_at&&
+    !!parseActivityInvitation72(inviteTarget77.content);
+  function jumpToInvitation77(){
+    if(!canJumpInvitation77||!unreadInvitationId77)return;
+    followLatest.current=false;setAtBottom(false);
+    setFocusedInvitationId77(unreadInvitationId77);
+    const y=bubbleOffset.current[unreadInvitationId77];
+    if(typeof y==='number'){
+      pendingInvitationJump77.current=null;
+      scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+    }else{
+      pendingInvitationJump77.current=unreadInvitationId77;
+    }
+  }
+  const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
+  const currentMatch=activeMatchIndex>=0?searchMatches[activeMatchIndex]:null;
+  function navigateSearch(direction:-1|1) {
+    if(searchMatches.length===0)return;
+    const base=activeMatchIndex>=0?activeMatchIndex
+      :direction===1?searchMatches.length-1:0;
+    const next=navigateMatchIndex(base,searchMatches.length,direction);
+    const selected=searchMatches[next];
+    setActiveMatchId(selected.id);
+    const y=bubbleOffset.current[selected.id];
+    if(typeof y==='number')scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+  }
+  useEffect(()=>{
+    bubbleOffset.current={};pendingInvitationJump77.current=null;
+    setUnreadInvitationId77(null);setFocusedInvitationId77(null);
+    setInvitationListOpen79(false);setInvitationListPage79(0);
+    setInvitationSearch80('');setInvitationDirection80('all');
+    setInvitationSort82('recent');setInvitationWindow82('all');
+    setInvitationGroup83('all');setInvitationAdvanced84(false);
+    setSearchOpen(false);setSearchText('');
+    setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
+    setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
+    setFailedPending130(null);setPendingDirect131([]);setHiddenSubmittedDraft131(null);
+    reactionLock.current=false;setReactionBusyId(null);
+  },[peerId,userId]);
+  useEffect(()=>{
+    const current=++instance.current;
+    setMessages([]);setError('');setLoading(true);
+    if(!isForeground) {setLoading(false);return ()=>{instance.current++};}
+    let busy=false;
+    async function load(){
+      if(busy)return;
+      busy=true;
+      try{
+        const data=await api<unknown>(`/me/direct-messages/${encodeURIComponent(peerId)}`,token);
+        if(instance.current!==current)return;
+        const rows=Array.isArray(data)?data.filter(validDirectMessage):[];
+        // Capture the unread target BEFORE the existing read receipt POST.
+        // Refreshes after read_at changes must not erase this in-chat shortcut.
+        const unreadInvite77=findLatestUnreadInvitation77(rows,userId);
+        if(unreadInvite77)setUnreadInvitationId77(unreadInvite77);
+        setMessages(before=>mergeDirectMessages(before,rows));
+        setError('');
+        if(rows.some(row=>row.sender_id!==userId&&!row.read_at)){
+          // Recipient marks only the peer's messages as read.
+          await api<{updated:number}>(`/me/direct-messages/${encodeURIComponent(peerId)}/read`,
+            token,'POST');
+          if(instance.current===current) onReadRef.current?.();
+        }
+      }catch(reason) {
+        if(instance.current===current)
+          setError(reason instanceof Error?reason.message:'Cannot load private messages');
+      }finally{busy=false;if(instance.current===current)setLoading(false);}
+    }
+    void load();
+    const timer=setInterval(()=>{void load()},5000);
+    return ()=>{instance.current++;clearInterval(timer)};
+  },[token,userId,peerId,isForeground,refresh]);
+  async function send(){
+    const content=draft.trim();
+    const submittedDraft130=draft;
+    if(!content||content.length>CHAT_TEXT_LIMIT130||sendLock.current||!isForeground)return;
+    const replyId=replyTo?.id;
+    if(replyId&&messageById.get(replyId)?.deleted_at){
+      setError('Original message was deleted. Cancel Reply and try again.');
+      return;
+    }
+    sendLock.current=true;setSending(true);setError('');
+    const localId131=`local-direct-${++pendingSequence131.current}`;
+    const optimistic131:DirectOutboxMessage131={
+      id:localId131,sender_id:userId,content,
+      sent_at:new Date().toISOString(),reply_to_id:replyId??null,
+      delivery:'sending',
+    };
+    followLatest.current=true;setAtBottom(true);
+    setHiddenSubmittedDraft131(submittedDraft130);
+    setPendingDirect131(rows=>[...rows,optimistic131].slice(-20));
+    const current=instance.current;
+    try{
+      const saved=await api<DirectMessage>(
+        `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',
+        replyId?{content,reply_to_id:replyId}:{content});
+      if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
+      if(current!==instance.current){
+        // Changed session while POST was in flight: never claim delivery.
+        setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
+        return;
+      }
+      setMessages(old=>mergeDirectMessages(old,[saved]));
+      setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'sent',saved.id));
+      // This network response must not erase a newer draft typed while sending.
+      if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){
+        latestDraft130.current='';
+        setDraft('');
+      }
+      if(latestReplyId130.current===replyId)setReplyTo(null);
+    }catch(reason){
+      if(current===instance.current){
+        setError(reason instanceof Error?reason.message:'Message failed. Try again.');
+        setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
+        if(latestDraft130.current!==submittedDraft130)
+          setFailedPending130(submittedDraft130);
+      }else{
+        // A stale response cannot leave a spinner attached to an old request.
+        setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
+      }
+    }finally{sendLock.current=false;setHiddenSubmittedDraft131(null);
+      if(current===instance.current)setSending(false);}
+  }
+  async function editOwnMessage(){
+    if(!editingMessage||editingMessage.sender_id!==userId||
+       !editingText.trim()||editingText.trim().length>2000||mutating)return;
+    setMutating(true);setError('');
+    const current=instance.current;
+    try{
+      const saved=await api<DirectMessage>(
+        `/me/direct-messages/${encodeURIComponent(peerId)}/${editingMessage.id}`,
+        token,'PATCH',{content:editingText.trim()});
+      if(!validDirectMessage(saved))throw Error('Message edit not confirmed.');
+      if(current===instance.current){
+        setMessages(before=>mergeDirectMessages(before,[saved]));
+        setEditingMessage(null);setEditingText('');setSelectedMessage(null);
+      }
+    }catch(reason){if(current===instance.current)
+      Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
+    finally{if(current===instance.current)setMutating(false);}
+  }
+  async function reactToDirectMessage(message:DirectMessage,emoji:string){
+    if(!isForeground||message.deleted_at||reactionLock.current||
+       !REACTION_EMOJIS.some(value=>value===emoji))return;
+    reactionLock.current=true;
+    const current=instance.current;
+    setReactionBusyId(message.id);
+    try{
+      const saved=await api<{message_id:string;reactions:unknown}>(
+        `/me/direct-messages/${encodeURIComponent(peerId)}/reactions`,
+        token,'POST',{message_id:message.id,emoji});
+      if(saved?.message_id!==message.id||!Array.isArray(saved.reactions))
+        throw Error('Reaction not confirmed.');
+      if(current!==instance.current)return;
+      const verified=safeDirectReactions(saved.reactions);
+      setMessages(rows=>rows.map(row=>row.id===message.id
+        ?{...row,reactions:verified}:row));
+      setSelectedMessage(null);
+    }catch(reason){
+      if(current===instance.current)
+        Alert.alert('React to message',reason instanceof Error?reason.message:'Unable to react.');
+    }finally{
+      if(current===instance.current){
+        reactionLock.current=false;
+        setReactionBusyId(null);
+      }
+    }
+  }
+  async function saveDirectText(message:DirectMessage){
+    if(!copyableMessage(message)||savingMessageId)return;
+    setSavingMessageId(message.id);
+    const current=instance.current;
+    try{
+      const result=await api<{id:string;already_saved:boolean}>(
+        '/me/saved-messages/direct',token,'POST',
+        {peer_id:peerId,message_id:message.id});
+      if(!result?.id)throw Error('Save was not confirmed.');
+      if(current!==instance.current)return;
+      setSelectedMessage(null);
+      Alert.alert(result.already_saved?'Already saved':'Saved',
+        result.already_saved?'This message is already saved.':'Open Chats → Saved to find it.');
+    }catch(reason){
+      if(current===instance.current)
+        Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
+    }finally{if(current===instance.current)setSavingMessageId(null);}
+  }
+  async function copyDirectMessage(message:DirectMessage){
+    if(!copyableMessage(message))return;
+    try{
+      await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
+      setSelectedMessage(null);
+    }catch{Alert.alert('Copy message','Unable to copy the message.');}
+  }
+  function beginDirectReply(message:DirectMessage){
+    if(message.deleted_at||sending)return;
+    setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
+    setError('');
+  }
+  function beginDirectEdit(message:DirectMessage):boolean{
+    if(message.sender_id!==userId||message.deleted_at||mutating||
+       !Number.isFinite(Date.parse(message.sent_at))||
+       Date.now()-Date.parse(message.sent_at)>48*60*60*1000)return false;
+    setEditingMessage(message);setEditingText(message.content);
+    setSelectedMessage(null);
+    return true;
+  }
+  function deleteOwnMessage(message:DirectMessage){
+    if(message.sender_id!==userId||message.deleted_at||mutating)return;
+    Alert.alert('Delete message?','Remove this message for both people?',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Delete for everyone',style:'destructive',onPress:()=>{
+        const current=instance.current;setMutating(true);
+        void api<DirectMessage>(
+          `/me/direct-messages/${encodeURIComponent(peerId)}/${message.id}`,token,'DELETE')
+          .then(saved=>{
+            if(!validDirectMessage(saved)||!saved.deleted_at)
+              throw Error('Deletion not confirmed.');
+            if(current===instance.current){
+              setMessages(before=>mergeDirectMessages(before,[saved]));
+              setSelectedMessage(null);setEditingMessage(null);
+            }
+          }).catch(reason=>{if(current===instance.current)
+            Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');})
+          .finally(()=>{if(current===instance.current)setMutating(false);});
+      }},
+    ]);
+  }
+  return <KeyboardAvoidingView style={styles.root}
+    behavior={Platform.OS==='ios'?'padding':undefined} keyboardVerticalOffset={0}>
+    <View style={styles.header}>
+      <View pointerEvents="none" style={styles.headerRail113}/>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to conversations"
+        onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
+      <View style={styles.chatAvatar121} accessibilityLabel="Conversation avatar">
+        <Text style={styles.chatAvatarText121}>{chatAvatarInitials121(peer.display_name)}</Text>
+      </View>
+      <View style={styles.headerText}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{peer.display_name}</Text>
+        <Text style={styles.subtitle}>{privateChatSubtitle85(messages.length,loading)}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Search private messages"
+        accessibilityState={{expanded:searchOpen}}
+        onPress={()=>{
+          setSearchOpen(value=>!value);setSearchText('');setActiveMatchId(null);
+          setInvitationListOpen79(false);setInvitationAdvanced84(false);
+        }} style={styles.refresh}>
+        <Text style={styles.refreshText}>{searchOpen?'×':'⌕'}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh private chat"
+        onPress={()=>setRefresh(n=>n+1)} style={styles.refresh}>
+        <Text style={styles.refreshText}>↻</Text>
+      </Pressable>
+    </View>
+    {searchOpen&&<View style={styles.searchCard}>
+      <TextInput accessibilityLabel="Search loaded private messages"
+        placeholder="Find a message…" autoCapitalize="none" autoCorrect={false}
+        value={searchText} onChangeText={value=>{
+          setSearchText(value.slice(0,100));setActiveMatchId(null);
+        }} style={styles.searchInput} />
+      <View style={styles.searchFooter}>
+        <Text style={styles.searchCount}>
+          {searchText.trim()?searchMatches.length===0?'No matches':`${activeMatchIndex>=0?activeMatchIndex+1:0} / ${searchMatches.length} matches`
+            :'Search only the latest 100 loaded messages'}
+        </Text>
+        {canClearMessageSearch85(searchText)&&
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear private message search"
+            onPress={()=>{setSearchText('');setActiveMatchId(null);}}
+            style={styles.searchClear85}>
+            <Text style={styles.searchClearLabel85}>Clear</Text>
+          </Pressable>}
+        <Pressable accessibilityRole="button" accessibilityLabel="Previous private message match"
+          disabled={searchMatches.length===0} onPress={()=>navigateSearch(-1)} style={styles.searchAction}>
+          <Text style={styles.searchActionText}>↑</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Next private message match"
+          disabled={searchMatches.length===0} onPress={()=>navigateSearch(1)} style={styles.searchAction}>
+          <Text style={styles.searchActionText}>↓</Text>
+        </Pressable>
+      </View>
+    </View>}
+    {!searchOpen&&eventShortcut88&&onOpenActivity74&&<View style={styles.eventReturn88}>
+      <View style={styles.eventReturnText88}>
+        <Text style={styles.eventReturnTitle88} numberOfLines={1}>
+          ✦ {eventShortcut88.title}
+        </Text>
+        <Text style={styles.eventReturnHint88} numberOfLines={1}>
+          Shared event · Verify availability in Explore
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={`View shared event: ${eventShortcut88.title}`}
+        accessibilityHint="Checks a fresh public event list; does not join or send a message"
+        style={styles.eventReturnButton88}
+        onPress={()=>{
+          const current88=eventChatShortcut88(
+            invitationDraft70,listChatInvitations78(messages),messages);
+          if(current88?.activityId!==eventShortcut88.activityId)return;
+          onOpenActivity74(current88);
+        }}>
+        <Text style={styles.eventReturnAction88}>View event ›</Text>
+      </Pressable>
+    </View>}
+    {!searchOpen&&canJumpInvitation77&&<Pressable accessibilityRole="button"
+      accessibilityLabel="Jump to recent unread activity invitation"
+      accessibilityHint="Scrolls to an invitation that was unread when loaded; does not join"
+      onPress={jumpToInvitation77} style={styles.jumpInvitation77}>
+      <Text style={styles.jumpInvitationTitle77}>✦ Jump to invitation</Text>
+      <Text style={styles.jumpInvitationHint77}>Find the event card in this conversation ›</Text>
+    </Pressable>}
+    {!searchOpen&&invitationCards78.length>1&&<View style={styles.inviteBrowse78}>
+      <View style={styles.inviteBrowseLabel78}>
+        <Text numberOfLines={1} style={styles.inviteBrowseTitle78}>
+          ✦ Invitations · {activeInvitationIndex78>=0?activeInvitationIndex78+1:'–'} / {invitationCards78.length}
+        </Text>
+        <Text numberOfLines={1} style={styles.inviteBrowseHint78}>
+          {activeInvitationIndex78>=0
+            ?invitationCards78[activeInvitationIndex78].title:'Browse loaded event cards'}
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Show invitation list"
+        accessibilityState={{expanded:invitationListOpen79}}
+        onPress={()=>{
+          setInvitationListOpen79(open=>!open);
+          setInvitationListPage79(0);
+          setInvitationAdvanced84(false);
+        }} style={styles.inviteListToggle79}>
+        <Text style={styles.inviteListToggleText79}>{invitationListOpen79?'Hide':'List'}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Previous activity invitation"
+        accessibilityHint="Scroll to the previous invitation in this chat"
+        onPress={()=>navigateInvitation78(-1)} style={styles.inviteBrowseButton78}>
+        <Text style={styles.inviteBrowseButtonText78}>‹</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Next activity invitation"
+        accessibilityHint="Scroll to the next invitation in this chat"
+        onPress={()=>navigateInvitation78(1)} style={styles.inviteBrowseButton78}>
+        <Text style={styles.inviteBrowseButtonText78}>›</Text>
+      </Pressable>
+    </View>}
+    {!searchOpen&&invitationCards78.length>1&&invitationListOpen79&&
+      <View style={styles.invitationList79}>
+        <View style={styles.invitationListHeader79}>
+          <Text style={styles.invitationListHeading79}>
+            ✦ Activity invitations · {invitationListSlice79.total} / {invitationCards78.length}
+          </Text>
+          <Text style={styles.invitationListNote79}>
+            Search titles from the latest 100 messages in this chat
+          </Text>
+        </View>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel="Show invitation search, filters and sort"
+          accessibilityState={{expanded:invitationAdvanced84}}
+          onPress={()=>setInvitationAdvanced84(open=>!open)}
+          style={styles.invitationAdvancedToggle84}>
+          <View style={styles.invitationAdvancedToggleLabel84}>
+            <Text style={styles.invitationAdvancedToggleTitle84}>
+              {invitationAdvanced84?'Hide filters & sort':'Filters & sort'}
+              {invitationSummary84.count>0?` · ${invitationSummary84.count} active`:''}
+            </Text>
+            <Text numberOfLines={1} style={styles.invitationAdvancedToggleSummary84}>
+              {invitationSummary84.summary}
+            </Text>
+          </View>
+          <Text style={styles.invitationAdvancedChevron84}>{invitationAdvanced84?'⌃':'⌄'}</Text>
+        </Pressable>
+        {invitationAdvanced84&&<ScrollView nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+          style={styles.invitationAdvancedScroll84}
+          contentContainerStyle={styles.invitationAdvancedContent84}>
+        <TextInput accessibilityLabel="Search activity invitations by title"
+          placeholder="Find an activity…" autoCapitalize="none" autoCorrect={false}
+          maxLength={80} value={invitationSearch80}
+          onChangeText={value=>{
+            setInvitationSearch80(value.slice(0,80));
+            setInvitationListPage79(0);
+          }} style={styles.invitationSearchInput80}/>
+        <View style={styles.invitationFilters80}>
+          {(['all','received','sent'] as const).map(mode=>
+            <Pressable key={mode} accessibilityRole="button"
+              accessibilityLabel={`Filter invitations: ${mode}`}
+              accessibilityState={{selected:invitationDirection80===mode}}
+              onPress={()=>{
+                setInvitationDirection80(mode);
+                setInvitationListPage79(0);
+              }} style={[styles.invitationFilterChip80,
+                invitationDirection80===mode&&styles.invitationFilterActive80]}>
+              <Text style={[styles.invitationFilterLabel80,
+                invitationDirection80===mode&&styles.invitationFilterLabelActive80]}>
+                {mode==='all'?'All':mode==='received'?'Received':'Sent'}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <View style={styles.invitationSort82}>
+          {(['recent','event-soonest'] as const).map(mode=>
+            <Pressable key={mode} accessibilityRole="button"
+              accessibilityLabel={mode==='recent'
+                ?'Sort invitations by message recency':'Sort invitations by event date'}
+              accessibilityState={{selected:invitationSort82===mode}}
+              onPress={()=>{
+                setInvitationSort82(mode);
+                setInvitationListPage79(0);
+              }} style={[styles.invitationSortButton82,
+                invitationSort82===mode&&styles.invitationSortSelected82]}>
+              <Text style={styles.invitationSortLabel82}>
+                {mode==='recent'?'Recent messages':'Event date ↑'}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+        <Pressable accessibilityRole="button"
+          accessibilityLabel="Show upcoming invitation dates only"
+          accessibilityState={{selected:invitationWindow82==='upcoming'}}
+          onPress={()=>{
+            setInvitationWindow82(old=>old==='all'?'upcoming':'all');
+            setInvitationListPage79(0);
+          }} style={[styles.invitationUpcoming82,
+            invitationWindow82==='upcoming'&&styles.invitationUpcomingSelected82]}>
+          <Text style={styles.invitationUpcomingText82}>
+            {invitationWindow82==='upcoming'?'✓ Upcoming dates only':'○ All invitation dates'}
+          </Text>
+        </Pressable>
+        <Text style={styles.invitationDateNote82}>
+          Dates come from shared invitation text (local time); verify the event in Explore.
+        </Text>
+        </ScrollView>}
+        <View style={styles.invitationGroupsWrap83}>
+          <Text style={styles.invitationGroupCaption83}>
+            Browse by event date · week starts Monday
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled" style={styles.invitationGroupScroll83}>
+            {invitationGroups83.counts.map(group=>
+              <Pressable key={group.id} accessibilityRole="button"
+                accessibilityLabel={`Show ${group.label} invitations, ${group.count}`}
+                accessibilityState={{selected:invitationGroup83===group.id}}
+                onPress={()=>{
+                  setInvitationGroup83(group.id);
+                  setInvitationListPage79(0);
+                }} style={[styles.invitationGroupChip83,
+                  invitationGroup83===group.id&&styles.invitationGroupChipActive83]}>
+                <Text style={[styles.invitationGroupText83,
+                  invitationGroup83===group.id&&styles.invitationGroupTextActive83]}>
+                  {group.label} · {group.count}
+                </Text>
+              </Pressable>
+            )}
+          </ScrollView>
+        </View>
+        {invitationGroups83.rows.length===0&&
+          <View style={styles.invitationEmpty80}>
+            <Text style={styles.invitationEmptyText80}>No invitations match these filters.</Text>
+            <Text style={styles.invitationEmptyHint85}>
+              {invitationEmptyHint85(invitationGroup83,invitationGroups83.counts[0]?.count??0)}
+            </Text>
+            {invitationGroup83!=='all'&&
+              <Pressable accessibilityRole="button" accessibilityLabel="Show all invitation date groups"
+                onPress={()=>{setInvitationGroup83('all');setInvitationListPage79(0);}}
+                style={styles.invitationAllGroups85}>
+                <Text style={styles.invitationAllGroupsText85}>Show all dates</Text>
+              </Pressable>}
+            <Pressable accessibilityRole="button" accessibilityLabel="Clear invitation filters"
+              style={styles.invitationClear80} onPress={()=>{
+                setInvitationSearch80('');
+                setInvitationDirection80('all');
+                setInvitationSort82('recent');
+                setInvitationWindow82('all');
+                setInvitationGroup83('all');
+                setInvitationListPage79(0);
+              }}>
+              <Text style={styles.invitationClearText80}>Clear filters</Text>
+            </Pressable>
+          </View>}
+        <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled"
+          style={[styles.invitationListScroll81,styles.invitationListScrollCompact84,
+            invitationAdvanced84&&styles.invitationListScrollAdvanced84]}>
+        {invitationListSlice79.rows.map(item=>{
+          const mine=messageById.get(item.id)?.sender_id===userId;
+          const selected=focusedInvitationId77===item.id;
+          const details81=invitationCardDetails81(item,messageById.get(item.id));
+          const action81=invitationQuickAction81(details81,!!onOpenActivity74,!!onFindActivity72);
+          return <View key={item.id}
+            style={[styles.invitationListRow79,selected&&styles.invitationListSelected79]}>
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={`Jump to invitation: ${item.title}`}
+              accessibilityState={{selected}}
+              onPress={()=>{
+                focusInvitation79(item);
+                setInvitationListOpen79(false);
+              }} style={styles.invitationMessageButton81}>
+              <View style={styles.invitationListRowText79}>
+                <Text numberOfLines={1} style={styles.invitationListRowTitle79}>
+                  {item.title}
+                </Text>
+                <Text numberOfLines={1} style={styles.invitationListRowMeta79}>
+                  {mine?'You sent':'Received'} · {displayEventTime(item.sentAt)}
+                </Text>
+                {details81&&<View style={styles.invitationInfo81}>
+                  <Text numberOfLines={1} style={styles.invitationInfoText81}>
+                    📅 {details81.when}
+                  </Text>
+                  <Text numberOfLines={1} style={styles.invitationInfoText81}>
+                    📍 {details81.location}
+                  </Text>
+                  <Text style={styles.invitationStatusHint82}>
+                    {invitationTimeHint82(details81.when,now82)} · verify in Explore
+                  </Text>
+                </View>}
+              </View>
+              <Text style={styles.invitationListArrow79}>{selected?'✓':'›'}</Text>
+            </Pressable>
+            {action81&&<Pressable accessibilityRole="button"
+              accessibilityLabel={action81==='view'
+                ?`View invited event: ${item.title}`:`Find invited event: ${item.title}`}
+              accessibilityHint="Checks public Explore; does not reserve or join"
+              onPress={()=>{
+                // Revalidate against the freshest loaded message at tap time.
+                const current=invitationCardDetails81(item,messageById.get(item.id));
+                const nextAction=invitationQuickAction81(current,!!onOpenActivity74,!!onFindActivity72);
+                if(nextAction==='view'&&current&&onOpenActivity74)onOpenActivity74(current);
+                else if(nextAction==='find'&&current&&onFindActivity72)
+                  onFindActivity72(current.title);
+              }} style={styles.invitationEventButton81}>
+              <Text style={styles.invitationEventButtonText81}>
+                {action81==='view'?'View event in Explore ›':'Find in Explore ›'}
+              </Text>
+            </Pressable>}
+          </View>;
+        })}
+        </ScrollView>
+        {invitationListSlice79.pages>1&&<View style={styles.invitationListPagination79}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Newer invitation list page"
+            disabled={invitationListSlice79.page===0}
+            onPress={()=>setInvitationListPage79(page=>Math.max(0,page-1))}
+            style={styles.invitationListPageButton79}>
+            <Text style={styles.invitationListPageText79}>‹ Newer</Text>
+          </Pressable>
+          <Text style={styles.invitationListPageCount79}>
+            {invitationListSlice79.page+1} / {invitationListSlice79.pages}
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Older invitation list page"
+            disabled={invitationListSlice79.page>=invitationListSlice79.pages-1}
+            onPress={()=>setInvitationListPage79(page=>Math.min(invitationListSlice79.pages-1,page+1))}
+            style={styles.invitationListPageButton79}>
+            <Text style={styles.invitationListPageText79}>Older ›</Text>
+          </Pressable>
+        </View>}
+      </View>}
+    {!!error&&<Text style={styles.error}>{error}</Text>}
+    {!!failedPending130&&!pendingDirect131.some(row=>row.delivery==='failed')&&<View style={styles.failedSendNotice130}>
+      <Text style={styles.failedSendHint130}>
+        An earlier message was not confirmed. Your newer draft is safe.
+      </Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Copy earlier unsent private message"
+        style={styles.failedSendCopy130}
+        onPress={()=>void Clipboard.setStringAsync(failedPending130)}>
+        <Text style={styles.failedSendCopyText130}>Copy unsent text</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss earlier unsent private message"
+        style={styles.failedSendDismiss130} onPress={()=>setFailedPending130(null)}>
+        <Text style={styles.failedSendDismissText130}>✕</Text>
+      </Pressable>
+    </View>}
+    {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
+    {!!canReturnReply127&&<View style={styles.replyReturnBar127}>
+      <Text style={styles.replyReturnHint127} numberOfLines={1}>↳ Original message</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to replied private message"
+        onPress={returnFromPrivateReply127} style={styles.replyReturnButton127}>
+        <Text style={styles.replyReturnButtonText127}>↩ Back to reply</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Dismiss private reply navigation"
+        onPress={()=>setReplyJourney127(null)} style={styles.replyReturnDismiss127}>
+        <Text style={styles.replyReturnDismissText127}>×</Text>
+      </Pressable>
+    </View>}
+    <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} scrollEventThrottle={80}
+      onScroll={event=>{
+        const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;
+        const bottom=contentOffset.y+layoutMeasurement.height>=contentSize.height-90;
+        followLatest.current=bottom;setAtBottom(bottom);
+      }}
+      onContentSizeChange={()=>{
+        if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
+      }}>
+      {messages.length===0&&!loading&&pendingDirect131.length===0&&<View style={styles.emptyChat85}>
+        <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
+        <Text style={styles.empty}>
+          Say hello! Only you and your friend can read this conversation.
+        </Text>
+        <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
+      </View>}
+      {messages.map((message,index)=>{
+        const replyPlan127=message.reply_to_id?replyJump127(messages,message.id):null;
+        const day121=chatDayLabel121(message.sent_at);
+        const previousDay121=index>0?chatDayLabel121(messages[index-1].sent_at):'';
+        const mine=message.sender_id===userId;
+        const invitation72=!message.deleted_at?parseActivityInvitation72(message.content):null;
+        return <React.Fragment key={message.id}>
+         {!!day121 && day121!==previousDay121 && <Text style={styles.dayChip121}>{day121}</Text>}
+         <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={mine&&!message.deleted_at
+            ?'Your private message. Tap to edit. Hold for options':'Private message'}
+          onPressIn={()=>{dmLongPressHandled.current=false;}}
+          onTouchStart={event=>{
+            dmSwipeHandled.current=false;
+            dmTouchStart.current={x:event.nativeEvent.pageX,y:event.nativeEvent.pageY};
+          }}
+          onTouchEnd={event=>{
+            const start=dmTouchStart.current;dmTouchStart.current=null;
+            if(!start||dmLongPressHandled.current)return;
+            const dx=event.nativeEvent.pageX-start.x;
+            const dy=event.nativeEvent.pageY-start.y;
+            const gesture=messageSwipe128(dx,dy,!message.deleted_at,
+              isForeground&&!reactionLock.current&&quickHeartAllowed128(message));
+            if(gesture==='reply'){
+              dmSwipeHandled.current=true;
+              beginDirectReply(message);
+            }else if(gesture==='heart'){
+              dmSwipeHandled.current=true;setSelectedMessage(null);
+              void reactToDirectMessage(message,'❤️');
+            }
+          }}
+          onPress={()=>{
+            if(dmSwipeHandled.current||dmLongPressHandled.current){
+              dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;
+            }
+            if(mine&&!message.deleted_at&&!beginDirectEdit(message))
+              setSelectedMessage(message);
+          }}
+          onLongPress={()=>{
+            dmLongPressHandled.current=true;
+            if(!message.deleted_at)setSelectedMessage(message);
+          }}
+          onLayout={event=>{
+            bubbleOffset.current[message.id]=event.nativeEvent.layout.y;
+            const y=bubbleOffset.current[message.id];
+            if(pendingInvitationJump77.current===message.id){
+              pendingInvitationJump77.current=null;
+              followLatest.current=false;
+              scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+            }
+            if(pendingReplyJump127.current===message.id){
+              pendingReplyJump127.current=null;
+              followLatest.current=false;
+              scroll.current?.scrollTo({y:Math.max(0,y-56),animated:true});
+            }
+          }}
+          style={[styles.bubble,mine?styles.mine:styles.theirs,
+            currentMatch?.id===message.id&&styles.activeMatch,
+            focusedInvitationId77===message.id&&styles.activeInvitation77,
+            replyHighlight127===message.id&&styles.replyTargetHighlight127]}>
+          {!!message.reply_to_id&&<Pressable accessibilityRole="button"
+            accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}
+            accessibilityState={{disabled:!replyPlan127}}
+            disabled={!replyPlan127}
+            onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}
+            style={[styles.replyQuote,mine&&styles.replyQuoteMine]}>
+            <Text style={[styles.replyAuthor,mine&&styles.replyLight]}>
+              {!messageById.get(message.reply_to_id)?'Unavailable'
+                :messageById.get(message.reply_to_id)?.deleted_at?'Deleted message'
+                :messageById.get(message.reply_to_id)?.sender_id===userId?'You':peer.display_name}
+            </Text>
+            <Text numberOfLines={2} style={[styles.replyBody,mine&&styles.replyLight]}>
+              {messageById.get(message.reply_to_id)?.deleted_at?'Original message deleted'
+               :messageById.get(message.reply_to_id)?.content??'Original message unavailable'}
+            </Text>
+          </Pressable>}
+          {invitation72&&!searchOpen
+            ? <View style={styles.invitationCard73}
+                accessibilityLabel={`Activity invitation: ${invitation72.title}. ${invitation72.when}. ${invitation72.location}. Check availability in Explore.`}>
+                <Text style={styles.invitationEyebrow73}>✦ ACTIVITY INVITATION</Text>
+                <Text style={styles.invitationTitle73}>{invitation72.title}</Text>
+                <View style={styles.invitationDetails73}>
+                  <Text style={styles.invitationDetail73}>📅 {invitation72.when}</Text>
+                  <Text style={styles.invitationDetail73}>📍 {invitation72.location}</Text>
+                </View>
+                <Text style={styles.invitationDisclaimer73}>
+                  Preview only · Check current availability in Explore
+                </Text>
+              </View>
+            : <Text style={mine?styles.myText:styles.theirText}>
+                {searchOpen&&searchText.trim()
+                  ?highlightSegments(message.content,searchText).map((segment,index)=>
+                    <Text key={index}
+                      style={segment.match?[styles.highlight,mine&&styles.myHighlight]:undefined}>
+                      {segment.text}
+                    </Text>)
+                  :message.content}
+              </Text>}
+          {invitation72&&onFindActivity72&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Find invited activity in Explore"
+            accessibilityHint="Searches current public activities; does not reserve or join"
+            onPress={event=>{
+              event.stopPropagation();
+              if(invitation72.activityId&&onOpenActivity74)onOpenActivity74(invitation72);
+              else onFindActivity72(invitation72.title);
+            }} style={[styles.invitationSearch72,mine&&styles.invitationSearchMine72]}>
+            <Text style={[styles.invitationSearchText72,mine&&styles.invitationSearchTextMine72]}>
+              {invitation72.activityId?'View invited activity ›':'⌕ Find in Explore ›'}
+            </Text>
+          </Pressable>}
+          <Text style={mine?styles.myTime:styles.theirTime}>
+            {Number.isFinite(Date.parse(message.sent_at))
+              ?new Date(message.sent_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
+            {mine&&message.read_at?' · ✓✓ Read':''}
+             {mine&&!message.read_at?' · ✓ Sent':''}
+            {!!message.edited_at&&!message.deleted_at?' · edited':''}
+            {message.deleted_at?' · deleted':''}
+          </Text>
+        </Pressable>
+        {!!message.reactions?.length&&!message.deleted_at&&
+          <View style={[styles.reactionBadges,mine&&styles.reactionBadgesMine]}>
+            {message.reactions.map(reaction=><Pressable key={reaction.emoji}
+              accessibilityRole="button"
+              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. ${reaction.mine?'Tap to remove your reaction':'Tap to react'}`}
+              accessibilityState={{selected:reaction.mine}}
+              disabled={!!reactionBusyId} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}
+              style={[styles.reactionBadge,reaction.mine&&styles.myReactionBadge]}>
+              <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
+            </Pressable>)}
+          </View>}
+        </React.Fragment>;
+      })}
+      {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
+      {optimisticVisible131.map(message=>{
+        const pending=pendingDirect131.find(row=>row.id===message.id);
+        if(!pending)return null;
+        return <React.Fragment key={pending.id}>
+          <View style={[styles.bubble,styles.mine,styles.optimisticBubble131]}
+            accessibilityLabel={pending.delivery==='sending'?'Private message sending':
+              pending.delivery==='sent'?'Private message sent':'Private message not confirmed'}>
+            {!!pending.reply_to_id&&messageById.has(pending.reply_to_id)&&
+              <Text style={styles.pendingReply131} numberOfLines={1}>
+                ↩ Reply to {messageById.get(pending.reply_to_id)?.sender_id===userId?'you':peer.display_name}
+              </Text>}
+            <Text style={styles.myText}>{pending.content}</Text>
+            <Text style={styles.myTime}>
+              {pending.delivery==='sending'?'◷ Sending…':
+                pending.delivery==='failed'?'! Not confirmed':'✓ Sent'}
+            </Text>
+          </View>
+          {pending.delivery==='failed'&&<View style={styles.failedBubbleActions131}>
+            <Text style={styles.failedBubbleText131}>
+              Not confirmed. Check the conversation before resending.
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Restore failed private draft"
+              disabled={!!draft.trim()||sending}
+              onPress={()=>{
+                if(draft.trim()||sending)return;
+                changePrivateDraft130(pending.content);
+                if(pending.reply_to_id){
+                  const original=messageById.get(pending.reply_to_id);
+                  if(original&&!original.deleted_at)setReplyTo(original);
+                }
+                setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
+                setFailedPending130(null);
+              }}
+              style={[styles.failedBubbleButton131,(!!draft.trim()||sending)&&styles.disabled]}>
+              <Text style={styles.failedBubbleButtonText131}>Restore</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy failed private message"
+              onPress={()=>void Clipboard.setStringAsync(pending.content)}
+              style={styles.failedBubbleButton131}>
+              <Text style={styles.failedBubbleButtonText131}>Copy</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Dismiss failed private message"
+              onPress={()=>setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id))}
+              style={styles.failedBubbleButton131}>
+              <Text style={styles.failedBubbleButtonText131}>✕</Text>
+            </Pressable>
+          </View>}
+        </React.Fragment>;
+      })}
+    </ScrollView>
+    {!!selectedMessage&&!selectedMessage.deleted_at&&
+      <View style={styles.messageActions}>
+        {/* v129: compact, sender-scoped actions; no server mutation until user taps. */}
+        <View style={styles.actionHeader129}>
+          <View style={styles.actionHeading129}>
+            <Text style={styles.actionTitle}>Message options</Text>
+            <Text numberOfLines={1} style={styles.actionPreview129}>
+              {selectedMessage.content}
+            </Text>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message actions"
+            onPress={()=>setSelectedMessage(null)} style={styles.actionDismiss129}>
+            <Text style={styles.actionDismissLabel129}>✕</Text>
+          </Pressable>
+        </View>
+        <View style={styles.reactionChoices}>
+          {REACTION_EMOJIS.map(emoji=><Pressable key={emoji}
+            accessibilityRole="button" accessibilityLabel={`React to private message ${emoji}`}
+            accessibilityState={{selected:!!selectedMessage.reactions?.find(reaction=>reaction.emoji===emoji&&reaction.mine)}}
+            onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}
+            disabled={!!reactionBusyId}
+            style={[styles.reactionChoice,
+              selectedMessage.reactions?.some(reaction=>reaction.emoji===emoji&&reaction.mine)&&styles.selectedReaction129]}>
+            <Text style={styles.reactionChoiceText}>{emoji}</Text>
+          </Pressable>)}
+        </View>
+        <View style={styles.actionQuickGrid129}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
+            onPress={()=>beginDirectReply(selectedMessage)}
+            style={[styles.actionButton,styles.actionQuick129]}>
+            <Text style={styles.actionLabel}>↩ Reply</Text>
+          </Pressable>
+          {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
+            style={[styles.actionButton,styles.actionQuick129]}>
+            <Text style={styles.actionLabel}>⧉ Copy</Text>
+          </Pressable>}
+          {forwardableMessage(selectedMessage)&&onForwardText&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Forward private message"
+            onPress={()=>{onForwardText(selectedMessage.content);setSelectedMessage(null);}}
+            style={[styles.actionButton,styles.actionQuick129]}>
+            <Text style={styles.actionLabel}>↗ Forward</Text>
+          </Pressable>}
+          {selectedMessage.sender_id===userId&&Number.isFinite(Date.parse(selectedMessage.sent_at))&&
+            Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000&&
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit own private message"
+              onPress={()=>beginDirectEdit(selectedMessage)}
+              style={[styles.actionButton,styles.actionQuick129]}>
+              <Text style={styles.actionLabel}>✎ Edit</Text>
+            </Pressable>}
+        </View>
+        {(copyableMessage(selectedMessage)||selectedMessage.sender_id===userId)&&
+          <Pressable accessibilityRole="button" accessibilityLabel="More private message actions"
+            accessibilityState={{expanded:morePrivateActions129}}
+            onPress={()=>setMorePrivateActions129(value=>!value)}
+            style={styles.actionMoreToggle129}>
+            <Text style={styles.actionMoreLabel129}>
+              {morePrivateActions129?'Less options  ⌃':'More options  ⌄'}
+            </Text>
+          </Pressable>}
+        {morePrivateActions129&&<View style={styles.actionExtras129}>
+          {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Save private message" disabled={savingMessageId===selectedMessage.id}
+            onPress={()=>void saveDirectText(selectedMessage)}
+            style={[styles.actionButton,styles.actionExtra129]}>
+            <Text style={styles.actionLabel}>
+              {savingMessageId===selectedMessage.id?'Saving…':'☆ Save message'}
+            </Text>
+          </Pressable>}
+          {selectedMessage.sender_id===userId&&<Pressable accessibilityRole="button"
+            accessibilityLabel="Delete own private message"
+            onPress={()=>deleteOwnMessage(selectedMessage)}
+            style={[styles.actionButton,styles.actionExtra129]}>
+            <Text style={styles.actionDanger129}>Delete for everyone</Text>
+          </Pressable>}
+        </View>}
+        <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
+      </View>}
+    {!!editingMessage&&<View style={styles.editBox}>
+      <Text style={styles.actionTitle}>Edit message</Text>
+      <TextInput accessibilityLabel="Edit private message text"
+        value={editingText} onChangeText={setEditingText}
+        multiline autoFocus maxLength={2000} editable={!mutating} style={styles.editInput}/>
+      <View style={styles.editActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
+          onPress={()=>{setEditingMessage(null);setEditingText('');}}
+          style={styles.actionButton}><Text style={styles.actionLabel}>Cancel</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Save private message edit"
+          disabled={mutating||!editingText.trim()}
+          onPress={()=>void editOwnMessage()} style={styles.saveAction}>
+          <Text style={styles.saveText}>{mutating?'Saving…':'Save edit'}</Text></Pressable>
+      </View>
+    </View>}
+    {!searchOpen&&!atBottom&&messages.length>0&&
+      <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest private message"
+        style={styles.latestButton} onPress={()=>{
+          followLatest.current=true;setAtBottom(true);
+          scroll.current?.scrollToEnd({animated:true});
+        }}>
+        <Text style={styles.latestLabel}>↓ Latest</Text>
+      </Pressable>}
+    {showInvite70&&!!invitationDraft70&&<View style={styles.invitePanel70}>
+      <View style={styles.inviteHeader70}>
+        <Text style={styles.inviteTitle70}>Activity invitation · preview only</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss activity invitation"
+          onPress={()=>setShowInvite70(false)} style={styles.inviteDismiss70}>
+          <Text style={styles.inviteDismissText70}>✕</Text>
+        </Pressable>
+      </View>
+      {previewInvite73
+        ? <View style={styles.invitationCard73}>
+            <Text style={styles.invitationEyebrow73}>✦ ACTIVITY INVITATION</Text>
+            <Text style={styles.invitationTitle73}>{previewInvite73.title}</Text>
+            <View style={styles.invitationDetails73}>
+              <Text style={styles.invitationDetail73}>📅 {previewInvite73.when}</Text>
+              <Text style={styles.invitationDetail73}>📍 {previewInvite73.location}</Text>
+            </View>
+          </View>
+        : <Text style={styles.invitePreview70} numberOfLines={5}>{invitationDraft70}</Text>}
+      <Text style={styles.inviteHint70}>
+        Nothing has been sent. Your existing private draft is never replaced automatically.
+      </Text>
+      <View style={styles.inviteActions70}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Copy activity invitation"
+          onPress={()=>void Clipboard.setStringAsync(invitationDraft70)}
+          style={styles.inviteSecondary70}>
+          <Text style={styles.inviteSecondaryText70}>Copy invitation</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Insert activity invitation into empty draft"
+          disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}
+          onPress={()=>{
+            if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return;
+            setDraft(invitationDraft70);
+            setShowInvite70(false);
+          }}
+          style={[styles.invitePrimary70,
+            (!draftReady70||!!draft.trim()||sending)&&styles.disabled]}>
+          <Text style={styles.invitePrimaryText70}>
+            {draftLoadError70?'Draft unavailable':!draftReady70?'Loading draft…':draft.trim()?'Draft already exists':'Insert invitation'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>}
+    {!!replyTo&&<View style={styles.replyComposer}>
+      <View style={styles.replyComposerText}>
+        <Text style={styles.replyComposerTitle}>Reply to {replyTo.sender_id===userId?'yourself':peer.display_name}</Text>
+        <Text numberOfLines={2} style={styles.replyComposerBody}>
+          {messageById.get(replyTo.id)?.deleted_at?'Original message deleted':replyTo.content}
+        </Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel private reply"
+        onPress={()=>setReplyTo(null)} style={styles.replyCancel}>
+        <Text style={styles.replyCancelText}>×</Text>
+      </Pressable>
+    </View>}
+    <View style={styles.composer}>
+      <TextInput style={styles.input} value={composerValue131} onChangeText={changePrivateDraft130}
+        accessibilityLabel="Private message" placeholder="Message a friend…"
+        multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
+        submitBehavior="newline"/>
+      <Pressable style={[styles.send,(!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130)&&styles.disabled]}
+        accessibilityRole="button" accessibilityLabel="Send private message"
+        disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130} onPress={()=>void send()}>
+        <Text style={styles.sendText}>{sending?'Sending…':'Send'}</Text>
+      </Pressable>
+    </View>
+    {!!composerLimitHint130(draft)&&<Text accessibilityLiveRegion="polite"
+      style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>}
+  </KeyboardAvoidingView>;
+}
+
+const styles=StyleSheet.create({
+  root:{flex:1,backgroundColor:AM108.canvas},
+  eventReturn88:{marginHorizontal:12,marginTop:7,marginBottom:3,
+    paddingVertical:10,paddingHorizontal:11,borderRadius:16,
+    borderWidth:1,borderColor:'#CEDBFF',backgroundColor:AM108.primarySoft,
+    flexDirection:'row',gap:8,alignItems:'center'},
+  eventReturnText88:{flex:1,minWidth:0,gap:3},
+  eventReturnTitle88:{color:'#204b77',fontSize:12,fontWeight:'800'},
+  eventReturnHint88:{color:'#637d99',fontSize:10},
+  eventReturnButton88:{minHeight:44,minWidth:94,paddingHorizontal:8,
+    borderRadius:9,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#dfedff'},
+  eventReturnAction88:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  messageActions:{paddingHorizontal:12,paddingTop:10,paddingBottom:7,
+    backgroundColor:AM108.surface,borderTopWidth:1,borderColor:AM108.border,
+    borderTopLeftRadius:18,borderTopRightRadius:18,gap:8,
+    maxHeight:420,shadowColor:'#132744',shadowOpacity:0.1,
+    shadowOffset:{width:0,height:-3},shadowRadius:8,elevation:4},
+  actionHeader129:{flexDirection:'row',alignItems:'center',gap:8},
+  actionHeading129:{flex:1,minWidth:0,gap:3},
+  actionPreview129:{fontSize:11,color:AM108.muted},
+  actionDismiss129:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
+  actionDismissLabel129:{fontSize:18,color:AM108.muted},
+  actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
+  actionQuick129:{width:'48%',minHeight:44,alignItems:'center',
+    justifyContent:'center',backgroundColor:AM108.primarySoft,borderRadius:11},
+  actionExtras129:{gap:5},
+  actionExtra129:{minHeight:44,justifyContent:'center',
+    paddingHorizontal:13,backgroundColor:'#F1F5FA',borderRadius:11},
+  actionMoreToggle129:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:11,borderWidth:1,borderColor:AM108.border},
+  actionMoreLabel129:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  actionDanger129:{fontSize:12,fontWeight:'800',color:'#B13844'},
+  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:4,
+    alignItems:'center',justifyContent:'space-between'},
+  gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,textAlign:'center'},
+  reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
+    justifyContent:'center',alignItems:'center',borderRadius:11},
+  selectedReaction129:{backgroundColor:AM108.primarySoft},
+  reactionChoiceText:{fontSize:22},
+  reactionBadges:{flexDirection:'row',flexWrap:'wrap',alignSelf:'flex-start',
+    paddingHorizontal:10,marginTop:-5,marginBottom:3,gap:5},
+  reactionBadgesMine:{alignSelf:'flex-end'},
+  reactionBadge:{backgroundColor:AM108.surface,paddingHorizontal:10,
+    paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:AM108.border},
+  myReactionBadge:{borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
+  reactionBadgeText:{fontSize:12,color:'#254c75'},
+  actionTitle:{fontWeight:'800',color:'#1c3f64',fontSize:13},
+  actionButton:{paddingVertical:8,paddingHorizontal:10},
+  actionLabel:{fontSize:13,color:'#1769c2',fontWeight:'700'},
+  editBox:{backgroundColor:'#f8fbff',padding:12,gap:9},
+  editInput:{borderWidth:1,borderColor:'#c8d9eb',borderRadius:10,
+    padding:10,fontSize:14,color:'#1a3654',maxHeight:140},
+  editActions:{flexDirection:'row',gap:10,justifyContent:'flex-end'},
+  saveAction:{padding:10,backgroundColor:'#1769c2',borderRadius:9},
+  saveText:{fontWeight:'800',color:'#fff'},
+  header:{paddingHorizontal:10,paddingVertical:9,
+    borderBottomWidth:1,borderBottomColor:AM108.border,
+    flexDirection:'row',alignItems:'center',gap:9,
+    backgroundColor:AM108.surface,position:'relative'},
+  headerRail113:{position:'absolute',bottom:0,left:0,right:0,height:2,
+    backgroundColor:AM108.primary},
+  headerText:{flex:1,minWidth:0,gap:3},
+  back:{minHeight:44,justifyContent:'center',paddingHorizontal:5},
+  backText:{fontSize:13,fontWeight:'900',color:AM108.primaryDark},
+  chatAvatar121:{height:36,width:36,borderRadius:18,backgroundColor:AM108.primarySoft,
+    borderWidth:1,borderColor:'#D5E2FF',alignItems:'center',justifyContent:'center'},
+  chatAvatarText121:{fontSize:12,fontWeight:'900',color:AM108.primaryDark},
+  title:{fontSize:18,fontWeight:'900',color:AM108.ink,letterSpacing:-.3},
+  subtitle:{fontSize:11,color:AM108.muted,fontWeight:'600'},
+  optimisticBubble131:{opacity:0.87},
+  pendingReply131:{fontSize:11,fontWeight:'700',color:'#DFE9FF',
+    borderLeftWidth:2,borderLeftColor:'#DFE9FF',paddingLeft:7,marginBottom:4},
+  failedBubbleActions131:{alignSelf:'flex-end',maxWidth:'96%',flexDirection:'row',
+    flexWrap:'wrap',gap:6,alignItems:'center',paddingHorizontal:10,paddingVertical:6,
+    backgroundColor:'#FFF1F0',borderRadius:11,marginBottom:7},
+  failedBubbleText131:{flexGrow:1,flexBasis:'100%',fontSize:11,color:'#9F3936'},
+  failedBubbleButton131:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
+    borderRadius:9,backgroundColor:'#FFE1DC'},
+  failedBubbleButtonText131:{fontSize:11,fontWeight:'800',color:'#9F3936'},
+  emptyChat85:{alignSelf:'center',maxWidth:290,alignItems:'center',
+    gap:6,paddingHorizontal:16,paddingVertical:22},
+  emptyChatTitle85:{fontSize:17,fontWeight:'900',color:AM108.ink},
+  emptyChatHint85:{fontSize:12,color:'#75869a',textAlign:'center'},
+  refresh:{minHeight:44,minWidth:44,borderRadius:14,
+    backgroundColor:AM108.primarySoft,alignItems:'center',justifyContent:'center'},
+  refreshText:{fontSize:21,color:AM108.primaryDark,fontWeight:'800'},
+  error:{color:'#a23c45',paddingHorizontal:14,fontSize:12},
+  jumpInvitation77:{marginHorizontal:12,marginTop:7,marginBottom:3,
+    borderWidth:1,borderColor:'#b8d7f4',borderRadius:12,
+    backgroundColor:'#eaf4ff',paddingVertical:9,paddingHorizontal:13,minHeight:54,gap:3},
+  jumpInvitationTitle77:{fontSize:13,color:'#17578c',fontWeight:'800'},
+  jumpInvitationHint77:{fontSize:11,color:'#53738f'},
+  inviteBrowse78:{marginHorizontal:12,marginTop:7,marginBottom:3,paddingLeft:12,
+    paddingRight:6,paddingVertical:5,backgroundColor:'#f0f6ff',
+    borderWidth:1,borderColor:'#d5e6f8',borderRadius:12,
+    flexDirection:'row',alignItems:'center',gap:7,minHeight:58},
+  inviteBrowseLabel78:{flex:1,minWidth:0,gap:3},
+  inviteBrowseTitle78:{fontSize:12,color:'#19578b',fontWeight:'800'},
+  inviteBrowseHint78:{fontSize:11,color:'#6a7f92'},
+  inviteBrowseButton78:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:9,backgroundColor:'#fff'},
+  inviteBrowseButtonText78:{fontSize:25,color:'#1769c2',fontWeight:'700'},
+  inviteListToggle79:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:9,backgroundColor:'#dceafb',paddingHorizontal:6},
+  inviteListToggleText79:{fontSize:12,color:'#1769c2',fontWeight:'800'},
+  invitationList79:{marginHorizontal:12,marginTop:3,marginBottom:4,padding:9,gap:6,
+    borderRadius:12,backgroundColor:'#f5f9ff',borderWidth:1,borderColor:'#dce7f2'},
+  invitationListHeader79:{paddingHorizontal:3,gap:2,marginBottom:3},
+  invitationListHeading79:{fontSize:12,color:'#174f80',fontWeight:'800'},
+  invitationListNote79:{fontSize:10,color:'#688197'},
+  invitationAdvancedToggle84:{minHeight:48,flexDirection:'row',alignItems:'center',
+    paddingVertical:6,paddingHorizontal:11,borderRadius:10,
+    borderWidth:1,borderColor:'#c9dbea',backgroundColor:'#fff',gap:8},
+  invitationAdvancedToggleLabel84:{flex:1,minWidth:0,gap:3},
+  invitationAdvancedToggleTitle84:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  invitationAdvancedToggleSummary84:{fontSize:11,color:'#71859a'},
+  invitationAdvancedChevron84:{fontSize:19,color:'#1769c2'},
+  invitationAdvancedScroll84:{maxHeight:190},
+  invitationAdvancedContent84:{gap:8,paddingVertical:5},
+  invitationListRow79:{minHeight:50,gap:5,
+    borderRadius:9,paddingHorizontal:10,paddingVertical:8,backgroundColor:'#fff'},
+  invitationListScroll81:{maxHeight:288},
+  invitationListScrollCompact84:{maxHeight:204},
+  invitationListScrollAdvanced84:{maxHeight:148},
+  invitationMessageButton81:{minHeight:44,flexDirection:'row',alignItems:'center',gap:7},
+  invitationInfo81:{gap:2,marginTop:3},
+  invitationInfoText81:{fontSize:11,color:'#55748d'},
+  invitationEventButton81:{minHeight:44,alignItems:'center',justifyContent:'center',
+    borderRadius:8,backgroundColor:'#e4f1ff'},
+  invitationEventButtonText81:{color:'#1769c2',fontSize:12,fontWeight:'800'},
+  invitationListSelected79:{backgroundColor:'#dcecff',borderWidth:1,borderColor:'#a6cdf1'},
+  invitationListRowText79:{flex:1,gap:4,minWidth:0},
+  invitationListRowTitle79:{fontSize:13,color:'#1b3753',fontWeight:'700'},
+  invitationListRowMeta79:{fontSize:10,color:'#6e8194'},
+  invitationListArrow79:{fontSize:18,color:'#1769c2'},
+  invitationListPagination79:{flexDirection:'row',justifyContent:'space-between',
+    alignItems:'center',marginTop:4},
+  invitationListPageButton79:{minHeight:44,minWidth:65,alignItems:'center',
+    justifyContent:'center',borderRadius:9,backgroundColor:'#e6f1ff'},
+  invitationListPageText79:{color:'#1769c2',fontSize:11,fontWeight:'800'},
+  invitationListPageCount79:{fontSize:11,color:'#60778d'},
+  invitationSort82:{flexDirection:'row',gap:7},
+  invitationSortButton82:{flex:1,minHeight:44,borderRadius:9,alignItems:'center',
+    justifyContent:'center',backgroundColor:'#fff',borderWidth:1,borderColor:'#d1e0ef'},
+  invitationSortSelected82:{backgroundColor:'#e2efff',borderColor:'#75b4ed'},
+  invitationSortLabel82:{fontSize:11,fontWeight:'800',color:'#1769c2'},
+  invitationUpcoming82:{minHeight:44,borderRadius:9,paddingHorizontal:12,
+    backgroundColor:'#fff',borderWidth:1,borderColor:'#d1e0ef',justifyContent:'center'},
+  invitationUpcomingSelected82:{backgroundColor:'#e2efff',borderColor:'#75b4ed'},
+  invitationUpcomingText82:{fontSize:12,fontWeight:'700',color:'#1769c2'},
+  invitationDateNote82:{fontSize:10,color:'#728499',paddingHorizontal:3},
+  invitationStatusHint82:{fontSize:10,color:'#607f99',fontWeight:'700'},
+  invitationGroupsWrap83:{gap:5,paddingTop:2},
+  invitationGroupCaption83:{fontSize:11,fontWeight:'700',color:'#55748d'},
+  invitationGroupScroll83:{maxHeight:48},
+  invitationGroupChip83:{minHeight:44,marginRight:6,paddingHorizontal:11,
+    borderRadius:12,justifyContent:'center',borderWidth:1,borderColor:'#c9dbea',
+    backgroundColor:'#fff'},
+  invitationGroupChipActive83:{borderColor:'#75b4ed',backgroundColor:'#dcecff'},
+  invitationGroupText83:{fontSize:11,fontWeight:'700',color:'#55748d'},
+  invitationGroupTextActive83:{color:'#175c9d',fontWeight:'800'},
+  invitationSearchInput80:{borderRadius:10,borderWidth:1,borderColor:'#c9dbed',
+    backgroundColor:'#fff',paddingHorizontal:11,paddingVertical:8,
+    color:'#1b3753',fontSize:13,minHeight:44},
+  invitationFilters80:{flexDirection:'row',alignItems:'center',gap:7,flexWrap:'wrap'},
+  invitationFilterChip80:{flex:1,minWidth:73,minHeight:44,borderRadius:10,
+    borderColor:'#d1e0ef',borderWidth:1,backgroundColor:'#fff',
+    alignItems:'center',justifyContent:'center',paddingHorizontal:6},
+  invitationFilterActive80:{backgroundColor:'#dcecff',borderColor:'#75b4ed'},
+  invitationFilterLabel80:{fontSize:12,color:'#56728d',fontWeight:'700'},
+  invitationFilterLabelActive80:{color:'#175c9d',fontWeight:'800'},
+  invitationEmpty80:{alignItems:'center',paddingVertical:10,gap:8},
+  invitationEmptyText80:{fontSize:12,color:'#6a7e92',textAlign:'center'},
+  invitationEmptyHint85:{fontSize:11,color:'#71869b',textAlign:'center'},
+  invitationAllGroups85:{minHeight:44,minWidth:125,alignItems:'center',
+    justifyContent:'center',borderRadius:9,backgroundColor:'#e4f1ff'},
+  invitationAllGroupsText85:{fontSize:12,fontWeight:'800',color:'#1769c2'},
+  invitationClear80:{minHeight:44,paddingHorizontal:14,justifyContent:'center',
+    backgroundColor:'#e1efff',borderRadius:9},
+  invitationClearText80:{fontSize:12,color:'#1769c2',fontWeight:'800'},
+  searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,
+    borderBottomColor:'#e1e9f3',borderBottomWidth:1},
+  searchInput:{borderWidth:1,borderColor:'#ccdbea',backgroundColor:'#f7fafe',
+    paddingHorizontal:12,paddingVertical:9,borderRadius:10,color:'#1b3450',fontSize:13},
+  searchFooter:{flexDirection:'row',alignItems:'center',gap:8},
+  searchCount:{fontSize:11,color:'#71859a',flex:1},
+  searchAction:{backgroundColor:'#e8f2ff',borderRadius:8,minWidth:44,
+    minHeight:44,alignItems:'center',justifyContent:'center',padding:7},
+  searchClear85:{minHeight:44,minWidth:52,paddingHorizontal:8,
+    alignItems:'center',justifyContent:'center',backgroundColor:'#e8f2ff',borderRadius:8},
+  searchClearLabel85:{fontSize:12,fontWeight:'700',color:'#1769c2'},
+  searchActionText:{color:'#1769c2',fontSize:17,fontWeight:'800'},
+  activeMatch:{borderWidth:2,borderColor:'#f59c1b'},
+  activeInvitation77:{borderWidth:3,borderColor:'#f59c1b'},
+  replyTargetHighlight127:{borderWidth:3,borderColor:'#4C9CE5',
+    shadowColor:'#1769c2',shadowOpacity:0.18,shadowRadius:8,elevation:3},
+  replyReturnBar127:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:12,paddingVertical:5,backgroundColor:'#E5F2FF',
+    borderBottomWidth:1,borderColor:'#C8DCF3'},
+  replyReturnHint127:{flex:1,fontSize:12,fontWeight:'800',color:'#315575'},
+  replyReturnButton127:{minHeight:44,justifyContent:'center',
+    backgroundColor:'#1769C2',paddingHorizontal:11,borderRadius:12},
+  replyReturnButtonText127:{fontSize:12,fontWeight:'900',color:'#fff'},
+  replyReturnDismiss127:{minHeight:44,minWidth:44,justifyContent:'center',
+    alignItems:'center'},
+  replyReturnDismissText127:{fontSize:22,color:'#416482'},
+  highlight:{backgroundColor:'#ffe08a',color:'#223c59',fontWeight:'800'},
+  myHighlight:{color:'#1d3f69'},
+  list:{flex:1,backgroundColor:'#F3F6FC'},
+  listContent:{paddingHorizontal:12,paddingVertical:14,gap:8,flexGrow:1,justifyContent:'flex-end'},
+  dayChip121:{alignSelf:'center',overflow:'hidden',fontSize:11,fontWeight:'800',
+    color:AM108.muted,backgroundColor:'#E5ECF7',borderRadius:99,
+    paddingHorizontal:13,paddingVertical:6,marginVertical:8},
+  empty:{alignSelf:'center',marginVertical:4,color:'#7c8b9a',fontSize:13,textAlign:'center'},
+  bubble:{maxWidth:'86%',minHeight:44,paddingVertical:10,paddingHorizontal:14,borderRadius:19,gap:5},
+  mine:{alignSelf:'flex-end',backgroundColor:AM108.primary,borderBottomRightRadius:6},
+  theirs:{alignSelf:'flex-start',backgroundColor:AM108.surface,
+    borderBottomLeftRadius:6,borderWidth:1,borderColor:AM108.border},
+  myText:{color:'#FFFFFF',fontSize:14,lineHeight:21},
+  theirText:{color:AM108.ink,fontSize:14,lineHeight:21},
+  myTime:{color:'#D9E7FF',fontSize:10,alignSelf:'flex-end'},
+  theirTime:{color:'#74869b',fontSize:10,alignSelf:'flex-end'},
+  latestButton:{alignSelf:'flex-end',marginHorizontal:14,marginVertical:7,
+    backgroundColor:AM108.primarySoft,borderRadius:99,
+    paddingVertical:10,paddingHorizontal:13,minHeight:44,justifyContent:'center'},
+  latestLabel:{color:AM108.primaryDark,fontSize:12,fontWeight:'900'},
+  replyQuote:{minHeight:44,justifyContent:'center',borderLeftWidth:3,borderLeftColor:AM108.primary,
+    paddingLeft:10,paddingVertical:7,backgroundColor:AM108.primarySoft,
+    borderRadius:9,gap:3},
+  replyQuoteMine:{backgroundColor:AM108.primaryDark,borderLeftColor:AM108.lime},
+  replyAuthor:{fontSize:11,fontWeight:'800',color:'#2a6da9'},
+  replyBody:{fontSize:12,color:'#4a6381'},
+  replyLight:{color:'#fff'},
+  replyComposer:{paddingHorizontal:14,paddingVertical:12,
+    backgroundColor:AM108.primarySoft,flexDirection:'row',gap:9,
+    alignItems:'center',borderLeftWidth:3,borderLeftColor:AM108.primary},
+  replyComposerText:{flex:1,gap:3},
+  replyComposerTitle:{fontSize:12,color:AM108.primaryDark,fontWeight:'900'},
+  replyComposerBody:{fontSize:12,color:'#385673'},
+  replyCancel:{paddingHorizontal:11,paddingVertical:6},
+  replyCancelText:{fontSize:22,color:'#326fa9'},
+  composer:{borderTopWidth:1,borderTopColor:AM108.border,
+    backgroundColor:AM108.surface,paddingHorizontal:9,paddingVertical:8,
+    flexDirection:'row',alignItems:'flex-end',gap:8},
+  invitationCard73:{backgroundColor:AM108.surface,borderRadius:17,padding:13,
+    borderWidth:1,borderColor:AM108.border,gap:8,minWidth:175},
+  invitationEyebrow73:{fontSize:10,fontWeight:'800',letterSpacing:.7,color:'#457aaf'},
+  invitationTitle73:{color:'#183954',fontSize:16,fontWeight:'800',lineHeight:22},
+  invitationDetails73:{gap:5,paddingTop:5,borderTopWidth:1,borderTopColor:'#e4edf5'},
+  invitationDetail73:{color:'#365c7d',fontSize:12,lineHeight:18},
+  invitationDisclaimer73:{fontSize:10,lineHeight:15,color:'#6b7e91'},
+  invitationSearch72:{minHeight:44,alignItems:'center',justifyContent:'center',
+    paddingHorizontal:12,backgroundColor:'#d7eafa',borderRadius:11,marginTop:3},
+  invitationSearchMine72:{backgroundColor:'#fff'},
+  invitationSearchText72:{color:'#175d9b',fontSize:12,fontWeight:'800'},
+  invitationSearchTextMine72:{color:'#1769c2'},
+  invitePanel70:{backgroundColor:'#eef5ff',borderRadius:12,marginHorizontal:12,
+    marginBottom:9,padding:12,gap:9,borderWidth:1,borderColor:'#cddff2'},
+  inviteHeader70:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  inviteTitle70:{color:'#1b5288',fontSize:13,fontWeight:'800'},
+  inviteDismiss70:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
+  inviteDismissText70:{color:'#56748f',fontSize:15},
+  invitePreview70:{fontSize:12,lineHeight:18,color:'#2a435f'},
+  inviteHint70:{fontSize:11,lineHeight:17,color:'#58728b'},
+  inviteActions70:{flexDirection:'row',gap:8,flexWrap:'wrap'},
+  inviteSecondary70:{minHeight:44,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#fff',paddingHorizontal:12,borderRadius:10},
+  inviteSecondaryText70:{fontSize:12,color:'#1769c2',fontWeight:'800'},
+  invitePrimary70:{minHeight:44,alignItems:'center',justifyContent:'center',
+    backgroundColor:'#1769c2',paddingHorizontal:12,borderRadius:10,flexGrow:1},
+  invitePrimaryText70:{fontSize:12,color:'#fff',fontWeight:'800'},
+  input:{flex:1,minWidth:0,borderWidth:1,borderColor:AM108.border,
+    backgroundColor:'#F5F7FB',borderRadius:19,paddingHorizontal:14,
+    paddingVertical:12,minHeight:48,maxHeight:120,fontSize:14,color:AM108.ink},
+  composerLimitHint130:{fontSize:11,color:AM108.muted,
+    textAlign:'right',paddingHorizontal:14,paddingBottom:5},
+  failedSendNotice130:{paddingHorizontal:12,paddingVertical:8,flexDirection:'row',
+    alignItems:'center',gap:8,backgroundColor:'#FFF0ED'},
+  failedSendHint130:{flex:1,color:'#934442',fontSize:11},
+  failedSendCopy130:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
+    backgroundColor:'#FFE0D8',borderRadius:9},
+  failedSendCopyText130:{fontSize:11,fontWeight:'800',color:'#9F3936'},
+  failedSendDismiss130:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
+  failedSendDismissText130:{fontSize:16,color:'#934442'},
+  send:{minHeight:48,backgroundColor:AM108.primary,borderRadius:17,
+    paddingHorizontal:16,paddingVertical:12,justifyContent:'center'},
+  sendText:{color:'#FFFFFF',fontWeight:'900'},
+  disabled:{opacity:0.5},
+});

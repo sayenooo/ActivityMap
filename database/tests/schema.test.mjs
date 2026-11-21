@@ -13,10 +13,21 @@ const admin = '00000000-0000-0000-0000-000000000004';
 const station = '00000000-0000-0000-0000-000000000005';
 const key = 'test-device-key-with-more-than-32-characters';
 const card = 'AB12CD34';
-const iso = offset => new Date(Date.now() + offset * 60_000).toISOString();
+// Use one clock instant: separate Date.now() calls can push a nominal +30m
+// check-in close a few milliseconds past PostgreSQL's strict boundary.
+const referenceNow = Date.now();
+const iso = offset => new Date(referenceNow + offset * 60_000).toISOString();
 const details = extra => ({ title:'Campus workshop', description:'Demo', category:'Workshop',
-  latitude:37.5503, longitude:127.0731, location_name:'Campus', start_at:iso(30), end_at:iso(120),
-  capacity:2, attendance_enabled:true, registration_open:true, check_in_opens_at:iso(-10), check_in_closes_at:iso(100), ...extra });
+  latitude:37.5503, longitude:127.0731, location_name:'Campus', start_at:iso(10), end_at:iso(120),
+  capacity:2, attendance_enabled:true, registration_open:true, check_in_opens_at:iso(-5), check_in_closes_at:iso(40), ...extra });
+
+test('attendance fixture uses exact 15-before and 30-after timestamps', () => {
+  const event = details();
+  const start = Date.parse(event.start_at);
+  assert.equal(start - Date.parse(event.check_in_opens_at), 15 * 60_000);
+  assert.equal(Date.parse(event.check_in_closes_at) - start, 30 * 60_000);
+  assert.ok(Date.parse(event.end_at) > Date.parse(event.check_in_closes_at));
+});
 
 test('proposal rules and database access', async t => {
   const db = new PGlite({extensions:{pgcrypto}});
@@ -24,13 +35,19 @@ test('proposal rules and database access', async t => {
   const as = async (id, role='authenticated') => {
     await db.exec(`reset role; set role ${role};`);
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id ?? '']);
+    await db.query("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({
+      user_metadata: { display_name: id === alice ? 'Alice' : id === bob ? 'Bob' : id === owner ? 'Organizer' : '' },
+    })]);
   };
   const call = async (name,args=[]) => (await db.query(`select public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) as value`,args)).rows[0].value;
   try {
     await db.exec(`create role anon; create role authenticated; create schema auth;
       create table auth.users(id uuid primary key);
-      create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-      grant usage on schema auth to anon,authenticated; grant execute on function auth.uid() to anon,authenticated;`);
+      create function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $;
+      create function auth.jwt() returns jsonb language sql stable as $
+        select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $;
+      grant usage on schema auth to anon,authenticated;
+      grant execute on function auth.uid(), auth.jwt() to anon,authenticated;`);
     await db.exec(await readFile(new URL('../schema.sql', import.meta.url),'utf8'));
     await db.exec(`insert into auth.users values ('${owner}'),('${alice}'),('${bob}'),('${admin}');
       insert into private.admins values ('${admin}');
@@ -45,13 +62,59 @@ test('proposal rules and database access', async t => {
       const result = await db.query(`select public.save_activity(null,$1::jsonb || jsonb_build_object('start_at',now()+interval '14 days','end_at',now()+interval '15 days')) as event`,[details({attendance_enabled:false,check_in_opens_at:null,check_in_closes_at:null})]);
       assert.ok(result.rows[0].event.id);
     });
+    await t.test('check-in setup cannot start more than 15 minutes early or close more than 30 minutes late', async () => {
+      await as(owner);
+      await assert.rejects(call('save_activity',[null,details({check_in_opens_at:iso(-16)})]));
+      await assert.rejects(call('save_activity',[null,details({check_in_closes_at:iso(41)})]));
+      const valid = await call('save_activity',[null,details({title:'Valid attendance window'})]);
+      assert.ok(valid.id);
+    });
+    await t.test('manual arrival is rejected before the -15 minute boundary and after +30 minutes', async () => {
+      await as(owner);
+      const early = await call('save_activity',[null,details({
+        title:'Before check-in opens', start_at:iso(60), end_at:iso(120),
+        check_in_opens_at:iso(45), check_in_closes_at:iso(90),
+      })]);
+      await assert.rejects(call('manual_check_in',[early.id,alice]),
+        /check-in window is closed/);
+
+      // Existing ACTIVE event with a finished check-in window, but end in
+      // the future; confirmation must still fail rather than use end_at.
+      const late = await call('save_activity',[null,details({title:'After check-in closes'})]);
+      await sudo(`update public.activities set
+        start_at=now()-interval '35 minutes',
+        end_at=now()+interval '40 minutes',
+        check_in_opens_at=now()-interval '45 minutes',
+        check_in_closes_at=now()-interval '5 minutes'
+        where id='${late.id}'`);
+      await as(owner);
+      await assert.rejects(call('manual_check_in',[late.id,alice]),
+        /check-in window is closed/);
+    });
     await t.test('join permits an event already in progress and blocks duplicates/capacity', async () => {
-      await sudo(`update public.activities set start_at=now()-interval '10 minutes' where id='${event.id}'`);
+      await sudo(`update public.activities set start_at=now()-interval '10 minutes',
+        check_in_opens_at=now()-interval '15 minutes', check_in_closes_at=now()+interval '15 minutes' where id='${event.id}'`);
       await as(alice); assert.equal((await call('join_activity',[event.id])).joined,true);
       await assert.rejects(call('join_activity',[event.id]));
       await as(bob); await call('join_activity',[event.id]);
       await as(admin); await assert.rejects(call('join_activity',[event.id]));
       await as(owner); await assert.rejects(call('save_activity',[event.id,details({capacity:1})]));
+    });
+    await t.test('editing a started event preserves an unchanged PostgreSQL microsecond start', async () => {
+      await as(owner);
+      const stored = await db.query(
+        'select to_jsonb(a) as details from public.activities a where a.id=$1',
+        [event.id],
+      );
+      const exact = stored.rows[0].details;
+      // This event already started in the join test above. A title-only edit
+      // must not trigger the 14-day rescheduling rule.
+      const changed = await call('save_activity', [
+        event.id, { ...exact, title: 'Updated while event is in progress' },
+      ]);
+      assert.equal(changed.title, 'Updated while event is in progress');
+      assert.equal(changed.start_at, exact.start_at);
+      assert.equal(changed.end_at, exact.end_at);
     });
     await t.test('only owner assigns a station; an active assignment cannot be stolen', async () => {
       await as(bob); await assert.rejects(call('assign_station',[station,event.id]));
@@ -79,7 +142,12 @@ test('proposal rules and database access', async t => {
       assert.equal(repeat.duplicate,true); assert.equal(repeat.checked_in_at,first.checked_in_at);
     });
     await t.test('leaving removes chat access while preserving recorded attendance', async () => {
-      await as(alice); await call('send_message',[event.id,'See you there']);
+      await as(alice);
+      const sent = await call('send_message',[event.id,'See you there']);
+      assert.equal(sent.sender_name,'Alice', 'sender nickname must be snapshotted from JWT user metadata');
+      await as(bob);
+      await assert.rejects(call('send_message',[event.id,'Not a member']));
+      await as(alice);
       const chat = await call('chat_access',[event.id]); assert.equal(chat.status,'ACTIVE');
       await call('leave_activity',[event.id]);
       await assert.rejects(call('chat_access',[event.id]));
@@ -96,12 +164,17 @@ test('proposal rules and database access', async t => {
       await as(owner); assert.equal((await call('manual_check_in',[event.id,bob])).method,'MANUAL');
       assert.equal((await call('activity_attendance',[event.id])).length,2);
     });
-    await t.test('cancelled chat is read-only for 24 hours; cancellation closes check-in', async () => {
+    await t.test('cancelled chat is read-only for 20 hours; cancellation closes check-in', async () => {
       await as(owner); await call('set_activity_state',[event.id,'CANCELLED']);
       await as(alice); assert.equal((await call('chat_access',[event.id])).status,'READ_ONLY');
       await assert.rejects(call('send_message',[event.id,'Late message']));
       await as(null,'anon'); await assert.rejects(call('hardware_check_in',[event.id,key,card]));
-      await sudo(`update public.activities set cancelled_at=now()-interval '25 hours' where id='${event.id}'`);
+      await sudo(`update public.activities set cancelled_at=now()-interval '19 hours' where id='${event.id}'`);
+      await as(alice);
+      const stillReadable = await call('chat_access',[event.id]);
+      assert.equal(stillReadable.status,'READ_ONLY');
+      assert.ok(Date.parse(stillReadable.closes_at) > Date.now());
+      await sudo(`update public.activities set cancelled_at=now()-interval '21 hours' where id='${event.id}'`);
       await as(alice); await assert.rejects(call('chat_access',[event.id]));
       assert.equal((await db.query('select * from public.messages')).rows.length,0);
     });
@@ -111,12 +184,16 @@ test('proposal rules and database access', async t => {
       await as(null,'anon'); await assert.rejects(call('hardware_check_in',[event.id,key,card]));
       assert.equal((await call('hardware_check_in',[second.id,key,card])).checked_in,true);
     });
-    await t.test('early completion keeps chat until scheduled end plus 24 hours', async () => {
+    await t.test('early completion keeps chat until scheduled end plus 20 hours', async () => {
       await as(owner); await call('set_activity_state',[second.id,'COMPLETED']);
       await as(alice); assert.equal((await call('chat_access',[second.id])).status,'ACTIVE');
       await call('send_message',[second.id,'Thanks!']);
-      await sudo(`update public.activities set end_at=now()-interval '25 hours',start_at=now()-interval '26 hours',
-        check_in_opens_at=now()-interval '27 hours',check_in_closes_at=now()-interval '25 hours' where id='${second.id}'`);
+      await sudo(`update public.activities set end_at=now()-interval '19 hours',start_at=now()-interval '20 hours',
+        check_in_opens_at=now()-interval '20 hours 10 minutes',check_in_closes_at=now()-interval '19 hours 30 minutes' where id='${second.id}'`);
+      await as(alice);
+      assert.equal((await call('chat_access',[second.id])).status,'ACTIVE');
+      await sudo(`update public.activities set end_at=now()-interval '21 hours',start_at=now()-interval '22 hours',
+        check_in_opens_at=now()-interval '22 hours 10 minutes',check_in_closes_at=now()-interval '21 hours 30 minutes' where id='${second.id}'`);
       await as(alice); await assert.rejects(call('chat_access',[second.id]));
     });
     await t.test('moderation requires admin and hides discovery', async () => {

@@ -1,0 +1,106 @@
+# Run the ActivityMap checks on Windows when GitHub Actions runners are unavailable.
+# From the repository root:
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1
+# Requires Node.js 22, npm, Python 3.12 or 3.13, and network access for first install.
+param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+$root = Split-Path -Parent $PSScriptRoot
+
+function Invoke-Checked([string]$label, [scriptblock]$command) {
+    Write-Host ""
+    Write-Host "=== $label ==="
+    & $command
+    if ($LASTEXITCODE -ne 0) {
+        throw "$label failed with exit code $LASTEXITCODE"
+    }
+}
+
+Push-Location $root
+try {
+    $nodeVersion = (& node --version).Trim()
+    if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v22\.') {
+        throw "Node.js 22 is required. Found: $nodeVersion"
+    }
+    $python = Join-Path $root 'backend\.venv\Scripts\python.exe'
+    if (-not (Test-Path $python)) {
+        if ($SkipInstall) {
+            throw "No backend virtual environment. Run without -SkipInstall once."
+        }
+        # Prefer the course baseline (3.12), but Python 3.13 is supported by
+        # our dependency ranges. A launcher is not mandatory when python is on PATH.
+        $launcherVersion = $null
+        if (Get-Command py -ErrorAction SilentlyContinue) {
+            foreach ($candidate in @('-3.12', '-3.13')) {
+                & py $candidate --version *> $null
+                if ($LASTEXITCODE -eq 0) { $launcherVersion = $candidate; break }
+            }
+        }
+        if ($launcherVersion) {
+            Invoke-Checked 'Create Python virtual environment' { & py $launcherVersion -m venv (Join-Path $root 'backend\.venv') }
+        } elseif (Get-Command python -ErrorAction SilentlyContinue) {
+            $versionText = (& python --version) -join ''
+            if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^Python 3\.(12|13)\.') {
+                throw "Python 3.12 or 3.13 is required. Found: $versionText"
+            }
+            Invoke-Checked 'Create Python virtual environment' { & python -m venv (Join-Path $root 'backend\.venv') }
+        } else {
+            throw "Install Python 3.12 or 3.13 and ensure 'py' or 'python' is on PATH."
+        }
+    }
+
+    if (-not $SkipInstall) {
+        Invoke-Checked 'Install backend dependencies' { & $python -m pip install -r (Join-Path $root 'backend\requirements-dev.txt') }
+    }
+    Push-Location (Join-Path $root 'backend')
+    try { Invoke-Checked 'FastAPI pytest' { & $python -m pytest -q } }
+    finally { Pop-Location }
+
+    Invoke-Checked 'Offline staging and credential-safety tests' {
+        & $python -m unittest discover -s scripts/tests -v
+    }
+
+    if ($CheckSupabase) {
+        Invoke-Checked 'Live Supabase staging Data API (read only)' {
+            & $python (Join-Path $root 'scripts\check_supabase_connection.py')
+        }
+    }
+
+    if ($CheckRender) {
+        Invoke-Checked 'Live Render FastAPI + Supabase readiness (read only)' {
+            & $python (Join-Path $root 'scripts\check_deployed_api.py')
+        }
+    }
+
+    Push-Location (Join-Path $root 'database')
+    try {
+        if (-not $SkipInstall) { Invoke-Checked 'Install database test dependencies' { & npm ci } }
+        Invoke-Checked 'PostgreSQL / PGlite tests' { & npm test }
+    } finally { Pop-Location }
+
+    Push-Location (Join-Path $root 'mobile')
+    try {
+        $sdkState = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') (Get-Location).Path
+        if ($LASTEXITCODE -ne 0) { throw 'Expo SDK inspection failed' }
+        if ($sdkState -eq 'UPGRADE') {
+            if ($SkipInstall) {
+                throw 'SDK 58 dependencies not installed yet. Run scripts\start_mobile_demo_windows.ps1 once to upgrade.'
+            }
+            Invoke-Checked 'Migrate Expo 58 package-lock and dependencies' { & npm install --no-audit --no-fund }
+            Invoke-Checked 'Align Expo 58 native versions' { & npx expo install --fix --npm }
+        } elseif ($sdkState -eq 'READY') {
+            if (-not $SkipInstall) { Invoke-Checked 'Install Expo mobile dependencies' { & npm ci --no-audit --no-fund } }
+        } else {
+            throw "Unexpected Expo SDK inspection: $sdkState"
+        }
+        Invoke-Checked 'Mobile TypeScript check' { & npm run typecheck }
+        Invoke-Checked 'Mobile unit tests' { & npm test }
+        Invoke-Checked 'Expo dependency validation' { & npx expo install --check }
+    } finally { Pop-Location }
+
+    Write-Host ""
+    Write-Host 'Checks passed. Live probes run only with -CheckSupabase/-CheckRender. Android and RFID need separate tests.' -ForegroundColor Green
+} finally {
+    Pop-Location
+}

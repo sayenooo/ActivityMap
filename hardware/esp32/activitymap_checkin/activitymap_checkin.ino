@@ -18,17 +18,33 @@ String assignedActivity;
 bool confirmed = false;
 unsigned long lastPoll = 0;
 
-bool connectWiFi() {
-  if (WiFi.status() == WL_CONNECTED) return true;
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  unsigned long started = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - started < 10000) delay(100);
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("Network unavailable. Arrival NOT confirmed.");
+// HTTPS requires the correct clock for CA certificate validation. Wi-Fi
+// association alone does not guarantee that SNTP has synchronized after boot.
+bool secureClockReady() {
+  constexpr time_t EARLIEST_VALID_TIME = 1704067200; // 2024-01-01 UTC.
+  if (time(nullptr) >= EARLIEST_VALID_TIME) return true;
+  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
+  const unsigned long started = millis();
+  while (time(nullptr) < EARLIEST_VALID_TIME && millis() - started < 8000) delay(100);
+  if (time(nullptr) < EARLIEST_VALID_TIME) {
+    Serial.println("Time sync unavailable. TLS and check-in NOT attempted.");
     return false;
   }
-  configTime(0, 0, "pool.ntp.org", "time.nist.gov");
   return true;
+}
+
+bool connectWiFi() {
+  if (WiFi.status() != WL_CONNECTED) {
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    const unsigned long started = millis();
+    while (WiFi.status() != WL_CONNECTED && millis() - started < 10000) delay(100);
+    if (WiFi.status() != WL_CONNECTED) {
+      Serial.println("Network unavailable. Arrival NOT confirmed.");
+      return false;
+    }
+  }
+  return secureClockReady();
 }
 
 bool request(const char* path, const String* body, JsonDocument& result) {

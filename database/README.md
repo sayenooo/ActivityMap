@@ -2,6 +2,53 @@
 
 [Schema](schema.sql) defines the campus-pilot data model and transactional business rules. It is a **fresh-project baseline**, not a migration or reset script. No live Supabase database is modified by committing this file.
 
+## Unique login usernames (staging, November 2026)
+
+An additive migration `activitymap_username_login_20261116` creates
+`public.account_usernames` for globally unique lowercase handles, an
+`auth.users` signup trigger for new accounts, and owner-scoped
+`claim_username`/`my_username` RPCs. Existing user IDs and chat/
+event ownership stay unchanged. Old accounts may claim a username later
+after ordinary email/password sign-in.
+
+Username → email lookup is a special *backend-only* operation. The
+`login_email_for_username` function requires a 256-bit random server
+secret before reading private auth email data; only its SHA-256 digest
+is stored in `private.username_lookup_keys`. Access to the username
+table is revoked for anon and authenticated; neither role can query it
+directly. The Render-only `USERNAME_LOOKUP_SECRET` must be rotated
+together with the DB hash and **never included in the frontend**.
+The lookup function is exposed via PostgREST solely for this gated
+backend call; audit its SECURITY DEFINER implementation on every update.
+
+Security verification confirmed no anonymous username claims, no
+direct public username table reads and a configured private secret
+digest. This does not replace testing a complete verified sign-in on
+an actual iPhone.
+
+## Group member directory (staging, November 2026)
+
+The live pilot database has an additive migration
+`activitymap_chat_members_20261116`, tracked in Supabase migration history.
+Its reviewable SQL is in [activity_members_rpc.sql](updates/activity_members_rpc.sql)
+and the same function is included in [schema.sql](schema.sql) for brand-new
+database setups. **Do not reapply the initial schema to the live database.**
+
+`public.activity_members(activity_id)` runs only after checking
+`auth.uid()` and `private.chat_readable(activity_id)`, the same server-side
+membership, event visibility and 20-hour chat expiry rules as messages.
+The function returns at most 100 currently active participants plus organizer,
+deduplicated by user ID, with only a display nickname, a role and the ID
+required to label the current user's own profile. Display nicknames are
+read from user-editable metadata for UI only, NEVER authorization. It
+returns no email, phone, attendance timestamps or arbitrary auth metadata.
+`anon` has no EXECUTE privilege; `authenticated` does. SQL security
+verification confirmed fixed empty search_path, chat access check and
+no anonymous execution. The existing Supabase Advisor flags callable
+SECURITY DEFINER functions, as it does for other checked project RPCs.
+See [the Supabase advisor rule](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable).
+Review new functions against their explicit authorization before deployment.
+
 ## Model and access
 
 | Table | Purpose | Client access |
@@ -17,7 +64,7 @@
 
 Table writes are revoked from ordinary clients. Approved RPCs check `auth.uid()`, ownership or a station-specific secret. Participation/attendance transactions lock the event; station operations also lock the station. Row-level policies protect reads independently of FastAPI. Do not grant broad client writes or replace the backend's anon key with a service-role key.
 
-Leaving changes `left_at`; it does not delete a participation. Rejoining reactivates the same user/event row and retains any arrival already recorded. Physical check-in and manual check-in share the same active-membership/window checks. First confirmation wins; duplicates preserve the first timestamp and method.
+**Attendance policy:** an event can accept check-in only from **15 minutes before** its scheduled start until **30 minutes after** its scheduled start (or earlier if the event ends). Organizers may choose a narrower interval, but neither manual nor RFID confirmation can exceed those boundaries. The fresh schema enforces configured windows with a table CHECK and enforces effective time bounds again when a device scans.\n\nLeaving changes `left_at`; it does not delete a participation. Rejoining reactivates the same user/event row and retains any arrival already recorded. Physical check-in and manual check-in share the same active-membership/window checks. First confirmation wins; duplicates preserve the first timestamp and method.
 
 ## Fresh test-project setup
 
@@ -41,6 +88,8 @@ To revoke a station, disable its row or rotate its hash and update the physical 
 
 ## Existing installations
 
+**Important for existing installations:** the new -15/+30-minute rule changes both a table constraint and device/attendance functions. The full `schema.sql` is only for an empty project; **do not apply it to an existing database**. Existing attendance schedules must be audited for out-of-range windows and a separate reviewed, backed-up migration prepared before enforcing the new constraint. No live migration was run.\n\nFor an installation already using this canonical schema, review and apply the narrow, non-destructive [20-hour chat-window migration](migrations/20261116_chat_window_20h.sql) using the Supabase SQL editor after taking a backup. It replaces only two existing chat functions; it does not reset any tables. This migration has not been run against a live project.
+
 Do not run this baseline against an existing prototype as an upgrade. Export/back up its data and design a reviewed migration for the changed table/field/function names. The old schema remains in [Git history](../docs/CHANGELOG.md).
 
 ## Local rule checks
@@ -50,6 +99,29 @@ npm ci
 npm test
 ```
 
-Tests use PGlite's PostgreSQL engine with `auth.users`, `auth.uid()` and roles supplied as fixtures. They exercise actual SQL/RLS, not a mock rule implementation. Real Supabase Auth/PostgREST and concurrent-client checks are still required before deployment.
+Tests use PGlite's PostgreSQL engine with `auth.users`, `auth.uid()` and roles supplied as fixtures. Event timestamps are derived from a common clock instant to avoid flaky boundary cases at exactly +30 minutes. Negative tests also exercise manual scans before and after the allowed time window. They exercise actual SQL/RLS, not a mock rule implementation. Real Supabase Auth/PostgREST and concurrent-client checks are still required before deployment.
 
 References: [Supabase database functions](https://supabase.com/docs/guides/database/functions), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
+
+## Sender display names (staging migration)
+
+The incremental migration
+[`20261116_chat_sender_names.sql`](migrations/20261116_chat_sender_names.sql)
+adds a non-null `messages.sender_name` text field defaulting to `Participant`.
+It preserves previous messages and snapshots new senders' self-selected
+`display_name` from the authenticated JWT at send time. This name is
+**presentation-only**: authorization continues to use `auth.uid()` and
+`private.chat_readable`; no access to the `auth.users` table is granted to
+the mobile client. A participant may change their nickname, so it must
+never be used to decide organizer privileges or identity.
+
+Applied to isolated staging Supabase project `czledzfecigynsfnufny` on
+16 November 2026. Verified the new column exists, authenticated users
+may execute `send_message`, and anonymous users cannot. Existing sender
+names are not backfilled from confidential user data. Backend deployment
+and a two-account iPhone UI test are still required.
+
+Security adviser notes: Supabase flags existing purpose-built
+`SECURITY DEFINER` station/device RPCs and RLS-protected private tables.
+These are inherited from the existing pilot architecture; review them
+before a public launch instead of removing device authentication casually.

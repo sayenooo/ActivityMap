@@ -1,0 +1,239 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import ChatScreen from './ChatScreen';
+import {joinedChatDenied118,nextJoinedChatRefresh118,safeJoinedChat118} from './joinedChatResilience118';
+import {uploadGroupMedia} from './groupMedia';
+import type * as ImagePicker from 'expo-image-picker';
+import {useChatDraft} from './useChatDraft';
+import type { ChatAccess, ChatMessage, ChatMember } from './ChatScreen';
+import type { SharedSocialProfile } from './socialProfile';
+import type { FriendAction, Friendship } from './friends';
+import type { DirectPeer } from './directMessages';
+
+type ActivitySummary = { id: string; title: string; start_at?:string|null; end_at?:string|null; location_name?:string|null; status?:string|null };
+type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
+
+type Props = {
+  activity: ActivitySummary;
+  token: string;
+  userId: string;
+  isForeground: boolean;
+  request: Request;
+  onBack: () => void;
+  onOpenDirectMessage: (peer: DirectPeer) => void;
+  backAccessibilityLabel?: string;
+  onIncomingRead: (activityId: string, newestIncomingAt: string) => void;
+  onForwardText?: (text:string)=>void;
+  onOpenActivityDetails99?: (activityId:string)=>void;
+};
+
+/**
+ * A standalone chat entered from My Events. It intentionally does not touch
+ * Explore's selected activity or scroll position. The server's chat-access
+ * RPC controls membership, read-only status and the 20-hour closing rule.
+ */
+export default function JoinedChatPanel({
+  activity, token, userId, isForeground, request, onBack, onOpenDirectMessage,
+  backAccessibilityLabel = 'Back to My Events', onIncomingRead, onForwardText,
+  onOpenActivityDetails99,
+}: Props) {
+  const [chat, setChat] = useState<ChatAccess | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useChatDraft(userId, 'group', activity.id);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retryRequest118, setRetryRequest118] = useState(0);
+  const latestReadReported = useRef('');
+
+  useEffect(() => {
+    if (!isForeground) return;
+    let active = true;
+    let consecutiveFailures118 = 0;
+    let accessDenied118 = false;
+    let timer118: ReturnType<typeof setTimeout> | undefined;
+    // A resumed/re-authenticated chat must verify access again.
+    setLoading(true);
+    setError('Verifying chat access…');
+    async function refresh() {
+      if (!active) return;
+      try {
+        const [access, rows] = await Promise.all([
+          request<ChatAccess>(`/activities/${activity.id}/chat-access`, token),
+          request<ChatMessage[]>(`/activities/${activity.id}/messages`, token),
+        ]);
+        if (!active) return;
+        if (!access || !['ACTIVE', 'READ_ONLY'].includes(access.status) || !Array.isArray(rows)) {
+          throw new Error('Invalid verified chat response');
+        }
+        setChat(access);
+        setMessages(rows);
+        setError('');
+        consecutiveFailures118 = 0;
+        accessDenied118 = false;
+      } catch (reason) {
+        if (!active) return;
+        consecutiveFailures118 = Math.min(4, consecutiveFailures118 + 1);
+        accessDenied118 = joinedChatDenied118(reason);
+        if (accessDenied118) {
+          // Auth loss is authoritative. Never leave private history visible.
+          setChat(null);
+          setMessages([]);
+          setError('Chat is unavailable. You may no longer have access to this activity.');
+        } else {
+          // Keep confirmed history, but no further writes until revalidated.
+          setError('Unable to verify chat access. Messages are temporarily read-only.');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+          timer118 = setTimeout(() => { void refresh(); },
+            nextJoinedChatRefresh118(consecutiveFailures118, accessDenied118));
+        }
+      }
+    }
+    void refresh();
+    return () => { active = false; if (timer118) clearTimeout(timer118); };
+  }, [activity.id, token, isForeground, request, retryRequest118]);
+
+  // Only a chat actually displayed to the member advances its read position.
+  useEffect(() => {
+    if (!chat || !isForeground) return;
+    const latest = messages.filter(message => message.sender_id !== userId)
+      .map(message => message.sent_at)
+      .filter(time => Number.isFinite(Date.parse(time)))
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+    if (!latest || (latestReadReported.current &&
+        Date.parse(latest) <= Date.parse(latestReadReported.current))) return;
+    latestReadReported.current = latest;
+    onIncomingRead(activity.id, latest);
+  }, [activity.id, chat, isForeground, messages, userId, onIncomingRead]);
+
+  async function send(content: string, replyToId?: string): Promise<ChatMessage> {
+    const text = content.trim();
+    if (!chat || chat.status !== 'ACTIVE' || !!error || loading || !text || !isForeground) {
+      throw new Error('Chat is not writable.');
+    }
+    // Do not quote-retry 422: that would silently change the meaning of Reply.
+    // A reply is always persisted with its real source message UUID.
+    const saved = await request<ChatMessage>(`/activities/${activity.id}/messages`, token, 'POST',
+      replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
+    if (!saved?.id) throw new Error('Server did not confirm your message.');
+    setMessages(previous => previous.some(message => message.id === saved.id)
+      ? previous : [...previous, saved]);
+    // Foreground polling will load the authoritative server snapshot.
+    return saved;
+  }
+
+  async function editMessage(messageId:string,content:string):Promise<ChatMessage>{
+    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    const saved=await request<ChatMessage>(
+      `/activities/${activity.id}/messages/${messageId}`,token,'PATCH',{content});
+    if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
+    setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
+  async function deleteMessage(messageId:string):Promise<ChatMessage>{
+    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    const saved=await request<ChatMessage>(
+      `/activities/${activity.id}/messages/${messageId}`,token,'DELETE');
+    if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion was not confirmed.');
+    setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    return saved;
+  }
+  async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
+    setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+  }
+
+  async function sendMedia(content: string): Promise<boolean> {
+    try {
+      await send(content);
+      return true;
+    } catch (reason) {
+      Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
+      return false;
+    }
+  }
+
+  async function react(messageId: string, emoji: string): Promise<boolean> {
+    if (!chat || !!error || loading || !isForeground) return false;
+    try {
+      await request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
+        { message_id: messageId, emoji });
+      const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
+      setMessages(rows);
+      return true;
+    } catch {
+      Alert.alert('ActivityMap', 'Reaction could not be saved. Please retry.');
+      return false;
+    }
+  }
+
+  const verifiedChat118 = safeJoinedChat118(chat, !error && !loading && isForeground);
+  if (verifiedChat118) {
+    return <View style={styles.root}>
+      {!!error && <View style={styles.retryBar118}>
+        <Text style={styles.notice}>{error}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Retry chat connection"
+          onPress={() => setRetryRequest118(value => value + 1)} disabled={loading}
+          style={styles.retryButton118}>
+          <Text style={styles.retryText118}>{loading ? 'Checking…' : 'Retry now'}</Text>
+        </Pressable>
+      </View>}
+      <ChatScreen title={activity.title} userId={userId} chat={verifiedChat118}
+        activity99={activity}
+        onOpenActivityDetails99={onOpenActivityDetails99
+          ?()=>{if(chat&&isForeground)onOpenActivityDetails99(activity.id);}
+          :undefined}
+        messages={messages} draft={draft} busy={busy}
+        onDraftChange={setDraft} onSend={send} onReact={react}
+        onEditMessage={editMessage} onDeleteMessage={deleteMessage}
+        onForwardText={onForwardText}
+        onSendMedia={sendMedia} onUploadMedia={sendUploadedMedia} onBack={onBack}
+        backAccessibilityLabel={backAccessibilityLabel}
+        onLoadMembers={() => request<ChatMember[]>(`/activities/${activity.id}/members`, token)}
+        activityId={activity.id} authToken={token}
+        onOpenDirectMessage={onOpenDirectMessage}
+        onLoadFriendStatus={memberId => request<Friendship>(
+          `/me/friends/${encodeURIComponent(memberId)}`, token)}
+        onFriendAction={(memberId: string, action: FriendAction) => request<Friendship>(
+          '/me/friends/action', token, 'POST',
+          { target_id: memberId, action, activity_id: activity.id })}
+        onLoadSocialProfile={memberId => request<SharedSocialProfile>(
+          `/activities/${activity.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
+    </View>;
+  }
+  return <View style={styles.fallback}>
+    <Pressable accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
+      onPress={onBack} style={styles.back}>
+      <Text style={styles.backText}>‹ Back to My Events</Text>
+    </Pressable>
+    {loading && <ActivityIndicator />}
+    <Text style={styles.message}>
+      {loading ? 'Opening group chat…' : error || 'Chat is unavailable.'}
+    </Text>
+    {!loading && !!error && <Pressable accessibilityRole="button"
+      accessibilityLabel="Retry chat connection"
+      onPress={() => setRetryRequest118(value => value + 1)}
+      style={styles.retryButton118}>
+      <Text style={styles.retryText118}>Retry now</Text>
+    </Pressable>}
+  </View>;
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  fallback: { flex: 1, padding: 22, gap: 18, backgroundColor: '#f7f9fc' },
+  back: { alignSelf: 'flex-start', paddingVertical: 8 },
+  backText: { color: '#1769c2', fontSize: 16, fontWeight: '600' },
+  message: { color: '#536579', fontSize: 14 },
+  retryBar118: { flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: 10, backgroundColor: '#fff4f1' },
+  retryButton118: { minHeight: 44, minWidth: 96, alignItems: 'center',
+    justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10,
+    backgroundColor: '#e8f1ff' },
+  retryText118: { color: '#1769c2', fontWeight: '700' },
+  notice: { flex: 1, paddingVertical: 8, fontSize: 12, color: '#9f2d2d' },
+});

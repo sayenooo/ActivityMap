@@ -36,8 +36,8 @@ Map and chat are application features. FastAPI and Supabase are internal compone
 | BR-01 | New publication or changed start time must satisfy `now < start_at <= now + 14 days`; end follows start. Other edits do not republish an ongoing activity. |
 | BR-02 | Join is allowed before or during an event if registration is open, capacity remains, status is ACTIVE and scheduled end has not passed. |
 | BR-03 | Duplicate active joins fail. Leaving sets `left_at`; it does not delete attendance. A rejoin reactivates that event membership without erasing its recorded arrival. |
-| BR-04 | Normal completion ends registration/check-in. Chat remains accessible until scheduled end + 24 hours, even after early completion. |
-| BR-05 | Cancellation ends registration/check-in immediately, displays a notice and allows read-only chat until cancellation + 24 hours. |
+| BR-04 | Normal completion ends registration/check-in. Chat remains accessible until scheduled end + 20 hours, even after early completion. |
+| BR-05 | Cancellation ends registration/check-in immediately, displays a notice and allows read-only chat until cancellation + 20 hours. |
 | BR-06 | Only active participants and the organizer have chat access. Expiration is checked on every request and database read; a scheduler is not required for access enforcement. |
 | BR-07 | Attendance is optional per event. RFID and manual confirmation require active membership and an enabled check-in window ending no later than event end. |
 | BR-08 | One station has one current assignment. Assignment to another event is allowed after the former event ends, completes, is cancelled or is removed. A stale event ID is rejected. |
