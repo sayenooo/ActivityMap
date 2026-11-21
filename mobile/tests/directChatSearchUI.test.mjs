@@ -5,6 +5,7 @@ import { findMessageMatches, highlightSegments, navigateMatchIndex } from '../me
 
 const chat=readFileSync(new URL('../DirectChatPanel.tsx', import.meta.url), 'utf8');
 const backend=readFileSync(new URL('../../backend/app/main.py', import.meta.url), 'utf8');
+const chrome132=readFileSync(new URL('../directMessageChrome132.ts',import.meta.url),'utf8');
 
 test('DM search only uses the last 100 authenticated messages already in memory',()=>{
  assert.ok(chat.includes('findMessageMatches(messages,searchText)'));
@@ -32,7 +33,10 @@ test('DM search has accessible previous/next navigation and jumps to selected bu
 
 test('search does not force a jump to the bottom during search or after manual scroll',()=>{
  assert.ok(chat.includes('scrollEventThrottle={80}'));
- assert.ok(chat.includes('const bottom=contentOffset.y+layoutMeasurement.height>=contentSize.height-90'));
+ // v132 uses the same 90pt threshold with a memo-friendly pure helper.
+ assert.ok(chat.includes('const bottom=directNearLatest132('));
+ assert.ok(chrome132.includes('offset+viewport>=content-tolerance'));
+ assert.ok(chat.includes('if(followLatest.current!==bottom){'));
  assert.ok(chat.includes('followLatest.current=bottom;setAtBottom(bottom)'),
    'scroll state updates both auto-follow and the Latest shortcut');
  assert.ok(chat.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd'));
