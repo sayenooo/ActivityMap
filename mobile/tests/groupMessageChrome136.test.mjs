@@ -115,16 +115,25 @@ test('v136 two replies can refer to the same valid origin independently',()=>{
  assert.equal(result[1].replyPlan?.targetIndex,0);
  assert.equal(result[2].replyPlan?.targetIndex,0);
 });
-test('v136 malformed input and oversized list are safe empty chrome',()=>{
+test('v136 malformed non-array input safely yields no chrome',()=>{
  assert.deepEqual(groupMessageChrome136(null),[]);
  assert.deepEqual(groupMessageChrome136('not a list'),[]);
- assert.deepEqual(groupMessageChrome136(Array.from({length:501},(_,i)=>row(String(i),local(2026,11,21)))),[]);
+ assert.deepEqual(groupMessageChrome136({}),[]);
 });
-test('v136 history exactly at the 500 visual-row cap is accepted',()=>{
- const rows=Array.from({length:500},(_,i)=>row(String(i),local(2026,11,21)));
+test('v136 a 501-message thread does not lose its day labels',()=>{
+ const rows=Array.from({length:501},(_,i)=>row(String(i),local(2026,11,21)));
  const output=groupMessageChrome136(rows);
- assert.equal(output.length,500);
- assert.equal(output[499].day,expectedDay(local(2026,11,21)));
+ assert.equal(output.length,501);
+ assert.equal(output[500].day,expectedDay(local(2026,11,21)));
+ assert.equal(output[500].previousDay,output[499].day);
+});
+test('v136 long verified thread has accurate last date after many rows',()=>{
+ const rows=Array.from({length:1200},(_,i)=>row(String(i),
+  local(2026,11,i<800?21:22)));
+ const output=groupMessageChrome136(rows);
+ assert.equal(output.length,1200);
+ assert.notEqual(output[800].day,output[799].day);
+ assert.equal(output[1199].day,expectedDay(local(2026,11,22)));
 });
 test('v136 pure helper neither mutates source array nor any original message',()=>{
  const rows=[row('a',local(2026,11,21)),row('b',local(2026,11,21),{reply_to_id:'a'})];
