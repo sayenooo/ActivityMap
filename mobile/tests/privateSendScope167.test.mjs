@@ -99,6 +99,27 @@ test('v167 scope switch check cannot be delayed until API completion',()=>{
  assert.ok(screen.indexOf('},[directScope156]);')<sendStartLocation());
 });
 function sendStartLocation(){return screen.indexOf('  async function send(){');}
+test('v167 render-time scope tracking closes the gap before passive effects',()=>{
+ assert.ok(screen.includes('const latestDirectScope167=useRef(directScope156);'));
+ assert.ok(screen.includes('latestDirectScope167.current=directScope156;'));
+ assert.ok(screen.indexOf('latestDirectScope167.current=directScope156;')<
+  screen.indexOf('  useEffect(()=>{\n    // Switching friend/account/session'));
+});
+test('v167 successful POST also checks the latest rendered session scope',()=>{
+ assert.ok(success.includes('latestDirectScope167.current!==directScope156'));
+ assert.ok(success.indexOf('latestDirectScope167.current!==directScope156')<
+  success.indexOf('setMessages(old=>mergeDirectMessages(old,[saved]))'));
+});
+test('v167 failure handler checks current render before writing any errors',()=>{
+ assert.ok(failed.includes('latestDirectScope167.current===directScope156'));
+ assert.ok(failed.indexOf('latestDirectScope167.current===directScope156')<
+  failed.indexOf('setError(reason instanceof Error?reason.message'));
+});
+test('v167 old finally callback cannot clear input during a newly rendered chat',()=>{
+ assert.ok(finished.includes('latestDirectScope167.current===directScope156'));
+ assert.ok(finished.indexOf('latestDirectScope167.current===directScope156')<
+  finished.indexOf('setHiddenSubmittedDraft131(null);'));
+});
 test('v167 stale successful response cannot update verified message history',()=>{
  const guard=success.indexOf('!isActiveDirectSend167(sendOwner167.current,directScope156,localId131)');
  assert.ok(guard>=0);
@@ -119,11 +140,11 @@ test('v167 old network error cannot replace new chat error banner',()=>{
   failed.indexOf('setError(reason instanceof Error?reason.message'));
 });
 test('v167 previous request cannot clear new chat hidden draft on finally',()=>{
- assert.ok(finished.indexOf('if(isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){')<
+ assert.ok(finished.indexOf('if(latestDirectScope167.current===directScope156&&')<
   finished.indexOf('setHiddenSubmittedDraft131(null);'));
 });
 test('v167 previous request cannot unlock newer send on finally',()=>{
- assert.ok(finished.indexOf('if(isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){')<
+ assert.ok(finished.indexOf('if(latestDirectScope167.current===directScope156&&')<
   finished.indexOf('sendLock.current=false;'));
 });
 test('v167 only exact request can release its spinner',()=>{
