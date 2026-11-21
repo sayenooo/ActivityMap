@@ -484,6 +484,8 @@ export default function ChatScreen({
     return()=>clearTimeout(timeout);
   },[replyHighlightId127]);
   function scrollToReplyRow127(id:string){
+    // An explicit Reply/Day jump replaces any pending search retry.
+    cancelGroupSearchJump145();
     const index=visibleMessages.findIndex(item=>item.id===id&&!item.deleted_at);
     if(index<0)return;
     nearBottom.current=false;
@@ -646,15 +648,14 @@ export default function ChatScreen({
   const searchRetryTimer145=useRef<ReturnType<typeof setTimeout>|null>(null);
   const latestSearchRows145=useRef(visibleMessages);
   latestSearchRows145.current=visibleMessages;
-  useEffect(()=>()=> {
+  function cancelGroupSearchJump145(){
     pendingSearchScroll145.current=null;
     if(searchRetryTimer145.current)clearTimeout(searchRetryTimer145.current);
     searchRetryTimer145.current=null;
-  },[photoScope124]);
+  }
+  useEffect(()=>()=>{cancelGroupSearchJump145();},[photoScope124]);
   useEffect(() => {
-    if(searchRetryTimer145.current)clearTimeout(searchRetryTimer145.current);
-    searchRetryTimer145.current=null;
-    pendingSearchScroll145.current=null;
+    cancelGroupSearchJump145();
     if (!searchOpen || !activeMatchId) return;
     const index = messages.findIndex(item => item.id === activeMatchId);
     if(index<0)return;
@@ -676,6 +677,7 @@ export default function ChatScreen({
     setSelectedMatchId(null);
   }
   function jumpToLatest() {
+    cancelGroupSearchJump145();
     closeSearch();
     nearBottom.current = true;
     setShowJumpToLatest(false);
@@ -1027,6 +1029,7 @@ export default function ChatScreen({
         disabled={!pin122.canJump}
         style={[styles.pinnedJump121,!pin122.canJump&&styles.pinnedDisabled122]}
         onPress={()=>{if(!pinnedMessage)return;
+          cancelGroupSearchJump145();
           const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
           if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.35});}}>
         <Text style={styles.pinnedIcon121}>📌</Text>
@@ -1296,6 +1299,8 @@ export default function ChatScreen({
       keyExtractor={item => item.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      // A real finger drag takes precedence over a queued search retry.
+      onScrollBeginDrag={cancelGroupSearchJump145}
       onScroll={event => {
         const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
         const atBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
