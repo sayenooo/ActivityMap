@@ -4,6 +4,7 @@ import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
+import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {reconcileDirectPoll133} from './directPoll133';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
@@ -94,6 +95,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
   const [atBottom,setAtBottom]=useState(true);
+  const [newIncoming137,setNewIncoming137]=useState(0);
+  const seenDirect137=useRef<{scope:string;rows:DirectMessage[]}>({scope:'',rows:[]});
   const [inputFocused135,setInputFocused135]=useState(false);
   const [searchText,setSearchText]=useState('');
   const [activeMatchId,setActiveMatchId]=useState<string|null>(null);
@@ -120,6 +123,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
   const peerId=peer.user_id;
+  const directScope137=peerId+'|'+userId;
+  useEffect(()=>{
+    const previous=seenDirect137.current;
+    seenDirect137.current={scope:directScope137,rows:messages};
+    if(previous.scope!==directScope137){
+      setNewIncoming137(0);return;
+    }
+    const incoming=countNewIncoming137(previous.rows,messages,userId,!followLatest.current);
+    if(incoming>0)setNewIncoming137(count=>Math.min(100,count+incoming));
+  },[messages,directScope137,userId]);
   useEffect(()=>{setMorePrivateActions129(false);},[selectedMessage?.id,peerId,userId]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
@@ -230,7 +243,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setInvitationSort82('recent');setInvitationWindow82('all');
     setInvitationGroup83('all');setInvitationAdvanced84(false);
     setSearchOpen(false);setSearchText('');
-    setActiveMatchId(null);followLatest.current=true;setAtBottom(true);
+    setActiveMatchId(null);followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
     setFailedPending130(null);setPendingDirect131([]);setHiddenSubmittedDraft131(null);
     reactionLock.current=false;setReactionBusyId(null);
@@ -285,7 +298,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       sent_at:new Date().toISOString(),reply_to_id:replyId??null,
       delivery:'sending',
     };
-    followLatest.current=true;setAtBottom(true);
+    followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
     setHiddenSubmittedDraft131(submittedDraft130);
     setPendingDirect131(rows=>[...rows,optimistic131].slice(-20));
     const current=instance.current;
@@ -785,6 +798,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         // Avoid forcing an expensive entire-chat render for every scroll frame.
         if(followLatest.current!==bottom){
           followLatest.current=bottom;setAtBottom(bottom);
+          if(bottom)setNewIncoming137(0);
         }
       }}
       onContentSizeChange={()=>{
@@ -1086,11 +1100,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     </View>}
     {!searchOpen&&!atBottom&&messages.length>0&&
       <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest private message"
+        accessibilityHint={newIncoming137>0
+          ?`${newIncomingLabel137(newIncoming137)} new incoming messages`
+          :'Scroll to the newest private message'}
         style={styles.latestButton} onPress={()=>{
-          followLatest.current=true;setAtBottom(true);
+          followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
           scroll.current?.scrollToEnd({animated:true});
         }}>
-        <Text style={styles.latestLabel}>↓ Latest</Text>
+        <Text style={styles.latestLabel} accessibilityLiveRegion="polite">
+          ↓ Latest{newIncoming137>0?` · ${newIncomingLabel137(newIncoming137)} new`:''}
+        </Text>
       </Pressable>}
     {showInvite70&&!!invitationDraft70&&<View style={styles.invitePanel70}>
       <View style={styles.inviteHeader70}>
