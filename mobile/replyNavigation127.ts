@@ -68,7 +68,9 @@ export function replyPlans143(rows:readonly ReplyRow127[]):(ReplyJump127|null)[]
   }
   return rows.map(row=>{
     const sourceId=row?.id;
-    if(!isLoadedId127(sourceId))return null;
+    // v132/v136 only ask for a plan if THIS row advertises a reply.
+    // With duplicate IDs, v127 still resolves from the first source row.
+    if(!row?.reply_to_id||!isLoadedId127(sourceId))return null;
     const source=firstSource.get(sourceId);
     if(!source||source.deleted_at||!isLoadedId127(source.reply_to_id)||
        source.reply_to_id===sourceId)return null;
