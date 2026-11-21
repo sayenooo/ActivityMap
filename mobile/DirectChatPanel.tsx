@@ -1448,7 +1448,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onPress={()=>setReplyTo(null)} style={styles.replyCancel}>
         <Text style={styles.replyCancelText}>×</Text>
       </Pressable>
-    </View>
+    </View>}
     <View style={styles.composer}>
       <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
         value={composerValue131} onChangeText={changePrivateDraft130}

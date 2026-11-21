@@ -95,6 +95,13 @@ test('v163 tapping the preview cannot delete, mutate or send',()=>{
  for(const forbidden of ['DELETE','POST','PATCH','Alert.alert','setSelectedMessage('])
   assert.ok(!preview.includes(forbidden),forbidden);
 });
+test('v164 Reply JSX conditional closes before the message composer',()=>{
+ // The v163 malformed `</View>` passed standalone assertions but made
+ // TypeScript emit TS2657 + TS1005 before Expo could start.
+ assert.ok(start>=0&&end>start);
+ assert.ok(bar.trimEnd().endsWith('</View>}'));
+ assert.ok(screen.slice(end).startsWith('    <View style={styles.composer}>'));
+});
 test('v163 JSX source parses without syntax diagnostics',()=>{
  const parsed=ts.createSourceFile('DirectChatPanel.tsx',screen,
   ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
