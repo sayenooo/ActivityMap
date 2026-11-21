@@ -16,6 +16,8 @@ import {chatAvatarInitials121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
+import {nextGroupSearchRetry145} from './chatSearchJump145';
+import type {PendingGroupSearch145} from './chatSearchJump145';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
@@ -482,6 +484,8 @@ export default function ChatScreen({
     return()=>clearTimeout(timeout);
   },[replyHighlightId127]);
   function scrollToReplyRow127(id:string){
+    // An explicit Reply/Day jump replaces any pending search retry.
+    cancelGroupSearchJump145();
     const index=visibleMessages.findIndex(item=>item.id===id&&!item.deleted_at);
     if(index<0)return;
     nearBottom.current=false;
@@ -638,16 +642,30 @@ export default function ChatScreen({
   const activePosition = selectedPosition < 0 ? matches.length - 1 : selectedPosition;
   const activeMatchId = matches[activePosition]?.id ?? null;
 
-  // scrollToIndex works for already laid-out rows; for a longer conversation,
-  // FlatList invokes onScrollToIndexFailed and falls back to an estimated
-  // offset. The list remains virtualized rather than rendering all messages.
+  // v145: search uses the same virtualized list but has its own scoped,
+  // capped retry instead of accidentally reusing the v127 Reply retry.
+  const pendingSearchScroll145=useRef<PendingGroupSearch145|null>(null);
+  const searchRetryTimer145=useRef<ReturnType<typeof setTimeout>|null>(null);
+  const latestSearchRows145=useRef(visibleMessages);
+  latestSearchRows145.current=visibleMessages;
+  function cancelGroupSearchJump145(){
+    pendingSearchScroll145.current=null;
+    if(searchRetryTimer145.current)clearTimeout(searchRetryTimer145.current);
+    searchRetryTimer145.current=null;
+  }
+  useEffect(()=>()=>{cancelGroupSearchJump145();},[photoScope124]);
   useEffect(() => {
+    cancelGroupSearchJump145();
     if (!searchOpen || !activeMatchId) return;
     const index = messages.findIndex(item => item.id === activeMatchId);
-    if (index >= 0) list.current?.scrollToIndex({
-      index, animated: true, viewPosition: 0.45,
-    });
-  }, [searchOpen, searchQuery, activeMatchId]);
+    if(index<0)return;
+    // A new search supersedes a previous Reply scroll, not vice versa.
+    pendingReplyScroll127.current=null;
+    if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+    replyRetryTimer127.current=null;
+    pendingSearchScroll145.current={id:activeMatchId,scope:photoScope124,retries:0};
+    list.current?.scrollToIndex({index,animated:true,viewPosition:0.45});
+  }, [searchOpen, searchQuery, activeMatchId, photoScope124]);
 
   function navigateSearch(direction: -1 | 1) {
     const index = navigateMatchIndex(activePosition, matches.length, direction);
@@ -659,6 +677,7 @@ export default function ChatScreen({
     setSelectedMatchId(null);
   }
   function jumpToLatest() {
+    cancelGroupSearchJump145();
     closeSearch();
     nearBottom.current = true;
     setShowJumpToLatest(false);
@@ -1010,6 +1029,7 @@ export default function ChatScreen({
         disabled={!pin122.canJump}
         style={[styles.pinnedJump121,!pin122.canJump&&styles.pinnedDisabled122]}
         onPress={()=>{if(!pinnedMessage)return;
+          cancelGroupSearchJump145();
           const index=visibleMessages.findIndex(item=>item.id===pinnedMessage.id);
           if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.35});}}>
         <Text style={styles.pinnedIcon121}>📌</Text>
@@ -1279,6 +1299,8 @@ export default function ChatScreen({
       keyExtractor={item => item.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+      // A real finger drag takes precedence over a queued search retry.
+      onScrollBeginDrag={cancelGroupSearchJump145}
       onScroll={event => {
         const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
         const atBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
@@ -1308,8 +1330,25 @@ export default function ChatScreen({
           offset: Math.max(0, info.averageItemLength * info.index),
           animated: false,
         });
-        // Virtualized rows beyond the initial viewport are not measured yet.
-        // Retry only the verified v127 target, at most twice, without fetching.
+        // v145: a search result can also lie outside FlatList's measured
+        // viewport. Retry only the latest in-scope loaded result, twice max.
+        const searchRetry=nextGroupSearchRetry145(
+          pendingSearchScroll145.current,photoScope124,activeMatchId,
+          searchOpen,latestSearchRows145.current);
+        if(searchRetry){
+          pendingSearchScroll145.current=searchRetry.pending;
+          if(searchRetryTimer145.current)clearTimeout(searchRetryTimer145.current);
+          const expected=searchRetry.pending;
+          searchRetryTimer145.current=setTimeout(()=>{
+            if(pendingSearchScroll145.current!==expected)return;
+            const freshIndex=latestSearchRows145.current.findIndex(
+              row=>row.id===expected.id&&!row.deleted_at);
+            if(freshIndex>=0)
+              list.current?.scrollToIndex({index:freshIndex,animated:true,viewPosition:0.45});
+          },120);
+          return;
+        }
+        // Existing v127 Reply handling remains independent of search.
         const pending=pendingReplyScroll127.current;
         if(!pending||pending.scope!==photoScope124||pending.retries>=2)return;
         if(!visibleMessages.some(item=>item.id===pending.id&&!item.deleted_at))return;
