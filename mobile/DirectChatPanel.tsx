@@ -5,6 +5,8 @@ import {directMessageChrome132,directNearLatest132} from './directMessageChrome1
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
 import {directVisibleIndex156,directJumpRetry156} from './privateVirtualJump156';
 import {privateVirtualReplayIndex159} from './privateJumpGuard159';
+import {isActiveDirectSend167} from './privateSendScope167';
+import type {DirectSendOwner167} from './privateSendScope167';
 import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
@@ -243,7 +245,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const instance=useRef(0);
   const sendLock=useRef(false);
   // v167: a finished POST may only change the conversation which owns it.
-  const sendOwner167=useRef<{scope:string;localId:string}|null>(null);
+  const sendOwner167=useRef<DirectSendOwner167|null>(null);
   const reactionLock=useRef(false);
   const dmLongPressHandled=useRef(false);
   const dmSwipeHandled=useRef(false);
@@ -489,8 +491,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         replyId?{content,reply_to_id:replyId}:{content});
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
       if(current!==instance.current||
-         sendOwner167.current?.scope!==directScope156||
-         sendOwner167.current?.localId!==localId131){
+         !isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         // Changed session while POST was in flight: do not touch another chat.
         return;
       }
@@ -504,8 +505,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       if(latestReplyId130.current===replyId)setReplyTo(null);
     }catch(reason){
       if(current===instance.current&&
-         sendOwner167.current?.scope===directScope156&&
-         sendOwner167.current?.localId===localId131){
+         isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
         setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
         if(latestDraft130.current!==submittedDraft130)
@@ -513,8 +513,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }
       // An older request cannot mark a new friend's outbox as failed.
     }finally{
-      if(sendOwner167.current?.scope===directScope156&&
-         sendOwner167.current?.localId===localId131){
+      if(isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         sendOwner167.current=null;
         sendLock.current=false;
         setHiddenSubmittedDraft131(null);
