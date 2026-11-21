@@ -133,7 +133,7 @@ test('v142 replies, reactions, search and sending use the original authorized AP
  for(const literal of [
   'onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}',
   'jumpToPrivateReply127(message.id)',
-  'highlightSegments(message.content,searchText)',
+  'highlightSegments(content,searchText)',
   'onPress={()=>void send()}',
  ])assert.ok(dm.includes(literal),literal);
 });
