@@ -92,7 +92,9 @@ test('v128 controls explain gesture and show correct accessibility state',()=>{
  assert.ok(group.includes('← Swipe for ❤️ · Swipe → to reply'));
  assert.ok(dm.includes('← Swipe for ❤️ · Swipe → to reply'));
  assert.ok(group.includes('accessibilityState={{selected:reaction.mine}}'));
- assert.ok(dm.includes('accessibilityState={{selected:reaction.mine}}'));
+ assert.ok(dm.includes('accessibilityState={{selected:reaction.mine,disabled}}'));
+ assert.ok(dm.includes('disabled={disabled} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}'));
+ assert.ok(dm.includes('message={message} mine={mine} disabled={!!reactionBusyId}'));
  assert.ok(group.includes("'Tap to remove your reaction':'Tap to react'"));
  assert.ok(dm.includes("'Tap to remove your reaction':'Tap to react'"));
 });
