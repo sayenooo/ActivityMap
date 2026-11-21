@@ -99,7 +99,9 @@ test('v113 send still uses original callbacks and disabled empty states',()=>{
  assert.ok(group.includes('onPress={sendSelectedReply}'));
  assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}'));
  assert.ok(dm.includes('onPress={()=>void send()}'));
- assert.ok(dm.includes('disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130}'));
+ assert.ok(dm.includes('disabled={!draft.trim()||sending||'));
+  assert.ok(dm.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
+  assert.ok(dm.includes('const replyUnavailable165=!!replyTo&&!replyPreviewTarget163;'));
  assert.ok(dm.includes('sendLock.current=true'));
  assert.ok(dm.includes('onChangeText={changePrivateDraft130}'));
 });
