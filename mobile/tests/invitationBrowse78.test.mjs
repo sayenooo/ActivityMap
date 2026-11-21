@@ -107,15 +107,15 @@ test('v78 toolbar displays an accurate position only after the user selects a ca
   assert.ok(chat.includes("!searchOpen&&invitationCards78.length>1"));
 });
 
-test('v78 previous and next use measured bubble offset, not an API or automatic join',()=>{
+test('v156 previous and next use verified virtual index, not an API or automatic join',()=>{
   assert.ok(chat.includes('accessibilityLabel="Previous activity invitation"'));
   assert.ok(chat.includes('accessibilityLabel="Next activity invitation"'));
   assert.ok(chat.includes('onPress={()=>navigateInvitation78(-1)}'));
   assert.ok(chat.includes('onPress={()=>navigateInvitation78(1)}'));
   assert.ok(chat.includes('navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction)'));
   assert.ok(chat.includes('setFocusedInvitationId77(next.id)'));
-  assert.ok(chat.includes('pendingInvitationJump77.current=next.id'));
-  assert.ok(chat.includes('bubbleOffset.current[next.id]'));
+  assert.ok(chat.includes('pendingVirtualJump156.current={'));
+  assert.ok(chat.includes('jumpToVerifiedDirect156(next.id,0.3);'));
   assert.ok(chat.includes('followLatest.current=false;setAtBottom(false)'));
   const fn=chat.slice(chat.indexOf('function navigateInvitation78(direction:-1|1){'),
     chat.indexOf('const inviteTarget77='));
