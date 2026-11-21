@@ -158,9 +158,11 @@ test('v141 group navigator derives choices from memoized v136 date metadata',()=
  assert.ok(group.includes('const groupChrome136=useMemo(()=>groupMessageChrome136(visibleMessages),[visibleMessages]);'));
  assert.ok(group.includes('const groupDayPage141=loadedDayPage141(loadedGroupDays141,dayPage141)'));
 });
-test('v141 DM navigator derives choices from memoized v132 date metadata',()=>{
+test('v141 DM navigator derives choices from current v154-cached v132 metadata',()=>{
  assert.ok(direct.includes('loadedDayChoices141(messages,messageChrome132)'));
- assert.ok(direct.includes('const messageChrome132=useMemo(()=>directMessageChrome132(messages)'));
+ assert.ok(direct.includes('const messageChrome132=useMemo(()=>{'));
+ assert.ok(direct.includes('sameDirectChromeKeys154(previous.keys,chromeKeys154)'));
+ assert.ok(direct.includes('return directMessageChrome132(messages);'));
  assert.ok(direct.includes('const directDayPage141=loadedDayPage141(loadedDirectDays141,dayPage141)'));
 });
 test('v141 group day picker is opt-in and shown only with multiple loaded dates',()=>{
