@@ -134,7 +134,7 @@ test('v134 grouping is deterministic and does not depend on current wall-clock t
 });
 test('v134 direct chat uses memoized server messages, not optimistic text',()=>{
  assert.ok(direct.includes('const bubblePositions134=useMemo(()=>chatBubbleGrouping134(messages),[messages])'));
- assert.ok(direct.includes('renderItem={({item:message,index})=>{'));
+ assert.ok(direct.includes('renderItem={renderDirectMessage161}'));
  assert.ok(direct.includes('const bubblePosition134=bubblePositions134[index]'));
  assert.ok(direct.includes('optimisticVisible131.map(message=>'));
  assert.ok(!direct.includes('chatBubbleGrouping134(pendingDirect131)'));
@@ -167,8 +167,8 @@ test('v134 group bubbles keep their exact independent Reply, reaction, media and
  assert.ok(group.includes('onLongPress={() => {'));
 });
 test('v134 groups do not alter DM edit, send, selection, timestamps or read receipts',()=>{
- assert.ok(direct.includes('beginDirectEdit(message)'));
- assert.ok(direct.includes('beginDirectReply(message)'));
+ assert.ok(direct.includes('action.edit(message)'));
+ assert.ok(direct.includes('action.reply(message)'));
  assert.ok(direct.includes("mine&&read?' · ✓✓ Read'"));
  assert.ok(direct.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
  assert.ok(direct.includes('onLongPress={()=>{'));
