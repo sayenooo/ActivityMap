@@ -4,6 +4,7 @@ import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
 import {directVisibleIndex156,directJumpRetry156} from './privateVirtualJump156';
+import {privateVirtualReplayIndex159} from './privateJumpGuard159';
 import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
@@ -232,6 +233,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // server-verified message IDs and bounded, session-scoped index retries.
   const pendingVirtualJump156=useRef<DirectJump156|null>(null);
   const virtualJumpTimer156=useRef<ReturnType<typeof setTimeout>|null>(null);
+  // v159: timer callbacks must verify against committed, not captured history.
+  const committedHistory159=useRef<{scope:string;rows:DirectMessage[]}>({scope:'',rows:[]});
   const followLatest=useRef(true);
   // Native ScrollView can report duplicate sizes after polls and keyboard changes.
   const lastPrivateHeight146=useRef<number|null>(null);
@@ -248,10 +251,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
   const directScope156=userId+'|'+peerId+'|'+token;
-  useEffect(()=>()=>{
+  useEffect(()=>{
+    committedHistory159.current={scope:directScope156,rows:messages};
+  },[messages,directScope156]);
+  function cancelPendingVirtualJump159(){
     pendingVirtualJump156.current=null;
     if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
     virtualJumpTimer156.current=null;
+  }
+  useEffect(()=>()=>{
+    committedHistory159.current={scope:'',rows:[]};
+    cancelPendingVirtualJump159();
   },[directScope156]);
   useEffect(()=>{
     lastPrivateHeight146.current=null;
@@ -442,6 +452,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       sent_at:new Date().toISOString(),reply_to_id:replyId??null,
       delivery:'sending',
     };
+    cancelPendingVirtualJump159();
     followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
     setHiddenSubmittedDraft131(submittedDraft130);
     setPendingDirect131(rows=>[...rows,optimistic131].slice(-20));
@@ -1003,7 +1014,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         virtualJumpTimer156.current=null;
       }}
       onScrollToIndexFailed={info=>{
-        const retry=directJumpRetry156(pendingVirtualJump156.current,directScope156,messages);
+        const committed=committedHistory159.current;
+        if(committed.scope!==directScope156||followLatest.current)return;
+        const retry=directJumpRetry156(
+          pendingVirtualJump156.current,committed.scope,committed.rows);
         if(!retry)return;
         // Variable-height message bubbles require a bounded measured fallback.
         pendingVirtualJump156.current=retry.next;
@@ -1014,10 +1028,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
         const expected=retry.next;
         virtualJumpTimer156.current=setTimeout(()=>{
-          if(pendingVirtualJump156.current!==expected||
-             expected.scope!==directScope156)return;
-          const fresh=directVisibleIndex156(messages,expected.id);
-          if(fresh>=0)scroll.current?.scrollToIndex({
+          const committedNow=committedHistory159.current;
+          const fresh=privateVirtualReplayIndex159(
+            expected,pendingVirtualJump156.current,
+            committedNow.scope,committedNow.rows,followLatest.current);
+          if(fresh!==null)scroll.current?.scrollToIndex({
             index:fresh,animated:true,viewPosition:expected.viewPosition,
           });
         },120);
@@ -1318,6 +1333,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           ?`${newIncomingLabel137(newIncoming137)} new incoming messages`
           :'Scroll to the newest private message'}
         style={styles.latestButton} onPress={()=>{
+          cancelPendingVirtualJump159();
           followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
           scroll.current?.scrollToEnd({animated:true});
         }}>
