@@ -21,9 +21,8 @@ export type DirectJump156={
 export function directJumpRetry156(
   pending:DirectJump156|null,scope:string,
   rows:readonly DirectVirtualRow156[],
-  maxRetries=2,
 ):{index:number;next:DirectJump156}|null{
-  if(!pending||pending.scope!==scope||pending.retries>=maxRetries||
+  if(!pending||pending.scope!==scope||pending.retries>=2||
      !Number.isInteger(pending.retries)||pending.retries<0||
      !Number.isFinite(pending.viewPosition)||pending.viewPosition<0||
      pending.viewPosition>1)return null;
