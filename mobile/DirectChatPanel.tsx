@@ -990,8 +990,37 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.replyReturnDismissText127}>×</Text>
       </Pressable>
     </View>}
-    <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
+    <FlatList<DirectMessage> ref={scroll} style={styles.list}
+      contentContainerStyle={styles.listContent}
+      data={messages} keyExtractor={message=>message.id}
+      initialNumToRender={16} maxToRenderPerBatch={12} windowSize={7}
+      removeClippedSubviews={Platform.OS==='android'}
       keyboardShouldPersistTaps="handled"
+      onScrollBeginDrag={()=>{
+        // A manual scroll takes precedence over any queued jump retry.
+        pendingVirtualJump156.current=null;
+        if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
+        virtualJumpTimer156.current=null;
+      }}
+      onScrollToIndexFailed={info=>{
+        const retry=directJumpRetry156(pendingVirtualJump156.current,directScope156,messages);
+        if(!retry)return;
+        // Variable-height message bubbles require a bounded measured fallback.
+        pendingVirtualJump156.current=retry.next;
+        scroll.current?.scrollToOffset({
+          offset:Math.max(0,info.averageItemLength*retry.index),animated:false,
+        });
+        if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
+        const expected=retry.next;
+        virtualJumpTimer156.current=setTimeout(()=>{
+          if(pendingVirtualJump156.current!==expected||
+             expected.scope!==directScope156)return;
+          const fresh=directVisibleIndex156(messages,expected.id);
+          if(fresh>=0)scroll.current?.scrollToIndex({
+            index:fresh,animated:true,viewPosition:expected.viewPosition,
+          });
+        },120);
+      }}
       keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} scrollEventThrottle={80}
       onScroll={event=>{
         const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;
@@ -1020,15 +1049,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         // cannot replay a no-op reanchor for the same viewport dimensions.
         if(update152.record)lastPrivateViewport152.current=height;
         if(update152.reanchor)scroll.current?.scrollToEnd({animated:false});
-      }}>
-      {messages.length===0&&!loading&&pendingDirect131.length===0&&<View style={styles.emptyChat85}>
+      }}
+      ListEmptyComponent={messages.length===0&&!loading&&pendingDirect131.length===0?<View style={styles.emptyChat85}>
         <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
         <Text style={styles.empty}>
           Say hello! Only you and your friend can read this conversation.
         </Text>
         <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
-      </View>}
-      {messages.map((message,index)=>{
+      </View>:null}
+      renderItem={({item:message,index})=>{
         const rowChrome132=messageChrome132[index];
         const bubblePosition134=bubblePositions134[index];
         const replyPlan127=rowChrome132?.replyPlan??null;
@@ -1123,9 +1152,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           message={message} mine={mine} disabled={!!reactionBusyId}
           reactToDirectMessage={stableReactionPress150}/>
         </React.Fragment>;
-      })}
-      {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
-      {optimisticVisible131.map(message=>{
+      }}
+      ListFooterComponent={<>
+        {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
+        {optimisticVisible131.map(message=>{
         const pending=pendingDirect131.find(row=>row.id===message.id);
         if(!pending)return null;
         return <React.Fragment key={pending.id}>
@@ -1173,8 +1203,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             </Pressable>
           </View>}
         </React.Fragment>;
-      })}
-    </ScrollView>
+        })}
+      </>}
+    />
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
         {/* v129: compact, sender-scoped actions; no server mutation until user taps. */}
