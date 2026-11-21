@@ -99,11 +99,19 @@ test('v167 scope switch check cannot be delayed until API completion',()=>{
  assert.ok(screen.indexOf('},[directScope156]);')<sendStartLocation());
 });
 function sendStartLocation(){return screen.indexOf('  async function send(){');}
-test('v167 render-time scope tracking closes the gap before passive effects',()=>{
+test('v167 committed layout scope tracking closes the gap before passive effects',()=>{
  assert.ok(screen.includes('const latestDirectScope167=useRef(directScope156);'));
+ assert.ok(screen.includes('React.useLayoutEffect(()=>{'));
  assert.ok(screen.includes('latestDirectScope167.current=directScope156;'));
- assert.ok(screen.indexOf('latestDirectScope167.current=directScope156;')<
+ assert.ok(screen.indexOf('React.useLayoutEffect(()=>{')<
   screen.indexOf('  useEffect(()=>{\n    // Switching friend/account/session'));
+});
+test('v167 aborted renders do not publish an uncommitted request scope',()=>{
+ const first=screen.indexOf('const latestDirectScope167=useRef(directScope156);');
+ const second=screen.indexOf('  useEffect(()=>{\n    // Switching friend/account/session',first);
+ const segment=screen.slice(first,second);
+ assert.ok(segment.includes('React.useLayoutEffect(()=>{'));
+ assert.ok(!segment.includes('  latestDirectScope167.current=directScope156;\n  useEffect('));
 });
 test('v167 successful POST also checks the latest rendered session scope',()=>{
  assert.ok(success.includes('latestDirectScope167.current!==directScope156'));
