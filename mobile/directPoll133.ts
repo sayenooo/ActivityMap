@@ -23,12 +23,22 @@ function sameReactions133(
     reaction.mine===right[i].mine);
 }
 
+/** Future backend fields must not be frozen just because v133 doesn't render them yet. */
+function sameOwnFields133(a:DirectMessage,b:DirectMessage):boolean{
+  const left=a as unknown as Record<string,unknown>;
+  const right=b as unknown as Record<string,unknown>;
+  const keys=Object.keys(left);
+  return keys.length===Object.keys(right).length&&
+    keys.every(key=>Object.prototype.hasOwnProperty.call(right,key)&&
+      (key==='reactions'||Object.is(left[key],right[key])));
+}
+
 function sameDirectRow133(a:DirectMessage,b:DirectMessage):boolean{
   return a.id===b.id&&a.sender_id===b.sender_id&&
     a.content===b.content&&a.sent_at===b.sent_at&&
     a.read_at===b.read_at&&a.edited_at===b.edited_at&&
     a.deleted_at===b.deleted_at&&a.reply_to_id===b.reply_to_id&&
-    sameReactions133(a.reactions,b.reactions);
+    sameReactions133(a.reactions,b.reactions)&&sameOwnFields133(a,b);
 }
 
 /** Use only for server history polling; local sending remains a separate outbox. */
