@@ -36,6 +36,7 @@ import type { ReportReason } from './reporting';
 import type { DirectPeer } from './directMessages';
 import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSearch } from './messageSearch';
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
+import {reactionChoice139} from './reactionChoice139';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
 import {CHAT_TEXT_LIMIT130,composerLimitHint130} from './messageComposer130';
 import * as ImagePicker from 'expo-image-picker';
@@ -1417,14 +1418,23 @@ export default function ChatScreen({
               </Pressable>
             </View>
             <View style={styles.reactionChoices}>
-              {REACTION_EMOJIS.map(emoji => <Pressable key={emoji}
-                onPress={() => void reactToMessage(item.id, emoji)} disabled={!onReact||reactionBusyId128!==null||!!item.deleted_at}
-                accessibilityRole="button" accessibilityLabel={`React ${emoji}`}
-                accessibilityState={{selected:!!item.reactions?.find(reaction=>reaction.emoji===emoji&&reaction.mine)}}
-                style={[styles.reactionChoice,
-                  item.reactions?.some(reaction=>reaction.emoji===emoji&&reaction.mine)&&styles.selectedReaction129]}>
-                <Text style={styles.reactionChoiceText}>{emoji}</Text>
-              </Pressable>)}
+              {REACTION_EMOJIS.map(emoji => {
+                const option139=reactionChoice139(item.reactions,emoji,'group');
+                return <Pressable key={emoji}
+                  onPress={() => void reactToMessage(item.id, emoji)}
+                  disabled={!onReact||reactionBusyId128!==null||!!item.deleted_at}
+                  accessibilityRole="button" accessibilityLabel={option139.label}
+                  accessibilityState={{selected:option139.selected,
+                    disabled:!onReact||reactionBusyId128!==null||!!item.deleted_at}}
+                  style={[styles.reactionChoice,
+                    option139.selected&&styles.selectedReaction129,
+                    option139.selected&&styles.reactionPicked139]}>
+                  <Text style={styles.reactionChoiceText}>{emoji}</Text>
+                  {option139.count>0&&<Text style={styles.reactionMeta139}>
+                    {option139.selected?'✓ ':''}{option139.count>99?'99+':option139.count}
+                  </Text>}
+                </Pressable>;
+              })}
             </View>
             <View style={styles.actionQuickGrid129}>
               {writable&&!item.deleted_at&&<Pressable
@@ -2035,6 +2045,8 @@ const styles = StyleSheet.create({
   reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
     justifyContent:'center',alignItems:'center',borderRadius:11},
   selectedReaction129:{backgroundColor:AM108.primarySoft},
+  reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
+  reactionMeta139:{fontSize:10,fontWeight:'800',color:AM108.primaryDark,lineHeight:12},
   reactionChoiceText:{fontSize:22},
   reactionBadges: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'flex-start', gap: 4, marginTop: 2 },
   reactionBadgesMine: { alignSelf: 'flex-end' },
