@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
 import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
+import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {reconcileDirectPoll133} from './directPoll133';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
@@ -52,6 +53,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // Cache immutable presentation hints until authenticated history or local day changes.
   const localDay132=new Date().toDateString();
   const messageChrome132=useMemo(()=>directMessageChrome132(messages),[messages,localDay132]);
+  const bubblePositions134=useMemo(()=>chatBubbleGrouping134(messages),[messages]);
   // Provisional bubbles are never used as authenticated, searchable messages.
   const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([]);
   const pendingSequence131=useRef(0);
@@ -795,6 +797,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </View>}
       {messages.map((message,index)=>{
         const rowChrome132=messageChrome132[index];
+        const bubblePosition134=bubblePositions134[index];
         const replyPlan127=rowChrome132?.replyPlan??null;
         const day121=rowChrome132?.dayLabel??'';
         const previousDay121=rowChrome132?.previousDayLabel??'';
@@ -852,6 +855,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             }
           }}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
+            bubblePosition134?.joinedBefore&&styles.bubbleFollowing134,
+            bubblePosition134?.joinedBefore&&(mine?styles.mineTopJoined134:styles.theirsTopJoined134),
+            bubblePosition134?.joinedAfter&&(mine?styles.mineTailHidden134:styles.theirsTailHidden134),
             currentMatch?.id===message.id&&styles.activeMatch,
             focusedInvitationId77===message.id&&styles.activeInvitation77,
             replyHighlight127===message.id&&styles.replyTargetHighlight127]}>
@@ -1363,10 +1369,16 @@ const styles=StyleSheet.create({
     color:AM108.muted,backgroundColor:'#E5ECF7',borderRadius:99,
     paddingHorizontal:13,paddingVertical:6,marginVertical:8},
   empty:{alignSelf:'center',marginVertical:4,color:'#7c8b9a',fontSize:13,textAlign:'center'},
-  bubble:{maxWidth:'86%',minHeight:44,paddingVertical:10,paddingHorizontal:14,borderRadius:19,gap:5},
+  bubble:{maxWidth:'86%',minHeight:44,paddingVertical:9,paddingHorizontal:13,borderRadius:19,gap:4},
   mine:{alignSelf:'flex-end',backgroundColor:AM108.primary,borderBottomRightRadius:6},
   theirs:{alignSelf:'flex-start',backgroundColor:AM108.surface,
     borderBottomLeftRadius:6,borderWidth:1,borderColor:AM108.border},
+  // v134: consecutive safe messages sit closer without merging touch targets.
+  bubbleFollowing134:{marginTop:-5},
+  mineTopJoined134:{borderTopRightRadius:7},
+  theirsTopJoined134:{borderTopLeftRadius:7},
+  mineTailHidden134:{borderBottomRightRadius:17},
+  theirsTailHidden134:{borderBottomLeftRadius:17},
   myText:{color:'#FFFFFF',fontSize:14,lineHeight:21},
   theirText:{color:AM108.ink,fontSize:14,lineHeight:21},
   myTime:{color:'#D9E7FF',fontSize:10,alignSelf:'flex-end'},
