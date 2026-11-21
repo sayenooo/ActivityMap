@@ -174,10 +174,14 @@ test('v136 original search, media, accessibility, and reaction actions remain',(
 test('v136 original keyboard and latest controls remain native and interactive',()=>{
  for(const phrase of ['nearBottom.current = atBottom;',
   'onScrollToIndexFailed={info => {',
-  'onContentSizeChange={() => {','onLayout={() => {',
+  'onContentSizeChange={(_width,height) => {','onLayout={() => {',
   'list.current?.scrollToEnd({ animated: true })',
   'shouldFollowComposer135(searchOpen,nearBottom.current)'])
   assert.ok(group.includes(phrase),phrase);
+ // v138 reanchors only when content height genuinely changes, while
+ // preserving the intentional Latest animation and search/reply navigation.
+ assert.ok(group.includes('if(contentHeightChanged138(lastContentHeight138.current,height)){'));
+ assert.ok(group.includes('if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: false });'));
 });
 test('v136 previous v134 bubble grouping and sender heading still work',()=>{
  assert.ok(group.includes('chatBubbleGrouping134(visibleMessages)'));
