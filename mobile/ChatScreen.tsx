@@ -13,6 +13,7 @@ import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfil
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121} from './chatChrome121';
+import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
@@ -378,6 +379,7 @@ export default function ChatScreen({
   const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
   const visibleMessages = useMemo<ChatViewMessage[]>(() =>
     visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
+  const bubblePositions134=useMemo(()=>chatBubbleGrouping134(visibleMessages),[visibleMessages]);
 
   // Only server-loaded, currently visible media in THIS authorized group.
   const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages]);
@@ -1232,12 +1234,13 @@ export default function ChatScreen({
       ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
       renderItem={({ item, index }) => {
         const mine = !!userId && item.sender_id === userId;
+        const bubblePosition134=bubblePositions134[index];
         const replyPlan127=item.reply_to_id?replyJump127(visibleMessages,item.id):null;
         const day = dayHeader(item.sent_at);
         const previous = index ? dayHeader(visibleMessages[index - 1].sent_at) : '';
-        return <View>
+        return <View style={bubblePosition134?.joinedBefore&&styles.messageFollowing134}>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
-          {!mine && (onLoadMembers
+          {!mine && !bubblePosition134?.joinedBefore && (onLoadMembers
             ? <Pressable accessibilityRole="button"
                 accessibilityLabel={`View member profile: ${getSenderName(item)}`}
                 onPress={() => { closeSearch(); void openMembers(item.sender_id, true); }}
@@ -1288,6 +1291,8 @@ export default function ChatScreen({
               }
             }}
             style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,
+              bubblePosition134?.joinedBefore&&(mine?styles.ownTopJoined134:styles.otherTopJoined134),
+              bubblePosition134?.joinedAfter&&(mine?styles.ownTailHidden134:styles.otherTailHidden134),
               searchOpen && activeMatchId === item.id && styles.activeMatchBubble,
               replyHighlightId127===item.id&&styles.replyTargetHighlight127]}>
             {!!item.reply_to_id && <Pressable accessibilityRole="button"
@@ -1924,10 +1929,16 @@ const styles = StyleSheet.create({
     fontSize:10,fontWeight:'900',letterSpacing:.5,
     backgroundColor:'#E9EEF7',paddingHorizontal:13,paddingVertical:6,
     borderRadius:99,overflow:'hidden'},
-  bubble:{maxWidth:'83%',borderRadius:21,paddingHorizontal:15,
-    paddingVertical:12,gap:6},
+  bubble:{maxWidth:'83%',borderRadius:21,paddingHorizontal:14,
+    paddingVertical:10,gap:5},
   ownBubble:{backgroundColor:AM108.primary,alignSelf:'flex-end',
     borderBottomRightRadius:6},
+  // v134: retain distinct FlatList rows, menu targets and real sender links.
+  messageFollowing134:{marginTop:-7},
+  ownTopJoined134:{borderTopRightRadius:7},
+  otherTopJoined134:{borderTopLeftRadius:7},
+  ownTailHidden134:{borderBottomRightRadius:18},
+  otherTailHidden134:{borderBottomLeftRadius:18},
   activeMatchBubble: { borderWidth: 2, borderColor: '#e8a72d' },
   replyTargetHighlight127:{borderWidth:3,borderColor:'#4C9CE5',
     shadowColor:'#1769c2',shadowOpacity:0.19,shadowRadius:9,elevation:3},
