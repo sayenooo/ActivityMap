@@ -124,17 +124,17 @@ test('v77 jump is user-triggered, accessible, non-joining and highlights message
   assert.ok(!jump.includes('/join'));
 });
 
-test('v77 deferred jump uses measured bubble position without forced scroll-to-bottom',()=>{
-  assert.ok(chat.includes('pendingInvitationJump77.current=unreadInvitationId77'));
-  assert.ok(chat.includes('pendingInvitationJump77.current===message.id'));
-  assert.ok(chat.includes('bubbleOffset.current[message.id]=event.nativeEvent.layout.y'));
-  assert.ok(chat.includes('scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true})'));
+test('v156 invitation jump uses a verified virtual index without forced scroll-to-bottom',()=>{
+  assert.ok(chat.includes('jumpToVerifiedDirect156(unreadInvitationId77,0.3);'));
+  assert.ok(chat.includes('pendingVirtualJump156.current={'));
+  assert.ok(chat.includes('directVisibleIndex156(messages,messageId)'));
+  assert.ok(chat.includes('scroll.current?.scrollToIndex({index,animated:true,viewPosition});'));
   assert.ok(chat.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd'));
 });
 
 test('v77 clears transient invitation state when switching peer or account',()=>{
   assert.ok(chat.includes('setUnreadInvitationId77(null);setFocusedInvitationId77(null);'));
-  assert.ok(chat.includes('pendingInvitationJump77.current=null'));
+  assert.ok(chat.includes('pendingVirtualJump156.current=null'));
   assert.ok(chat.includes('},[peerId,userId]);'));
   assert.ok(app.includes("key={userId + ':' + directPeer.user_id}"));
 });
