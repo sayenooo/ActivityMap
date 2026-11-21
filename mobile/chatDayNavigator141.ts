@@ -21,6 +21,7 @@ export function loadedDayChoices141(
  if(!Array.isArray(messages)||!Array.isArray(chrome)||
     messages.length!==chrome.length||messages.length>500)return [];
  const seen=new Set<string>();
+ const seenMessageIds=new Set<string>();
  const result:LoadedDay141[]=[];
  for(let index=0;index<messages.length;index++){
   const row=messages[index];
@@ -28,11 +29,12 @@ export function loadedDayChoices141(
   if(!row||typeof row.id!=='string'||row.id.length===0||
      row.id.length>128||row.id.startsWith('local-')||
      row.deleted_at||typeof row.sent_at!=='string'||
-     !Number.isFinite(Date.parse(row.sent_at)))continue;
+     !Number.isFinite(Date.parse(row.sent_at))||seenMessageIds.has(row.id))continue;
   const label=typeof detail?.day==='string'?detail.day:detail?.dayLabel;
   if(typeof label!=='string'||!label.trim()||label.length>80||
      /[\x00-\x1f\x7f]/.test(label)||seen.has(label))continue;
   seen.add(label);
+  seenMessageIds.add(row.id);
   result.push({id:row.id,index,label});
  }
  return result;
