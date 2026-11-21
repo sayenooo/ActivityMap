@@ -125,6 +125,18 @@ test('v133 omitted legacy reaction field does not erase confirmed reactions',()=
  assert.strictEqual(updated,prev);
  assert.equal(updated[0].reactions[0].mine,true);
 });
+test('v133 future server fields cannot be silently frozen by the optimization',()=>{
+ const prev=[message('a',{new_backend_flag:'old'})];
+ const updated=reconcileDirectPoll133(prev,[message('a',{new_backend_flag:'new'})]);
+ assert.notStrictEqual(updated,prev);
+ assert.equal(updated[0].new_backend_flag,'new');
+});
+test('v133 previously absent backend fields also update state',()=>{
+ const prev=[message('a')];
+ const updated=reconcileDirectPoll133(prev,[message('a',{new_backend_flag:123})]);
+ assert.notStrictEqual(updated,prev);
+ assert.equal(updated[0].new_backend_flag,123);
+});
 test('v133 malformed incoming rows do not overwrite accepted history',()=>{
  const prev=[message('a')];
  assert.strictEqual(reconcileDirectPoll133(prev,[{...message('a'),content:''}]),prev);
