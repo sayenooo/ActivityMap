@@ -284,6 +284,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const replyPreviewTarget163=useMemo(()=>
     replyTo&&directVisibleIndex156(messages,replyTo.id)>=0?replyTo.id:null,
     [messages,replyTo?.id]);
+  // v165: an unavailable original cannot be submitted as a Reply; plain sends
+  // remain available after using the independent Cancel Reply control.
+  const replyUnavailable165=!!replyTo&&!replyPreviewTarget163;
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
   // Browse only verified invitation cards from this peer's loaded DM history.
   const invitationCards78=useMemo(()=>listChatInvitations78(messages),[messages]);
@@ -447,6 +450,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     const replyId=replyTo?.id;
     if(replyId&&messageById.get(replyId)?.deleted_at){
       setError('Original message was deleted. Cancel Reply and try again.');
+      return;
+    }
+    // Recheck the latest loaded authenticated history at Send time, not only
+    // the earlier render: polling can remove the original while typing.
+    if(replyId&&directVisibleIndex156(messages,replyId)<0){
+      setError('Original message unavailable. Cancel Reply to send your message.');
       return;
     }
     sendLock.current=true;setSending(true);setError('');
@@ -1440,7 +1449,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           {replyPreviewTarget163?' · View original ›':''}
         </Text>
         <Text numberOfLines={2} style={styles.replyComposerBody}>
-          {!replyPreviewTarget163?'Original message unavailable':
+          {!replyPreviewTarget163?'Original message unavailable · Cancel Reply to send':
             messageById.get(replyTo.id)?.content??'Original message unavailable'}
         </Text>
       </Pressable>
@@ -1461,9 +1470,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         accessibilityLabel="Private message" placeholder="Message a friend…"
         multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
         textAlignVertical="center" submitBehavior="newline"/>
-      <Pressable style={[styles.send,(!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130)&&styles.disabled]}
+      <Pressable style={[styles.send,(!draft.trim()||sending||
+          draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
-        disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130} onPress={()=>void send()}>
+        accessibilityHint={replyUnavailable165
+          ?'Cancel Reply to unavailable original before sending':undefined}
+        disabled={!draft.trim()||sending||
+          draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}
+        onPress={()=>void send()}>
         <Text style={styles.sendText}>{sending?'Sending…':'Send'}</Text>
       </Pressable>
     </View>
