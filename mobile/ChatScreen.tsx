@@ -13,6 +13,7 @@ import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfil
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121} from './chatChrome121';
+import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
@@ -349,6 +350,7 @@ export default function ChatScreen({
   const nearBottom = useRef(true);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
+  const [inputFocused135,setInputFocused135]=useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [eventCardOpen99,setEventCardOpen99]=useState(false);
   const eventPreview99=activity99&&activityId===activity99.id
@@ -1202,8 +1204,11 @@ export default function ChatScreen({
       onScroll={event => {
         const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
         const atBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
-        nearBottom.current = atBottom;
-        setShowJumpToLatest(messages.length > 5 && !atBottom);
+        // Native onScroll fires repeatedly even when the Latest state is unchanged.
+        if(shouldUpdateLatestIndicator135(nearBottom.current,atBottom)){
+          nearBottom.current = atBottom;
+          setShowJumpToLatest(messages.length > 5 && !atBottom);
+        }
       }}
       scrollEventThrottle={200}
       onContentSizeChange={() => {
@@ -1604,10 +1609,16 @@ export default function ChatScreen({
               <Text style={styles.mediaToggleLabel121}>{mediaToolsOpen121?'×':'＋'}</Text>
             </Pressable>}
           <TextInput
-            style={styles.messageInput}
+            style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
             value={draft}
             onChangeText={onDraftChange}
-            onFocus={()=>{setMediaToolsOpen121(false);setMediaPanel(null);}}
+            onFocus={()=>{
+              setMediaToolsOpen121(false);setMediaPanel(null);
+              setInputFocused135(true);
+              if(shouldFollowComposer135(searchOpen,nearBottom.current))
+                list.current?.scrollToEnd({animated:false});
+            }}
+            onBlur={()=>setInputFocused135(false)}
             multiline
             returnKeyType="default"
             submitBehavior="newline"
@@ -2062,9 +2073,10 @@ const styles = StyleSheet.create({
   jumpText:{color:AM108.primaryDark,fontWeight:'900',fontSize:12},
   composer:{flexDirection:'row',alignItems:'flex-end',paddingHorizontal:9,paddingVertical:8,gap:7,
     backgroundColor:AM108.surface},
-  messageInput:{flex:1,minWidth:0,minHeight:48,maxHeight:130,borderWidth:1,
-    borderColor:AM108.border,borderRadius:19,paddingHorizontal:15,paddingVertical:11,
+  messageInput:{flex:1,minWidth:0,minHeight:48,maxHeight:140,borderWidth:1,
+    borderColor:AM108.border,borderRadius:24,paddingHorizontal:15,paddingVertical:11,
     color:AM108.ink,backgroundColor:'#F5F7FB',fontSize:15},
+  inputFocused135:{borderColor:AM108.primary,backgroundColor:AM108.surface},
   composerLimitHint130:{fontSize:11,color:AM108.muted,
     textAlign:'right',paddingHorizontal:14,paddingBottom:5},
   send:{backgroundColor:AM108.primary,minHeight:48,borderRadius:17,
