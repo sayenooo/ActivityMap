@@ -16,6 +16,7 @@ import {chatAvatarInitials121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
+import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -347,6 +348,10 @@ export default function ChatScreen({
   const lastContentHeight138=useRef<number|null>(null);
   useEffect(()=>{lastContentHeight138.current=null;},[activityId,userId]);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [dayBrowseOpen141,setDayBrowseOpen141]=useState(false);
+  const [dayPage141,setDayPage141]=useState(0);
+  useEffect(()=>{setDayBrowseOpen141(false);setDayPage141(0);},[activityId,userId,authToken]);
+  useEffect(()=>{if(searchOpen)setDayBrowseOpen141(false);},[searchOpen]);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [newIncoming137,setNewIncoming137]=useState(0);
   const seenGroup137=useRef<{scope:string;rows:ChatMessage[]}>({scope:'',rows:[]});
@@ -398,6 +403,9 @@ export default function ChatScreen({
   // v136: date labels and reply navigation plans don't change on scroll,
   // keyboard focus, message search, or any unrelated component state updates.
   const groupChrome136=useMemo(()=>groupMessageChrome136(visibleMessages),[visibleMessages]);
+  const loadedGroupDays141=useMemo(()=>
+    loadedDayChoices141(visibleMessages,groupChrome136),[visibleMessages,groupChrome136]);
+  const groupDayPage141=loadedDayPage141(loadedGroupDays141,dayPage141);
 
   // Only server-loaded, currently visible media in THIS authorized group.
   const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages]);
@@ -480,6 +488,15 @@ export default function ChatScreen({
     setShowJumpToLatest(true);
     pendingReplyScroll127.current={id,scope:photoScope124,retries:0};
     list.current?.scrollToIndex({index,animated:true,viewPosition:0.38});
+  }
+  function jumpToGroupDay141(dayId:string){
+    const choice=loadedGroupDays141.find(day=>day.id===dayId);
+    if(!choice||!visibleMessages.some(row=>row.id===dayId&&!row.deleted_at))return;
+    Keyboard.dismiss();
+    setDayBrowseOpen141(false);
+    setReplyJourney127(null);
+    setReplyHighlightId127(dayId);
+    scrollToReplyRow127(dayId);
   }
   function jumpToReply127(sourceId:string){
     const link=replyJump127(visibleMessages,sourceId);
@@ -1032,6 +1049,49 @@ export default function ChatScreen({
         </Pressable>
       </View>
     </View>}
+    {!membersOpen&&!searchOpen&&loadedGroupDays141.length>1&&
+      <View style={styles.dayBrowseBar141}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Browse loaded group message days"
+          accessibilityHint="Choose a date in already loaded group messages, without fetching history"
+          accessibilityState={{expanded:dayBrowseOpen141}}
+          style={styles.dayBrowseToggle141}
+          onPress={()=>{Keyboard.dismiss();setDayBrowseOpen141(open=>!open);}}>
+          <Text style={styles.dayBrowseToggleText141}>
+            📅 Browse days · {loadedGroupDays141.length} {dayBrowseOpen141?'⌃':'⌄'}
+          </Text>
+        </Pressable>
+        {dayBrowseOpen141&&<View style={styles.dayBrowsePanel141}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            accessibilityLabel="Loaded group message day choices"
+            contentContainerStyle={styles.dayBrowseChips141}>
+            {groupDayPage141.items.map(day=><Pressable key={day.id}
+              accessibilityRole="button" accessibilityLabel={`Jump to group messages on ${day.label}`}
+              style={styles.dayBrowseChip141} onPress={()=>jumpToGroupDay141(day.id)}>
+              <Text style={styles.dayBrowseChipText141}>{day.label}</Text>
+            </Pressable>)}
+          </ScrollView>
+          <View style={styles.dayBrowsePages141}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Earlier loaded group days"
+              accessibilityState={{disabled:!groupDayPage141.canOlder}}
+              disabled={!groupDayPage141.canOlder}
+              onPress={()=>setDayPage141(groupDayPage141.page+1)}
+              style={[styles.dayBrowsePageButton141,!groupDayPage141.canOlder&&styles.dayBrowseDisabled141]}>
+              <Text style={styles.dayBrowsePageText141}>‹ Older</Text>
+            </Pressable>
+            <Text style={styles.dayBrowsePageCount141}>
+              {groupDayPage141.page+1} / {groupDayPage141.pages}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Newer loaded group days"
+              accessibilityState={{disabled:!groupDayPage141.canNewer}}
+              disabled={!groupDayPage141.canNewer}
+              onPress={()=>setDayPage141(groupDayPage141.page-1)}
+              style={[styles.dayBrowsePageButton141,!groupDayPage141.canNewer&&styles.dayBrowseDisabled141]}>
+              <Text style={styles.dayBrowsePageText141}>Newer ›</Text>
+            </Pressable>
+          </View>
+        </View>}
+      </View>}
     {!membersOpen&&canReturnReply127&&<View style={styles.replyReturnBar127}>
       <Text style={styles.replyReturnLabel127} numberOfLines={1}>↳ Original message</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Back to replied group message"
@@ -1835,6 +1895,22 @@ export default function ChatScreen({
 
 const styles = StyleSheet.create({
   root:{flex:1,backgroundColor:AM108.canvas},
+  dayBrowseBar141:{paddingHorizontal:12,paddingVertical:4,
+    backgroundColor:AM108.surface,borderBottomWidth:1,borderColor:AM108.border,gap:5},
+  dayBrowseToggle141:{minHeight:44,alignSelf:'flex-start',justifyContent:'center',
+    paddingHorizontal:11,borderRadius:12,backgroundColor:AM108.primarySoft},
+  dayBrowseToggleText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  dayBrowsePanel141:{gap:6,paddingBottom:4},
+  dayBrowseChips141:{flexDirection:'row',gap:6,paddingRight:12},
+  dayBrowseChip141:{minHeight:44,paddingHorizontal:12,borderRadius:12,
+    justifyContent:'center',borderWidth:1,borderColor:AM108.border,backgroundColor:AM108.canvas},
+  dayBrowseChipText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  dayBrowsePages141:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  dayBrowsePageButton141:{minHeight:44,minWidth:80,justifyContent:'center',
+    alignItems:'center',borderRadius:11,backgroundColor:AM108.primarySoft},
+  dayBrowsePageText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  dayBrowsePageCount141:{fontSize:11,color:AM108.muted,fontWeight:'800'},
+  dayBrowseDisabled141:{opacity:0.4},
   editBox:{padding:12,backgroundColor:'#fff',gap:9,borderTopWidth:1,borderColor:'#d5e2f0'},
   editHeading:{color:'#193e62',fontSize:13,fontWeight:'800'},
   editInput:{backgroundColor:'#f7faff',borderRadius:10,borderWidth:1,borderColor:'#c5d8ed',
