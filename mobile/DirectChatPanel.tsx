@@ -107,6 +107,34 @@ const DirectMessageTime148=React.memo(function DirectMessageTime148({
   </Text>;
 });
 
+/**
+ * v150: unchanged verified rows from v147 keep their reaction chips stable
+ * across unrelated composer, search and polling updates.
+ * The current handler is injected separately so this component never owns
+ * auth credentials, a network request or cross-account state.
+ */
+type DirectReactionBadges150Props={
+  message:DirectMessage;
+  mine:boolean;
+  disabled:boolean;
+  reactToDirectMessage:(message:DirectMessage,emoji:string)=>void;
+};
+const DirectReactionBadges150=React.memo(function DirectReactionBadges150({
+  message,mine,disabled,reactToDirectMessage,
+}:DirectReactionBadges150Props){
+  if(!message.reactions?.length||message.deleted_at)return null;
+  return <View style={[styles.reactionBadges,mine&&styles.reactionBadgesMine]}>
+    {message.reactions.map(reaction=><Pressable key={reaction.emoji}
+      accessibilityRole="button"
+      accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. ${reaction.mine?'Tap to remove your reaction':'Tap to react'}`}
+      accessibilityState={{selected:reaction.mine,disabled}}
+      disabled={disabled} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}
+      style={[styles.reactionBadge,reaction.mine&&styles.myReactionBadge]}>
+      <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
+    </Pressable>)}
+  </View>;
+});
+
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
   invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
@@ -465,6 +493,22 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }
     }
   }
+  // v150: stable chip callback without a stale auth closure. New chat/account
+  // scopes get a new callback; old chips cannot submit to the new peer.
+  const reactionAction150=useRef<{
+    userId:string;peerId:string;token:string;
+    handler:(message:DirectMessage,emoji:string)=>Promise<void>;
+  }|null>(null);
+  reactionAction150.current={userId,peerId,token,handler:reactToDirectMessage};
+  const stableReactionPress150=useMemo(()=>{
+    const scope={userId,peerId,token};
+    return (message:DirectMessage,emoji:string)=>{
+      const action=reactionAction150.current;
+      if(!action||action.userId!==scope.userId||
+         action.peerId!==scope.peerId||action.token!==scope.token)return;
+      void action.handler(message,emoji);
+    };
+  },[userId,peerId,token]);
   async function saveDirectText(message:DirectMessage){
     if(!copyableMessage(message)||savingMessageId)return;
     setSavingMessageId(message.id);
@@ -1055,17 +1099,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             read={!!message.read_at} edited={!!message.edited_at}
             deleted={!!message.deleted_at}/>
         </Pressable>
-        {!!message.reactions?.length&&!message.deleted_at&&
-          <View style={[styles.reactionBadges,mine&&styles.reactionBadgesMine]}>
-            {message.reactions.map(reaction=><Pressable key={reaction.emoji}
-              accessibilityRole="button"
-              accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. ${reaction.mine?'Tap to remove your reaction':'Tap to react'}`}
-              accessibilityState={{selected:reaction.mine}}
-              disabled={!!reactionBusyId} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}
-              style={[styles.reactionBadge,reaction.mine&&styles.myReactionBadge]}>
-              <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
-            </Pressable>)}
-          </View>}
+        <DirectReactionBadges150
+          message={message} mine={mine} disabled={!!reactionBusyId}
+          reactToDirectMessage={stableReactionPress150}/>
         </React.Fragment>;
       })}
       {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
