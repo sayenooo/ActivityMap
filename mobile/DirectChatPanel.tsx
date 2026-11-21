@@ -255,6 +255,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
   const directScope156=userId+'|'+peerId+'|'+token;
+  // The render-time scope ref closes the gap before passive cleanup effects.
+  const latestDirectScope167=useRef(directScope156);
+  latestDirectScope167.current=directScope156;
   useEffect(()=>{
     // Switching friend/account/session releases ONLY the previous send's lock.
     // Its eventual response must not clear this thread's draft or outbox.
@@ -490,7 +493,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',
         replyId?{content,reply_to_id:replyId}:{content});
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
-      if(current!==instance.current||
+      if(current!==instance.current||latestDirectScope167.current!==directScope156||
          !isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         // Changed session while POST was in flight: do not touch another chat.
         return;
@@ -504,7 +507,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }
       if(latestReplyId130.current===replyId)setReplyTo(null);
     }catch(reason){
-      if(current===instance.current&&
+      if(current===instance.current&&latestDirectScope167.current===directScope156&&
          isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         setError(reason instanceof Error?reason.message:'Message failed. Try again.');
         setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'));
@@ -513,7 +516,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }
       // An older request cannot mark a new friend's outbox as failed.
     }finally{
-      if(isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
+      if(latestDirectScope167.current===directScope156&&
+         isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         sendOwner167.current=null;
         sendLock.current=false;
         setHiddenSubmittedDraft131(null);
