@@ -65,7 +65,9 @@ test('private chat offers six emoji choices and counts without hijacking edit or
  assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>'));
  assert.ok(dm.includes('accessibilityLabel={option139.label}'));
  assert.ok(dm.includes("reactionChoice139(selectedMessage.reactions,emoji,'private')"));
- assert.ok(dm.includes('accessibilityState={{selected:reaction.mine}}'));
+ assert.ok(dm.includes('accessibilityState={{selected:reaction.mine,disabled}}'));
+ assert.ok(dm.includes('disabled={disabled} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}'));
+ assert.ok(dm.includes('message={message} mine={mine} disabled={!!reactionBusyId}'));
  assert.ok(dm.includes('reactToDirectMessage(selectedMessage,emoji)'));
  assert.ok(dm.includes('reactToDirectMessage(message,reaction.emoji)'));
  assert.ok(dm.includes('if(!isForeground||message.deleted_at||reactionLock.current'));
