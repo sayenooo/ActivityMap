@@ -22,6 +22,7 @@ import type {InvitationDirection80} from './invitationFilter80';
 import {displayEventTime} from './timeUI';
 import {invitationCardDetails81,invitationQuickAction81} from './invitationCard81';
 import {organizeChatInvitations82,invitationTimeHint82} from './invitationSchedule82';
+import {invitationMinuteKey142} from './invitationRefresh142';
 import type {InvitationSort82,InvitationWindow82} from './invitationSchedule82';
 import {browseInvitationGroups83} from './invitationGroups83';
 import type {InvitationGroupFilter83} from './invitationGroups83';
@@ -153,12 +154,20 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const filteredInvitations80=useMemo(()=>filterChatInvitations80(
     invitationCards78,messages,userId,invitationSearch80,invitationDirection80,
   ),[invitationCards78,messages,userId,invitationSearch80,invitationDirection80]);
+  // v142: the shared schedule hints only carry minute precision. Do not
+  // re-sort or re-group validated private invitations on every composer render.
+  // Crossing a minute boundary still invalidates upcoming and day grouping.
   const now82=Date.now();
-  const orderedInvitations82=organizeChatInvitations82(
+  const invitationMinute142=invitationMinuteKey142(now82);
+  const orderedInvitations82=useMemo(()=>organizeChatInvitations82(
     filteredInvitations80,messageById,invitationSort82,invitationWindow82,now82,
-  );
-  const invitationGroups83=browseInvitationGroups83(orderedInvitations82,messageById,invitationGroup83,now82);
-  const invitationListSlice79=invitationPage79(invitationGroups83.rows,invitationListPage79);
+  ),[filteredInvitations80,messageById,invitationSort82,invitationWindow82,invitationMinute142]);
+  const invitationGroups83=useMemo(()=>
+    browseInvitationGroups83(orderedInvitations82,messageById,invitationGroup83,now82),
+    [orderedInvitations82,messageById,invitationGroup83,invitationMinute142]);
+  const invitationListSlice79=useMemo(()=>
+    invitationPage79(invitationGroups83.rows,invitationListPage79),
+    [invitationGroups83.rows,invitationListPage79]);
   const invitationSummary84=compactInvitationSummary84(
     invitationSearch80,invitationDirection80,invitationSort82,invitationWindow82,
   );
