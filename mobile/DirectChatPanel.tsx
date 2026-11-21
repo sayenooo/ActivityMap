@@ -1057,7 +1057,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           Say hello! Only you and your friend can read this conversation.
         </Text>
         <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
-      </View>:null}
+      </View>:undefined}
       renderItem={({item:message,index})=>{
         const rowChrome132=messageChrome132[index];
         const bubblePosition134=bubblePositions134[index];
