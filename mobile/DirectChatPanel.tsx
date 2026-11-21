@@ -3,6 +3,7 @@ import {AM108} from './activityMapTheme108';
 import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {shouldFollowComposer135} from './chatComposerViewport135';
+import {contentHeightChanged138} from './chatScrollStability138';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
@@ -122,6 +123,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const bubbleOffset=useRef<Record<string,number>>({});
   const pendingInvitationJump77=useRef<string|null>(null);
   const followLatest=useRef(true);
+  // Native ScrollView can report duplicate sizes after polls and keyboard changes.
+  const lastPrivateHeight146=useRef<number|null>(null);
   const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
@@ -133,6 +136,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   onReadRef.current=onRead;
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
+  useEffect(()=>{lastPrivateHeight146.current=null;},[peerId,userId,token]);
   useEffect(()=>{setDayBrowseOpen141(false);setDayPage141(0);},[peerId,userId,token]);
   useEffect(()=>{
     const previous=seenDirect137.current;
@@ -258,6 +262,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       :direction===1?searchMatches.length-1:0;
     const next=navigateMatchIndex(base,searchMatches.length,direction);
     const selected=searchMatches[next];
+    // Navigating older history is a deliberate scroll, not a follow-latest cue.
+    followLatest.current=false;setAtBottom(false);
     setActiveMatchId(selected.id);
     const y=bubbleOffset.current[selected.id];
     if(typeof y==='number')scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
@@ -870,8 +876,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           if(bottom)setNewIncoming137(0);
         }
       }}
-      onContentSizeChange={()=>{
-        if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
+      onContentSizeChange={(_width,height)=>{
+        // v146: ignore duplicate native size events, including keyboard jitter.
+        if(contentHeightChanged138(lastPrivateHeight146.current,height)){
+          lastPrivateHeight146.current=height;
+          if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
+        }
       }}
       // v135: the iPhone keyboard changes viewport height without necessarily
       // changing content size. Preserve intentional reading/search position.
