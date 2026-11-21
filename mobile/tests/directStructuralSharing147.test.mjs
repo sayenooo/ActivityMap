@@ -119,6 +119,12 @@ test('v147 future object fields are not silently frozen under equal-looking data
  assert.notStrictEqual(next[0],prev[0]);
  assert.strictEqual(next[1],prev[1]);
 });
+test('v147 corrupted older row cannot crash a same-length reconciliation',()=>{
+ const previous=[null,row('b')];
+ const next=reconcileDirectPoll133(previous,[row('a')]);
+ assert.deepEqual(next.map(message=>message.id),['a','b']);
+ assert.strictEqual(next[1],previous[1]);
+});
 test('v147 invalid new rows do not invalidate accepted UI state',()=>{
  const prev=ordered(3);
  assert.strictEqual(reconcileDirectPoll133(prev,[{...prev[1],content:''}]),prev);
