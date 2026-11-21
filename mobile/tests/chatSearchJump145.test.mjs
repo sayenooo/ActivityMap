@@ -55,7 +55,7 @@ test('v145 malformed negative, fractional and unsafe retries fail closed',()=>{
 });
 test('v145 rejects missing, empty, or overly long message identifiers',()=>{
  for(const id of ['',null,undefined,42,'x'.repeat(129)])
-  assert.equal(next(pending(id),id),null,String(id));
+  assert.equal(nextGroupSearchRetry145({id,scope,retries:0},scope,id,true,rows),null,String(id));
 });
 test('v145 never scans an unbounded history',()=>{
  assert.equal(next(pending(),'second',true,
@@ -65,7 +65,7 @@ test('v145 never scans an unbounded history',()=>{
 });
 test('v145 malformed history payload is not an implicit destination',()=>{
  for(const value of [undefined,null,{},'not an array',true])
-   assert.equal(next(pending(),'second',true,value),null);
+   assert.equal(nextGroupSearchRetry145(pending(),scope,'second',true,value),null);
 });
 test('v145 helper never mutates the pending request or loaded messages',()=>{
  const request=pending(), items=rows.map(row=>({...row}));
