@@ -115,7 +115,7 @@ test('tapping your own group text starts editing immediately with a focused inpu
 
 test('single-tap edits private text directly while long-press offers deletion',()=>{
  assert.ok(dm.includes('function beginDirectEdit(message:DirectMessage):boolean'));
- assert.ok(dm.includes('!beginDirectEdit(message)'));
+ assert.ok(dm.includes('!action.edit(message)'));
  assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
  assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(dm.includes('multiline autoFocus maxLength={2000}'));
