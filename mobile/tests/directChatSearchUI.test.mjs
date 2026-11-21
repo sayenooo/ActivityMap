@@ -25,8 +25,8 @@ test('DM search has accessible previous/next navigation and jumps to selected bu
  assert.ok(chat.includes('const base=activeMatchIndex>=0?activeMatchIndex'));
  assert.ok(chat.includes('navigateMatchIndex(base,searchMatches.length,direction)'),
    'navigation chooses an appropriate starting result before wrapping');
- assert.ok(chat.includes("scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true})"));
- assert.ok(chat.includes('bubbleOffset.current[message.id]=event.nativeEvent.layout.y'));
+ assert.ok(chat.includes('jumpToVerifiedDirect156(selected.id,0.3);'));
+ assert.ok(chat.includes('directVisibleIndex156(messages,messageId)'));
  assert.ok(chat.includes('currentMatch?.id===message.id&&styles.activeMatch'));
  assert.ok(chat.includes('styles.highlight'));
 });
