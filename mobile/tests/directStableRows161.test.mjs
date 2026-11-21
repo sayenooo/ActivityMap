@@ -129,7 +129,7 @@ test('v161 all current active match and Reply highlight styles remain',()=>{
 test('v161 event invitation remains preview only and calls existing routes',()=>{
  has(renderer,'if(invitation72.activityId&&onOpenActivity74)onOpenActivity74(invitation72)');
  has(renderer,'else onFindActivity72(invitation72.title)');
- has(renderer,'Check availability in Explore');
+ has(renderer,'Searches current public activities; does not reserve or join');
 });
 test('v161 optimistic pending actions remain inside footer, not confirmed rows',()=>{
  const footer=source.slice(source.indexOf('ListFooterComponent={<'),source.indexOf('/>\n    {!!selectedMessage',source.indexOf('ListFooterComponent={<')));
