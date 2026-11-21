@@ -186,7 +186,8 @@ test('v143 date navigation continues using only already loaded history',()=>{
 });
 test('v143 original group/DM chrome are still useMemo keyed only by message snapshots',()=>{
  assert.ok(groupScreen.includes('const groupChrome136=useMemo(()=>groupMessageChrome136(visibleMessages),[visibleMessages]);'));
- assert.ok(dmScreen.includes('const messageChrome132=useMemo(()=>directMessageChrome132(messages),[messages,localDay132]);'));
+ assert.ok(dmScreen.includes('const messageChrome132=useMemo(()=>{'));
+ assert.ok(dmScreen.includes('sameDirectChromeKeys154(previous.keys,chromeKeys154)'));
 });
 test('v143 indexing has no new endpoints, storage, reactions or send side effects',()=>{
  const own=helper.slice(helper.indexOf('export function replyPlans143('));
