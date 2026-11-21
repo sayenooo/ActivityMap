@@ -7,6 +7,7 @@ import {replyJump127,replyReturnIndex127} from '../replyNavigation127.ts';
 const read=(path)=>readFileSync(new URL(path,import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const group=read('../ChatScreen.tsx');
 const direct=read('../DirectChatPanel.tsx');
+const chrome132=read('../directMessageChrome132.ts');
 const helper=read('../replyNavigation127.ts');
 const base=[
  {id:'a',content:'Original'},
@@ -76,7 +77,8 @@ test('v127 group back control, highlight timeout and identity cleanup are presen
  assert.ok(group.includes('},[activityId,userId,authToken]);'));
 });
 test('v127 DM quote now supports back navigation and destination highlighting',()=>{
- assert.ok(direct.includes('const replyPlan127=message.reply_to_id?replyJump127(messages,message.id):null'));
+ assert.ok(direct.includes('const replyPlan127=rowChrome132?.replyPlan??null'));
+ assert.ok(chrome132.includes('replyPlan:message.reply_to_id?replyJump127(messages,message.id):null'));
  assert.ok(direct.includes("accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}"));
  assert.ok(direct.includes('onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}'));
  assert.ok(direct.includes('replyHighlight127===message.id&&styles.replyTargetHighlight127'));
