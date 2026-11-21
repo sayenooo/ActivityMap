@@ -131,7 +131,9 @@ test('v121 both messages screens retain original palette but reduce visual clutt
 });
 test('v121 direct chat still uses existing member-only APIs and never guesses statuses',()=>{
  assert.ok(direct.includes('privateChatSubtitle85(messages.length,loading)'));
- assert.ok(direct.includes('disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130}'));
+ assert.ok(direct.includes('disabled={!draft.trim()||sending||'));
+  assert.ok(direct.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
+  assert.ok(direct.includes('const replyUnavailable165=!!replyTo&&!replyPreviewTarget163;'));
  assert.ok(direct.includes('sendLock.current=true'));
  assert.ok(direct.includes('onPress={()=>void send()}'));
  assert.ok(!helper.includes('SecureStore'));

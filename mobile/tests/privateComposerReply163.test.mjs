@@ -66,7 +66,7 @@ test('v163 Reply preview preserves the draft and never sends',()=>{
   assert.ok(!preview.includes(unsafe),unsafe);
 });
 test('v163 removed originals show unavailable instead of stale body',()=>{
- assert.ok(preview.includes("!replyPreviewTarget163?'Original message unavailable':"));
+ assert.ok(preview.includes("!replyPreviewTarget163?'Original message unavailable · Cancel Reply to send':"));
  assert.ok(preview.includes("messageById.get(replyTo.id)?.content??'Original message unavailable'"));
 });
 test('v163 Cancel Reply remains independent',()=>{
