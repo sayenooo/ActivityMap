@@ -168,7 +168,7 @@ test('v159 remains in same authenticated chat and never fetches history',()=>{
 });
 test('v159 list still virtualizes confirmed messages; optimistic footer persists',()=>{
  for(const fragment of ['<FlatList<DirectMessage> ref={scroll}',
-  'data={messages} keyExtractor={message=>message.id}','renderItem={({item:message,index})=>{',
+  'data={messages} keyExtractor={message=>message.id}','renderItem={renderDirectMessage161}',
   'ListFooterComponent={<','optimisticVisible131.map(message=>'])
   assert.ok(screen.includes(fragment),fragment);
 });

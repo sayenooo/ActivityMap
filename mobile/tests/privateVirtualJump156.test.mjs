@@ -93,12 +93,12 @@ test('v156 retry metadata is immutable',()=>{
 });
 test('v156 list only virtualizes authenticated confirmed messages',()=>{
  for(const fragment of ['<FlatList<DirectMessage> ref={scroll}','data={messages} keyExtractor={message=>message.id}',
-  'renderItem={({item:message,index})=>{','ListFooterComponent={<','optimisticVisible131.map(message=>'])
+  'renderItem={renderDirectMessage161}','ListFooterComponent={<','optimisticVisible131.map(message=>'])
   assert.ok(screen.includes(fragment),fragment);
 });
 test('v157 FlatList empty component respects React Native optional element type',()=>{
  const start=screen.indexOf('ListEmptyComponent={');
- const end=screen.indexOf('renderItem={({item:message,index})=>{',start);
+ const end=screen.indexOf('renderItem={renderDirectMessage161}',start);
  assert.ok(start>=0&&end>start);
  const empty=screen.slice(start,end);
  assert.ok(empty.includes('messages.length===0&&!loading&&pendingDirect131.length===0'));
