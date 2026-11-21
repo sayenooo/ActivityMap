@@ -1,4 +1,4 @@
-import {replyJump127} from './replyNavigation127.ts';
+import {replyPlans143} from './replyNavigation127.ts';
 import type {ReplyJump127} from './replyNavigation127';
 
 /**
@@ -26,12 +26,13 @@ export function groupMessageChrome136(
   // History is already bounded/authorized by the caller. Keep all loaded
   // rows so a future larger server page never silently loses day separators.
   if(!Array.isArray(messages))return [];
+  const replyPlans=replyPlans143(messages);
   const labels=new Map<string,string>();
   const formatter=new Intl.DateTimeFormat('en-GB',{
     weekday:'short',day:'numeric',month:'short',year:'numeric',
   });
   let previousDay='';
-  return messages.map(message=>{
+  return messages.map((message,index)=>{
     const parsed=typeof message?.sent_at==='string'
       ?new Date(message.sent_at):new Date(NaN);
     const valid=Number.isFinite(parsed.getTime());
@@ -48,7 +49,7 @@ export function groupMessageChrome136(
     const chrome={
       day,previousDay,
       // Preserve v127's existing 200-row validated, same-thread-only behavior.
-      replyPlan:message?.reply_to_id?replyJump127(messages,message.id):null,
+      replyPlan:replyPlans[index]??null,
     };
     previousDay=day;
     return chrome;

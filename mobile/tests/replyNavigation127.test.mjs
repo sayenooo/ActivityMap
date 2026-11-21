@@ -58,7 +58,8 @@ test('v127 group quote is an explicit accessible, independently tappable action'
  // v136 precomputes the original v127 verified reply plan once per visible history.
  assert.ok(group.includes('const replyPlan127=rowChrome136?.replyPlan??null;'));
  assert.ok(group.includes('const groupChrome136=useMemo(()=>groupMessageChrome136(visibleMessages),[visibleMessages]);'));
- assert.ok(groupChrome136.includes('replyPlan:message?.reply_to_id?replyJump127(messages,message.id):null,'));
+ assert.ok(groupChrome136.includes('const replyPlans=replyPlans143(messages);'));
+ assert.ok(groupChrome136.includes('replyPlan:replyPlans[index]??null,'));
  assert.ok(group.includes("accessibilityLabel={replyPlan127?'Jump to replied group message':'Original group message unavailable'}"));
  assert.ok(group.includes('accessibilityState={{disabled:!replyPlan127}}'));
  assert.ok(group.includes('onPress={event=>{event.stopPropagation();jumpToReply127(item.id);}}'));
@@ -82,7 +83,8 @@ test('v127 group back control, highlight timeout and identity cleanup are presen
 });
 test('v127 DM quote now supports back navigation and destination highlighting',()=>{
  assert.ok(direct.includes('const replyPlan127=rowChrome132?.replyPlan??null'));
- assert.ok(chrome132.includes('replyPlan:message.reply_to_id?replyJump127(messages,message.id):null'));
+ assert.ok(chrome132.includes('const replyPlans=replyPlans143(messages);'));
+ assert.ok(chrome132.includes('replyPlan:replyPlans[index]??null,'));
  assert.ok(direct.includes("accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}"));
  assert.ok(direct.includes('onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}'));
  assert.ok(direct.includes('replyHighlight127===message.id&&styles.replyTargetHighlight127'));
