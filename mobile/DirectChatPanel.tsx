@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
-import {chatAvatarInitials121,chatDayLabel121} from './chatChrome121';
+import {chatAvatarInitials121} from './chatChrome121';
+import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
@@ -47,6 +48,9 @@ type Props={
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
   invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
   const [messages,setMessages]=useState<DirectMessage[]>([]);
+  // Cache immutable presentation hints until authenticated history or local day changes.
+  const localDay132=new Date().toDateString();
+  const messageChrome132=useMemo(()=>directMessageChrome132(messages),[messages,localDay132]);
   // Provisional bubbles are never used as authenticated, searchable messages.
   const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([]);
   const pendingSequence131=useRef(0);
@@ -770,8 +774,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} scrollEventThrottle={80}
       onScroll={event=>{
         const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;
-        const bottom=contentOffset.y+layoutMeasurement.height>=contentSize.height-90;
-        followLatest.current=bottom;setAtBottom(bottom);
+        const bottom=directNearLatest132(
+          contentOffset.y,layoutMeasurement.height,contentSize.height);
+        // Avoid forcing an expensive entire-chat render for every scroll frame.
+        if(followLatest.current!==bottom){
+          followLatest.current=bottom;setAtBottom(bottom);
+        }
       }}
       onContentSizeChange={()=>{
         if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
@@ -784,11 +792,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
       </View>}
       {messages.map((message,index)=>{
-        const replyPlan127=message.reply_to_id?replyJump127(messages,message.id):null;
-        const day121=chatDayLabel121(message.sent_at);
-        const previousDay121=index>0?chatDayLabel121(messages[index-1].sent_at):'';
+        const rowChrome132=messageChrome132[index];
+        const replyPlan127=rowChrome132?.replyPlan??null;
+        const day121=rowChrome132?.dayLabel??'';
+        const previousDay121=rowChrome132?.previousDayLabel??'';
         const mine=message.sender_id===userId;
-        const invitation72=!message.deleted_at?parseActivityInvitation72(message.content):null;
+        const invitation72=rowChrome132?.invitation??null;
         return <React.Fragment key={message.id}>
          {!!day121 && day121!==previousDay121 && <Text style={styles.dayChip121}>{day121}</Text>}
          <Pressable
@@ -895,8 +904,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             </Text>
           </Pressable>}
           <Text style={mine?styles.myTime:styles.theirTime}>
-            {Number.isFinite(Date.parse(message.sent_at))
-              ?new Date(message.sent_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):''}
+            {rowChrome132?.timeLabel??''}
             {mine&&message.read_at?' · ✓✓ Read':''}
              {mine&&!message.read_at?' · ✓ Sent':''}
             {!!message.edited_at&&!message.deleted_at?' · edited':''}

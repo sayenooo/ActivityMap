@@ -7,6 +7,7 @@ import {chatAvatarInitials121,chatDayLabel121,pinnedMessagePreview121} from '../
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const group=read('../ChatScreen.tsx');
 const direct=read('../DirectChatPanel.tsx');
+const chrome132=read('../directMessageChrome132.ts');
 const helper=read('../chatChrome121.ts');
 
 test('v121 initials preserve user-chosen name without invented presence or personal profile lookup',()=>{
@@ -111,8 +112,8 @@ test('v121 composer keeps guarded send, authenticated uploads and multiline keyb
 });
 test('v121 direct chat groups verified loaded messages by calendar date',()=>{
  assert.ok(direct.includes('messages.map((message,index)=>'));
- assert.ok(direct.includes('chatDayLabel121(message.sent_at)'));
- assert.ok(direct.includes('chatDayLabel121(messages[index-1].sent_at)'));
+ assert.ok(chrome132.includes('chatDayLabel121(message.sent_at,now)'));
+ assert.ok(chrome132.includes('previousDayLabel=dayLabel'));
  assert.ok(direct.includes('day121!==previousDay121'));
  assert.ok(direct.includes('style={styles.dayChip121}'));
  assert.ok(direct.includes('message.sender_id===userId'));

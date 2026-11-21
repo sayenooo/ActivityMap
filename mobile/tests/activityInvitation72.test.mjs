@@ -7,6 +7,7 @@ import {displayEventTime} from '../timeUI.ts';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const chat=read('../DirectChatPanel.tsx');
+const chrome132=read('../directMessageChrome132.ts');
 const app=read('../App.tsx');
 const helper=read('../activityInvitation72.ts');
 const event={
@@ -74,8 +75,9 @@ test('v72 bounds untrusted invitation size and title and rejects controls',()=>{
 });
 
 test('v72 only shows a search CTA on nondeleted validated DM content',()=>{
-  assert.ok(chat.includes("parseActivityInvitation72(message.content)"));
-  assert.ok(chat.includes("!message.deleted_at?parseActivityInvitation72(message.content):null"));
+  assert.ok(chrome132.includes('parseActivityInvitation72(message.content)'));
+  assert.ok(chrome132.includes('invitation:message.deleted_at?null:parseActivityInvitation72(message.content)'));
+  assert.ok(chat.includes('const invitation72=rowChrome132?.invitation??null;'));
   assert.ok(chat.includes('invitation72&&onFindActivity72&&<Pressable'));
   assert.ok(chat.includes('accessibilityLabel="Find invited activity in Explore"'));
   assert.ok(chat.includes('event.stopPropagation();'));
