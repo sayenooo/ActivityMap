@@ -111,7 +111,7 @@ test('v121 composer keeps guarded send, authenticated uploads and multiline keyb
  assert.ok(group.includes('keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined'));
 });
 test('v121 direct chat groups verified loaded messages by calendar date',()=>{
- assert.ok(direct.includes('renderItem={({item:message,index})=>{'));
+ assert.ok(direct.includes('renderItem={renderDirectMessage161}'));
  assert.ok(chrome132.includes('chatDayLabel121(message.sent_at,now)'));
  assert.ok(chrome132.includes('previousDayLabel=dayLabel'));
  assert.ok(direct.includes('day121!==previousDay121'));
