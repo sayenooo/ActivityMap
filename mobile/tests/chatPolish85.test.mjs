@@ -100,7 +100,7 @@ test('v85 Clear search is accessible, local and retains the existing message lis
   assert.ok(chat.includes('canClearMessageSearch85(searchText)&&'));
   assert.ok(chat.includes('accessibilityLabel="Clear private message search"'));
   assert.ok(chat.includes("onPress={()=>{setSearchText('');setActiveMatchId(null);}}"));
-  assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+  assert.ok(chat.includes('highlightSegments(content,searchText)'));
 });
 
 test('v85 search navigation has minimum 44-point touch targets',()=>{

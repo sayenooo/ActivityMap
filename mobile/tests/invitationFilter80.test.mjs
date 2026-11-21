@@ -157,7 +157,7 @@ test('v80 resets private search on peer/account change and retains all older cha
   assert.ok(chat.includes('focusInvitation79(item)'));
   assert.ok(chat.includes('onPress={jumpToInvitation77}'));
   assert.ok(chat.includes('navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction)'));
-  assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+  assert.ok(chat.includes('highlightSegments(content,searchText)'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
 });
 

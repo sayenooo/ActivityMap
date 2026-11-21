@@ -141,7 +141,7 @@ test('v77 clears transient invitation state when switching peer or account',()=>
 
 test('v77 keeps normal DM search, drafts, editing and manual send intact',()=>{
   assert.ok(chat.includes('findMessageMatches(messages,searchText)'));
-  assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+  assert.ok(chat.includes('highlightSegments(content,searchText)'));
   assert.ok(chat.includes("useChatDraft(userId,'private',peer.user_id)"));
   // v130: a confirmed send cannot erase newer typing or a changed reply.
   assert.ok(chat.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));

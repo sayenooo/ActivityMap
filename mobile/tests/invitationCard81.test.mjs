@@ -169,7 +169,7 @@ test('v81 keeps v77 through v80, message search, and manual send',()=>{
   assert.ok(chat.includes('invitationPage79(invitationGroups83.rows,invitationListPage79)'));
   assert.ok(chat.includes('Search activity invitations by title'));
   assert.ok(chat.includes("(['all','received','sent'] as const).map(mode=>"));
-  assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+  assert.ok(chat.includes('highlightSegments(content,searchText)'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
 });
 

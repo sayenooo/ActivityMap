@@ -111,8 +111,9 @@ test('v131 failures preserve local text without any automatic network retry',()=
  assert.ok(!source.includes('setTimeout('));
 });
 test('v131 sent and read status never fabricate a peer read receipt',()=>{
- assert.ok(dm.includes("mine&&message.read_at?' · ✓✓ Read':''"));
- assert.ok(dm.includes("mine&&!message.read_at?' · ✓ Sent':''"));
+ assert.ok(dm.includes("mine&&read?' · ✓✓ Read':''"));
+ assert.ok(dm.includes('read={!!message.read_at}'));
+ assert.ok(dm.includes("mine&&!read?' · ✓ Sent':''"));
  assert.ok(dm.includes("pending.delivery==='sending'?'◷ Sending…':"));
  assert.ok(dm.includes("pending.delivery==='failed'?'! Not confirmed':'✓ Sent'"));
 });

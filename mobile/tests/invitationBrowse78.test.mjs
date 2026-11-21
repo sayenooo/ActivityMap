@@ -129,7 +129,7 @@ test('v78 works with small screens while preserving v77 and message search',()=>
   assert.ok(chat.includes('numberOfLines={1} style={styles.inviteBrowseTitle78}'));
   assert.ok(chat.includes('accessibilityLabel="Jump to recent unread activity invitation"'));
   assert.ok(chat.includes('onPress={jumpToInvitation77}'));
-  assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+  assert.ok(chat.includes('highlightSegments(content,searchText)'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
   assert.ok(chat.includes('focusedInvitationId77===message.id&&styles.activeInvitation77'));
 });
