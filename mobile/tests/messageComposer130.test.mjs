@@ -63,7 +63,8 @@ test('v130 direct composer remains editable while send is in flight',()=>{
  assert.ok(dm.includes('setDraft(value);'));
  assert.ok(!dm.includes('editable={!sending}'));
  assert.ok(dm.includes('sendLock.current=true'));
- assert.ok(dm.includes('disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130}'));
+ assert.ok(dm.includes('disabled={!draft.trim()||sending||'));
+ assert.ok(dm.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
 });
 test('v130 direct send preserves all newer typing after server confirmation',()=>{
  assert.ok(dm.includes('const submittedDraft130=draft;'));
