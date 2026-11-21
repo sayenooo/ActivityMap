@@ -1,4 +1,4 @@
-import {mergeDirectMessages} from './directMessages.ts';
+import {mergeDirectMessages,validDirectMessage} from './directMessages.ts';
 import type {DirectMessage,DirectReaction} from './directMessages.ts';
 
 /**
@@ -46,7 +46,20 @@ export function reconcileDirectPoll133(
   previous:DirectMessage[],incoming:DirectMessage[],
 ):DirectMessage[]{
   const merged=mergeDirectMessages(previous,incoming);
-  if(previous.length!==merged.length)return merged;
-  return previous.every((row,i)=>sameDirectRow133(row,merged[i]))
-    ?previous:merged;
+  // v147: preserve the *entire* array when nothing changed (v133), including
+  // its current ordering, so no downstream React work is scheduled.
+  if(previous.length===merged.length&&
+     previous.every((row,i)=>validDirectMessage(row)&&sameDirectRow133(row,merged[i])))return previous;
+
+  // A new message, edit or read receipt must not replace 99 unrelated
+  // verified bubble objects. Reuse each unchanged row by server-confirmed ID.
+  // Work on the already-merged, ordered, bounded (max 100) authorized snapshot.
+  const oldById=new Map<string,DirectMessage>();
+  for(const row of previous){
+    if(validDirectMessage(row))oldById.set(row.id,row);
+  }
+  return merged.map(row=>{
+    const old=oldById.get(row.id);
+    return old&&sameDirectRow133(old,row)?old:row;
+  });
 }
