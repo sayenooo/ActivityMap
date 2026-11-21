@@ -1,4 +1,4 @@
-import {replyJump127} from './replyNavigation127';
+import {replyJump127} from './replyNavigation127.ts';
 import type {ReplyJump127} from './replyNavigation127';
 
 /**
