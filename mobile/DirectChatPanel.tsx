@@ -5,6 +5,7 @@ import {directMessageChrome132,directNearLatest132} from './directMessageChrome1
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
+import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {reconcileDirectPoll133} from './directPoll133';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
@@ -56,6 +57,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // Cache immutable presentation hints until authenticated history or local day changes.
   const localDay132=new Date().toDateString();
   const messageChrome132=useMemo(()=>directMessageChrome132(messages),[messages,localDay132]);
+  const loadedDirectDays141=useMemo(()=>
+    loadedDayChoices141(messages,messageChrome132),[messages,messageChrome132]);
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(messages),[messages]);
   // Provisional bubbles are never used as authenticated, searchable messages.
   const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([]);
@@ -95,6 +98,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [failedPending130,setFailedPending130]=useState<string|null>(null);
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
+  const [dayBrowseOpen141,setDayBrowseOpen141]=useState(false);
+  const [dayPage141,setDayPage141]=useState(0);
+  const directDayPage141=loadedDayPage141(loadedDirectDays141,dayPage141);
+  useEffect(()=>{if(searchOpen)setDayBrowseOpen141(false);},[searchOpen]);
   const [atBottom,setAtBottom]=useState(true);
   const [newIncoming137,setNewIncoming137]=useState(0);
   const seenDirect137=useRef<{scope:string;rows:DirectMessage[]}>({scope:'',rows:[]});
@@ -125,6 +132,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   onReadRef.current=onRead;
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
+  useEffect(()=>{setDayBrowseOpen141(false);setDayPage141(0);},[peerId,userId,token]);
   useEffect(()=>{
     const previous=seenDirect137.current;
     seenDirect137.current={scope:directScope137,rows:messages};
@@ -178,6 +186,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       pendingReplyJump127.current=null;
       scroll.current?.scrollTo({y:Math.max(0,y-56),animated:true});
     }else pendingReplyJump127.current=messageId;
+  }
+  function jumpToPrivateDay141(dayId:string){
+    const choice=loadedDirectDays141.find(day=>day.id===dayId);
+    if(!choice||!messages.some(row=>row.id===dayId&&!row.deleted_at))return;
+    setDayBrowseOpen141(false);
+    setReplyJourney127(null);
+    setReplyHighlight127(dayId);
+    scrollToPrivateReply127(dayId);
   }
   function jumpToPrivateReply127(sourceId:string){
     const link=replyJump127(messages,sourceId);
@@ -778,6 +794,48 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Pressable>
     </View>}
     {loading&&messages.length===0&&<ActivityIndicator size="small"/>}
+    {!searchOpen&&loadedDirectDays141.length>1&&<View style={styles.dayBrowseBar141}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Browse loaded private message days"
+        accessibilityHint="Choose a date from already loaded private messages, without fetching history"
+        accessibilityState={{expanded:dayBrowseOpen141}}
+        style={styles.dayBrowseToggle141}
+        onPress={()=>setDayBrowseOpen141(open=>!open)}>
+        <Text style={styles.dayBrowseToggleText141}>
+          📅 Browse days · {loadedDirectDays141.length} {dayBrowseOpen141?'⌃':'⌄'}
+        </Text>
+      </Pressable>
+      {dayBrowseOpen141&&<View style={styles.dayBrowsePanel141}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          accessibilityLabel="Loaded private message day choices"
+          contentContainerStyle={styles.dayBrowseChips141}>
+          {directDayPage141.items.map(day=><Pressable key={day.id}
+            accessibilityRole="button" accessibilityLabel={`Jump to private messages on ${day.label}`}
+            style={styles.dayBrowseChip141} onPress={()=>jumpToPrivateDay141(day.id)}>
+            <Text style={styles.dayBrowseChipText141}>{day.label}</Text>
+          </Pressable>)}
+        </ScrollView>
+        <View style={styles.dayBrowsePages141}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Earlier loaded private days"
+            accessibilityState={{disabled:!directDayPage141.canOlder}}
+            disabled={!directDayPage141.canOlder}
+            onPress={()=>setDayPage141(directDayPage141.page+1)}
+            style={[styles.dayBrowsePageButton141,!directDayPage141.canOlder&&styles.dayBrowseDisabled141]}>
+            <Text style={styles.dayBrowsePageText141}>‹ Older</Text>
+          </Pressable>
+          <Text style={styles.dayBrowsePageCount141}>
+            {directDayPage141.page+1} / {directDayPage141.pages}
+          </Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Newer loaded private days"
+            accessibilityState={{disabled:!directDayPage141.canNewer}}
+            disabled={!directDayPage141.canNewer}
+            onPress={()=>setDayPage141(directDayPage141.page-1)}
+            style={[styles.dayBrowsePageButton141,!directDayPage141.canNewer&&styles.dayBrowseDisabled141]}>
+            <Text style={styles.dayBrowsePageText141}>Newer ›</Text>
+          </Pressable>
+        </View>
+      </View>}
+    </View>}
     {!!canReturnReply127&&<View style={styles.replyReturnBar127}>
       <Text style={styles.replyReturnHint127} numberOfLines={1}>↳ Original message</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Back to replied private message"
@@ -1203,6 +1261,22 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
 
 const styles=StyleSheet.create({
   root:{flex:1,backgroundColor:AM108.canvas},
+  dayBrowseBar141:{paddingHorizontal:12,paddingVertical:4,
+    backgroundColor:AM108.surface,borderBottomWidth:1,borderColor:AM108.border,gap:5},
+  dayBrowseToggle141:{minHeight:44,alignSelf:'flex-start',justifyContent:'center',
+    paddingHorizontal:11,borderRadius:12,backgroundColor:AM108.primarySoft},
+  dayBrowseToggleText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  dayBrowsePanel141:{gap:6,paddingBottom:4},
+  dayBrowseChips141:{flexDirection:'row',gap:6,paddingRight:12},
+  dayBrowseChip141:{minHeight:44,paddingHorizontal:12,borderRadius:12,
+    justifyContent:'center',borderWidth:1,borderColor:AM108.border,backgroundColor:AM108.canvas},
+  dayBrowseChipText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  dayBrowsePages141:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
+  dayBrowsePageButton141:{minHeight:44,minWidth:80,justifyContent:'center',
+    alignItems:'center',borderRadius:11,backgroundColor:AM108.primarySoft},
+  dayBrowsePageText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  dayBrowsePageCount141:{fontSize:11,color:AM108.muted,fontWeight:'800'},
+  dayBrowseDisabled141:{opacity:0.4},
   eventReturn88:{marginHorizontal:12,marginTop:7,marginBottom:3,
     paddingVertical:10,paddingHorizontal:11,borderRadius:16,
     borderWidth:1,borderColor:'#CEDBFF',backgroundColor:AM108.primarySoft,
