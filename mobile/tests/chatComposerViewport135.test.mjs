@@ -97,7 +97,7 @@ test('v135 group list remains virtualized with server-supplied visible history',
 });
 test('v135 group preserves original 90pt boundary but only sets latest on transition',()=>{
  const start=group.indexOf('onScroll={event => {',group.indexOf('<FlatList<ChatViewMessage>'));
- const end=group.indexOf('scrollEventThrottle={200}',start);
+ const end=group.indexOf('scrollEventThrottle={80}',start);
  assert.ok(start>=0&&end>start);
  const handler=group.slice(start,end);
  assert.ok(handler.includes('const atBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;'));
