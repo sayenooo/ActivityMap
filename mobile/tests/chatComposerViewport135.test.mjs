@@ -106,8 +106,9 @@ test('v135 group preserves original 90pt boundary but only sets latest on transi
  assert.ok(handler.includes('setShowJumpToLatest(messages.length > 5 && !atBottom)'));
 });
 test('v135 group composer keyboard focus closes attachment tray and follows only latest',()=>{
- const start=group.indexOf('<TextInput\n            style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}');
- const end=group.indexOf('<Pressable\n            accessibilityRole="button"\n            accessibilityLabel="Send message"',start);
+ // Use stable single-line anchors: Windows checkouts may convert LF to CRLF.
+ const start=group.indexOf('style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}');
+ const end=group.indexOf('accessibilityLabel="Send message"',start);
  assert.ok(start>=0&&end>start);
  const input=group.slice(start,end);
  assert.ok(input.includes('setMediaToolsOpen121(false);setMediaPanel(null);'));
