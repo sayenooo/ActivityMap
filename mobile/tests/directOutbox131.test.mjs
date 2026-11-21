@@ -144,7 +144,8 @@ test('v131 fresh typing replaces the visible input without appending old sent te
 });
 test('v131 a finished request unhides unsent text on errors and clears only confirmed originals',()=>{
  assert.ok(dm.includes('}finally{'));
- assert.ok(dm.includes('if(isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){'));
+ assert.ok(dm.includes('if(latestDirectScope167.current===directScope156&&'));
+ assert.ok(dm.includes('isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){'));
  assert.ok(dm.includes('sendOwner167.current=null;'));
  assert.ok(dm.includes('sendLock.current=false;'));
  assert.ok(dm.includes('setHiddenSubmittedDraft131(null);'));
