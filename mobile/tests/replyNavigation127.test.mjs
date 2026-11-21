@@ -86,7 +86,7 @@ test('v127 DM quote now supports back navigation and destination highlighting',(
  assert.ok(chrome132.includes('const replyPlans=replyPlans143(messages);'));
  assert.ok(chrome132.includes('replyPlan:replyPlans[index]??null,'));
  assert.ok(direct.includes("accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}"));
- assert.ok(direct.includes('onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}'));
+ assert.ok(direct.includes('if(action?.scope===directScope156)action.jumpReply(message.id);'));
  assert.ok(direct.includes('replyHighlight127===message.id&&styles.replyTargetHighlight127'));
  assert.ok(direct.includes('accessibilityLabel="Back to replied private message"'));
  assert.ok(direct.includes('accessibilityLabel="Dismiss private reply navigation"'));
