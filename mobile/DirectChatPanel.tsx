@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
 import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
+import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {privateViewportUpdate152} from './privateViewport152';
@@ -141,7 +142,30 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   // Cache immutable presentation hints until authenticated history or local day changes.
   const localDay132=new Date().toDateString();
-  const messageChrome132=useMemo(()=>directMessageChrome132(messages),[messages,localDay132]);
+  // v154: v147 preserves unaffected message objects, but React still creates a
+  // new history array for a read receipt or reaction. Reuse expensive date,
+  // invitation and Reply chrome when all chrome-relevant scalars are identical.
+  const chromeCache154=useRef<{
+    userId:string;peerId:string;token:string;day:string;
+    keys:ReturnType<typeof directChromeKeys154>;
+    chrome:ReturnType<typeof directMessageChrome132>;
+  }|null>(null);
+  const chromeKeys154=useMemo(()=>directChromeKeys154(messages),[messages]);
+  const messageChrome132=useMemo(()=>{
+    const previous=chromeCache154.current;
+    if(previous&&previous.userId===userId&&previous.peerId===peer.user_id&&
+       previous.token===token&&previous.day===localDay132&&
+       sameDirectChromeKeys154(previous.keys,chromeKeys154))return previous.chrome;
+    return directMessageChrome132(messages);
+  },[messages,chromeKeys154,localDay132,userId,peer.user_id,token]);
+  // Update only after the render commits. A rejected/concurrent render must not
+  // populate the verified cache for another conversation or a stale snapshot.
+  useEffect(()=>{
+    chromeCache154.current={
+      userId,peerId:peer.user_id,token,day:localDay132,
+      keys:chromeKeys154,chrome:messageChrome132,
+    };
+  },[userId,peer.user_id,token,localDay132,chromeKeys154,messageChrome132]);
   const loadedDirectDays141=useMemo(()=>
     loadedDayChoices141(messages,messageChrome132),[messages,messageChrome132]);
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(messages),[messages]);

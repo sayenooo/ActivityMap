@@ -122,7 +122,8 @@ test('v132 corrupt scroll measurements cannot trigger fake follow-latest state',
  assert.equal(directNearLatest132(0,300,1000,-1),false);
 });
 test('v132 actual DM integrates cached rows in the existing verified message list',()=>{
- assert.ok(direct.includes('const messageChrome132=useMemo(()=>directMessageChrome132(messages),[messages,localDay132])'));
+ assert.ok(direct.includes('const messageChrome132=useMemo(()=>{'));
+ assert.ok(direct.includes('sameDirectChromeKeys154(previous.keys,chromeKeys154)'));
  assert.ok(direct.includes('const rowChrome132=messageChrome132[index];'));
  assert.ok(direct.includes('messages.map((message,index)=>'));
  assert.ok(direct.includes('const replyPlan127=rowChrome132?.replyPlan??null;'));
