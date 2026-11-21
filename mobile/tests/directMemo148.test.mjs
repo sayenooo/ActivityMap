@@ -12,7 +12,7 @@ const poll=read('../directPoll133.ts');
 const bodyStart=dm.indexOf('const DirectMessageBody148=React.memo(');
 const timeStart=dm.indexOf('const DirectMessageTime148=React.memo(');
 const viewStart=dm.indexOf('export default function DirectChatPanel(');
-const body=dm.slice(bodyStart,dm.indexOf('type DirectMessageTime148Props='));
+const body=dm.slice(bodyStart,dm.indexOf('/** Read receipts and edits change independently',bodyStart));
 const time=dm.slice(timeStart,viewStart);
 const rendering=dm.slice(dm.indexOf('{messages.map((message,index)=>{'),
   dm.indexOf('{optimisticVisible131.map(message=>{'));
