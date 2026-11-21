@@ -56,7 +56,7 @@ test('v135 DM still uses native iOS keyboard-aware padding',()=>{
 });
 test('v135 DM layout reanchors to latest after keyboard height change only when safe',()=>{
  const start=direct.indexOf('<FlatList<DirectMessage> ref={scroll}');
- const end=direct.indexOf('renderItem={({item:message,index})=>{',start);
+ const end=direct.indexOf('renderItem={renderDirectMessage161}',start);
  assert.ok(start>=0&&end>start);
  const list=direct.slice(start,end);
  assert.ok(list.includes('onLayout={event=>{'));
@@ -81,7 +81,7 @@ test('v135 DM composer focus scrolls only from latest and blur clears focus styl
 test('v135 manual DM search and reply navigation stay intact',()=>{
  assert.ok(direct.includes('setSearchText(value.slice(0,100))'));
  assert.ok(direct.includes('setActiveMatchId(null)'));
- assert.ok(direct.includes('jumpToPrivateReply127(message.id)'));
+ assert.ok(direct.includes('action.jumpReply(message.id)'));
  assert.ok(direct.includes('followLatest.current=false'));
  assert.ok(direct.includes('setAtBottom(false)'));
 });
