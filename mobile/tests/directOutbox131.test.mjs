@@ -91,7 +91,8 @@ test('v131 sending immediately creates an accessible pending bubble and locks do
  assert.ok(dm.includes("delivery:'sending'"));
  assert.ok(dm.includes('setPendingDirect131(rows=>[...rows,optimistic131].slice(-20))'));
  assert.ok(dm.includes("pending.delivery==='sent'?'Private message sent':'Private message not confirmed'"));
- assert.ok(dm.includes('disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130}'));
+ assert.ok(dm.includes('disabled={!draft.trim()||sending||'));
+ assert.ok(dm.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
 });
 test('v131 server result is reconciled by saved.id, never content-matched',()=>{
  assert.ok(dm.includes('if(!validDirectMessage(saved))throw new Error'));

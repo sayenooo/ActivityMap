@@ -86,7 +86,8 @@ test('v135 manual DM search and reply navigation stay intact',()=>{
  assert.ok(direct.includes('setAtBottom(false)'));
 });
 test('v135 DM still cannot send an empty or overly long message',()=>{
- assert.ok(direct.includes('disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130}'));
+ assert.ok(direct.includes('disabled={!draft.trim()||sending||'));
+ assert.ok(direct.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
  assert.ok(direct.includes('onPress={()=>void send()}'));
  assert.ok(direct.includes('submitBehavior="newline"'));
  assert.ok(direct.includes('multiline maxLength={CHAT_TEXT_LIMIT130}'));
