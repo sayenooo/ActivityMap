@@ -112,7 +112,9 @@ test('v85 search navigation has minimum 44-point touch targets',()=>{
 });
 
 test('v85 empty DM has clear actionable wording without fake content',()=>{
-  assert.ok(chat.includes('messages.length===0&&!loading&&pendingDirect131.length===0&&<View style={styles.emptyChat85}>'));
+  assert.ok(chat.includes('ListEmptyComponent={messages.length===0&&!loading&&pendingDirect131.length===0?<View style={styles.emptyChat85}>'));
+  assert.ok(chat.includes('</View>:undefined}'));
+  assert.ok(chat.includes('renderItem={({item:message,index})=>{'));
   assert.ok(chat.includes('No messages yet'));
   assert.ok(chat.includes('Say hello! Only you and your friend can read this conversation.'));
   assert.ok(chat.includes('Write a message below to get started.'));
