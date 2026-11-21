@@ -48,16 +48,17 @@ test('v167 unrelated active request never unlocks new message',()=>{
  assert.equal(current(b,a.scope,b.localId),false);
 });
 test('v167 missing owner always fails closed',()=>{
- assert.equal(current(null),false);
- assert.equal(current(undefined),false);
+ // Call production directly: a default parameter would replace undefined.
+ assert.equal(isActiveDirectSend167(null,a.scope,a.localId),false);
+ assert.equal(isActiveDirectSend167(undefined,a.scope,a.localId),false);
 });
 test('v167 malformed request scope fails closed',()=>{
  for(const scope of ['',null,undefined,false,0,{}])
-  assert.equal(current(a,scope,a.localId),false,String(scope));
+  assert.equal(isActiveDirectSend167(a,scope,a.localId),false,String(scope));
 });
 test('v167 malformed or fabricated local IDs cannot take ownership',()=>{
  for(const id of ['',null,undefined,123,{},'server-id','local-direct-not-mine'])
-  assert.equal(current(a,a.scope,id),false,String(id));
+  assert.equal(isActiveDirectSend167(a,a.scope,id),false,String(id));
 });
 test('v167 empty owner scope cannot claim any completion',()=>{
  assert.equal(current({scope:'',localId:a.localId},'',a.localId),false);
