@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
 import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
+import {reconcileDirectPoll133} from './directPoll133';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
@@ -246,7 +247,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         // Refreshes after read_at changes must not erase this in-chat shortcut.
         const unreadInvite77=findLatestUnreadInvitation77(rows,userId);
         if(unreadInvite77)setUnreadInvitationId77(unreadInvite77);
-        setMessages(before=>mergeDirectMessages(before,rows));
+        // v133: unchanged five-second responses do not invalidate the v132 cache.
+        setMessages(before=>reconcileDirectPoll133(before,rows));
         setError('');
         if(rows.some(row=>row.sender_id!==userId&&!row.read_at)){
           // Recipient marks only the peer's messages as read.
