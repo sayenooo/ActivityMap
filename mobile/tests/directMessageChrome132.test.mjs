@@ -8,6 +8,7 @@ import {chatDayLabel121} from '../chatChrome121.ts';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const helper=read('../directMessageChrome132.ts');
 const direct=read('../DirectChatPanel.tsx');
+const directPoll133=read('../directPoll133.ts');
 const now=new Date(2026,10,21,14,0,0).getTime();
 const stamp=(year,month,day,hour=12)=>new Date(year,month-1,day,hour).toISOString();
 const row=(id,sent_at,extra={})=>({id,sender_id:'self',content:'Hello',sent_at,...extra});
@@ -138,7 +139,9 @@ test('v132 scroll state only changes when crossing the latest boundary',()=>{
 test('v132 metadata never influences permission, delivery, or new network requests',()=>{
  for(const forbidden of ['fetch(', 'api(', 'SecureStore', 'setMessages(', 'setDraft(', 'sendLock'])
    assert.ok(!helper.includes(forbidden),forbidden);
- assert.ok(direct.includes('setMessages(before=>mergeDirectMessages(before,rows))'));
+ assert.ok(direct.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
+ assert.ok(directPoll133.includes('const merged=mergeDirectMessages(previous,incoming)'),
+  'v133 polling must still merge server-confirmed messages with existing history');
  assert.ok(direct.includes('setPendingDirect131(rows=>'));
  assert.ok(direct.includes('findMessageMatches(messages,searchText)'));
  assert.ok(direct.includes('listChatInvitations78(messages)'));
