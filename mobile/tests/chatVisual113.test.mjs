@@ -106,7 +106,8 @@ test('v113 send still uses original callbacks and disabled empty states',()=>{
 test('v113 input and send targets are at least 48pt on narrow phones',()=>{
  assert.ok(group.includes('messageInput:{flex:1,minWidth:0,minHeight:48'));
  assert.ok(group.includes('send:{backgroundColor:AM108.primary,minHeight:48'));
- assert.ok(dm.includes('paddingVertical:12,minHeight:48,maxHeight:120'));
+ // v135 increases the multiline maximum height but keeps the 48pt tap target.
+ assert.ok(dm.includes('paddingVertical:11,minHeight:48,maxHeight:140'));
  assert.ok(dm.includes('send:{minHeight:48,backgroundColor:AM108.primary'));
  assert.ok(group.includes("sendText:{color:'#FFFFFF',fontWeight:'900'"));
 });
