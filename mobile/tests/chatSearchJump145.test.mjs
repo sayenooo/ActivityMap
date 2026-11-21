@@ -95,6 +95,13 @@ test('v145 failed native index lookup checks the bounded retry before v127 reply
  assert.ok(block.indexOf('nextGroupSearchRetry145(')<block.indexOf('const pending=pendingReplyScroll127.current;'));
  assert.ok(block.includes('pending.scope!==photoScope124'));
 });
+test('v145 real user scroll, Reply, pinned and Latest override pending search retry',()=>{
+ assert.ok(group.includes('onScrollBeginDrag={cancelGroupSearchJump145}'));
+ assert.ok(group.includes('function scrollToReplyRow127(id:string){'));
+ assert.ok(group.includes('function jumpToLatest() {\\n    cancelGroupSearchJump145();'));
+ assert.ok(group.includes('if(!pinnedMessage)return;\\n          cancelGroupSearchJump145();'));
+ assert.ok(group.includes('searchRetryTimer145.current=null;'));
+});
 test('v145 reply, day, read position and latest behavior remain installed',()=>{
  assert.ok(group.includes('pendingReplyScroll127.current={id,scope:photoScope124,retries:0};'));
  assert.ok(group.includes('setReplyJourney127({sourceId:link.sourceId,targetId:link.targetId})'));
