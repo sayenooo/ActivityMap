@@ -78,7 +78,7 @@ test('v137 invalid incoming IDs cannot produce an unread-looking badge',()=>{
 });
 test('v137 invalid sender IDs do not produce a new-message hint',()=>{
  for(const sender of ['',null,1,{},undefined]){
-  assert.equal(check([...previous,row('c',sender)]),0);
+  assert.equal(check([...previous,row('c','friend',{sender_id:sender})]),0);
  }
 });
 test('v137 missing or malformed user IDs fail closed',()=>{
