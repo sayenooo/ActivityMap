@@ -20,12 +20,12 @@ export type GroupChrome136={
   replyPlan:ReplyJump127|null;
 };
 
-const MAX_VISIBLE136=500;
-
 export function groupMessageChrome136(
   messages:readonly GroupChromeRow136[],
 ):GroupChrome136[]{
-  if(!Array.isArray(messages)||messages.length>MAX_VISIBLE136)return [];
+  // History is already bounded/authorized by the caller. Keep all loaded
+  // rows so a future larger server page never silently loses day separators.
+  if(!Array.isArray(messages))return [];
   const labels=new Map<string,string>();
   const formatter=new Intl.DateTimeFormat('en-GB',{
     weekday:'short',day:'numeric',month:'short',year:'numeric',
