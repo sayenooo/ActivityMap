@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
 import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
+import {shouldFollowComposer135} from './chatComposerViewport135';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {reconcileDirectPoll133} from './directPoll133';
 import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
@@ -93,6 +94,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
   const [atBottom,setAtBottom]=useState(true);
+  const [inputFocused135,setInputFocused135]=useState(false);
   const [searchText,setSearchText]=useState('');
   const [activeMatchId,setActiveMatchId]=useState<string|null>(null);
   const [unreadInvitationId77,setUnreadInvitationId77]=useState<string|null>(null);
@@ -787,6 +789,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }}
       onContentSizeChange={()=>{
         if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false});
+      }}
+      // v135: the iPhone keyboard changes viewport height without necessarily
+      // changing content size. Preserve intentional reading/search position.
+      onLayout={()=>{
+        if(shouldFollowComposer135(searchOpen,followLatest.current))
+          scroll.current?.scrollToEnd({animated:false});
       }}>
       {messages.length===0&&!loading&&pendingDirect131.length===0&&<View style={styles.emptyChat85}>
         <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
@@ -1139,10 +1147,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Pressable>
     </View>}
     <View style={styles.composer}>
-      <TextInput style={styles.input} value={composerValue131} onChangeText={changePrivateDraft130}
+      <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
+        value={composerValue131} onChangeText={changePrivateDraft130}
+        onFocus={()=>{
+          setInputFocused135(true);
+          if(shouldFollowComposer135(searchOpen,followLatest.current))
+            scroll.current?.scrollToEnd({animated:false});
+        }}
+        onBlur={()=>setInputFocused135(false)}
         accessibilityLabel="Private message" placeholder="Message a friend…"
         multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
-        submitBehavior="newline"/>
+        textAlignVertical="center" submitBehavior="newline"/>
       <Pressable style={[styles.send,(!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
         disabled={!draft.trim()||sending||draft.trim().length>CHAT_TEXT_LIMIT130} onPress={()=>void send()}>
@@ -1433,8 +1448,9 @@ const styles=StyleSheet.create({
     backgroundColor:'#1769c2',paddingHorizontal:12,borderRadius:10,flexGrow:1},
   invitePrimaryText70:{fontSize:12,color:'#fff',fontWeight:'800'},
   input:{flex:1,minWidth:0,borderWidth:1,borderColor:AM108.border,
-    backgroundColor:'#F5F7FB',borderRadius:19,paddingHorizontal:14,
-    paddingVertical:12,minHeight:48,maxHeight:120,fontSize:14,color:AM108.ink},
+    backgroundColor:'#F5F7FB',borderRadius:24,paddingHorizontal:15,
+    paddingVertical:11,minHeight:48,maxHeight:140,fontSize:15,color:AM108.ink},
+  inputFocused135:{borderColor:AM108.primary,backgroundColor:AM108.surface},
   composerLimitHint130:{fontSize:11,color:AM108.muted,
     textAlign:'right',paddingHorizontal:14,paddingBottom:5},
   failedSendNotice130:{paddingHorizontal:12,paddingVertical:8,flexDirection:'row',
