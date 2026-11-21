@@ -6,6 +6,7 @@ import {buildActivityInvitation} from '../activityShare.ts';
 
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const chat=read('../DirectChatPanel.tsx');
+const chrome132=read('../directMessageChrome132.ts');
 const app=read('../App.tsx');
 
 const fixture={
@@ -27,7 +28,8 @@ test('v73 real public invitation supplies safe title, time and place for a card'
 });
 
 test('v73 only a verified nondeleted message may render an invitation card',()=>{
-  assert.ok(chat.includes('const invitation72=!message.deleted_at?parseActivityInvitation72(message.content):null;'));
+  assert.ok(chrome132.includes('invitation:message.deleted_at?null:parseActivityInvitation72(message.content)'));
+  assert.ok(chat.includes('const invitation72=rowChrome132?.invitation??null;'));
   assert.ok(chat.includes('invitation72&&!searchOpen'));
   assert.ok(chat.includes('<View style={styles.invitationCard73}'));
   assert.ok(chat.includes('invitation72.title'));
