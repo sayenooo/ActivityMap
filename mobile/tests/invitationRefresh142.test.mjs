@@ -132,7 +132,7 @@ test('v142 pagination still clamps to authentic verified filtered entries',()=>{
 test('v142 replies, reactions, search and sending use the original authorized APIs',()=>{
  for(const literal of [
   'onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}',
-  'jumpToPrivateReply127(message.id)',
+  'action.jumpReply(message.id)',
   'highlightSegments(content,searchText)',
   'onPress={()=>void send()}',
  ])assert.ok(dm.includes(literal),literal);
