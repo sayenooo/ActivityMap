@@ -59,9 +59,11 @@ test('v135 DM layout reanchors to latest after keyboard height change only when 
  const end=direct.indexOf('messages.map((message,index)=>',start);
  assert.ok(start>=0&&end>start);
  const list=direct.slice(start,end);
- assert.ok(list.includes('onLayout={()=>{'));
- assert.ok(list.includes('if(shouldFollowComposer135(searchOpen,followLatest.current))'));
- assert.ok(list.includes('scroll.current?.scrollToEnd({animated:false})'));
+ assert.ok(list.includes('onLayout={event=>{'));
+ assert.ok(list.includes('const update152=privateViewportUpdate152('));
+ assert.ok(list.includes('lastPrivateViewport152.current,height,searchOpen,followLatest.current'));
+ assert.ok(list.includes('if(update152.record)lastPrivateViewport152.current=height;'));
+ assert.ok(list.includes('if(update152.reanchor)scroll.current?.scrollToEnd({animated:false})'));
  assert.ok(list.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd'));
  assert.ok(list.includes("keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'}"));
 });

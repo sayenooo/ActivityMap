@@ -4,6 +4,7 @@ import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
+import {privateViewportUpdate152} from './privateViewport152';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
@@ -207,6 +208,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const followLatest=useRef(true);
   // Native ScrollView can report duplicate sizes after polls and keyboard changes.
   const lastPrivateHeight146=useRef<number|null>(null);
+  const lastPrivateViewport152=useRef<number|null>(null);
   const scroll=useRef<ScrollViewInstance>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
@@ -218,7 +220,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   onReadRef.current=onRead;
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
-  useEffect(()=>{lastPrivateHeight146.current=null;},[peerId,userId,token]);
+  useEffect(()=>{
+    lastPrivateHeight146.current=null;
+    lastPrivateViewport152.current=null;
+  },[peerId,userId,token]);
   useEffect(()=>{setDayBrowseOpen141(false);setDayPage141(0);},[peerId,userId,token]);
   useEffect(()=>{
     const previous=seenDirect137.current;
@@ -983,9 +988,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }}
       // v135: the iPhone keyboard changes viewport height without necessarily
       // changing content size. Preserve intentional reading/search position.
-      onLayout={()=>{
-        if(shouldFollowComposer135(searchOpen,followLatest.current))
-          scroll.current?.scrollToEnd({animated:false});
+      onLayout={event=>{
+        const height=event.nativeEvent.layout.height;
+        const update152=privateViewportUpdate152(
+          lastPrivateViewport152.current,height,searchOpen,followLatest.current);
+        // Record even while reading old history, so closing search or typing
+        // cannot replay a no-op reanchor for the same viewport dimensions.
+        if(update152.record)lastPrivateViewport152.current=height;
+        if(update152.reanchor)scroll.current?.scrollToEnd({animated:false});
       }}>
       {messages.length===0&&!loading&&pendingDirect131.length===0&&<View style={styles.emptyChat85}>
         <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
