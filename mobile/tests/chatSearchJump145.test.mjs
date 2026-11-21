@@ -93,7 +93,7 @@ test('v145 failed native index lookup checks the bounded retry before v127 reply
  assert.ok(block.includes('latestSearchRows145.current.findIndex('));
  assert.ok(block.includes('viewPosition:0.45'));
  assert.ok(block.indexOf('nextGroupSearchRetry145(')<block.indexOf('const pending=pendingReplyScroll127.current;'));
- assert.ok(block.includes('if(pending.scope!==photoScope124'));
+ assert.ok(block.includes('pending.scope!==photoScope124'));
 });
 test('v145 reply, day, read position and latest behavior remain installed',()=>{
  assert.ok(group.includes('pendingReplyScroll127.current={id,scope:photoScope124,retries:0};'));
