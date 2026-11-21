@@ -32,6 +32,7 @@ import {useChatDraft} from './useChatDraft';
 import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
+import {reactionChoice139} from './reactionChoice139';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
 import {visibleDirectMessages131,pruneDirectOutbox131,markDirectOutbox131} from './directOutbox131';
 import type {DirectOutboxMessage131} from './directOutbox131';
@@ -1021,15 +1022,22 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </Pressable>
         </View>
         <View style={styles.reactionChoices}>
-          {REACTION_EMOJIS.map(emoji=><Pressable key={emoji}
-            accessibilityRole="button" accessibilityLabel={`React to private message ${emoji}`}
-            accessibilityState={{selected:!!selectedMessage.reactions?.find(reaction=>reaction.emoji===emoji&&reaction.mine)}}
-            onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}
-            disabled={!!reactionBusyId}
-            style={[styles.reactionChoice,
-              selectedMessage.reactions?.some(reaction=>reaction.emoji===emoji&&reaction.mine)&&styles.selectedReaction129]}>
-            <Text style={styles.reactionChoiceText}>{emoji}</Text>
-          </Pressable>)}
+          {REACTION_EMOJIS.map(emoji=>{
+            const option139=reactionChoice139(selectedMessage.reactions,emoji,'private');
+            return <Pressable key={emoji}
+              accessibilityRole="button" accessibilityLabel={option139.label}
+              accessibilityState={{selected:option139.selected,disabled:!!reactionBusyId}}
+              onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}
+              disabled={!!reactionBusyId}
+              style={[styles.reactionChoice,
+                option139.selected&&styles.selectedReaction129,
+                option139.selected&&styles.reactionPicked139]}>
+              <Text style={styles.reactionChoiceText}>{emoji}</Text>
+              {option139.count>0&&<Text style={styles.reactionMeta139}>
+                {option139.selected?'✓ ':''}{option139.count>99?'99+':option139.count}
+              </Text>}
+            </Pressable>;
+          })}
         </View>
         <View style={styles.actionQuickGrid129}>
           <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
@@ -1227,6 +1235,8 @@ const styles=StyleSheet.create({
   reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
     justifyContent:'center',alignItems:'center',borderRadius:11},
   selectedReaction129:{backgroundColor:AM108.primarySoft},
+  reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
+  reactionMeta139:{fontSize:10,fontWeight:'800',color:AM108.primaryDark,lineHeight:12},
   reactionChoiceText:{fontSize:22},
   reactionBadges:{flexDirection:'row',flexWrap:'wrap',alignSelf:'flex-start',
     paddingHorizontal:10,marginTop:-5,marginBottom:3,gap:5},

@@ -17,7 +17,7 @@ test('v129 group menu is contextual, anchored to only the selected message',()=>
 test('v129 group reactions are first and indicate owned emojis',()=>{
  const menu=group.slice(group.indexOf('actionMessage?.id === item.id'));
  assert.ok(menu.indexOf('REACTION_EMOJIS.map(emoji =>')<menu.indexOf('actionQuickGrid129'));
- assert.ok(menu.includes('accessibilityState={{selected:!!item.reactions?.find'));
+ assert.ok(menu.includes('accessibilityState={{selected:option139.selected'));
  assert.ok(menu.includes('reactionBusyId128!==null'));
  assert.ok(menu.includes('selectedReaction129'));
 });
@@ -66,7 +66,7 @@ test('v129 DM emoji picker appears ahead of action grid',()=>{
  const menu=dm.slice(dm.indexOf('!!selectedMessage&&!selectedMessage.deleted_at&&'));
  assert.ok(menu.indexOf('REACTION_EMOJIS.map(emoji=>')<menu.indexOf('actionQuickGrid129'));
  assert.ok(menu.includes('reactToDirectMessage(selectedMessage,emoji)'));
- assert.ok(menu.includes('accessibilityState={{selected:!!selectedMessage.reactions?.find'));
+ assert.ok(menu.includes('accessibilityState={{selected:option139.selected'));
  assert.ok(menu.includes('disabled={!!reactionBusyId}'));
 });
 test('v129 DM primary actions keep reply, copy, forward and time-limited own edit',()=>{

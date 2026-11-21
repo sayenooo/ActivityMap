@@ -63,7 +63,8 @@ test('private reaction API whitelists aggregate counts, never membership or priv
 test('private chat offers six emoji choices and counts without hijacking edit or replies',()=>{
  assert.ok(dm.includes('import {REACTION_EMOJIS}'));
  assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>'));
- assert.ok(dm.includes('accessibilityLabel={`React to private message ${emoji}`}'));
+ assert.ok(dm.includes('accessibilityLabel={option139.label}'));
+ assert.ok(dm.includes("reactionChoice139(selectedMessage.reactions,emoji,'private')"));
  assert.ok(dm.includes('accessibilityState={{selected:reaction.mine}}'));
  assert.ok(dm.includes('reactToDirectMessage(selectedMessage,emoji)'));
  assert.ok(dm.includes('reactToDirectMessage(message,reaction.emoji)'));
