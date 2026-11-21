@@ -90,13 +90,15 @@ test('v167 switching to another chat clears old send lock and spinner',()=>{
  assert.ok(screen.includes('setSending(false);'));
 });
 test('v167 scope change also unhides current chat input',()=>{
- const effect=screen.slice(screen.indexOf('if(sendOwner167.current&&'),screen.indexOf('},[directScope156]);'));
+ const scopeResetStart=screen.indexOf('if(sendOwner167.current&&');
+ const effect=screen.slice(scopeResetStart,screen.indexOf('},[directScope156]);',scopeResetStart));
  assert.ok(effect.includes('setHiddenSubmittedDraft131(null);'));
 });
 test('v167 scope switch check cannot be delayed until API completion',()=>{
- const effect=screen.slice(screen.indexOf('if(sendOwner167.current&&'),screen.indexOf('},[directScope156]);'));
+ const scopeResetStart=screen.indexOf('if(sendOwner167.current&&');
+ const effect=screen.slice(scopeResetStart,screen.indexOf('},[directScope156]);',scopeResetStart));
  assert.ok(effect.includes('sendLock.current=false;'));
- assert.ok(screen.indexOf('},[directScope156]);')<sendStartLocation());
+ assert.ok(screen.indexOf('},[directScope156]);',scopeResetStart)<sendStartLocation());
 });
 function sendStartLocation(){return screen.indexOf('  async function send(){');}
 test('v167 committed layout scope tracking closes the gap before passive effects',()=>{
