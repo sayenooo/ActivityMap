@@ -55,8 +55,8 @@ test('v135 DM still uses native iOS keyboard-aware padding',()=>{
  assert.ok(direct.includes('keyboardVerticalOffset={0}'));
 });
 test('v135 DM layout reanchors to latest after keyboard height change only when safe',()=>{
- const start=direct.indexOf('<ScrollView ref={scroll}');
- const end=direct.indexOf('messages.map((message,index)=>',start);
+ const start=direct.indexOf('<FlatList<DirectMessage> ref={scroll}');
+ const end=direct.indexOf('renderItem={({item:message,index})=>{',start);
  assert.ok(start>=0&&end>start);
  const list=direct.slice(start,end);
  assert.ok(list.includes('onLayout={event=>{'));

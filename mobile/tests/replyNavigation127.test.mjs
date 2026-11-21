@@ -93,8 +93,8 @@ test('v127 DM quote now supports back navigation and destination highlighting',(
 });
 test('v127 DM only scrolls currently loaded messages and isolates private accounts',()=>{
  assert.ok(direct.includes('replyJump127(messages,sourceId)'));
- assert.ok(direct.includes('messages.some(row=>row.id===messageId&&!row.deleted_at)'));
- assert.ok(direct.includes('pendingReplyJump127.current===message.id'));
+ assert.ok(direct.includes('directVisibleIndex156(messages,messageId)'));
+ assert.ok(direct.includes('pendingVirtualJump156.current={'));
  assert.ok(direct.includes('replyReturnIndex127(messages,activeReplyLink127)'));
  assert.ok(direct.includes('},[peerId,userId,token]);'));
  assert.ok(direct.includes('setTimeout(()=>setReplyHighlight127(null),2200)'));

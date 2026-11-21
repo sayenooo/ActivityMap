@@ -125,7 +125,7 @@ test('v132 actual DM integrates cached rows in the existing verified message lis
  assert.ok(direct.includes('const messageChrome132=useMemo(()=>{'));
  assert.ok(direct.includes('sameDirectChromeKeys154(previous.keys,chromeKeys154)'));
  assert.ok(direct.includes('const rowChrome132=messageChrome132[index];'));
- assert.ok(direct.includes('messages.map((message,index)=>'));
+ assert.ok(direct.includes('renderItem={({item:message,index})=>{'));
  assert.ok(direct.includes('const replyPlan127=rowChrome132?.replyPlan??null;'));
  assert.ok(direct.includes('const invitation72=rowChrome132?.invitation??null;'));
  assert.ok(direct.includes("rowChrome132?.timeLabel??''"));

@@ -3,6 +3,8 @@ import {AM108} from './activityMapTheme108';
 import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
+import {directVisibleIndex156,directJumpRetry156} from './privateVirtualJump156';
+import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {privateViewportUpdate152} from './privateViewport152';
@@ -10,7 +12,7 @@ import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {reconcileDirectPoll133} from './directPoll133';
-import {ActivityIndicator,Alert,KeyboardAvoidingView,Platform,Pressable,
+import {ActivityIndicator,Alert,FlatList,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
 import * as Clipboard from 'expo-clipboard';
@@ -34,7 +36,6 @@ import {eventChatShortcut88} from './eventChatNavigation88';
 import {privateChatSubtitle85,invitationEmptyHint85,canClearMessageSearch85} from './chatPolish85';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
-import type { ScrollViewInstance } from 'react-native';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
 import {reactionChoice139} from './reactionChoice139';
@@ -227,13 +228,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [invitationWindow82,setInvitationWindow82]=useState<InvitationWindow82>('all');
   const [invitationGroup83,setInvitationGroup83]=useState<InvitationGroupFilter83>('all');
   const [invitationAdvanced84,setInvitationAdvanced84]=useState(false);
-  const bubbleOffset=useRef<Record<string,number>>({});
-  const pendingInvitationJump77=useRef<string|null>(null);
+  // v156: Native FlatList may unmount distant rows. Navigate by exact,
+  // server-verified message IDs and bounded, session-scoped index retries.
+  const pendingVirtualJump156=useRef<DirectJump156|null>(null);
+  const virtualJumpTimer156=useRef<ReturnType<typeof setTimeout>|null>(null);
   const followLatest=useRef(true);
   // Native ScrollView can report duplicate sizes after polls and keyboard changes.
   const lastPrivateHeight146=useRef<number|null>(null);
   const lastPrivateViewport152=useRef<number|null>(null);
-  const scroll=useRef<ScrollViewInstance>(null);
+  const scroll=useRef<FlatList<DirectMessage>>(null);
   const instance=useRef(0);
   const sendLock=useRef(false);
   const reactionLock=useRef(false);
@@ -244,6 +247,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   onReadRef.current=onRead;
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
+  const directScope156=userId+'|'+peerId+'|'+token;
+  useEffect(()=>()=>{
+    pendingVirtualJump156.current=null;
+    if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
+    virtualJumpTimer156.current=null;
+  },[directScope156]);
   useEffect(()=>{
     lastPrivateHeight146.current=null;
     lastPrivateViewport152.current=null;
@@ -290,27 +299,30 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // v127: never navigate to a DM outside the 100 currently loaded messages.
   const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
   const [replyHighlight127,setReplyHighlight127]=useState<string|null>(null);
-  const pendingReplyJump127=useRef<string|null>(null);
   const activeReplyLink127=replyJourney127?replyJump127(messages,replyJourney127.sourceId):null;
   const canReturnReply127=activeReplyLink127?.targetId===replyJourney127?.targetId&&
     replyReturnIndex127(messages,activeReplyLink127)!==null;
   useEffect(()=>{
     setReplyJourney127(null);setReplyHighlight127(null);
-    pendingReplyJump127.current=null;
   },[peerId,userId,token]);
   useEffect(()=>{
     if(!replyHighlight127)return;
     const timeout=setTimeout(()=>setReplyHighlight127(null),2200);
     return()=>clearTimeout(timeout);
   },[replyHighlight127]);
-  function scrollToPrivateReply127(messageId:string){
-    if(!messages.some(row=>row.id===messageId&&!row.deleted_at))return;
+  function jumpToVerifiedDirect156(messageId:string,viewPosition=0.3){
+    const index=directVisibleIndex156(messages,messageId);
+    if(index<0)return;
     followLatest.current=false;setAtBottom(false);
-    const y=bubbleOffset.current[messageId];
-    if(typeof y==='number'){
-      pendingReplyJump127.current=null;
-      scroll.current?.scrollTo({y:Math.max(0,y-56),animated:true});
-    }else pendingReplyJump127.current=messageId;
+    if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
+    virtualJumpTimer156.current=null;
+    pendingVirtualJump156.current={
+      id:messageId,scope:directScope156,viewPosition,retries:0,
+    };
+    scroll.current?.scrollToIndex({index,animated:true,viewPosition});
+  }
+  function scrollToPrivateReply127(messageId:string){
+    jumpToVerifiedDirect156(messageId,0.3);
   }
   function jumpToPrivateDay141(dayId:string){
     const choice=loadedDirectDays141.find(day=>day.id===dayId);
@@ -342,28 +354,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   function focusInvitation79(next:ChatInvitation78){
     // The selected card must come from the latest validated local DM list.
     if(!invitationCards78.some(card=>card.id===next.id))return;
-    followLatest.current=false;setAtBottom(false);
     setFocusedInvitationId77(next.id);
-    const y=bubbleOffset.current[next.id];
-    if(typeof y==='number'){
-      pendingInvitationJump77.current=null;
-      scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
-    }else pendingInvitationJump77.current=next.id;
+    jumpToVerifiedDirect156(next.id,0.3);
   }
   const inviteTarget77=unreadInvitationId77?messageById.get(unreadInvitationId77):undefined;
   const canJumpInvitation77=!!inviteTarget77&&!inviteTarget77.deleted_at&&
     !!parseActivityInvitation72(inviteTarget77.content);
   function jumpToInvitation77(){
     if(!canJumpInvitation77||!unreadInvitationId77)return;
-    followLatest.current=false;setAtBottom(false);
     setFocusedInvitationId77(unreadInvitationId77);
-    const y=bubbleOffset.current[unreadInvitationId77];
-    if(typeof y==='number'){
-      pendingInvitationJump77.current=null;
-      scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
-    }else{
-      pendingInvitationJump77.current=unreadInvitationId77;
-    }
+    jumpToVerifiedDirect156(unreadInvitationId77,0.3);
   }
   const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
   const currentMatch=activeMatchIndex>=0?searchMatches[activeMatchIndex]:null;
@@ -374,13 +374,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     const next=navigateMatchIndex(base,searchMatches.length,direction);
     const selected=searchMatches[next];
     // Navigating older history is a deliberate scroll, not a follow-latest cue.
-    followLatest.current=false;setAtBottom(false);
     setActiveMatchId(selected.id);
-    const y=bubbleOffset.current[selected.id];
-    if(typeof y==='number')scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
+    jumpToVerifiedDirect156(selected.id,0.3);
   }
   useEffect(()=>{
-    bubbleOffset.current={};pendingInvitationJump77.current=null;
+    pendingVirtualJump156.current=null;
+    if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
+    virtualJumpTimer156.current=null;
     setUnreadInvitationId77(null);setFocusedInvitationId77(null);
     setInvitationListOpen79(false);setInvitationListPage79(0);
     setInvitationSearch80('');setInvitationDirection80('all');
@@ -990,8 +990,38 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.replyReturnDismissText127}>×</Text>
       </Pressable>
     </View>}
-    <ScrollView ref={scroll} style={styles.list} contentContainerStyle={styles.listContent}
+    <FlatList<DirectMessage> ref={scroll} style={styles.list}
+      contentContainerStyle={styles.listContent}
+      data={messages} keyExtractor={message=>message.id}
+      initialNumToRender={16} maxToRenderPerBatch={12} windowSize={7}
+      removeClippedSubviews={Platform.OS==='android'}
       keyboardShouldPersistTaps="handled"
+      onScrollBeginDrag={()=>{
+        // A manual scroll takes precedence over any queued jump retry.
+        pendingVirtualJump156.current=null;
+        if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
+        virtualJumpTimer156.current=null;
+      }}
+      onScrollToIndexFailed={info=>{
+        const retry=directJumpRetry156(pendingVirtualJump156.current,directScope156,messages);
+        if(!retry)return;
+        // Variable-height message bubbles require a bounded measured fallback.
+        pendingVirtualJump156.current=retry.next;
+        const estimated=info.averageItemLength*retry.index;
+        scroll.current?.scrollToOffset({
+          offset:Number.isFinite(estimated)?Math.max(0,estimated):0,animated:false,
+        });
+        if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
+        const expected=retry.next;
+        virtualJumpTimer156.current=setTimeout(()=>{
+          if(pendingVirtualJump156.current!==expected||
+             expected.scope!==directScope156)return;
+          const fresh=directVisibleIndex156(messages,expected.id);
+          if(fresh>=0)scroll.current?.scrollToIndex({
+            index:fresh,animated:true,viewPosition:expected.viewPosition,
+          });
+        },120);
+      }}
       keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} scrollEventThrottle={80}
       onScroll={event=>{
         const {contentOffset,layoutMeasurement,contentSize}=event.nativeEvent;
@@ -1020,15 +1050,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         // cannot replay a no-op reanchor for the same viewport dimensions.
         if(update152.record)lastPrivateViewport152.current=height;
         if(update152.reanchor)scroll.current?.scrollToEnd({animated:false});
-      }}>
-      {messages.length===0&&!loading&&pendingDirect131.length===0&&<View style={styles.emptyChat85}>
+      }}
+      ListEmptyComponent={messages.length===0&&!loading&&pendingDirect131.length===0?<View style={styles.emptyChat85}>
         <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
         <Text style={styles.empty}>
           Say hello! Only you and your friend can read this conversation.
         </Text>
         <Text style={styles.emptyChatHint85}>Write a message below to get started.</Text>
-      </View>}
-      {messages.map((message,index)=>{
+      </View>:null}
+      renderItem={({item:message,index})=>{
         const rowChrome132=messageChrome132[index];
         const bubblePosition134=bubblePositions134[index];
         const replyPlan127=rowChrome132?.replyPlan??null;
@@ -1072,20 +1102,6 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           onLongPress={()=>{
             dmLongPressHandled.current=true;
             if(!message.deleted_at)setSelectedMessage(message);
-          }}
-          onLayout={event=>{
-            bubbleOffset.current[message.id]=event.nativeEvent.layout.y;
-            const y=bubbleOffset.current[message.id];
-            if(pendingInvitationJump77.current===message.id){
-              pendingInvitationJump77.current=null;
-              followLatest.current=false;
-              scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true});
-            }
-            if(pendingReplyJump127.current===message.id){
-              pendingReplyJump127.current=null;
-              followLatest.current=false;
-              scroll.current?.scrollTo({y:Math.max(0,y-56),animated:true});
-            }
           }}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
             bubblePosition134?.joinedBefore&&styles.bubbleFollowing134,
@@ -1137,9 +1153,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           message={message} mine={mine} disabled={!!reactionBusyId}
           reactToDirectMessage={stableReactionPress150}/>
         </React.Fragment>;
-      })}
-      {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
-      {optimisticVisible131.map(message=>{
+      }}
+      ListFooterComponent={<>
+        {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
+        {optimisticVisible131.map(message=>{
         const pending=pendingDirect131.find(row=>row.id===message.id);
         if(!pending)return null;
         return <React.Fragment key={pending.id}>
@@ -1187,8 +1204,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             </Pressable>
           </View>}
         </React.Fragment>;
-      })}
-    </ScrollView>
+        })}
+      </>}
+    />
     {!!selectedMessage&&!selectedMessage.deleted_at&&
       <View style={styles.messageActions}>
         {/* v129: compact, sender-scoped actions; no server mutation until user taps. */}

@@ -116,7 +116,7 @@ test('v152 combines the existing one-point guard and composer-follow policy',()=
  assert.ok(viewport.includes('searching===false&&followingLatest===true'));
 });
 test('v152 native onLayout accepts height and checks guard before scrolling',()=>{
- const start=dm.indexOf('onLayout={event=>{',dm.indexOf('<ScrollView ref={scroll}'));
+ const start=dm.indexOf('onLayout={event=>{',dm.indexOf('<FlatList<DirectMessage> ref={scroll}'));
  const end=dm.indexOf('}>',start);
  assert.ok(start>=0&&end>start);
  const block=dm.slice(start,end);

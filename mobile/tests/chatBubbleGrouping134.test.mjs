@@ -134,7 +134,7 @@ test('v134 grouping is deterministic and does not depend on current wall-clock t
 });
 test('v134 direct chat uses memoized server messages, not optimistic text',()=>{
  assert.ok(direct.includes('const bubblePositions134=useMemo(()=>chatBubbleGrouping134(messages),[messages])'));
- assert.ok(direct.includes('messages.map((message,index)=>'));
+ assert.ok(direct.includes('renderItem={({item:message,index})=>{'));
  assert.ok(direct.includes('const bubblePosition134=bubblePositions134[index]'));
  assert.ok(direct.includes('optimisticVisible131.map(message=>'));
  assert.ok(!direct.includes('chatBubbleGrouping134(pendingDirect131)'));

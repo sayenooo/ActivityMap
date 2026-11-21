@@ -111,9 +111,9 @@ test('v79 each card has its own title, actual send timestamp, direction and tap 
 test('v79 can only focus one of this thread authenticated valid invitation cards',()=>{
   assert.ok(chat.includes('if(!invitationCards78.some(card=>card.id===next.id))return;'));
   assert.ok(chat.includes('setFocusedInvitationId77(next.id)'));
-  assert.ok(chat.includes('bubbleOffset.current[next.id]'));
-  assert.ok(chat.includes('scroll.current?.scrollTo({y:Math.max(0,y-60),animated:true})'));
-  assert.ok(chat.includes('pendingInvitationJump77.current=next.id'));
+  assert.ok(chat.includes('jumpToVerifiedDirect156(next.id,0.3);'));
+  assert.ok(chat.includes('scroll.current?.scrollToIndex({index,animated:true,viewPosition});'));
+  assert.ok(chat.includes('pendingVirtualJump156.current={'));
   const fn=chat.slice(chat.indexOf('function focusInvitation79('),chat.indexOf('const inviteTarget77='));
   assert.ok(!fn.includes("'POST'"));
   assert.ok(!fn.includes('/join'));

@@ -14,8 +14,8 @@ const timeStart=dm.indexOf('const DirectMessageTime148=React.memo(');
 const viewStart=dm.indexOf('export default function DirectChatPanel(');
 const body=dm.slice(bodyStart,dm.indexOf('/** Read receipts and edits change independently',bodyStart));
 const time=dm.slice(timeStart,viewStart);
-const rendering=dm.slice(dm.indexOf('{messages.map((message,index)=>{'),
-  dm.indexOf('{optimisticVisible131.map(message=>{'));
+const rendering=dm.slice(dm.indexOf('renderItem={({item:message,index})=>{'),
+  dm.indexOf('ListFooterComponent={<'));
 
 test('v148 body is memoized at module scope rather than recreated on every render',()=>{
  assert.ok(bodyStart>=0&&timeStart>bodyStart&&viewStart>timeStart);
