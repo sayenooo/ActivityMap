@@ -72,7 +72,8 @@ test('v130 direct send preserves all newer typing after server confirmation',()=
  assert.ok(dm.includes("latestDraft130.current='';"));
  assert.ok(dm.includes("setDraft('');"));
  assert.ok(dm.includes('const current=instance.current;'));
- assert.ok(dm.includes('if(current!==instance.current)return;'));
+ assert.ok(dm.includes('if(current!==instance.current||'));
+ assert.ok(dm.includes('!isActiveDirectSend167(sendOwner167.current,directScope156,localId131)'));
 });
 test('v130 direct send cannot clear a newer reply target',()=>{
  assert.ok(dm.includes('latestReplyId130.current=replyTo?.id??null;'));
