@@ -1417,7 +1417,12 @@ export default function ChatScreen({
                 <Text style={styles.actionClose}>✕</Text>
               </Pressable>
             </View>
-            <View style={styles.reactionChoices}>
+            {/* v140: a one-line, horizontally scrollable picker never wraps or shrinks touch targets. */}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              accessibilityLabel="Group message reaction choices"
+              accessibilityHint="Swipe horizontally to see all six reactions"
+              style={styles.reactionStrip140} contentContainerStyle={styles.reactionChoices}>
               {REACTION_EMOJIS.map(emoji => {
                 const option139=reactionChoice139(item.reactions,emoji,'group');
                 return <Pressable key={emoji}
@@ -1435,7 +1440,7 @@ export default function ChatScreen({
                   </Text>}
                 </Pressable>;
               })}
-            </View>
+            </ScrollView>
             <View style={styles.actionQuickGrid129}>
               {writable&&!item.deleted_at&&<Pressable
                 onPress={()=>{setReplyTo(item);setActionMessage(null);}}
@@ -2016,8 +2021,8 @@ const styles = StyleSheet.create({
   body:{fontSize:15,lineHeight:22,color:AM108.ink},
   gifImage: { width: 210, height: 155, borderRadius: 12 },
   actionMenu:{alignSelf:'flex-start',width:'92%',maxWidth:360,
-    padding:10,borderRadius:18,backgroundColor:AM108.surface,
-    borderWidth:1,borderColor:AM108.border,gap:8,
+    padding:9,borderRadius:18,backgroundColor:AM108.surface,
+    borderWidth:1,borderColor:AM108.border,gap:6,
     shadowColor:'#15294d',shadowOpacity:0.12,shadowRadius:12,
     shadowOffset:{width:0,height:4},elevation:4},
   ownActionMenu:{alignSelf:'flex-end'},
@@ -2029,7 +2034,7 @@ const styles = StyleSheet.create({
   actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
   actionExtraGrid129:{gap:5},
   actionQuick129:{width:'48%',minHeight:44,justifyContent:'center',alignItems:'center',
-    backgroundColor:AM108.primarySoft,borderRadius:11},
+    backgroundColor:AM108.primarySoft,borderRadius:14},
   actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:13,
     backgroundColor:'#F1F5FA',borderRadius:11},
   actionMoreToggle129:{minHeight:44,alignItems:'center',justifyContent:'center',
@@ -2041,9 +2046,11 @@ const styles = StyleSheet.create({
   actionClose:{color:AM108.muted,fontSize:18},
   gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,
     textAlign:'center',paddingVertical:3},
-  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:4,justifyContent:'space-between'},
-  reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
-    justifyContent:'center',alignItems:'center',borderRadius:11},
+  reactionStrip140:{flexGrow:0,alignSelf:'stretch'},
+  reactionChoices:{flexDirection:'row',alignItems:'center',gap:6,
+    paddingVertical:2,paddingRight:14},
+  reactionChoice:{minHeight:44,minWidth:44,paddingHorizontal:5,
+    justifyContent:'center',alignItems:'center',borderRadius:14},
   selectedReaction129:{backgroundColor:AM108.primarySoft},
   reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
   reactionMeta139:{fontSize:10,fontWeight:'800',color:AM108.primaryDark,lineHeight:12},

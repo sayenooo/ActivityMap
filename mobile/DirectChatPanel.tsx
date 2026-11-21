@@ -1021,7 +1021,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             <Text style={styles.actionDismissLabel129}>✕</Text>
           </Pressable>
         </View>
-        <View style={styles.reactionChoices}>
+        {/* v140: scroll the six emojis sideways rather than wrapping on small phones. */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          accessibilityLabel="Private message reaction choices"
+          accessibilityHint="Swipe horizontally to see all six reactions"
+          style={styles.reactionStrip140} contentContainerStyle={styles.reactionChoices}>
           {REACTION_EMOJIS.map(emoji=>{
             const option139=reactionChoice139(selectedMessage.reactions,emoji,'private');
             return <Pressable key={emoji}
@@ -1038,7 +1043,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               </Text>}
             </Pressable>;
           })}
-        </View>
+        </ScrollView>
         <View style={styles.actionQuickGrid129}>
           <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
             onPress={()=>beginDirectReply(selectedMessage)}
@@ -1209,9 +1214,9 @@ const styles=StyleSheet.create({
     borderRadius:9,alignItems:'center',justifyContent:'center',
     backgroundColor:'#dfedff'},
   eventReturnAction88:{fontSize:12,fontWeight:'800',color:'#1769c2'},
-  messageActions:{paddingHorizontal:12,paddingTop:10,paddingBottom:7,
+  messageActions:{paddingHorizontal:12,paddingTop:8,paddingBottom:6,
     backgroundColor:AM108.surface,borderTopWidth:1,borderColor:AM108.border,
-    borderTopLeftRadius:18,borderTopRightRadius:18,gap:8,
+    borderTopLeftRadius:18,borderTopRightRadius:18,gap:6,
     maxHeight:420,shadowColor:'#132744',shadowOpacity:0.1,
     shadowOffset:{width:0,height:-3},shadowRadius:8,elevation:4},
   actionHeader129:{flexDirection:'row',alignItems:'center',gap:8},
@@ -1221,7 +1226,7 @@ const styles=StyleSheet.create({
   actionDismissLabel129:{fontSize:18,color:AM108.muted},
   actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
   actionQuick129:{width:'48%',minHeight:44,alignItems:'center',
-    justifyContent:'center',backgroundColor:AM108.primarySoft,borderRadius:11},
+    justifyContent:'center',backgroundColor:AM108.primarySoft,borderRadius:14},
   actionExtras129:{gap:5},
   actionExtra129:{minHeight:44,justifyContent:'center',
     paddingHorizontal:13,backgroundColor:'#F1F5FA',borderRadius:11},
@@ -1229,11 +1234,12 @@ const styles=StyleSheet.create({
     borderRadius:11,borderWidth:1,borderColor:AM108.border},
   actionMoreLabel129:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
   actionDanger129:{fontSize:12,fontWeight:'800',color:'#B13844'},
-  reactionChoices:{flexDirection:'row',flexWrap:'wrap',gap:4,
-    alignItems:'center',justifyContent:'space-between'},
+  reactionStrip140:{flexGrow:0,alignSelf:'stretch'},
+  reactionChoices:{flexDirection:'row',alignItems:'center',gap:6,
+    paddingVertical:2,paddingRight:14},
   gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,textAlign:'center'},
-  reactionChoice:{minHeight:44,minWidth:42,paddingHorizontal:4,
-    justifyContent:'center',alignItems:'center',borderRadius:11},
+  reactionChoice:{minHeight:44,minWidth:44,paddingHorizontal:5,
+    justifyContent:'center',alignItems:'center',borderRadius:14},
   selectedReaction129:{backgroundColor:AM108.primarySoft},
   reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
   reactionMeta139:{fontSize:10,fontWeight:'800',color:AM108.primaryDark,lineHeight:12},
