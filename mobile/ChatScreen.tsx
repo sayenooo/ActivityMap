@@ -13,6 +13,7 @@ import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfil
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121} from './chatChrome121';
+import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -94,14 +95,6 @@ type Props = {
   activity99?: ChatEvent99;
   onOpenActivityDetails99?: () => void;
 };
-
-function dayHeader(value: string) {
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return '';
-  return new Intl.DateTimeFormat('en-GB', {
-    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
-  }).format(date);
-}
 
 export default function ChatScreen({
   title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack,
@@ -382,6 +375,9 @@ export default function ChatScreen({
   const visibleMessages = useMemo<ChatViewMessage[]>(() =>
     visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(visibleMessages),[visibleMessages]);
+  // v136: date labels and reply navigation plans don't change on scroll,
+  // keyboard focus, message search, or any unrelated component state updates.
+  const groupChrome136=useMemo(()=>groupMessageChrome136(visibleMessages),[visibleMessages]);
 
   // Only server-loaded, currently visible media in THIS authorized group.
   const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages]);
@@ -1240,9 +1236,10 @@ export default function ChatScreen({
       renderItem={({ item, index }) => {
         const mine = !!userId && item.sender_id === userId;
         const bubblePosition134=bubblePositions134[index];
-        const replyPlan127=item.reply_to_id?replyJump127(visibleMessages,item.id):null;
-        const day = dayHeader(item.sent_at);
-        const previous = index ? dayHeader(visibleMessages[index - 1].sent_at) : '';
+        const rowChrome136=groupChrome136[index];
+        const replyPlan127=rowChrome136?.replyPlan??null;
+        const day=rowChrome136?.day??'';
+        const previous=rowChrome136?.previousDay??'';
         return <View style={bubblePosition134?.joinedBefore&&styles.messageFollowing134}>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
           {!mine && !bubblePosition134?.joinedBefore && (onLoadMembers
