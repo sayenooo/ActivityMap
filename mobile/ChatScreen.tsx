@@ -799,6 +799,7 @@ export default function ChatScreen({
       sent_at: new Date().toISOString(), reply_to_id: replyToId, delivery: 'sending',
     };
     nearBottom.current = true;
+    setNewIncoming137(0);
     setOutbox(previous => [...previous, localMessage]);
     onDraftChange('');
     setReplyTo(null);
