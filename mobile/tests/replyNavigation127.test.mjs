@@ -8,6 +8,7 @@ const read=(path)=>readFileSync(new URL(path,import.meta.url),'utf8').replace(/\
 const group=read('../ChatScreen.tsx');
 const direct=read('../DirectChatPanel.tsx');
 const chrome132=read('../directMessageChrome132.ts');
+const groupChrome136=read('../groupMessageChrome136.ts');
 const helper=read('../replyNavigation127.ts');
 const base=[
  {id:'a',content:'Original'},
@@ -54,7 +55,10 @@ test('v127 return is invalidated when reply, original or thread changes',()=>{
  assert.equal(replyReturnIndex127([{id:'a'}],link),null);
 });
 test('v127 group quote is an explicit accessible, independently tappable action',()=>{
- assert.ok(group.includes('const replyPlan127=item.reply_to_id?replyJump127(visibleMessages,item.id):null'));
+ // v136 precomputes the original v127 verified reply plan once per visible history.
+ assert.ok(group.includes('const replyPlan127=rowChrome136?.replyPlan??null;'));
+ assert.ok(group.includes('const groupChrome136=useMemo(()=>groupMessageChrome136(visibleMessages),[visibleMessages]);'));
+ assert.ok(groupChrome136.includes('replyPlan:message?.reply_to_id?replyJump127(messages,message.id):null,'));
  assert.ok(group.includes("accessibilityLabel={replyPlan127?'Jump to replied group message':'Original group message unavailable'}"));
  assert.ok(group.includes('accessibilityState={{disabled:!replyPlan127}}'));
  assert.ok(group.includes('onPress={event=>{event.stopPropagation();jumpToReply127(item.id);}}'));
