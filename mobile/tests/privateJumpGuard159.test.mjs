@@ -41,8 +41,9 @@ test('v159 latest shortcut always wins against an old retry',()=>{
 });
 test('v159 nonboolean follow flag cannot enable a stale retry',()=>{
  const r=expected('m-2');
+ // Calling the helper directly preserves explicit undefined; wrapper defaults do not.
  for(const value of [undefined,null,0,1,'false',{},[]])
-  assert.equal(replay(r,r,rows(100),scope,value),null);
+  assert.equal(privateVirtualReplayIndex159(r,r,scope,rows(100),value),null);
 });
 test('v159 subsequent Reply jump invalidates an earlier retry',()=>{
  const old=expected('m-2'),newer=expected('m-80');
@@ -82,8 +83,9 @@ test('v159 overly large unverified history fails safely',()=>{
 });
 test('v159 malformed history fails instead of throwing',()=>{
  const r=expected('m-20');
+ // Do not let replay() replace an explicitly invalid history with test rows.
  for(const history of [null,undefined,{},'corrupt'])
-  assert.equal(replay(r,r,history),null);
+  assert.equal(privateVirtualReplayIndex159(r,r,scope,history,false),null);
 });
 test('v159 optimistic locally fabricated target fails closed',()=>{
  const r=expected('local-11');
