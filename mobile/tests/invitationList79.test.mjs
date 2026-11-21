@@ -141,7 +141,7 @@ test('v79 preserves v77/v78 navigation, v74 event open and original search',()=>
   assert.ok(chat.includes('navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction)'));
   assert.ok(chat.includes('onPress={jumpToInvitation77}'));
   assert.ok(chat.includes('onOpenActivity74(invitation72)'));
-  assert.ok(chat.includes('highlightSegments(message.content,searchText)'));
+  assert.ok(chat.includes('highlightSegments(content,searchText)'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
 });
 
