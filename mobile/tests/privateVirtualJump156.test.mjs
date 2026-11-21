@@ -7,6 +7,7 @@ import {directVisibleIndex156,directJumpRetry156} from '../privateVirtualJump156
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const screen=read('../DirectChatPanel.tsx');
 const helper=read('../privateVirtualJump156.ts');
+const replayHelper159=read('../privateJumpGuard159.ts');
 const row=(id,extra={})=>({id,deleted_at:null,...extra});
 const rows=n=>Array.from({length:n},(_,i)=>row('id-'+i));
 const scope='myaccount|friend|session';
@@ -124,7 +125,11 @@ test('v156 failed offscreen index jump is bounded and scope-checked',()=>{
  assert.ok(screen.includes('onScrollToIndexFailed={info=>{'));
  assert.ok(screen.includes('const committed=committedHistory159.current;'));
  assert.ok(screen.includes('pendingVirtualJump156.current,committed.scope,committed.rows'));
- assert.ok(screen.includes('pendingVirtualJump156.current!==expected'));
+ // v159 moved the stale callback identity check to its dedicated pure guard.
+ assert.ok(screen.includes('const fresh=privateVirtualReplayIndex159('));
+ assert.ok(screen.includes('expected,pendingVirtualJump156.current,'));
+ assert.ok(replayHelper159.includes('active!==expected'));
+ assert.ok(replayHelper159.includes('followingLatest!==false'));
 });
 test('v156 manual dragging cancels queued jump retries',()=>{
  const start=screen.indexOf('onScrollBeginDrag={()=>{');
