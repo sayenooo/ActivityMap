@@ -122,7 +122,8 @@ test('v156 search and manual history mode preserve reader position',()=>{
 });
 test('v156 failed offscreen index jump is bounded and scope-checked',()=>{
  assert.ok(screen.includes('onScrollToIndexFailed={info=>{'));
- assert.ok(screen.includes('directJumpRetry156(pendingVirtualJump156.current,directScope156,messages)'));
+ assert.ok(screen.includes('const committed=committedHistory159.current;'));
+ assert.ok(screen.includes('pendingVirtualJump156.current,committed.scope,committed.rows'));
  assert.ok(screen.includes('pendingVirtualJump156.current!==expected'));
 });
 test('v156 manual dragging cancels queued jump retries',()=>{
