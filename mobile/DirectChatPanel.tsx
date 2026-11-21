@@ -280,6 +280,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   useEffect(()=>{setMorePrivateActions129(false);},[selectedMessage?.id,peerId,userId]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
+  // v163: only loaded, undeleted originals can be revisited from the composer.
+  const replyPreviewTarget163=useMemo(()=>
+    replyTo&&directVisibleIndex156(messages,replyTo.id)>=0?replyTo.id:null,
+    [messages,replyTo?.id]);
   const searchMatches=useMemo(()=>findMessageMatches(messages,searchText),[messages,searchText]);
   // Browse only verified invitation cards from this peer's loaded DM history.
   const invitationCards78=useMemo(()=>listChatInvitations78(messages),[messages]);
@@ -1416,17 +1420,35 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </View>
     </View>}
     {!!replyTo&&<View style={styles.replyComposer}>
-      <View style={styles.replyComposerText}>
-        <Text style={styles.replyComposerTitle}>Reply to {replyTo.sender_id===userId?'yourself':peer.display_name}</Text>
-        <Text numberOfLines={2} style={styles.replyComposerBody}>
-          {messageById.get(replyTo.id)?.deleted_at?'Original message deleted':replyTo.content}
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Jump to original private reply message"
+        accessibilityHint="Shows the original loaded message without sending your reply"
+        accessibilityState={{disabled:!replyPreviewTarget163}}
+        disabled={!replyPreviewTarget163}
+        onPress={()=>{
+          // A peer or login switch must not replay a quote from the old thread.
+          if(!replyPreviewTarget163||
+             committedHistory159.current.scope!==directScope156||
+             directVisibleIndex156(messages,replyPreviewTarget163)<0)return;
+          setReplyHighlight127(replyPreviewTarget163);
+          scrollToPrivateReply127(replyPreviewTarget163);
+        }}
+        style={[styles.replyComposerText,
+          !replyPreviewTarget163&&styles.replyComposerUnavailable163]}>
+        <Text style={styles.replyComposerTitle}>
+          Reply to {replyTo.sender_id===userId?'yourself':peer.display_name}
+          {replyPreviewTarget163?' · View original ›':''}
         </Text>
-      </View>
+        <Text numberOfLines={2} style={styles.replyComposerBody}>
+          {!replyPreviewTarget163?'Original message unavailable':
+            messageById.get(replyTo.id)?.content??'Original message unavailable'}
+        </Text>
+      </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Cancel private reply"
         onPress={()=>setReplyTo(null)} style={styles.replyCancel}>
         <Text style={styles.replyCancelText}>×</Text>
       </Pressable>
-    </View>}
+    </View>
     <View style={styles.composer}>
       <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
         value={composerValue131} onChangeText={changePrivateDraft130}
@@ -1712,10 +1734,12 @@ const styles=StyleSheet.create({
   replyComposer:{paddingHorizontal:14,paddingVertical:12,
     backgroundColor:AM108.primarySoft,flexDirection:'row',gap:9,
     alignItems:'center',borderLeftWidth:3,borderLeftColor:AM108.primary},
-  replyComposerText:{flex:1,gap:3},
+  replyComposerText:{flex:1,minHeight:44,justifyContent:'center',gap:3},
+  replyComposerUnavailable163:{opacity:0.65},
   replyComposerTitle:{fontSize:12,color:AM108.primaryDark,fontWeight:'900'},
   replyComposerBody:{fontSize:12,color:'#385673'},
-  replyCancel:{paddingHorizontal:11,paddingVertical:6},
+  replyCancel:{minWidth:44,minHeight:44,alignItems:'center',
+    justifyContent:'center',borderRadius:12},
   replyCancelText:{fontSize:22,color:'#326fa9'},
   composer:{borderTopWidth:1,borderTopColor:AM108.border,
     backgroundColor:AM108.surface,paddingHorizontal:9,paddingVertical:8,
