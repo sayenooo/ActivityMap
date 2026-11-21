@@ -120,9 +120,17 @@ test('v88 tap revalidates the exact loaded event, does not auto join or send',()
  assert.ok(chat.includes('invitationDraft70,listChatInvitations78(messages),messages)'));
  assert.ok(chat.includes('if(current88?.activityId!==eventShortcut88.activityId)return;'));
  assert.ok(chat.includes('onOpenActivity74(current88);'));
- const start=chat.indexOf('accessibilityLabel={',chat.indexOf('eventReturn88&&onOpenActivity74'));
+ // Find the actual authenticated View event shortcut, not the first label
+ // in the whole file. New memoized message components precede the screen.
+ const anchor=chat.indexOf(
+  '!searchOpen&&eventShortcut88&&onOpenActivity74&&<View style={styles.eventReturn88}>');
+ assert.ok(anchor>=0,'Verified event shortcut must exist');
+ const start=chat.indexOf('<Pressable accessibilityRole="button"',anchor);
  const end=chat.indexOf('</Pressable>',start);
+ assert.ok(start>anchor&&end>start,'Inspect only the View event action');
  const action=chat.slice(start,end);
+ assert.ok(action.includes('if(current88?.activityId!==eventShortcut88.activityId)return;'));
+ assert.ok(action.includes('onOpenActivity74(current88);'));
  assert.ok(!action.includes('/join'));
  assert.ok(!action.includes('void send()'));
  assert.ok(!action.includes("api<"));
