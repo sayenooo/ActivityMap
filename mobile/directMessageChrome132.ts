@@ -1,6 +1,6 @@
 import {chatDayLabel121} from './chatChrome121.ts';
 import {parseActivityInvitation72} from './activityInvitation72.ts';
-import {replyJump127} from './replyNavigation127.ts';
+import {replyPlans143} from './replyNavigation127.ts';
 import type {DirectMessage} from './directMessages';
 import type {ActivityInvitation72} from './activityInvitation72';
 import type {ReplyJump127} from './replyNavigation127';
@@ -23,8 +23,9 @@ export function directMessageChrome132(
   now=Date.now(),
 ):DirectChromeRow132[]{
   if(!Array.isArray(messages)||messages.length>200||!Number.isFinite(now))return [];
+  const replyPlans=replyPlans143(messages);
   let previousDayLabel='';
-  return messages.map((message)=>{
+  return messages.map((message,index)=>{
     const dayLabel=chatDayLabel121(message.sent_at,now);
     const timestamp=Date.parse(message.sent_at);
     const timeLabel=Number.isFinite(timestamp)
@@ -32,7 +33,7 @@ export function directMessageChrome132(
     const row:DirectChromeRow132={
       dayLabel,previousDayLabel,timeLabel,
       invitation:message.deleted_at?null:parseActivityInvitation72(message.content),
-      replyPlan:message.reply_to_id?replyJump127(messages,message.id):null,
+      replyPlan:replyPlans[index]??null,
     };
     previousDayLabel=dayLabel;
     return row;
