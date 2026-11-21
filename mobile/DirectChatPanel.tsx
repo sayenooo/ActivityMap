@@ -1007,8 +1007,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         if(!retry)return;
         // Variable-height message bubbles require a bounded measured fallback.
         pendingVirtualJump156.current=retry.next;
+        const estimated=info.averageItemLength*retry.index;
         scroll.current?.scrollToOffset({
-          offset:Math.max(0,info.averageItemLength*retry.index),animated:false,
+          offset:Number.isFinite(estimated)?Math.max(0,estimated):0,animated:false,
         });
         if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
         const expected=retry.next;
