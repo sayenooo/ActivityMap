@@ -15,6 +15,7 @@ import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
+import {contentHeightChanged138} from './chatScrollStability138';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -342,6 +343,8 @@ export default function ChatScreen({
     });
   }
   const nearBottom = useRef(true);
+  const lastContentHeight138=useRef<number|null>(null);
+  useEffect(()=>{lastContentHeight138.current=null;},[activityId,userId]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const [newIncoming137,setNewIncoming137]=useState(0);
@@ -1225,9 +1228,15 @@ export default function ChatScreen({
           if(atBottom)setNewIncoming137(0);
         }
       }}
-      scrollEventThrottle={200}
-      onContentSizeChange={() => {
-        if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: true });
+      // Update the Latest affordance while scrolling, without flooding React.
+      scrollEventThrottle={80}
+      onContentSizeChange={(_width,height) => {
+        // Native FlatList may report an unchanged height repeatedly. A stable
+        // viewport should not start another animated scroll after each poll.
+        if(contentHeightChanged138(lastContentHeight138.current,height)){
+          lastContentHeight138.current=height;
+          if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: false });
+        }
       }}
       onLayout={() => {
         // When the keyboard appears, keep the newest conversation in view.
