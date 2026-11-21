@@ -4,9 +4,10 @@ import type {DirectMessage} from './directMessages';
  * v154: Only the fields read by v132's date/time and invitation presentation,
  * and v143's reply index, may determine whether their derived chrome is stale.
  *
- * Store immutable scalar snapshots, not message object references: this also
- * detects an unexpected in-place edit on a later React render. Read receipts
- * and emoji reactions deliberately do not appear here.
+ * Store immutable scalar snapshots, not message object references: when a
+ * new history array contains an unexpectedly mutated old row, comparing with
+ * the prior committed snapshot detects it. Read receipts and emoji reactions
+ * deliberately do not appear here.
  */
 export type DirectChromeKey154={
   id:string;
