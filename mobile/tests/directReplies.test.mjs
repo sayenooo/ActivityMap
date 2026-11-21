@@ -72,7 +72,7 @@ test('DM swipe and long press reply use the same draft and real UUID, not quoted
  assert.ok(dm.includes("accessibilityLabel={replyPlan127?'Jump to replied private message':'Original private message unavailable'}"));
  assert.ok(dm.includes('accessibilityState={{disabled:!replyPlan127}}'));
  assert.ok(dm.includes('disabled={!replyPlan127}'));
- assert.ok(dm.includes('onPress={event=>{event.stopPropagation();jumpToPrivateReply127(message.id);}}'));
+ assert.ok(dm.includes('if(action?.scope===directScope156)action.jumpReply(message.id);'));
 });
 
 test('DM source quote is guarded for deleted and unavailable message',()=>{
