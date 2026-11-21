@@ -61,9 +61,13 @@ test('v146 content-size callback gates scrolling on accepted height changes',()=
  assert.ok(code.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd({animated:false})'));
  assert.ok(!code.includes('scrollToEnd({animated:true})'));
 });
-test('v146 a height reset cannot leak between distinct authenticated DM scopes',()=>{
+test('v146/v152 height caches reset together on authenticated DM scope changes',()=>{
  assert.ok(direct.includes('const lastPrivateHeight146=useRef<number|null>(null);'));
- assert.ok(direct.includes('useEffect(()=>{lastPrivateHeight146.current=null;},[peerId,userId,token]);'));
+ assert.ok(direct.includes('const lastPrivateViewport152=useRef<number|null>(null);'));
+ // Both independent native measurements must be cleared within the same
+ // user/peer/token-scoped effect, never by an unrelated render or account.
+ const reset=direct.match(/useEffect\(\(\)=>\{\s*lastPrivateHeight146\.current=null;\s*lastPrivateViewport152\.current=null;\s*\},\[peerId,userId,token\]\);/);
+ assert.ok(reset,'Both scroll height caches must reset for a new authenticated DM scope');
 });
 test('v146 search navigation explicitly preserves reader position',()=>{
  const start=direct.indexOf('function navigateSearch(direction:-1|1)');
