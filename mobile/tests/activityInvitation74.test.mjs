@@ -11,6 +11,7 @@ const app=read('../App.tsx');
 const chat=read('../DirectChatPanel.tsx');
 const share=read('../activityShare.ts');
 const parser=read('../activityInvitation72.ts');
+const chrome132=read('../directMessageChrome132.ts');
 const idA='11111111-1111-4111-8111-111111111111';
 const idB='22222222-2222-4222-8222-222222222222';
 const NOW=Date.parse('2026-11-18T09:00:00Z');
@@ -124,7 +125,9 @@ test('v74 private messages have exact-ID action with legacy title fallback',()=>
 });
 
 test('v74 never changes the stored DM text or sends a message by pressing View',()=>{
-  assert.ok(chat.includes('parseActivityInvitation72(message.content)'));
+  // v132 parses verified message previews in the cached presentation helper.
+  assert.ok(chrome132.includes('invitation:message.deleted_at?null:parseActivityInvitation72(message.content)'));
+  assert.ok(chat.includes('const invitation72=rowChrome132?.invitation??null;'));
   assert.ok(chat.includes('Clipboard.setStringAsync(message.content'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
   assert.ok(!chat.includes('joinLeaveSelectedActivity(invitation72'));
