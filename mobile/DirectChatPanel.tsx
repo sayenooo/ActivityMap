@@ -255,9 +255,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
   const directScope156=userId+'|'+peerId+'|'+token;
-  // The render-time scope ref closes the gap before passive cleanup effects.
+  // Track only committed screens (not abandoned concurrent renders), before
+  // passive cleanup effects can release the previous conversation's Send lock.
   const latestDirectScope167=useRef(directScope156);
-  latestDirectScope167.current=directScope156;
+  React.useLayoutEffect(()=>{
+    latestDirectScope167.current=directScope156;
+  },[directScope156]);
   useEffect(()=>{
     // Switching friend/account/session releases ONLY the previous send's lock.
     // Its eventual response must not clear this thread's draft or outbox.
