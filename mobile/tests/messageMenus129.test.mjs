@@ -25,7 +25,7 @@ test('v180 group reaction choices remain before actions and retain selected coun
  assert.ok(groupMenu.includes("reactionChoice139(actionMessage.reactions,emoji,'group')"));
  assert.ok(groupMenu.includes('accessibilityState={{selected:option139.selected'));
  assert.ok(groupMenu.includes('disabled={!canReactMenu206}'));
- assert.ok(group.includes('reactionBusyId128!==null'));
+ assert.ok(group.includes('const reactionLocked218=groupReactionLocked218('));
  assert.ok(groupMenu.includes('selectedReaction129'));
 });
 test('v180 group actions preserve actual reply, copy, forward, edit permission gates',()=>{
@@ -90,7 +90,7 @@ test('v180 anchored overlay is dismissible and stays inside phone bounds',()=>{
  assert.ok(popover.includes('accessibilityLabel="Dismiss message actions"'));
  assert.ok(placement.includes('Math.max(48,h-menuHeight-16)'));
  assert.ok(popover.includes("position:'absolute'"));
- assert.ok(group.includes('onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}'));
+ assert.ok(group.includes('if(!isForeground||!currentGroupSend202(menuRevision218,mutationOwner207.current))return;'));\n assert.ok(group.includes('setActionMessage(null);setMessageAnchor180(null);'));
  assert.ok(dm.includes('onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}'));
 });
 test('v180 authentication, sending, draft and gallery safeguards remain unchanged',()=>{

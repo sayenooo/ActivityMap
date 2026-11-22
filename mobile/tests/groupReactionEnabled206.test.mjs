@@ -51,7 +51,7 @@ test('v206 reaction API callback independently checks status, foreground and rea
   const fn=group.slice(group.indexOf('async function reactToMessage('),
     group.indexOf('async function sendMedia('));
   assert.ok(fn.includes("!groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,"));
-  assert.ok(fn.includes('reactionLock128.current,messagesById.get(messageId)'));
+  assert.ok(fn.includes('groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision),\n         messagesById.get(messageId)'));
   assert.ok(fn.includes('const success=await onReact(messageId,emoji)'));
   assert.ok(!fn.includes('setOutbox('),'reactions must not fake a count');
 });

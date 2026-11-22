@@ -10,7 +10,7 @@ const between=(start,end)=>screen.slice(screen.indexOf(start),screen.indexOf(end
 const pin=between('async function changePin(messageId:string|null)','async function changeAdmin107(');
 const settings=between('async function updateGroupSettings()','async function changePin(');
 const moderation=between("async function moderateMedia(messageId:string,action:'approve'|'remove')",'const pinnedMessage=');
-const save=between('async function saveGroupText(message:ChatMessage)','const [editingMessage,setEditingMessage]');
+const save=between('async function saveGroupText(message:ChatMessage)','const editScope216=');
 const copy=between('async function copyGroupMessage(message:ChatMessage)','function beginGroupEdit(');
 const video=between('async function openGroupVideo(messageId:string)',"async function moderateMedia(");
 
@@ -72,9 +72,9 @@ test('v208 saving a group message cannot close menu or show popup in new chat',(
 });
 
 test('v208 old Save request does not leave next group spinner stuck',()=>{
-  assert.ok(screen.includes('useEffect(()=>{setSavingMessageId(null);},[activityId,userId,authToken,isForeground]);'));
+  assert.ok(screen.includes('const savingMessageId=groupSaveState215?.revision===mutationOwner207.current.revision'));
   assert.ok(save.includes('if(currentGroupSend202(revision208,mutationOwner207.current))'));
-  assert.ok(save.includes('setSavingMessageId(null);'));
+  assert.ok(save.includes('setGroupSaveState215(null);'));
 });
 
 test('v208 copied message only closes its own action menu in the current chat',()=>{

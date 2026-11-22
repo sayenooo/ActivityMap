@@ -46,11 +46,11 @@ test('v203 malformed message and reaction payloads fail closed',()=>{
 test('v203 both quick gestures use the same add-only gate',()=>{
   const uses=screen.match(/groupQuickHeartAllowed203\(item,isSafeGifUrl\(item.content\)\)/g)||[];
   assert.equal(uses.length,2,'both double tap and left swipe are guarded');
-  assert.ok(screen.includes('const mayHeart199=writable&&!!onReact&&!reactionLock128.current&&'));
+  assert.ok(screen.includes('const mayHeart199=writable&&!!onReact&&!reactionLocked218&&'));
   assert.ok(screen.includes("if(tap199.heart)void reactToMessage(item.id,'❤️')"));
   assert.ok(screen.includes("}else if(gesture==='heart'){"));
   assert.ok(screen.includes("void reactToMessage(item.id,'❤️')"));
-  assert.ok(screen.includes('reactionLock128.current=true;'));
+  assert.ok(screen.includes('reactionLock128.current={revision:revision203,messageId};'));
 });
 
 test('v203 current group gives visible reaction pending and dismissible failure feedback',()=>{
@@ -61,8 +61,8 @@ test('v203 current group gives visible reaction pending and dismissible failure 
     'Updating reaction…',
     'Reaction not saved · Dismiss',
     'accessibilityLabel="Dismiss reaction error"',
-    'currentGroupSend202(revision203,sendOwner202.current)',
-    'reactionError203.revision===sendOwner202.current.revision',
+    'currentGroupSend202(revision203,reactionOwner218.current)',
+    'reactionError203.revision===reactionOwner218.current.revision',
     'setReactionError203(null);',
   ])assert.ok(screen.includes(snippet),snippet);
 });
@@ -71,7 +71,7 @@ test('v203 a failed reaction in the long-press popover remains visibly retryable
   const menu=screen.slice(screen.indexOf('<MessageActionPopover180'),
     screen.indexOf('</MessageActionPopover180>'));
   assert.ok(menu.includes('reactionError203?.id===actionMessage.id'));
-  assert.ok(menu.includes('reactionError203.revision===sendOwner202.current.revision'));
+  assert.ok(menu.includes('reactionError203.revision===reactionOwner218.current.revision'));
   assert.ok(menu.includes('Reaction not saved. Tap a reaction to try again.'));
   assert.ok(menu.includes('accessibilityLiveRegion="polite"'));
   assert.ok(menu.includes('REACTION_EMOJIS.map(emoji =>'));
@@ -82,9 +82,9 @@ test('v203 A-B-A late reactions cannot clear a different session lock or show fa
   const start=screen.indexOf('async function reactToMessage(messageId: string, emoji: string)');
   const end=screen.indexOf('async function sendMedia(content: string)',start);
   const fn=screen.slice(start,end);
-  assert.ok(fn.includes('const revision203=sendOwner202.current.revision;'));
+  assert.ok(fn.includes('const revision203=reactionOwner218.current.revision;'));
   assert.equal((fn.match(/currentGroupSend202\(revision203,sendOwner202.current\)/g)||[]).length,3);
-  assert.ok(fn.includes('reactionOwner128.current===scope'));
+  assert.ok(fn.includes('reactionOwner218.current.scope!==reactionScope218'));
   assert.ok(!fn.includes('setOutbox('));
   assert.ok(!fn.includes('setTimeout('));
 });

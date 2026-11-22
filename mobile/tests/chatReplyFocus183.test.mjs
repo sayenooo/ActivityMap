@@ -56,7 +56,7 @@ test('v183 Reply does not send, erase drafts, or reuse edit composer refs',()=>{
 test('v183 account and peer switches clear pending reply focus',()=>{
  assert.ok(group.includes('focusReplyAfterMenu183.current=false;\n  },[activityId,userId,authToken]);'));
  assert.ok(dm.includes('focusReplyAfterMenu183.current=false;\n  },[peer.user_id,userId,token]);'));
- assert.ok(group.includes('onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}'));
+ assert.ok(group.includes('if(!isForeground||!currentGroupSend202(menuRevision218,mutationOwner207.current))return;'));\n assert.ok(group.includes('setActionMessage(null);setMessageAnchor180(null);'));
  assert.ok(dm.includes('onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}'));
 });
 
