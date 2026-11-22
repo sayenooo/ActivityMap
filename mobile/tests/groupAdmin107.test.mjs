@@ -68,13 +68,13 @@ test('v107 admin-only settings have read-only state for ordinary participants',(
  assert.ok(screen.includes('Manage roles from Members'));
 });
 test('v107 any server-confirmed nondeleted message can be pinned by a moderator',()=>{
- // v129 moved Pin into the selected message's More options panel.
+ // v181 shows Pin directly in the anchored message menu when the moderator is authorized.
  // Keep the moderator + confirmed + nondeleted checks; only the JSX formatting changed.
- assert.ok(screen.includes("groupSettings?.can_manage&&!item.deleted_at&&!item.id.startsWith('local-')&&"));
- assert.ok(screen.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
- assert.ok(screen.includes('accessibilityLabel="More group message actions"'));
- assert.ok(screen.includes('onPress={()=>void changePin(groupSettings.pinned_message_id===item.id?null:item.id)}'));
- assert.ok(screen.includes("groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'"));
+ assert.ok(screen.includes("groupSettings?.can_manage&&!actionMessage.deleted_at&&!actionMessage.id.startsWith('local-')&&"));
+ assert.ok(screen.includes('<View style={styles.actionExtraGrid129}>'));
+ assert.ok(!screen.includes('accessibilityLabel="More group message actions"'));
+ assert.ok(screen.includes('onPress={()=>void changePin(groupSettings.pinned_message_id===actionMessage.id?null:actionMessage.id)}'));
+ assert.ok(screen.includes("groupSettings.pinned_message_id===actionMessage.id?'Unpin message':'Pin message'"));
  assert.ok(sql.includes('m.id=p_message_id and m.chat_id=v_chat_id'));
  assert.ok(sql.includes('private.group_chat_moderator107(p_activity_id)'));
  assert.ok(sql.includes('m.deleted_at is null'));
