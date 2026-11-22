@@ -112,3 +112,38 @@ test('v223 main, joined and helper parse as TypeScript',()=>{
    ts.flattenDiagnosticMessageText(d.messageText,' ')),[],name);
  }
 });
+
+test('v223 TypeScript AST proves every setMessages write lives inside BOTH braced guards',()=>{
+ const tree=ts.createSourceFile('JoinedChatPanel.tsx',joined,
+  ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ function findFunction(name){
+  let found=null;
+  function visit(node){
+   if(ts.isFunctionDeclaration(node)&&node.name?.text===name)found=node;
+   ts.forEachChild(node,visit);
+  }
+  visit(tree);
+  return found;
+ }
+ for(const name of ['send','editMessage','deleteMessage','sendUploadedMedia']){
+  const handler=findFunction(name);
+  assert.ok(handler?.body,'Missing '+name+' handler');
+  const outer=handler.body.statements.find(statement=>
+   ts.isIfStatement(statement)&&statement.expression.getText(tree).includes(
+    'currentGroupSend202(startedRevision204,currentOwner204.current)'));
+  assert.ok(outer&&ts.isBlock(outer.thenStatement),name+' outer guard must have braces');
+  const inner=outer.thenStatement.statements.find(statement=>
+   ts.isIfStatement(statement)&&statement.expression.getText(tree).includes(
+    'historyClock221.current.revision===startedHistoryRevision223'));
+  assert.ok(inner&&ts.isBlock(inner.thenStatement),name+' epoch guard must have braces');
+  const calls=inner.thenStatement.statements.filter(statement=>
+   ts.isExpressionStatement(statement)&&ts.isCallExpression(statement.expression))
+   .map(statement=>statement.expression.expression.getText(tree));
+  assert.ok(calls.includes('noteHistoryWrite221'),name+' write barrier');
+  assert.ok(calls.includes('setMessages'),name+' update inside BOTH guards');
+  const outside=handler.body.statements.some(statement=>
+   ts.isExpressionStatement(statement)&&ts.isCallExpression(statement.expression)&&
+    statement.expression.expression.getText(tree)==='setMessages');
+  assert.equal(outside,false,name+' must never update at function top level');
+ }
+});
