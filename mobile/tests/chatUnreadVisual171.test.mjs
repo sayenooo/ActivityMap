@@ -113,8 +113,8 @@ test('v171 accessibility label retains actual server-authorized name and kind',(
 });
 test('v171 accessible label never uses raw message snippet',()=>{
  const begin=rows.indexOf('accessibilityLabel={`Open');
- const end=rows.indexOf('}',begin);
- const portion=rows.slice(begin,end+1);
+ const end=rows.indexOf('accessibilityHint=',begin);
+ const portion=rows.slice(begin,end);
  assert.ok(portion.includes('unreadChatLabel171(row.unread)'));
  assert.ok(!portion.includes('row.preview'));
  assert.ok(!portion.includes('row.last_message'));
