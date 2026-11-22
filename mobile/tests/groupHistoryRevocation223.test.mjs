@@ -83,7 +83,9 @@ test('v223 My Events permission denial invalidates clock before clearing history
 });
 test('v223 Explore authorization failure invalidates clock before clearing rows',()=>{
  const refresh=app.slice(app.indexOf('async function refresh()'),app.indexOf('const timer = setInterval(() => { void refresh(); }, 2000)'));
- assert.equal(refresh.split('revokeHistory223();').length-1,2);
+ assert.equal(refresh.split('revokeHistory223();').length-1,1);
+ assert.ok(refresh.includes('if(groupRefreshDenied225(reason))'));
+ assert.ok(refresh.includes('handleChatRefreshFailure225(reason);'));
  assert.ok(refresh.includes('selectedEventId.current===id'));
  assert.ok(refresh.includes('selectedEventId.current!==id'));
 });

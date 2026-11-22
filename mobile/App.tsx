@@ -50,6 +50,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
+import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225} from './groupRefreshRecovery225';
 import {mayApplyGroupForward224} from './groupForwardSurface224';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
@@ -766,6 +767,19 @@ export default function App() {
     let inFlight = false;
     const generation = sessionEpoch.current.snapshot();
     const id = selected.id;
+    function handleChatRefreshFailure225(reason:unknown) {
+      // Known permission denial is authoritative. A timeout/503 is not.
+      // Only previously authorized messages may remain, and sending is paused.
+      if(groupRefreshDenied225(reason)){
+        revokeHistory223();
+        setChat(null);setMessages([]);
+      }else{
+        const revision225=historyClock221.current.revision;
+        setChat(previous=>
+          historyClock221.current.revision===revision225
+            ?readOnlyAfterGroupRefreshFailure225(previous):previous);
+      }
+    }
     async function refresh() {
       if (inFlight) return;
       inFlight = true;
@@ -787,19 +801,19 @@ export default function App() {
               selectedEventId.current===id) {
             setChat(access);applyHistoryRead221(ticket221,rows);
           }
-        } catch {
+        } catch (reason) {
           if (active && sessionEpoch.current.isCurrent(generation) &&
               selectedEventId.current===id) {
-            revokeHistory223();
-            setChat(null); setMessages([]);
+            handleChatRefreshFailure225(reason);
           }
         }
-      } catch {
+      } catch (reason) {
         if (active && sessionEpoch.current.isCurrent(generation) &&
             selectedEventId.current===id) {
-          revokeHistory223();
-          setConnection('Connection unavailable. Status may be out of date.');
-          setChat(null); setMessages([]);
+          setConnection(groupRefreshDenied225(reason)
+            ? 'Activity access is unavailable.'
+            : 'Connection unavailable. Status may be out of date.');
+          handleChatRefreshFailure225(reason);
         }
       }
       finally { inFlight = false; }
