@@ -789,6 +789,9 @@ export default function ChatScreen({
     setEditBusy(false);
     focusReplyAfterMenu183.current=false;
   },[activityId,userId,authToken]);
+  // Backgrounding invalidates the mutation epoch without discarding a typed
+  // edit. A stale request must not leave Save permanently disabled on return.
+  useEffect(()=>{setEditBusy(false);},[isForeground]);
   const canEditOwnText=(message:ChatMessage)=>
     message.sender_id===userId&&!message.deleted_at&&!message.media&&
     chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
