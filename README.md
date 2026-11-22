@@ -4,7 +4,7 @@
 
 ActivityMap is a mobile-first social discovery app for nearby activities. It combines an OpenStreetMap-powered map, event registration, a personal calendar, group and direct messaging, and organizer tools.
 
-> **Status — 19 November 2026:** Advanced **Expo demo / pre-release prototype**, **not** an app-store release. Latest development milestone: **Chat UX v124 private photo viewer** (iPhone acceptance pending). The backend staging service is live. See the [release-readiness checklist](docs/DEMO_FINAL_V120.md).
+> **Status — 22 November 2026:** Advanced **Expo demo / pre-release prototype**, **not** an app-store release. The merged `main` branch contains Chats UX improvements through **v173** and lockfile recovery guidance through **v174**; full current Windows/mobile acceptance remains pending. Committed Expo SDK 58 manifest vs SDK 57 lockfile mismatch still blocks reproducible mobile CI. See the [release-readiness checklist](docs/DEMO_FINAL_V120.md).
 
 ## Product journey
 
@@ -47,15 +47,18 @@ See [mobile](mobile/README.md), [backend](backend/README.md), [database](databas
 ## Quick start — Windows + iPhone Expo Go
 
 1. Install **Node.js 22**, Git for Windows, and SDK 58-compatible Expo Go. Verify with `node -v` and `npm -v`.
-2. Check out the [development branch](https://github.com/sayenooo/ActivityMap/tree/feat/mobile-organizer-workflow-20261116). Use an HTTPS staging API origin in `mobile/.env` (see `mobile/.env.example`).
+2. Use the latest merged [main branch](https://github.com/sayenooo/ActivityMap/tree/main). The original `feat/mobile-organizer-workflow-20261116` branch remains launchable for **legacy demos**, but may lack newer Chats changes. Preserve local edits when switching branches. Use an HTTPS staging API origin in `mobile/.env` (see `mobile/.env.example`).
 3. From the **repository root**, run:
 
     ```powershell
-    git pull --ff-only origin feat/mobile-organizer-workflow-20261116
+    git status --short
+    git switch main
+    git pull --ff-only origin main
+    node scripts\repair_mobile_lockfile_v174.cjs
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_mobile_demo_windows.ps1 -SkipInstall -Port 8093
     ```
 
-   The launcher checks SDK compatibility and app configuration, runs typecheck and mobile tests, then launches Expo. If Node is not found, repair Node.js 22 / PATH.
+   The launcher accepts `main` (preferred) or the explicitly named legacy organizer branch; it rejects other/detached branches and verifies actual source markers before showing Expo QR. It checks SDK compatibility and app configuration, runs typecheck and mobile tests, then launches Expo. If `git switch main` refuses because of local edits, **do not force, reset, or delete them**. If Node is not found, repair Node.js 22 / PATH.
 
 **Repository dependency reproducibility blocker:** `mobile/package.json` targets Expo 58, but the **committed** `mobile/package-lock.json` still references Expo 57. The Windows launcher may repair this **locally**; it does **not** update GitHub automatically. Recreate and commit the lockfile before claiming reproducible CI:
 
@@ -78,10 +81,10 @@ Commit the **npm-generated** lockfile and never manually change its version numb
 - **Backend:** last confirmed Render Docker build: **203 pytest tests passed** on v117; staging backend commit `151945a` is LIVE and contains v107 moderator routes.
 - **Supabase:** v107 moderation migration applied, project healthy. Authenticated multi-account role testing remains.
 - **Mobile:** latest full Windows log before v121 showed **1834/1834 passed** and local v120 lockfile audit READY. The latest supplied Windows log for v123 showed **1889/1891 passed**, with two obsolete media assertions that were corrected in v123.1 (`e4bff82`). A full zero-failure run after v123.1 and the additional v124 tests is **not yet confirmed**. Gallery upload still needs a supervised physical iPhone check.
-- **CI:** GitHub Actions jobs currently fail **before any steps run** because no runner is assigned (`runner_id=0`).
+- **CI:** Recent GitHub Actions jobs report failures with unavailable steps/logs (some historical checks showed `runner_id=0`); the cause of every job failure is not confirmed. Independently, the committed mobile lockfile is verified to be out of sync with SDK 58 and must be regenerated with npm.
 - **Device acceptance:** iPhone and two-account chat/role tests still need a recorded walkthrough. See [final runbook](docs/DEMO_FINAL_V120.md).
 
-Development remains on `feat/mobile-organizer-workflow-20261116`; [PR #2](https://github.com/sayenooo/ActivityMap/pull/2) is **Draft**, not merged to main.
+**Current integration happens on `main`** (v131–v174 merged). The original organizer feature branch and [legacy Draft PR #2](https://github.com/sayenooo/ActivityMap/pull/2) are retained for older demo work; they are not the latest integration target.
 
 ## Core rules
 
