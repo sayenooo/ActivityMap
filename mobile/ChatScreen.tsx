@@ -137,6 +137,9 @@ export default function ChatScreen({
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [editingSettings,setEditingSettings]=useState<GroupSettings|null>(null);
   const [groupBusy,setGroupBusy]=useState(false);
+  // Group settings / pin / moderation from a former chat must not hold the
+  // next group's controls disabled after navigation or app backgrounding.
+  useEffect(()=>{setGroupBusy(false);},[activityId,userId,authToken,isForeground]);
   const [uploadBusy,setUploadBusy]=useState(false);
   const uploadInFlight123=useRef(false);
   const galleryMounted185=useRef(false);
@@ -191,7 +194,8 @@ export default function ChatScreen({
     return()=>{active=false;clearInterval(timer);};
   },[activityId,authToken]);
   async function updateGroupSettings(){
-    if(!editingSettings||!activityId||!authToken||groupBusy)return;
+    if(!editingSettings||!activityId||!authToken||groupBusy||!isForeground)return;
+    const revision208=mutationOwner207.current.revision;
     setGroupBusy(true);
     try{
       const updated=await api<GroupSettings>(`/activities/${activityId}/group-settings`,
@@ -200,22 +204,35 @@ export default function ChatScreen({
           allow_videos:editingSettings.allow_videos,
           review_media:editingSettings.review_media,
         });
+      if(!currentGroupSend202(revision208,mutationOwner207.current))return;
       setGroupSettings(updated);setEditingSettings(updated);setSettingsOpen(false);
-    }catch(error){Alert.alert('Group settings',
-      error instanceof Error?error.message:'Settings unavailable.');}
-    finally{setGroupBusy(false);}
+    }catch(error){
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        Alert.alert('Group settings',
+          error instanceof Error?error.message:'Settings unavailable.');
+    }finally{
+      if(currentGroupSend202(revision208,mutationOwner207.current))setGroupBusy(false);
+    }
   }
   async function changePin(messageId:string|null){
-    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy)return;
+    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy||!isForeground)return;
+    const revision208=mutationOwner207.current.revision;
     setGroupBusy(true);
     try{
       const result=await api<{message_id:string|null}>(
         `/activities/${activityId}/pinned`,authToken,'POST',{message_id:messageId});
+      if(!currentGroupSend202(revision208,mutationOwner207.current))return;
       setGroupSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
       setEditingSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
-      setActionMessage(null);
-    }catch(error){Alert.alert('Pin message',error instanceof Error?error.message:'Pin failed.');}
-    finally{setGroupBusy(false);}
+      if(messageId!==null)
+        setActionMessage(current=>current?.id===messageId?null:current);
+      else setActionMessage(null);
+    }catch(error){
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        Alert.alert('Pin message',error instanceof Error?error.message:'Pin failed.');
+    }finally{
+      if(currentGroupSend202(revision208,mutationOwner207.current))setGroupBusy(false);
+    }
   }
   async function changeAdmin107(memberId:string,admin:boolean){
     if(!activityId||!authToken||!groupSettings?.is_organizer||memberActionBusy107)return;
