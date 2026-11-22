@@ -8,6 +8,7 @@ type PopoverProps={
   anchor:MessageAnchor180|null;
   visible:boolean;
   onClose:()=>void;
+  onDismiss?:()=>void;
   accessibilityLabel:string;
   children:React.ReactNode;
 };
@@ -17,7 +18,7 @@ type PopoverProps={
  * The host chat owns all permissions and action handlers.
  */
 export default function MessageActionPopover180({
-  anchor,visible,onClose,accessibilityLabel,children,
+  anchor,visible,onClose,onDismiss,accessibilityLabel,children,
 }:PopoverProps){
   const {width,height}=useWindowDimensions();
   const [viewport181,setViewport181]=useState<{width:number;height:number}|null>(null);
@@ -29,7 +30,7 @@ export default function MessageActionPopover180({
     viewport181?.height??height,measuredHeight??340);
   return <Modal visible={visible} animationType="fade" transparent
     presentationStyle="overFullScreen" statusBarTranslucent
-    onRequestClose={onClose}>
+    onRequestClose={onClose} onDismiss={onDismiss}>
     <View style={styles.cover} accessibilityViewIsModal
       onAccessibilityEscape={onClose}
       onLayout={({nativeEvent:{layout}})=>{
