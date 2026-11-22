@@ -74,8 +74,8 @@ test('API does not expose arbitrary profile fields, target ID is validated',()=>
 });
 
 test('async relationship results cannot leak into another member card',()=>{
- assert.ok(chat.includes('const [friendForId, setFriendForId] = useState<string | null>(null)'));
+ assert.ok(chat.includes('const friendForId=currentProfile219.friendForId;'));
  assert.ok(chat.includes('friendTargetRef.current === verifiedId'));
  assert.ok(chat.includes('friendForId === selectedMember.user_id ? friendship : null'));
- assert.ok(chat.includes('setFriendForId(null)'));
+ assert.ok(chat.includes('friendship:null,friendForId:null,friendLoading:shouldLoad'));
 });

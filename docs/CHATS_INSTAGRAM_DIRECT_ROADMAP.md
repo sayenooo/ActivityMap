@@ -368,3 +368,15 @@ Draft PR #58 remains unmerged. QR stays deferred to a substantial verified miles
 Draft PR #58 remains unmerged. QR stays deferred to a substantial verified milestone.
 
 **Executed isolated verification (v218):** a local byte-for-byte copy of the pure `groupReactionSession218.ts` helper passed **14/14 Node 22.16 `--experimental-strip-types` checks**, and standalone `tsc --noEmit --strict` with TypeScript 5.8.3 passed. These are not the 21 committed integration scenarios or a full React Native build. For the current branch head, GitHub Actions `Mobile checks` and `ActivityMap checks` failed with **zero executed steps in every job**, so no claim of CI green or iPhone acceptance is made. Legacy test assertions were updated to current implementation names; all mobile tests still require an actual runner.
+
+
+## Verified member profile isolation — v219 (22 November 2026)
+
+**Finding:** member directory/nickname scope was protected in v214, but member bio/avatar, friendship status/loading/errors, and asynchronous friend/block actions still used unscoped local React state. A fast profile pager, A → B → A group switch, or foreground/account change could briefly render old member details or apply a late response. A double tap on a friend action could issue duplicate writes before rerender.
+
+- Added `memberProfileScope219.ts`: render-time member profile visibility bound to a revision generated from the authenticated group directory and selected verified member ID. Bio/avatar/friendship state shows a safe empty placeholder immediately on any revision change.
+- Both member bio and friendship fetches apply results only to the exact still-active member epoch; old loading/error/finally callbacks are ignored. No new identity lookup or server permission.
+- Friend requests and block/unblock share a synchronous member-owned request lock, preventing overlapping actions. Old requests cannot unlock new member controls or surface stale errors. Reports and the Message-friend callback verify current member scope before dispatch.
+- Updated legacy friendship source assertions and added `mobile/tests/memberProfileScope219.test.mjs` (20 cases). Full npm test/typecheck, backend integration and iPhone verification remain pending; GitHub Actions runner still fails before executing any steps.
+
+Keep draft PR #58 unmerged and do not issue a QR before an integrated verification milestone.

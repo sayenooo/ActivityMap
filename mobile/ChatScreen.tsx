@@ -33,6 +33,8 @@ import {groupMutationLocked216,releaseGroupMutation216,visibleGroupEdit216} from
 import type {GroupMutationLock216} from './groupMutationScope216';
 import type {GroupSaveLock215} from './groupSaveLock215';
 import {visibleMemberView214} from './memberViewScope214';
+import {visibleMemberProfile219,profileActionLocked219,releaseProfileAction219} from './memberProfileScope219';
+import type {ProfileActionLock219} from './memberProfileScope219';
 import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
 import {scopedMediaValue211} from './scopedMediaComposer211';
 import type {SettingsIO210} from './settingsReadEpoch210';
@@ -1391,91 +1393,164 @@ export default function ChatScreen({
   }
   const selectedMember = verifiedMemberFromDirectory(members, selectedMemberId);
   const memberPager100 = memberProfilePager100(filteredMembers68,selectedMemberId);
-  const [sharedSocial, setSharedSocial] = useState<SharedSocialProfile | null>(null);
-  const [sharedBioLoading, setSharedBioLoading] = useState(false);
-  const socialLoader = useRef(onLoadSocialProfile);
-  socialLoader.current = onLoadSocialProfile;
-  useEffect(() => {
-    let active = true;
-    // Fetch only for a VERIFIED member from the authorized group directory.
-    const verifiedId = membersOpen ? selectedMember?.user_id : null;
-    setSharedSocial(null);
-    setSharedBioLoading(false);
-    if (verifiedId && socialLoader.current) {
-      setSharedBioLoading(true);
-      void socialLoader.current(verifiedId)
-        .then(profile => { if (active) setSharedSocial(profile); })
-        .catch(() => { if (active) setSharedSocial(null); })
-        .finally(() => { if (active) setSharedBioLoading(false); });
-    }
-    return () => { active = false; };
-  }, [membersOpen, selectedMember?.user_id]);
-  const [friendship, setFriendship] = useState<Friendship | null>(null);
-  const [friendForId, setFriendForId] = useState<string | null>(null);
-  const friendTargetRef = useRef<string | null>(null);
-  friendTargetRef.current = membersOpen ? selectedMember?.user_id ?? null : null;
-  const [friendshipLoading, setFriendshipLoading] = useState(false);
-  const [friendshipBusy, setFriendshipBusy] = useState(false);
-  const [friendshipError, setFriendshipError] = useState('');
-  const friendStatusLoader = useRef(onLoadFriendStatus);
-  friendStatusLoader.current = onLoadFriendStatus;
-  useEffect(() => {
-    let active = true;
-    const verifiedId = membersOpen ? selectedMember?.user_id : null;
-    setFriendship(null); setFriendForId(null); setFriendshipLoading(false); setFriendshipError('');
-    if (verifiedId && verifiedId !== userId && friendStatusLoader.current) {
-      setFriendshipLoading(true);
-      void friendStatusLoader.current(verifiedId).then(result => {
-        if (active) { setFriendForId(verifiedId); setFriendship(result); }
-      }).catch(() => {
-        if (active) setFriendshipError('Unable to check friend request. Reopen this profile to retry.');
-      }).finally(() => { if (active) setFriendshipLoading(false); });
-    }
-    return () => { active = false; };
-  }, [membersOpen, selectedMember?.user_id, userId]);
-
-  async function changeFriendship(action: FriendAction): Promise<void> {
-    const verifiedId = selectedMember?.user_id;
-    if (!verifiedId || verifiedId === userId || !onFriendAction || friendshipBusy) return;
-    setFriendshipBusy(true); setFriendshipError('');
-    try {
-      const result = await onFriendAction(verifiedId, action);
-      // Async friend actions cannot apply old member A's state to member B.
-      if (friendTargetRef.current === verifiedId) {
-        setFriendForId(verifiedId);
-        setFriendship(result);
-      }
-    } catch (reason) {
-      setFriendshipError(reason instanceof Error ? reason.message : 'Friend request unavailable.');
-    } finally { setFriendshipBusy(false); }
-  }
-
-  async function changeBlock(action: 'block' | 'unblock'): Promise<void> {
-    const verifiedId = selectedMember?.user_id;
-    if (!verifiedId || verifiedId === userId || !authToken || !activityId || friendshipBusy) return;
-    setFriendshipBusy(true); setFriendshipError('');
-    try {
-      const result = await api<Friendship>('/me/blocks/action', authToken, 'POST', {
-        target_id: verifiedId, action, activity_id: activityId,
-      });
-      if (friendTargetRef.current === verifiedId) {
-        setFriendForId(verifiedId);
-        setFriendship(result);
-      }
-    } catch (reason) {
-      if (friendTargetRef.current === verifiedId)
-        setFriendshipError(reason instanceof Error ? reason.message : 'Block action unavailable.');
-    } finally { setFriendshipBusy(false); }
-  }
-
-  async function submitMemberReport(reason: ReportReason, details: string): Promise<void> {
-    const verifiedId = selectedMember?.user_id;
-    if (!verifiedId || verifiedId === userId || friendTargetRef.current !== verifiedId
-        || !activityId || !authToken) throw new Error('Member profile is unavailable.');
-    const result = await api<{status: 'submitted'}>('/me/reports', authToken, 'POST', {
-      target_id: verifiedId, activity_id: activityId, reason, details,
+  // v219: profile data must belong to the authorized group + selected member.
+  // A -> B -> A, profile paging and foreground changes create new epochs.
+  const profileScope219=[memberOwner214.current.revision,
+    membersOpen?selectedMember?.user_id??'':''].join('|');
+  const profileOwner219=useRef({scope:profileScope219,revision:0});
+  profileOwner219.current=nextGroupSendOwner202(profileOwner219.current,profileScope219);
+  useEffect(()=>()=>{profileOwner219.current={
+    scope:profileOwner219.current.scope,revision:profileOwner219.current.revision+1,
+  };},[]);
+  type ProfileData219={
+    social:SharedSocialProfile|null;socialLoading:boolean;
+    friendship:Friendship|null;friendForId:string|null;friendLoading:boolean;
+    error:string;busy:boolean;
+  };
+  const emptyProfile219:ProfileData219={
+    social:null,socialLoading:false,friendship:null,friendForId:null,
+    friendLoading:false,error:'',busy:false,
+  };
+  const [profileState219,setProfileState219]=useState<{
+    revision:number;value:ProfileData219;
+  }>({revision:profileOwner219.current.revision,value:emptyProfile219});
+  const currentProfile219=visibleMemberProfile219(
+    profileState219,profileOwner219.current.revision,emptyProfile219);
+  const sharedSocial=currentProfile219.social;
+  const sharedBioLoading=currentProfile219.socialLoading;
+  const friendship=currentProfile219.friendship;
+  const friendForId=currentProfile219.friendForId;
+  const friendshipLoading=currentProfile219.friendLoading;
+  const friendshipError=currentProfile219.error;
+  const profileActionLock219=useRef<ProfileActionLock219>({
+    revision:-1,memberId:null,
+  });
+  const friendshipBusy=currentProfile219.busy||
+    profileActionLocked219(profileActionLock219.current,profileOwner219.current.revision);
+  function updateProfile219(revision:number,patch:Partial<ProfileData219>){
+    setProfileState219(previous=>{
+      if(!currentGroupSend202(revision,profileOwner219.current))return previous;
+      const current=visibleMemberProfile219(previous,revision,emptyProfile219);
+      return {revision,value:{...current,...patch}};
     });
-    if (result.status !== 'submitted') throw new Error('Report was not confirmed.');
+  }
+  function profileCurrent219(revision:number,memberId:string){
+    return currentGroupSend202(revision,profileOwner219.current)&&
+      profileOwner219.current.scope===profileScope219&&
+      friendTargetRef.current===memberId&&isForeground;
+  }
+  function beginProfileAction219(revision:number,memberId:string):boolean{
+    if(!profileCurrent219(revision,memberId)||
+       profileActionLocked219(profileActionLock219.current,revision))return false;
+    profileActionLock219.current={revision,memberId};
+    updateProfile219(revision,{busy:true,error:''});
+    return true;
+  }
+  function finishProfileAction219(revision:number,memberId:string){
+    profileActionLock219.current=releaseProfileAction219(
+      profileActionLock219.current,revision,memberId);
+    if(profileCurrent219(revision,memberId))updateProfile219(revision,{busy:false});
+  }
+  const socialLoader=useRef(onLoadSocialProfile);
+  socialLoader.current=onLoadSocialProfile;
+  const friendStatusLoader=useRef(onLoadFriendStatus);
+  friendStatusLoader.current=onLoadFriendStatus;
+  const friendTargetRef=useRef<string|null>(null);
+  friendTargetRef.current=membersOpen?selectedMember?.user_id??null:null;
+  useEffect(()=>{
+    let active=true;
+    const startedRevision219=profileOwner219.current.revision;
+    const verifiedId=membersOpen?selectedMember?.user_id:null;
+    updateProfile219(startedRevision219,{social:null,socialLoading:!!(verifiedId&&socialLoader.current)});
+    if(verifiedId&&socialLoader.current){
+      void socialLoader.current(verifiedId).then(profile=>{
+        if(active&&profileCurrent219(startedRevision219,verifiedId))
+          updateProfile219(startedRevision219,{social:profile});
+      }).catch(()=>{
+        if(active&&profileCurrent219(startedRevision219,verifiedId))
+          updateProfile219(startedRevision219,{social:null});
+      }).finally(()=>{
+        if(active&&profileCurrent219(startedRevision219,verifiedId))
+          updateProfile219(startedRevision219,{socialLoading:false});
+      });
+    }
+    return()=>{active=false;};
+  },[profileScope219]);
+  useEffect(()=>{
+    let active=true;
+    const startedRevision219=profileOwner219.current.revision;
+    const verifiedId=membersOpen?selectedMember?.user_id:null;
+    const shouldLoad=!!(verifiedId&&verifiedId!==userId&&friendStatusLoader.current);
+    updateProfile219(startedRevision219,{
+      friendship:null,friendForId:null,friendLoading:shouldLoad,error:'',busy:false,
+    });
+    if(shouldLoad&&verifiedId&&friendStatusLoader.current){
+      void friendStatusLoader.current(verifiedId).then(result=>{
+        if(active&&profileCurrent219(startedRevision219,verifiedId))
+          updateProfile219(startedRevision219,{friendForId:verifiedId,friendship:result});
+      }).catch(()=>{
+        if(active&&profileCurrent219(startedRevision219,verifiedId))
+          updateProfile219(startedRevision219,{
+            error:'Unable to check friend request. Reopen this profile to retry.',
+          });
+      }).finally(()=>{
+        if(active&&profileCurrent219(startedRevision219,verifiedId))
+          updateProfile219(startedRevision219,{friendLoading:false});
+      });
+    }
+    return()=>{active=false;};
+  },[profileScope219,userId]);
+
+  async function changeFriendship(action:FriendAction):Promise<void>{
+    const verifiedId=selectedMember?.user_id;
+    const revision=profileOwner219.current.revision;
+    if(!verifiedId||verifiedId===userId||!onFriendAction||
+       !beginProfileAction219(revision,verifiedId))return;
+    try{
+      const result=await onFriendAction(verifiedId,action);
+      if(profileCurrent219(revision,verifiedId)&&friendTargetRef.current === verifiedId)
+        updateProfile219(revision,{friendForId:verifiedId,friendship:result});
+    }catch(reason){
+      if(profileCurrent219(revision,verifiedId))
+        updateProfile219(revision,{
+          error:reason instanceof Error?reason.message:'Friend request unavailable.',
+        });
+    }finally{
+      finishProfileAction219(revision,verifiedId);
+    }
+  }
+
+  async function changeBlock(action:'block'|'unblock'):Promise<void>{
+    const verifiedId=selectedMember?.user_id;
+    const revision=profileOwner219.current.revision;
+    if(!verifiedId||verifiedId===userId||!authToken||!activityId||
+       !beginProfileAction219(revision,verifiedId))return;
+    try{
+      const result=await api<Friendship>('/me/blocks/action',authToken,'POST',{
+        target_id:verifiedId,action,activity_id:activityId,
+      });
+      if(profileCurrent219(revision,verifiedId)&&friendTargetRef.current === verifiedId)
+        updateProfile219(revision,{friendForId:verifiedId,friendship:result});
+    }catch(reason){
+      if(profileCurrent219(revision,verifiedId))
+        updateProfile219(revision,{
+          error:reason instanceof Error?reason.message:'Block action unavailable.',
+        });
+    }finally{
+      finishProfileAction219(revision,verifiedId);
+    }
+  }
+
+  async function submitMemberReport(reason:ReportReason,details:string):Promise<void>{
+    const verifiedId=selectedMember?.user_id;
+    const revision=profileOwner219.current.revision;
+    if(!verifiedId||verifiedId===userId||friendTargetRef.current !== verifiedId||
+       !activityId||!authToken||!profileCurrent219(revision,verifiedId))
+      throw new Error('Member profile is unavailable.');
+    const result=await api<{status:'submitted'}>('/me/reports',authToken,'POST',{
+      target_id:verifiedId,activity_id:activityId,reason,details,
+    });
+    if(result.status!=='submitted')throw new Error('Report was not confirmed.');
   }
 
   const writable = chat.status === 'ACTIVE';
@@ -1919,9 +1994,12 @@ export default function ChatScreen({
              onReportMember={authToken && activityId ? submitMemberReport : undefined}
             onMessageFriend={onOpenDirectMessage
               && friendForId === selectedMember.user_id && friendship?.status === 'friends'
-              ? () => onOpenDirectMessage({
-                  user_id:selectedMember.user_id,display_name:selectedMember.display_name,
-                }) : undefined}
+              ? () => {
+                  if(!profileCurrent219(profileOwner219.current.revision,selectedMember.user_id))return;
+                  onOpenDirectMessage({
+                    user_id:selectedMember.user_id,display_name:selectedMember.display_name,
+                  });
+                } : undefined}
             avatarToken={authToken}
             avatarUri={activityId && authToken && hasAvatar(sharedSocial?.avatar_version)
               ? `${BASE_URL}/api/v1/activities/${encodeURIComponent(activityId)}/members/${encodeURIComponent(selectedMember.user_id)}/avatar?v=${sharedSocial?.avatar_version}`
