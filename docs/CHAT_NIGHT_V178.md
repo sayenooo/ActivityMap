@@ -217,6 +217,40 @@ Open a group with a visible photo and use the header grid icon to browse without
 
 In an authorized group, switch rapidly between photos A and B while photo A is still loading. If A fails or finishes later, **B** should keep its own spinner/error state. Repeat with the same photo reopened, Grid/Photo switching, thumbnail navigation, system Back, account change, app background, and moderator removal. No old image loading callback should revive a closed private viewer or show an error for another photo. Full `npm run typecheck`, `npm test` and physical iPhone validation remain required before merging.
 
+## v192 — Windows feature branch launcher and independent CI quality gate (22 November 2026)
+
+**Verified GitHub Actions blocker:** the latest backend workflow jobs (api/mobile/database) completed in about three seconds with `runner_id:0`, an empty runner name, and zero executed steps. The mobile checks workflow also failed without executing its setup/test steps. The workflow YAML already requests `ubuntu-latest`. Therefore the results **do not demonstrate test failures**, and switching to another runner label or weakening checks is not justified by this evidence. Investigate GitHub repository Settings → Actions → General, billing/usage limits and runner allocation. Actions remain separately blocked until a real runner executes the jobs.
+
+**Windows testability fix:** `scripts/start_mobile_demo_windows.ps1` previously accepted only `main` or the legacy organizer branch, so the active Chats v191 feature branch could not use the existing verified iPhone Expo launcher.
+
+- The launcher now accepts exactly `feat/telegram-inspired-chat-v178-20261122` in addition to the two existing allowed branches. Unknown/detached branches still fail, and no implicit `git switch` or `git reset` is performed.
+- For the unmerged Chats branch it checks for real v191 source wiring and unit test files, not only a version label. A mixed or outdated checkout fails before an Expo QR is shown.
+- On that feature branch, Expo SDK and lockfile mismatches or missing `expo-image-picker` fail clearly; the launcher **does not silently rewrite** tracked package dependencies. The original legacy/main branch behavior remains available.
+- `scripts/verify_windows.ps1` now supports `-MobileOnly`, which omits backend/Python/database entirely. It checks Node.js 22, Expo SDK 58, committed lockfile integrity (`--strict`), `npm run typecheck`, `npm test` and `npx expo install --check`. The script exits on the first failure and does not print a false PASS.
+- A normal invocation of `verify_windows.ps1` still runs Python backend, offline checks, PGlite and mobile tests. `-CheckRender` / `-CheckSupabase` remain explicit read-only live opt-ins, disallowed alongside `-MobileOnly`.
+- Twelve new static regression checks in `mobile/tests/windowsDemoBranch192.test.mjs` and `mobile/tests/windowsQualityGate192.test.mjs` verify branch allow-list, v191 source markers, no silent upgrade, test ordering and local-only behavior.
+
+### Recommended Windows acceptance
+
+From the repository root in CMD, inspect the branch and local modifications first:
+
+```bat
+git branch --show-current
+git status --short
+git pull --ff-only origin feat/telegram-inspired-chat-v178-20261122
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify_windows.ps1 -MobileOnly -SkipInstall
+```
+
+If mobile dependencies have not yet been installed or `-SkipInstall` fails, run the same verification without `-SkipInstall` to perform a clean `npm ci`. The script must not be interpreted as a substitute for physical iPhone confirmation or an actual green GitHub Actions run.
+
+After PASS, launch the branch-verified iPhone Expo preview:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_mobile_demo_windows.ps1 -SkipInstall -Port 8093
+```
+
+**Not yet claimed:** these PowerShell paths have not been executed on the user's Windows machine; the repo cannot be cloned to this tooling environment due network/DNS restrictions. Do not merge PR #58 until local/mobile, device and GitHub CI acceptance succeeds.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
