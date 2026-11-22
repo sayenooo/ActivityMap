@@ -207,6 +207,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
+  const editComposerRef181=useRef<TextInput>(null);
   useEffect(()=>{setEditingMessage(null);setEditingText('');},[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
   const [error,setError]=useState('');
@@ -1300,7 +1301,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     <MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156}
       anchor={messageAnchor180}
       accessibilityLabel="Private message context menu"
-      onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}}>
+      onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}}
+      onDismiss={()=>{if(editingMessage)editComposerRef181.current?.focus();}}>
       {!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156&&<>
         <Text style={styles.actionPreview129} numberOfLines={2}>
           {selectedMessage.content||'Message'}
@@ -1469,7 +1471,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     </View>}
     <View style={styles.composer}>
       {editingMessage
-        ? <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
+        ? <TextInput ref={editComposerRef181} style={[styles.input,inputFocused135&&styles.inputFocused135]}
             value={editingText} onChangeText={setEditingText}
             onFocus={()=>setInputFocused135(true)} onBlur={()=>setInputFocused135(false)}
             multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}
