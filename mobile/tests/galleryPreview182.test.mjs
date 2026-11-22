@@ -64,6 +64,7 @@ test('v182 permissions and authenticated chat are rechecked at Send time',()=>{
   assert.ok(send.includes('galleryOwner123.current.activityId!==selection.activityId'));
   assert.ok(send.includes('galleryOwner123.current.authToken!==selection.authToken'));
   assert.ok(screen.includes("useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken])"));
+  assert.ok(screen.includes("useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status])"));
 });
 test('v182 ambiguous failures never auto-retry, preserving old authenticated uploader',()=>{
   assert.ok(send.includes('setStagedGallery182(null);'));
