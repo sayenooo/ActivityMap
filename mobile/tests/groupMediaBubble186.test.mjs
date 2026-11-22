@@ -67,7 +67,8 @@ test('v186 pending/removed/deleted photos do not request photo bytes',()=>{
 
 test('v186 existing fullscreen group photo flow is unchanged',()=>{
   assert.ok(group.includes('canOpenPhoto={photoIds124.includes(item.id)}'));
-  assert.ok(group.includes("if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id)"));
+  assert.ok(group.includes('if(photoIds124.includes(item.id)&&activityId&&authToken){') &&
+    group.includes('lastGroupTextTap199.current=null;openPhoto124(item.id);return;'));
   assert.ok(!group.includes('onPress={()=>openPhoto124(item.id)}'));
   assert.ok(group.includes('photoPosition124(photoIds124,photoSelection124?.id)'));
   assert.ok(group.includes('privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken)'));
@@ -85,7 +86,8 @@ test('v186 visible media gets a compact bubble and fullscreen viewer uses night 
 });
 
 test('v186 video remains an explicit signed-link action, no public video URL',()=>{
-  assert.ok(group.includes('else if(canOpenVideo186)void openGroupVideo(item.id);'));
+  assert.ok(group.includes('if(canOpenVideo186){') &&
+    group.includes('lastGroupTextTap199.current=null;void openGroupVideo(item.id);return;'));
   assert.ok(!component.includes('onPress={event=>'));
   assert.ok(component.includes('Avoid nested Pressables'));
   assert.ok(group.includes('/video-link`'));
