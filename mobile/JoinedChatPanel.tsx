@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
 import {joinedChatDenied118,nextJoinedChatRefresh118,safeJoinedChat118} from './joinedChatResilience118';
+import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
@@ -45,10 +46,18 @@ export default function JoinedChatPanel({
   const [error, setError] = useState('');
   const [retryRequest118, setRetryRequest118] = useState(0);
   const latestReadReported = useRef('');
+  // Reusing the standalone screen for A -> B -> A must never show previous
+  // group's history or apply a late fetch/POST to the new instance.
+  const currentScope204=[activity.id,userId,token].join('|');
+  const currentOwner204=useRef({scope:currentScope204,revision:0});
+  currentOwner204.current=nextGroupSendOwner202(currentOwner204.current,currentScope204);
+  const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);
+  useEffect(()=>{latestReadReported.current='';},[activity.id,userId,token]);
 
   useEffect(() => {
     if (!isForeground) return;
     let active = true;
+    const startedRevision204=currentOwner204.current.revision;
     let consecutiveFailures118 = 0;
     let accessDenied118 = false;
     let timer118: ReturnType<typeof setTimeout> | undefined;
@@ -62,30 +71,32 @@ export default function JoinedChatPanel({
           request<ChatAccess>(`/activities/${activity.id}/chat-access`, token),
           request<ChatMessage[]>(`/activities/${activity.id}/messages`, token),
         ]);
-        if (!active) return;
+        if (!active || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;
         if (!access || !['ACTIVE', 'READ_ONLY'].includes(access.status) || !Array.isArray(rows)) {
           throw new Error('Invalid verified chat response');
         }
         setChat(access);
         setMessages(rows);
+        setVerifiedRevision204(startedRevision204);
         setError('');
         consecutiveFailures118 = 0;
         accessDenied118 = false;
       } catch (reason) {
-        if (!active) return;
+        if (!active || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;
         consecutiveFailures118 = Math.min(4, consecutiveFailures118 + 1);
         accessDenied118 = joinedChatDenied118(reason);
         if (accessDenied118) {
           // Auth loss is authoritative. Never leave private history visible.
           setChat(null);
           setMessages([]);
+          setVerifiedRevision204(null);
           setError('Chat is unavailable. You may no longer have access to this activity.');
         } else {
           // Keep confirmed history, but no further writes until revalidated.
           setError('Unable to verify chat access. Messages are temporarily read-only.');
         }
       } finally {
-        if (active) {
+        if (active && currentGroupSend202(startedRevision204,currentOwner204.current)) {
           setLoading(false);
           timer118 = setTimeout(() => { void refresh(); },
             nextJoinedChatRefresh118(consecutiveFailures118, accessDenied118));
@@ -98,7 +109,8 @@ export default function JoinedChatPanel({
 
   // Only a chat actually displayed to the member advances its read position.
   useEffect(() => {
-    if (!chat || !isForeground) return;
+    if (!chat || !isForeground ||
+      !currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)) return;
     const latest = messages.filter(message => message.sender_id !== userId)
       .map(message => message.sent_at)
       .filter(time => Number.isFinite(Date.parse(time)))
@@ -107,7 +119,7 @@ export default function JoinedChatPanel({
         Date.parse(latest) <= Date.parse(latestReadReported.current))) return;
     latestReadReported.current = latest;
     onIncomingRead(activity.id, latest);
-  }, [activity.id, chat, isForeground, messages, userId, onIncomingRead]);
+  }, [activity.id, chat, isForeground, messages, userId, onIncomingRead,verifiedRevision204]);
 
   async function send(content: string, replyToId?: string): Promise<ChatMessage> {
     const text = content.trim();
@@ -116,11 +128,13 @@ export default function JoinedChatPanel({
     }
     // Do not quote-retry 422: that would silently change the meaning of Reply.
     // A reply is always persisted with its real source message UUID.
+    const startedRevision204=currentOwner204.current.revision;
     const saved = await request<ChatMessage>(`/activities/${activity.id}/messages`, token, 'POST',
       replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
     if (!saved?.id) throw new Error('Server did not confirm your message.');
-    setMessages(previous => previous.some(message => message.id === saved.id)
-      ? previous : [...previous, saved]);
+    if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      setMessages(previous => previous.some(message => message.id === saved.id)
+        ? previous : [...previous, saved]);
     // Foreground polling will load the authoritative server snapshot.
     return saved;
   }
@@ -171,7 +185,9 @@ export default function JoinedChatPanel({
     }
   }
 
-  const verifiedChat118 = safeJoinedChat118(chat, !error && !loading && isForeground);
+  const verifiedChat118 =
+    currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)
+      ?safeJoinedChat118(chat, !error && !loading && isForeground):null;
   if (verifiedChat118) {
     return <View style={styles.root}>
       {!!error && <View style={styles.retryBar118}>
