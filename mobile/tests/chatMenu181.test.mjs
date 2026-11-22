@@ -29,8 +29,8 @@ test('v181 all eligible actions appear on the first long press, without More dis
 });
 
 test('v181 group media authorization checks selected message, never stale FlatList row',()=>{
-  assert.ok(!/\\bmine\\b/.test(gm));
-  assert.ok(!/\\bitem\\b/.test(gm));
+  assert.ok(!/(?:^|[^A-Za-z])mine(?:[^A-Za-z]|$)/.test(gm));
+  assert.ok(!/(?:^|[^A-Za-z])item(?:[^A-Za-z]|$)/.test(gm));
   assert.ok(gm.includes('actionMessage.sender_id===userId||groupSettings?.can_manage'));
   assert.ok(gm.includes("actionMessage.media.status==='pending'&&groupSettings?.can_manage"));
   assert.ok(gm.includes("groupSettings?.can_manage&&!actionMessage.deleted_at"));
