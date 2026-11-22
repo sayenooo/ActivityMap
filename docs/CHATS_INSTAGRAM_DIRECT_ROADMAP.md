@@ -66,3 +66,15 @@ These are **implementation building blocks**, not claims of complete iPhone acce
 
 **Acceptance still open:** GitHub Actions jobs have been failing without executed steps or downloadable logs; no claim of a green TypeScript build, green full mobile tests, or physical iPhone verification. Do not merge the draft PR into `main` solely on source-level checks. Validate locally using `cd mobile && npm run typecheck && npm test`, then test Read/Sent, airplane mode/failed send, copy unsent text, and screen-reader announcements on a real iPhone.
 
+
+## Group Direct preview — v195 (22 November 2026)
+
+The owner chose to prioritize **group-chat visual UX** before more private-chat features. The intent is an original ActivityMap experience that feels as straightforward as Instagram Direct, without reproducing Instagram assets.
+
+- Group header now shows the verified activity name and avatar, Search, and a single **More group options** menu. Authorized **Members**, **Shared photos** (only when already loaded/visible), and **Group settings** remain accessible; the menu closes on account/activity changes or opening an action.
+- Incoming group bubbles are neutral dark and outgoing bubbles indigo. A member's verified sender name has a compact initials avatar; existing profile access is preserved.
+- Composer, event-information strip, in-chat search, reply-return banner and failure prompts use a coherent dark palette, with the existing one-tap Send guard and iPhone keyboard overlap workaround unchanged.
+- No new API, group permission, media availability, online/seen state, or public photo URL was introduced.
+- Updated older source assertions and added `mobile/tests/groupDirectStyle195.test.mjs` for group options, visual scope and send safeguards.
+
+**Expo preview from Windows:** Use the feature branch `feat/telegram-inspired-chat-v178-20261122` (the branch name is retained for continuity despite the new Instagram Direct-inspired design), then run the root `scripts/start_mobile_demo_windows.ps1` launcher. It checks the Expo 58 dependencies, TypeScript and mobile tests before showing a new QR. Use `-Tunnel` only when the phone cannot reach the computer's LAN server. **Physical iPhone and CI green acceptance remain pending; do not merge PR #58 yet.**
