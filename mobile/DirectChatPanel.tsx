@@ -1555,8 +1555,6 @@ const styles=StyleSheet.create({
   actionQuick129:{width:'100%',minHeight:44,justifyContent:'center',alignItems:'flex-start',backgroundColor:'transparent',borderRadius:10,paddingHorizontal:12},
   actionExtras129:{gap:1,borderTopWidth:1,borderTopColor:'#49434F',paddingTop:6},
   actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:12,backgroundColor:'transparent',borderRadius:10},
-  actionMoreToggle129:{minHeight:44,justifyContent:'center',alignItems:'flex-start',paddingHorizontal:12,borderRadius:10},
-  actionMoreLabel129:{fontSize:13,fontWeight:'700',color:'#D8C2F1'},
   actionDanger129:{fontSize:14,fontWeight:'800',color:'#FF929F'},
   reactionStrip140:{flexGrow:0,alignSelf:'stretch',backgroundColor:'#36313C',borderRadius:19},
   reactionChoices:{flexDirection:'row',alignItems:'center',gap:3,paddingVertical:2,paddingRight:14},
