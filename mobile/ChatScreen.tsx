@@ -25,6 +25,7 @@ import {showGroupBubbleFooter198} from './groupBubbleFooter198';
 import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
+import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -78,6 +79,7 @@ export type ChatMessage = {
   reactions?: { emoji: string; count: number; mine: boolean }[];
 };
 type ChatViewMessage = ChatMessage & {
+  ownerRevision202?:number;
   delivery?: 'sending' | 'sent' | 'failed';
   savedId?: string;
   deliveryError?: string;
@@ -533,6 +535,14 @@ export default function ChatScreen({
     submitGuard.current = null;
   }, [draft]);
   const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
+  // A revision rather than an auth-token stored in a message prevents both
+  // old POST callbacks and local bubbles leaking across A -> B -> A.
+  const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
+  const sendOwner202=useRef({scope:photoScope124,revision:0});
+  sendOwner202.current=nextGroupSendOwner202(sendOwner202.current,photoScope124);
+  const scopedOutbox202=useMemo(()=>
+    activeGroupPending202(outbox,sendOwner202.current),
+    [outbox,photoScope124]);
   // A selected reply and optimistic bubbles belong to the current account
   // and group. A different group cannot inherit them on navigation.
   useEffect(()=>{
@@ -542,7 +552,7 @@ export default function ChatScreen({
   const replyState200=useMemo(()=>groupReplyState200(replyTo,messages),[replyTo,messages]);
   const replyUnavailable200=replyState200.status==='unavailable';
   const visibleMessages = useMemo<ChatViewMessage[]>(() =>
-    visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
+    visibleChatMessages<ChatViewMessage>(messages, scopedOutbox202), [messages, scopedOutbox202]);
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(visibleMessages),[visibleMessages]);
   // v136: date labels and reply navigation plans don't change on scroll,
   // keyboard focus, message search, or any unrelated component state updates.
@@ -557,7 +567,6 @@ export default function ChatScreen({
   // is computed from already-authorized visible photos in this group.
   const photoAlbums188=useMemo(()=>photoAlbumPositions188(visibleMessages,photoIds124),
     [visibleMessages,photoIds124]);
-  const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
   const reactionLock128=useRef(false);
   const reactionOwner128=useRef(photoScope124);
   reactionOwner128.current=photoScope124;
@@ -726,7 +735,8 @@ export default function ChatScreen({
     setPhotoGridOpen189(true);
   }
   useEffect(() => {
-    setOutbox(previous => pruneConfirmedOutbox(previous, messages));
+    setOutbox(previous => pruneConfirmedOutbox(
+      activeGroupPending202(previous,sendOwner202.current),messages));
   }, [messages]);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
@@ -1038,31 +1048,42 @@ export default function ChatScreen({
       !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
     submitGuard.current = content;
     const replyToId = replyTo?.id;
+    const startedRevision202=sendOwner202.current.revision;
     const localId = `local-${++pendingSequence.current}`;
     // Optimistic UI: clear the composer and show the outgoing bubble BEFORE
     // the network finishes; each tap carries a frozen text + reply target.
     const localMessage: ChatViewMessage = {
       id: localId, sender_id: userId, sender_name: 'You', content,
-      sent_at: new Date().toISOString(), reply_to_id: replyToId, delivery: 'sending',
+      sent_at: new Date().toISOString(), reply_to_id: replyToId,
+      ownerRevision202:startedRevision202,delivery: 'sending',
     };
     nearBottom.current = true;
     setNewIncoming137(0);
-    setOutbox(previous => [...previous, localMessage]);
+    setOutbox(previous => [...activeGroupPending202(previous,sendOwner202.current),
+      localMessage]);
     onDraftChange('');
     setReplyTo(null);
     setMediaPanel(null);setMediaToolsOpen121(false);
-    void Promise.resolve().then(() => onSend(content, replyToId)).then(saved => {
+    void Promise.resolve().then(() => {
+      // The user may have changed groups before this deferred POST starts.
+      if(!currentGroupSend202(startedRevision202,sendOwner202.current))return null;
+      return onSend(content, replyToId);
+    }).then(saved => {
+      if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;
       if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
-      setOutbox(previous => previous.map(message => message.id === localId
+      setOutbox(previous => previous.map(message =>
+        message.id === localId && message.ownerRevision202 === startedRevision202
         ? { ...message, delivery: 'sent' as const, savedId: saved.id } : message));
     }).catch(reason => {
+      if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;
       const unsupportedReply = !!replyToId && reason instanceof ApiHttpError && reason.status === 422;
       const explanation = unsupportedReply
         ? 'Reply not supported by the current API. No quote was sent.'
         : 'Not confirmed. Check the chat before sending again.';
       // Do not automatically retry an ambiguous network error: the server
       // might have committed the message before the connection failed.
-      setOutbox(previous => previous.map(message => message.id === localId
+      setOutbox(previous => previous.map(message =>
+        message.id === localId && message.ownerRevision202 === startedRevision202
         ? { ...message, delivery: 'failed' as const, deliveryError: explanation } : message));
     });
   }
