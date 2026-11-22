@@ -28,6 +28,18 @@ test('v183 direct Reply focuses only for its live authorized conversation',()=>{
  assert.ok(dm.includes('focusReplyAfterMenu183.current=false;'));
 });
 
+test('v183 swipe-to-Reply opens the keyboard without an extra tap or send',()=>{
+ assert.ok(group.includes('setReplyTo(item); setActionMessage(null);\n                replyComposerRef183.current?.focus();'));
+ assert.ok(dm.includes('if(!focusReplyAfterMenu183.current)replyComposerRef183.current?.focus();'));
+ assert.ok(dm.includes("if(action?.scope===directScope156)action.reply(message);"));
+ assert.ok(group.includes("if(gesture==='reply'){"));
+ assert.ok(dm.includes("if(gesture==='reply'){"));
+ const groupSwipe=group.slice(group.indexOf("if(gesture==='reply'){"),
+   group.indexOf("}else if(gesture==='heart'){"));
+ assert.ok(!groupSwipe.includes('onSend('));
+ assert.ok(!groupSwipe.includes('sendSelectedReply()'));
+});
+
 test('v183 Reply does not send, erase drafts, or reuse edit composer refs',()=>{
  for(const screen of [group,dm]){
   assert.ok(screen.includes('const editComposerRef181=useRef<TextInput>(null)'));
