@@ -67,8 +67,9 @@ test('v202 UI filters optimistic rows immediately on group switch',()=>{
 test('v202 POST is dispatched only while its original chat session is active',()=>{
   const send=screen.slice(screen.indexOf('function sendSelectedReply()'),
     screen.indexOf('async function reactToMessage('));
-  assert.ok(send.includes('if(!currentGroupSend202(startedRevision202,sendOwner202.current))return null;'));
-  assert.ok(send.includes('return onSend(content, replyToId);'));
+  assert.ok(send.includes('dispatchGroupSend204(()=>onSend(content, replyToId))'));
+  assert.ok(!send.includes('Promise.resolve().then(() =>'));
+  assert.ok(!send.includes('return onSend(content, replyToId);'));
   assert.ok(send.includes('if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;'));
   assert.ok(send.includes('message.ownerRevision202 === startedRevision202'));
   assert.equal((send.match(/message.ownerRevision202 === startedRevision202/g)||[]).length,2);
