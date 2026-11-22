@@ -65,7 +65,8 @@ test('v128 group gestures cannot override a long press or cause edit on release'
 });
 test('v128 group quick heart is only possible through writable, verified server messages',()=>{
  assert.ok(group.includes('writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item)'));
- assert.ok(group.includes('messages.find(item=>item.id===messageId)'));
+ assert.ok(group.includes('messagesById.get(messageId)'));
+ assert.ok(group.includes('groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,'));
  assert.ok(group.includes('reactionLock128.current=true;'));
  assert.ok(group.includes('reactionLock128.current=false;setReactionBusyId128(null);'));
  assert.ok(group.includes('reactionOwner128.current===scope'));
@@ -91,7 +92,7 @@ test('v128 DM left swipe reuses the authenticated reaction API and guards edit',
 test('v128 controls explain gesture and show correct accessibility state',()=>{
  assert.ok(group.includes("const gesture=messageSwipe128(dx,dy,"));
  assert.ok(dm.includes("const gesture=messageSwipe128(dx,dy,"));
- assert.ok(group.includes('accessibilityState={{selected:reaction.mine}}'));
+ assert.ok(group.includes('accessibilityState={{selected:reaction.mine,disabled:!canReactRow206}}'));
  assert.ok(dm.includes('accessibilityState={{selected:reaction.mine,disabled}}'));
  assert.ok(dm.includes('disabled={disabled} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}'));
  assert.ok(dm.includes('message={message} mine={mine} disabled={!!reactionBusyId}'));
