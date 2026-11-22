@@ -85,13 +85,16 @@ test('v186 visible media gets a compact bubble and fullscreen viewer uses night 
 });
 
 test('v186 video remains an explicit signed-link action, no public video URL',()=>{
-  assert.ok(group.includes("onOpenVideo={()=>void openGroupVideo(item.id)}"));
-  assert.ok(component.includes('onPress={event=>{event.stopPropagation();onOpenVideo();}}'));
+  assert.ok(group.includes('else if(canOpenVideo186)void openGroupVideo(item.id);'));
+  assert.ok(!component.includes('onPress={event=>'));
+  assert.ok(component.includes('Avoid nested Pressables'));
   assert.ok(group.includes('/video-link`'));
   assert.ok(group.includes("await Linking.openURL(result.url)"));
   assert.ok(!component.includes('/video-link'));
-  assert.ok(component.includes("if(presentation.display==='video')return <Pressable"));
+  assert.ok(component.includes("if(presentation.display==='video')return <View"));
   assert.ok(component.includes('Tap to open'));
+  assert.ok(group.includes("canOpenVideo186?'Open shared group video'"));
+  assert.ok(group.includes("item.media.status==='visible'&&"));
 });
 
 test('v186 photo loading, failure and visual status are accessible',()=>{
