@@ -565,20 +565,21 @@ export default function ChatScreen({
     ?photoSelection124.id:null;
   const photoStrip187=useMemo(()=>photoFilmstrip187(photoIds124,activePhotoId124),
     [photoIds124,activePhotoId124]);
-  const photoSource124=activePhotoId124&&activityId&&authToken
+  // Do not keep a private media image visible behind another app screen.
+  const photoSource124=isForeground&&activePhotoId124&&activityId&&authToken
     ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
   // Fail-closed, private image headers; FlatList only decodes visible rows.
   const photoGridData189=useMemo(()=>
-    groupPhotoGrid189(photoIds124,BASE_URL,activityId,authToken),
-    [photoIds124,activityId,authToken]);
+    isForeground?groupPhotoGrid189(photoIds124,BASE_URL,activityId,authToken):[],
+    [photoIds124,activityId,authToken,isForeground]);
   // Stable authenticated thumbnail objects prevent needless reloads during pinch/pan.
   const photoThumbSources187=useMemo(()=>{
-    if(!activityId||!authToken)return [];
+    if(!isForeground||!activityId||!authToken)return [];
     return photoStrip187.flatMap(thumb=>{
       const source=privateGroupPhotoSource124(BASE_URL,activityId,thumb.id,authToken);
       return source?[{...thumb,source}]:[];
     });
-  },[photoStrip187,activityId,authToken]);
+  },[photoStrip187,activityId,authToken,isForeground]);
   function applyPhotoZoom126(scale:number,pan:PhotoPan126=photoPanRef126.current){
     const safeScale=photoZoomScale126(scale);
     const safePan=photoClampPan126(pan,safeScale,photoViewport126);
@@ -602,6 +603,13 @@ export default function ChatScreen({
   useEffect(()=>{setPhotoSelection124(null);setPhotoGridOpen189(false);
     setPhotoLoading124(false);
     setPhotoFailed124(false);resetPhotoZoom126();},[activityId,userId,authToken]);
+  // Dismiss immediately when the selected photo is no longer authorized.
+  useEffect(()=>{
+    if(photoSelection124&&!photoSource124){
+      setPhotoGridOpen189(false);setPhotoSelection124(null);
+      resetPhotoZoom126();setPhotoLoading124(false);setPhotoFailed124(false);
+    }
+  },[photoSelection124?.id,photoSelection124?.scope,photoSource124?.uri,isForeground]);
   // v127: quoted replies navigate only within this freshly loaded group history.
   const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
   const [replyHighlightId127,setReplyHighlightId127]=useState<string|null>(null);
@@ -662,7 +670,7 @@ export default function ChatScreen({
     scrollToReplyRow127(sourceId);
   }
   function openPhoto124(messageId:string){
-    if(!activityId||!authToken||!photoIds124.includes(messageId))return;
+    if(!isForeground||!activityId||!authToken||!photoIds124.includes(messageId))return;
     resetPhotoZoom126();
     Keyboard.dismiss();
     setPhotoLoading124(true);setPhotoFailed124(false);
@@ -670,10 +678,19 @@ export default function ChatScreen({
     setPhotoSelection124({id:messageId,scope:photoScope124});
   }
   function movePhoto124(nextId:string|null){
-    if(!nextId||!photoIds124.includes(nextId))return;
+    if(!isForeground||!nextId||!photoIds124.includes(nextId))return;
     resetPhotoZoom126();
     setPhotoLoading124(true);setPhotoFailed124(false);
     setPhotoSelection124({id:nextId,scope:photoScope124});
+  }
+  function openGroupPhotoGrid190(){
+    if(!isForeground||membersOpen||!activityId||!authToken||
+       photoGridData189.length===0)return;
+    // Start from a confirmed loaded photo, not a guessed older message.
+    const selected=photoGridData189[photoGridData189.length-1];
+    closeSearch();
+    openPhoto124(selected.id);
+    setPhotoGridOpen189(true);
   }
   useEffect(() => {
     setOutbox(previous => pruneConfirmedOutbox(previous, messages));
@@ -1069,6 +1086,14 @@ export default function ChatScreen({
         onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}>
         <Text style={styles.searchToggleText}>{membersOpen ? 'Chat' : 'Members'}</Text>
       </Pressable>}
+      {!!activityId&&!membersOpen&&isForeground&&photoGridData189.length>0&&
+        <Pressable accessibilityRole="button"
+          accessibilityLabel="Browse shared group photos"
+          accessibilityHint="Opens the private photo grid of loaded group messages"
+          style={[styles.searchToggle,styles.photoShortcut190]}
+          onPress={openGroupPhotoGrid190}>
+          <Text style={styles.photoShortcutText190}>▦</Text>
+        </Pressable>}
       {!!activityId && !membersOpen && <Pressable accessibilityRole="button"
         accessibilityLabel="Group settings" style={[styles.searchToggle,styles.groupSettingsButton107]}
         onPress={()=>{setSettingsOpen(value=>!value);setEditingSettings(groupSettings);}}>
@@ -2428,6 +2453,8 @@ const styles = StyleSheet.create({
   photoViewerHeaderCopy124:{flex:1,minWidth:0,gap:3},
   photoViewerTitle124:{fontSize:15,fontWeight:'800',color:'#f7faff'},
   photoViewerCounter124:{fontSize:12,fontWeight:'600',color:'#BBB0C4'},
+  photoShortcut190:{minWidth:42,paddingHorizontal:4,backgroundColor:'#38313F'},
+  photoShortcutText190:{fontSize:21,fontWeight:'800',color:'#DEC8FA'},
   photoGridToggle189:{minHeight:44,minWidth:55,borderRadius:16,
     paddingHorizontal:10,alignItems:'center',justifyContent:'center',backgroundColor:'#393340'},
   photoGridToggleLabel189:{color:'#DFC8FC',fontWeight:'800',fontSize:13},
