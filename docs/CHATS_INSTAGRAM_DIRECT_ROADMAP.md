@@ -108,3 +108,15 @@ The owner explicitly requested **no Expo QR or launcher command after each small
 - **Tests:** new `groupReplyState200.test.mjs` (8 source/model tests). Isolated implementation checks passed **9/9**, and five legacy UI tests were updated to assert the new explicit disabled-Send guard rather than the old unsafe condition.
 
 **Still outstanding:** no executed green CI/mobile TypeScript suite or real iPhone acceptance. Do not describe this as a final milestone, merge draft PR #58, or ask the owner for another Expo QR yet.
+
+
+## Group failed-send recovery — v201 (22 November 2026)
+
+A real Instagram-Direct-quality chat must let someone recover from a failed send **without destroying newer typing**.
+
+- **Empty composer**: failed outgoing message shows an accessible **Restore unsent message** action. It restores exact text and any still-available reply target without sending anything automatically, removes only the recovered local failure bubble, and focuses the existing group input.
+- **Composer already has text**: the same failed bubble changes to **Copy unsent message**. Copies failed content to the sensitive clipboard and confirms the *newer* draft was not changed. The failed bubble stays visible; it cannot silently replace what the person is currently writing.
+- **Network ambiguity remains explicit**: no automatic retry. A possibly committed POST stays labelled **Not confirmed** and the person is told to check chat before manually sending again.
+- New pure `failedGroupAction201.ts` and 6 targeted tests in `mobile/tests/failedGroupAction201.test.mjs`; old outbox test updated to the new accessible action. **14 isolated runtime decision checks passed**. Full native TypeScript/tests and physical iPhone acceptance remain outstanding due to unavailable CI runners.
+
+**Milestone gate:** still in progress. Do not ask for Expo QR on every commit; continue with user-visible interaction and reliability polish until a meaningful complete review candidate is ready.
