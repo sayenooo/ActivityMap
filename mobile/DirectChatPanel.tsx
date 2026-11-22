@@ -207,7 +207,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
-  useEffect(()=>{setEditingMessage(null);setEditingText('');},[peerId,userId,token]);
+  useEffect(()=>{setEditingMessage(null);setEditingText('');},[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
   const [error,setError]=useState('');
   // If a slow send fails after new typing, keep the older unsent text recoverable.
