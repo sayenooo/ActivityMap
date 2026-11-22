@@ -34,6 +34,17 @@ From the feature branch run `npm run typecheck` and `npm test`. On iPhone:
 5. Check small screen, keyboard shown, long content, photo/media restrictions, and read-only expired group
 6. Switch accounts and groups; no previous account's selected message or edit buffer survives
 
+## v181 — One-step contextual actions & keyboard reliability (22 November 2026)
+
+- Removed the extra **More options** disclosure from both group and private context menus. Available Save/Pin/Delete/moderation actions are immediately visible below Reply/Copy/Forward/Edit in the same scrollable popover. The server permission checks, edit time limit and native delete confirmation remain unchanged.
+- Fixed a real group-menu bug: the transferred popup referenced `mine` from the old FlatList row scope. Its media ownership checks now compare `actionMessage.sender_id===userId` against the selected message.
+- The popover now measures the actual modal viewport and its height before becoming visible, avoiding a visible jump when long content or extra actions change the menu size.
+- Edit composer uses `Modal.onDismiss` to focus the text input after the iOS popup closes; Android still retains normal autofocus.
+- Group and direct menu previews use `pinnedMessagePreview121` rather than raw content so deleted/unreviewed media and signed media URLs do not appear in a context-menu preview.
+- Added `chatMenu181.test.mjs` and updated legacy tests for direct actions and current permission scope.
+
+**Validation status:** edits were committed and static code paths inspected. Full TypeScript compilation, `npm test`, Expo and physical iPhone acceptance are **still unverified**. Avoid merging into `main` until these complete.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
