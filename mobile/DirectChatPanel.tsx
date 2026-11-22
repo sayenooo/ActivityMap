@@ -207,6 +207,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
+  useEffect(()=>{setEditingMessage(null);setEditingText('');},[peerId,userId,token]);
   const [mutating,setMutating]=useState(false);
   const [error,setError]=useState('');
   // If a slow send fails after new typing, keep the older unsent text recoverable.
@@ -627,7 +628,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
        !Number.isFinite(Date.parse(message.sent_at))||
        Date.now()-Date.parse(message.sent_at)>48*60*60*1000)return false;
     setEditingMessage(message);setEditingText(message.content);
-    setSelectedMessage(null);
+    setReplyTo(null);setSelectedMessage(null);
     return true;
   }
   function deleteOwnMessage(message:DirectMessage){
@@ -1378,21 +1379,6 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </View>}
       </>}
     </MessageActionPopover180>
-    {!!editingMessage&&<View style={styles.editBox}>
-      <Text style={styles.actionTitle}>Edit message</Text>
-      <TextInput accessibilityLabel="Edit private message text"
-        value={editingText} onChangeText={setEditingText}
-        multiline autoFocus maxLength={2000} editable={!mutating} style={styles.editInput}/>
-      <View style={styles.editActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
-          onPress={()=>{setEditingMessage(null);setEditingText('');}}
-          style={styles.actionButton}><Text style={styles.actionLabel}>Cancel</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Save private message edit"
-          disabled={mutating||!editingText.trim()}
-          onPress={()=>void editOwnMessage()} style={styles.saveAction}>
-          <Text style={styles.saveText}>{mutating?'Saving…':'Save edit'}</Text></Pressable>
-      </View>
-    </View>}
     {!searchOpen&&!atBottom&&messages.length>0&&
       <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest private message"
         accessibilityHint={newIncoming137>0
@@ -1449,7 +1435,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Pressable>
       </View>
     </View>}
-    {!!replyTo&&<View style={styles.replyComposer}>
+    {!!editingMessage&&<View style={styles.replyComposer}>
+      <View style={styles.replyComposerText}>
+        <Text style={styles.replyComposerTitle}>✎ Edit message</Text>
+        <Text numberOfLines={1} style={styles.replyComposerBody}>{editingMessage.content}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
+        onPress={()=>{setEditingMessage(null);setEditingText('');}} style={styles.replyCancel}>
+        <Text style={styles.replyCancelText}>×</Text>
+      </Pressable>
+    </View>}
+    {!editingMessage&&!!replyTo&&<View style={styles.replyComposer}>
       <Pressable accessibilityRole="button"
         accessibilityLabel="Jump to original private reply message"
         accessibilityHint="Shows the original loaded message without sending your reply"
@@ -1480,7 +1476,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Pressable>
     </View>}
     <View style={styles.composer}>
-      <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
+      {editingMessage
+        ? <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
+            value={editingText} onChangeText={setEditingText}
+            onFocus={()=>setInputFocused135(true)} onBlur={()=>setInputFocused135(false)}
+            multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}
+            accessibilityLabel="Edit private message text"
+            placeholder="Edit message" placeholderTextColor="#8E909C"
+            textAlignVertical="center" submitBehavior="newline"/>
+        : <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
         value={composerValue131} onChangeText={changePrivateDraft130}
         onFocus={()=>{
           setInputFocused135(true);
@@ -1490,8 +1494,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         onBlur={()=>setInputFocused135(false)}
         accessibilityLabel="Private message" placeholder="Message" placeholderTextColor="#8E909C"
         multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
-        textAlignVertical="center" submitBehavior="newline"/>
-      <Pressable style={[styles.send,(!draft.trim()||sending||
+        textAlignVertical="center" submitBehavior="newline"/>}
+      {editingMessage
+        ? <Pressable accessibilityRole="button" accessibilityLabel="Save private message edit"
+            disabled={mutating||!editingText.trim()||
+              editingText.trim().length>CHAT_TEXT_LIMIT130}
+            onPress={()=>void editOwnMessage()}
+            style={[styles.send,(mutating||!editingText.trim()||
+              editingText.trim().length>CHAT_TEXT_LIMIT130)&&styles.disabled]}>
+            <Text style={styles.sendText}>{mutating?'…':'✓'}</Text>
+          </Pressable>
+        : <Pressable style={[styles.send,(!draft.trim()||sending||
           draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
         accessibilityHint={replyUnavailable165
@@ -1500,10 +1513,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}
         onPress={()=>void send()}>
         <Text style={styles.sendText}>{sending?'…':'➤'}</Text>
-      </Pressable>
+      </Pressable>}
     </View>
-    {!!composerLimitHint130(draft)&&<Text accessibilityLiveRegion="polite"
-      style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>}
+    {!!composerLimitHint130(editingMessage?editingText:draft)&&
+      <Text accessibilityLiveRegion="polite" style={styles.composerLimitHint130}>
+        {composerLimitHint130(editingMessage?editingText:draft)}
+      </Text>}
   </KeyboardAvoidingView>;
 }
 
