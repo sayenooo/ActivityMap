@@ -30,6 +30,7 @@ import {isActiveGroupGalleryScope185} from './groupGalleryLifetime185';
 import type {GalleryItem184} from './gallerySelection184';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {photoFilmstrip187} from './photoFilmstrip187';
+import {groupPhotoGrid189} from './groupPhotoGrid189';
 import {photoSwipeTarget125} from './photoSwipe125';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import {photoZoomScale126,photoTouchDistance126,photoPinchZoom126,photoClampPan126,photoIsDoubleTap126} from './photoZoom126';
@@ -566,15 +567,10 @@ export default function ChatScreen({
     [photoIds124,activePhotoId124]);
   const photoSource124=activePhotoId124&&activityId&&authToken
     ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
-  // Source data is only the authenticated, bounded, server-visible photo history.
-  // FlatList keeps thumbnail decoding limited to the visible rows.
-  const photoGridData189=useMemo(()=>{
-    if(!activityId||!authToken)return [];
-    return photoIds124.flatMap((id,index)=>{
-      const source=privateGroupPhotoSource124(BASE_URL,activityId,id,authToken);
-      return source?[{id,index,total:photoIds124.length,source}]:[];
-    });
-  },[photoIds124,activityId,authToken]);
+  // Fail-closed, private image headers; FlatList only decodes visible rows.
+  const photoGridData189=useMemo(()=>
+    groupPhotoGrid189(photoIds124,BASE_URL,activityId,authToken),
+    [photoIds124,activityId,authToken]);
   // Stable authenticated thumbnail objects prevent needless reloads during pinch/pan.
   const photoThumbSources187=useMemo(()=>{
     if(!activityId||!authToken)return [];
