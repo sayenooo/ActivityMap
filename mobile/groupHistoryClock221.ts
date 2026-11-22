@@ -24,3 +24,11 @@ export function acceptGroupHistory221(c:GroupHistoryClock221,t:GroupHistoryTicke
 export function barrierGroupHistoryWrite221(c:GroupHistoryClock221):GroupHistoryClock221{
  return {...c,writeBarrier:Math.max(c.writeBarrier,c.lastStarted)};
 }
+
+/** v223: a verified 401/403 or explicit chat leave cancels every pending GET
+ * and message-write UI callback in this same group, without changing IDs.
+ * Later fresh revalidation can start a new history revision.
+ */
+export function revokeGroupHistory223(c:GroupHistoryClock221):GroupHistoryClock221{
+ return {...c,revision:c.revision+1,lastStarted:0,lastApplied:0,writeBarrier:0};
+}

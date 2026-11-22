@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import ChatScreen from './ChatScreen';
 import {joinedChatDenied118,nextJoinedChatRefresh118,safeJoinedChat118} from './joinedChatResilience118';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
-import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221} from './groupHistoryClock221';
+import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import {uploadGroupMedia} from './groupMedia';
@@ -74,6 +74,9 @@ export default function JoinedChatPanel({
   function noteHistoryWrite221(){
     historyClock221.current=barrierGroupHistoryWrite221(historyClock221.current);
   }
+  function revokeHistory223(){
+    historyClock221.current=revokeGroupHistory223(historyClock221.current);
+  }
 
   const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);
   useEffect(()=>{latestReadReported.current='';},[activity.id,userId,token]);
@@ -114,7 +117,9 @@ export default function JoinedChatPanel({
         consecutiveFailures118 = Math.min(4, consecutiveFailures118 + 1);
         accessDenied118 = joinedChatDenied118(reason);
         if (accessDenied118) {
-          // Auth loss is authoritative. Never leave private history visible.
+          // Expire all pending reaction/history and Send/Edit/Delete callbacks
+          // before clearing private UI. A stale completion cannot repopulate it.
+          revokeHistory223();
           setChat(null);
           setMessages([]);
           setVerifiedRevision204(null);
@@ -157,13 +162,17 @@ export default function JoinedChatPanel({
     // Do not quote-retry 422: that would silently change the meaning of Reply.
     // A reply is always persisted with its real source message UUID.
     const startedRevision204=currentOwner204.current.revision;
+    const startedHistoryRevision223=historyClock221.current.revision;
     const saved = await request<ChatMessage>(`/activities/${activity.id}/messages`, token, 'POST',
       replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
     if (!saved?.id) throw new Error('Server did not confirm your message.');
-    if(currentGroupSend202(startedRevision204,currentOwner204.current))
-      noteHistoryWrite221();
-      setMessages(previous => previous.some(message => message.id === saved.id)
-        ? previous : [...previous, saved]);
+    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+      if(historyClock221.current.revision===startedHistoryRevision223){
+        noteHistoryWrite221();
+        setMessages(previous => previous.some(message => message.id === saved.id)
+          ? previous : [...previous, saved]);
+      }
+    }
     // Foreground polling will load the authoritative server snapshot.
     return saved;
   }
@@ -171,41 +180,56 @@ export default function JoinedChatPanel({
   async function editMessage(messageId:string,content:string):Promise<ChatMessage>{
     if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
+    const startedHistoryRevision223=historyClock221.current.revision;
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'PATCH',{content});
     if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
-    if(currentGroupSend202(startedRevision204,currentOwner204.current))
-      noteHistoryWrite221();
-      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+      if(historyClock221.current.revision===startedHistoryRevision223){
+        noteHistoryWrite221();
+        setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+      }
+    }
     return saved;
   }
   async function deleteMessage(messageId:string):Promise<ChatMessage>{
     if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
+    const startedHistoryRevision223=historyClock221.current.revision;
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'DELETE');
     if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion was not confirmed.');
-    if(currentGroupSend202(startedRevision204,currentOwner204.current))
-      noteHistoryWrite221();
-      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+      if(historyClock221.current.revision===startedHistoryRevision223){
+        noteHistoryWrite221();
+        setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+      }
+    }
     return saved;
   }
   async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
     if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
+    const startedHistoryRevision223=historyClock221.current.revision;
     const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
-    if(currentGroupSend202(startedRevision204,currentOwner204.current))
-      noteHistoryWrite221();
-      setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+      if(historyClock221.current.revision===startedHistoryRevision223){
+        noteHistoryWrite221();
+        setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+      }
+    }
   }
 
   async function sendMedia(content: string): Promise<boolean> {
     const startedRevision204=currentOwner204.current.revision;
+    const startedHistoryRevision223=historyClock221.current.revision;
     try {
       await send(content);
-      return currentGroupSend202(startedRevision204,currentOwner204.current);
+      return currentGroupSend202(startedRevision204,currentOwner204.current)&&
+        historyClock221.current.revision===startedHistoryRevision223;
     } catch (reason) {
-      if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      if(currentGroupSend202(startedRevision204,currentOwner204.current)&&
+         historyClock221.current.revision===startedHistoryRevision223)
         Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
       return false;
     }
@@ -234,7 +258,7 @@ export default function JoinedChatPanel({
         stillCurrent,
       );
     } catch {
-      if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      if(stillCurrent())
         Alert.alert('ActivityMap', 'Reaction could not be saved. Please retry.');
       return false;
     }

@@ -47,7 +47,7 @@ import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
-import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221} from './groupHistoryClock221';
+import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import { SessionVault } from './sessionVault';
@@ -746,6 +746,9 @@ export default function App() {
   function noteHistoryWrite221(){
     historyClock221.current=barrierGroupHistoryWrite221(historyClock221.current);
   }
+  function revokeHistory223(){
+    historyClock221.current=revokeGroupHistory223(historyClock221.current);
+  }
 
 
   // Reset the one-shot People deep link whenever the chat closes or the
@@ -770,7 +773,8 @@ export default function App() {
           api<Participation | null>(`/activities/${id}/participation`, token),
           api<Activity>(`/activities/${id}`, token),
         ]);
-        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+        if (!active || !sessionEpoch.current.isCurrent(generation) ||
+            selectedEventId.current!==id) return;
         setMembership(p); setMembershipReady(true); setSelected(details); setConnection('');
         // Keep the Explore list in sync with changes observed in a selected event.
         setItems(previous => previous.map(item => item.id === details.id ? details : item));
@@ -778,14 +782,21 @@ export default function App() {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
           const ticket221=startHistoryRead221();
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
-          if (active && sessionEpoch.current.isCurrent(generation)) {
+          if (active && sessionEpoch.current.isCurrent(generation) &&
+              selectedEventId.current===id) {
             setChat(access);applyHistoryRead221(ticket221,rows);
           }
         } catch {
-          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(null); setMessages([]); }
+          if (active && sessionEpoch.current.isCurrent(generation) &&
+              selectedEventId.current===id) {
+            revokeHistory223();
+            setChat(null); setMessages([]);
+          }
         }
       } catch {
-        if (active && sessionEpoch.current.isCurrent(generation)) {
+        if (active && sessionEpoch.current.isCurrent(generation) &&
+            selectedEventId.current===id) {
+          revokeHistory223();
           setConnection('Connection unavailable. Status may be out of date.');
           setChat(null); setMessages([]);
         }
@@ -799,6 +810,7 @@ export default function App() {
 
   function clearLiveAccount() {
     sessionEpoch.current.invalidate();
+    revokeHistory223();
     actionInFlight.current = false;
     setBusy(false);
     setConnection('');
@@ -1233,6 +1245,7 @@ export default function App() {
   }
 
   function openActivityDetails(activity: Activity, origin: AppScreen63) {
+    revokeHistory223();
     // A new details route must never inherit another private chat's Back target.
     setDirectReturn88(null);setGroupChatReturn99(null);
     // Switching directly from event A to B must not briefly display A's
@@ -1255,6 +1268,7 @@ export default function App() {
       await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST');
       if (!sessionEpoch.current.isCurrent(generation)) return;
       if (wasJoined && selectedEventId.current === eventId) {
+        revokeHistory223();
         setChat(null); setMessages([]); setChatOpen(false);
       }
       const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
