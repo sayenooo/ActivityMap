@@ -124,7 +124,7 @@ test('v140 group quick actions retain their original authorization and handlers'
  assert.ok(group.includes('canEditOwnText(actionMessage)&&onEditMessage'));
 });
 test('v140 DM quick actions preserve private editing time limit and reply target',()=>{
- assert.ok(dm.includes('onPress={()=>beginDirectReply(selectedMessage)}'));
+ assert.ok(dm.includes('onPress={()=>beginDirectReply(selectedMessage,true)}'));
  assert.ok(dm.includes('copyableMessage(selectedMessage)&&<Pressable'));
  assert.ok(dm.includes('forwardableMessage(selectedMessage)&&onForwardText'));
  assert.ok(dm.includes('Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000'));
