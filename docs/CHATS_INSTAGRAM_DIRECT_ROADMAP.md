@@ -257,7 +257,7 @@ The v209 settings fetch protected **conversation identity**, but not **request o
 - Workflow definitions already select `ubuntu-latest`, Node 22, strict `npm ci`, `npm run typecheck` and `npm test`. Modifying workflow source cannot by itself prove or resolve an upstream runner-allocation issue.
 - **Repository-owner action:** inspect the failure banner in [Mobile checks run 45022695414](https://github.com/sayenooo/ActivityMap/actions/runs/45022695414), and check repository/org Actions permissions, GitHub-hosted runner availability and Actions billing/usage limits. This is a diagnostic checklist, not a claim that a particular quota is exhausted.
 - While runners remain unavailable, use the existing Windows fallback from the repository root:
-  `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify_windows.ps1 -MobileOnly -SkipInstall`
+  `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1 -MobileOnly -SkipInstall`
   with the correct feature branch, Node 22 and dependencies installed. This runs lockfile validation, TypeScript, the full mobile Node tests, and Expo dependency validation. **No local invocation was performed in this assistant environment.**
 
 Do not merge draft PR #58 or declare the Group Chat Experience milestone complete until a real runner or local test execution succeeds and iPhone UX acceptance is performed. QR review stays deferred.
