@@ -53,7 +53,7 @@ test('v140 DM still renders all six original reaction options',()=>{
 });
 test('v140 group still sends reactions only on explicit user tap',()=>{
  assert.ok(groupPicker.includes('onPress={() => void reactToMessage(actionMessage.id, emoji)}'));
- assert.ok(groupPicker.includes('disabled={!onReact||reactionBusyId128!==null||!!actionMessage.deleted_at}'));
+ assert.ok(groupPicker.includes('disabled={!canReactMenu206}'));
 });
 test('v140 DM still sends reactions only on explicit user tap',()=>{
  assert.ok(dmPicker.includes('onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}'));
