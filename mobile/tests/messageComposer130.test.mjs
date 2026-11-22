@@ -47,7 +47,7 @@ test('v130 the helper does not send, fetch, persist or mutate accounts',()=>{
 test('v130 group typing limits match backend and explicit Send remains single-action',()=>{
  assert.ok(group.includes('maxLength={CHAT_TEXT_LIMIT130}'));
  assert.ok(group.includes('content.length>CHAT_TEXT_LIMIT130'));
- assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}'));
+ assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
  assert.ok(group.includes('onPress={sendSelectedReply}'));
  assert.ok(group.includes('submitBehavior="newline"'));
  assert.ok(!group.includes('maxLength={3000}'));
