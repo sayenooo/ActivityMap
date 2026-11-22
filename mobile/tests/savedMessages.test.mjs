@@ -34,7 +34,7 @@ test('saved search is local, case-insensitive, and matches text and conversation
 });
 test('Save actions exist for any authorized confirmed group or direct text message',()=>{
  assert.ok(group.includes('accessibilityLabel="Save group message"'));
- assert.ok(group.includes('copyableMessage(item)&&activityId&&authToken'));
+ assert.ok(group.includes('copyableMessage(actionMessage)&&activityId&&authToken'));
  assert.ok(group.includes("'/me/saved-messages/group'"));
  assert.ok(group.includes('activity_id:activityId,message_id:message.id'));
  assert.ok(direct.includes('accessibilityLabel="Save private message"'));
