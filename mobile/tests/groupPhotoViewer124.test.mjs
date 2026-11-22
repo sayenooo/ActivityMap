@@ -131,7 +131,7 @@ test('v124 photo load errors never falsely claim an accessible image',()=>{
 });
 test('v124 existing photo JWT request and video signed-link flow stay present',()=>{
  assert.ok(mediaBubble.includes('privateGroupPhotoSource124(baseUrl,activityId,messageId,authToken)'));
- assert.ok(group.includes("onOpenVideo={()=>void openGroupVideo(item.id)}"));
+ assert.ok(group.includes('else if(canOpenVideo186)void openGroupVideo(item.id);'));
  assert.ok(group.includes('/video-link`'));
  assert.ok(group.includes('await Linking.openURL(result.url)'));
 });
