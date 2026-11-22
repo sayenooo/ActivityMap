@@ -8,6 +8,8 @@ import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
 import {isUnreadChat171,unreadChatLabel171} from './chatUnreadVisual171';
 import {chatSearchPlaceholder172,chatSearchSummary172} from './chatSearchClarity172';
+import {chatInboxViewFor176,updateChatFolder176,updateChatSearch176} from './chatInboxAccountScope176';
+import type {ChatInboxView176} from './chatInboxAccountScope176';
 import {highlightSegments} from './messageSearch';
 import {CHAT_INBOX_BATCH169,canCollapseChatPage170,nextChatInboxLimit169,visibleChatPage169} from './chatInboxPage169';
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
@@ -47,8 +49,18 @@ export default function UnifiedChatsPanel({
   accountId,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,onOpenSaved,
   onScrollToTop170,mutedKeys,mutedLoaded,muteError,onToggleMute,
 }:Props){
-  const [search,setSearch]=useState('');
-  const [folder,setFolder]=useState<ChatFolder>('all');
+  // Search and folder are ephemeral and account-bound. A newly signed-in
+  // user never inherits the previous user's query, even before effects run.
+  const [view176,setView176]=useState<ChatInboxView176>({
+    accountId,search:'',folder:'all',
+  });
+  const {search,folder}=chatInboxViewFor176(view176,accountId);
+  function setSearch(next:string){
+    setView176(previous=>updateChatSearch176(previous,accountId,next));
+  }
+  function setFolder(next:ChatFolder){
+    setView176(previous=>updateChatFolder176(previous,accountId,next));
+  }
   const [visibleLimit169,setVisibleLimit169]=useState(CHAT_INBOX_BATCH169);
   // Session-only UI preference. A previous account's choice never flashes
   // while the next signed-in account's inbox is being mounted.
