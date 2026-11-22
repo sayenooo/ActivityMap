@@ -1893,6 +1893,11 @@ export default function ChatScreen({
                 </Pressable>;
               })}
             </ScrollView>
+            {reactionError203?.id===actionMessage.id&&
+              reactionError203.revision===sendOwner202.current.revision &&
+              <Text accessibilityLiveRegion="polite" style={styles.reactionMenuError203}>
+                Reaction not saved. Tap a reaction to try again.
+              </Text>}
             <View style={styles.actionQuickGrid129}>
               {writable&&!actionMessage.deleted_at&&<Pressable
                 onPress={()=>{focusReplyAfterMenu183.current=true;setReplyTo(actionMessage);setActionMessage(null);}}
@@ -2806,6 +2811,9 @@ const styles = StyleSheet.create({
     justifyContent:'center',paddingHorizontal:11,
     borderRadius:12,backgroundColor:'#41303C'},
   reactionFailureText203:{fontSize:12,fontWeight:'700',color:'#FFBDC8'},
+  reactionMenuError203:{fontSize:12,fontWeight:'700',color:'#FFBDC8',
+    backgroundColor:'#49323D',paddingHorizontal:10,paddingVertical:9,
+    borderRadius:11,overflow:'hidden'},
   panelHeading: { color: '#536579', fontWeight: '700', fontSize: 12, marginBottom: 8 },
   stickerPanel: { paddingHorizontal: 12, paddingTop: 10 },
   stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
