@@ -46,9 +46,9 @@ test('v113 group and direct message bubbles use contrast-safe owned versus recei
  assert.ok(group.includes("otherBubble:{backgroundColor:'#292A30'"));
  assert.ok(group.includes("ownText: { color: 'white' }"));
  assert.ok(dm.includes('mine:{alignSelf:'));
- assert.ok(dm.includes("mine:{alignSelf:'flex-end',backgroundColor:'#625179'"));
+ assert.ok(dm.includes("mine:{alignSelf:'flex-end',backgroundColor:'#525BE7'"));
  assert.ok(dm.includes('theirs:{alignSelf:'));
- assert.ok(dm.includes("theirs:{alignSelf:'flex-start',backgroundColor:'#292A30'"));
+ assert.ok(dm.includes("theirs:{alignSelf:'flex-start',backgroundColor:'#29292F'"));
  assert.ok(dm.includes("theirText:{color:'#F6F5F8'"));
 });
 test('v113 messages keep actual sender names, times, delivery status and failures',()=>{
@@ -84,7 +84,7 @@ test('v113 replies distinguish quoted content in both group and direct chats',()
  assert.ok(group.includes("ownReplyQuote:{backgroundColor:'#4F4166'"));
  assert.ok(group.includes('composerReply:{flexDirection:'));
  assert.ok(group.includes('onPress={() => setReplyTo(null)'));
- assert.ok(dm.includes("replyQuoteMine:{backgroundColor:'#4F4166'"));
+ assert.ok(dm.includes("replyQuoteMine:{backgroundColor:'#4147AE'"));
  assert.ok(dm.includes('replyComposer:{paddingHorizontal:'));
  assert.ok(dm.includes('onPress={()=>setReplyTo(null)'));
 });
@@ -111,7 +111,7 @@ test('v113 input and send targets are at least 48pt on narrow phones',()=>{
  assert.ok(group.includes("send:{backgroundColor:'#BFA2F3',minWidth:48,minHeight:48"));
  // v135 increases the multiline maximum height but keeps the 48pt tap target.
  assert.ok(dm.includes('paddingVertical:11,minHeight:48,maxHeight:140'));
- assert.ok(dm.includes("send:{minHeight:48,minWidth:48,backgroundColor:'#BFA2F3'"));
+ assert.ok(dm.includes("send:{minHeight:48,minWidth:48,backgroundColor:'#777BFF'"));
  assert.ok(group.includes("sendText:{color:'#201729',fontWeight:'900'"));
 });
 test('v113 search and refresh are still available without new data requests',()=>{
