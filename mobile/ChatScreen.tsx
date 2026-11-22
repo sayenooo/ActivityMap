@@ -1493,6 +1493,9 @@ export default function ChatScreen({
       ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
       renderItem={({ item, index }) => {
         const mine = !!userId && item.sender_id === userId;
+        const canOpenVideo186=isValidGroupMedia(item.media)&&
+          item.media.kind==='video'&&item.media.status==='visible'&&
+          !item.deleted_at&&!!activityId&&!!authToken;
         const bubblePosition134=bubblePositions134[index];
         const rowChrome136=groupChrome136[index];
         const replyPlan127=rowChrome136?.replyPlan??null;
@@ -1511,6 +1514,7 @@ export default function ChatScreen({
           <Pressable accessibilityRole="button"
             accessibilityLabel={photoIds124.includes(item.id)&&activityId&&authToken
               ? 'Open shared group photo fullscreen'
+              : canOpenVideo186?'Open shared group video'
               : mine
               ? 'Your group message. Hold for actions, swipe right to reply'
               : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
@@ -1520,6 +1524,7 @@ export default function ChatScreen({
               }
               // Telegram-like behavior: ordinary text taps never open Edit.
               if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id);
+              else if(canOpenVideo186)void openGroupVideo(item.id);
             }}
             onLongPress={event => {
               longPressHandled.current=true;
@@ -1586,8 +1591,7 @@ export default function ChatScreen({
                   media={item.media} deletedAt={item.deleted_at}
                   activityId={activityId} authToken={authToken}
                   baseUrl={BASE_URL}
-                  canOpenPhoto={photoIds124.includes(item.id)}
-                  onOpenVideo={()=>void openGroupVideo(item.id)}/>
+                  canOpenPhoto={photoIds124.includes(item.id)}/>
               : isSafeGifUrl(item.content) ?
               <Image source={{ uri: item.content.trim() }} style={styles.gifImage}
                 accessibilityLabel="Shared animated GIF" resizeMode="contain" /> :
