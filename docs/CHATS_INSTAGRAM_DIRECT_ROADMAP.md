@@ -133,3 +133,14 @@ A real Instagram-Direct-quality chat must let someone recover from a failed send
 - New pure `groupSendOwner202.ts` and 8 test scenarios in `mobile/tests/groupSendOwner202.test.mjs`. **18/18 isolated helper and code-wiring checks passed**. Full mobile compilation, node tests and native iPhone walkthrough remain unverified.
 
 This is a reliability increment, **not** a native/Expo milestone. Continue in draft PR #58; do not request a new QR until the milestone gate.
+
+
+## Group reactions: add-only gestures and visible outcome — v203 (22 November 2026)
+
+- **Gesture consistency:** group double-tap and left swipe both have *add-only* ❤️ semantics. If the user's own ❤️ is already present, neither quick gesture removes it; deliberate reaction-chip/context-menu taps still toggle or replace reactions through the existing authorized API.
+- **Media safety:** quick gestures are text-only: they do not attempt to react to pending/optimistic rows, deleted messages, GIFs, photos, or videos. Those messages keep existing long-press/context interactions.
+- **Feedback without fake counts:** a pending reaction gets a subtle, accessible **Updating reaction…** status on its actual group bubble. On a failed or unconfirmed API result, a dismissible **Reaction not saved** notice appears. No optimistic reaction count is invented, and no automatic retry occurs.
+- **A → B → A session protection:** reaction success/failure/lock cleanup checks both the group scope and the monotonically increasing v202 session revision. A delayed response from the old A cannot clear the new A's lock, close its actions, or leak a failure notice.
+- New `groupQuickHeart203.ts`, 8 added tests in `mobile/tests/groupQuickHeart203.test.mjs`, and updated the v199 source assertions to recognize the shared add-only guard. **16/16 isolated runtime gesture and helper scenarios passed.** All RN TypeScript/mobile tests and native iPhone acceptance remain unverified; GitHub Actions currently fails before running any test steps.
+
+Continue building toward the full group milestone. **No new Expo QR per iteration.**
