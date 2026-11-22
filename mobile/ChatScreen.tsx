@@ -178,7 +178,7 @@ export default function ChatScreen({
     uploadInFlight123.current.revision===gallerySession212.current.revision;
   const galleryUploadLocked212=uploadLockedNow212();
   const [uploadBusyRevision212,setUploadBusyRevision212]=useState<number|null>(null);
-  const uploadBusy=uploadBusyRevision212===gallerySession212.current.revision;
+  const uploadBusy=uploadBusyRevision212===gallerySession212.current.revision||galleryUploadLocked212;
   const galleryMounted185=useRef(false);
   useEffect(()=>{
     galleryMounted185.current=true;
