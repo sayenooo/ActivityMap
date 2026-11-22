@@ -26,6 +26,7 @@ import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
+import {groupQuickHeartAllowed203} from './groupQuickHeart203';
 import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -571,8 +572,12 @@ export default function ChatScreen({
   const reactionOwner128=useRef(photoScope124);
   reactionOwner128.current=photoScope124;
   const [reactionBusyId128,setReactionBusyId128]=useState<string|null>(null);
+  const [reactionError203,setReactionError203]=useState<{
+    id:string;revision:number
+  }|null>(null);
   useEffect(()=>{
     reactionLock128.current=false;setReactionBusyId128(null);
+    setReactionError203(null);
   },[activityId,userId,authToken]);
   const [photoSelection124,setPhotoSelection124]=useState<{id:string;scope:string}|null>(null);
   const [photoGridOpen189,setPhotoGridOpen189]=useState(false);
@@ -1095,14 +1100,24 @@ export default function ChatScreen({
        !quickHeartAllowed128(messages.find(item=>item.id===messageId)))return;
     reactionLock128.current=true;
     const scope=photoScope124;
+    const revision203=sendOwner202.current.revision;
+    setReactionError203(null);
     setReactionBusyId128(messageId);
     try{
       const success=await onReact(messageId,emoji);
-      if(success&&reactionOwner128.current===scope)
-        setActionMessage(current=>current?.id===messageId?null:current);
-    }catch{/* Existing authorized sender handles request errors. */}
+      if(reactionOwner128.current===scope&&
+          currentGroupSend202(revision203,sendOwner202.current)){
+        if(success)setActionMessage(current=>current?.id===messageId?null:current);
+        else setReactionError203({id:messageId,revision:revision203});
+      }
+    }catch{
+      if(reactionOwner128.current===scope&&
+          currentGroupSend202(revision203,sendOwner202.current))
+        setReactionError203({id:messageId,revision:revision203});
+    }
     finally{
-      if(reactionOwner128.current===scope){
+      if(reactionOwner128.current===scope&&
+          currentGroupSend202(revision203,sendOwner202.current)){
         reactionLock128.current=false;setReactionBusyId128(null);
       }
     }
@@ -1686,9 +1701,8 @@ export default function ChatScreen({
                 lastGroupTextTap199.current=null;void openGroupVideo(item.id);return;
               }
               const mayHeart199=writable&&!!onReact&&!reactionLock128.current&&
-                !item.media&&!item.deleted_at&&!isSafeGifUrl(item.content)&&
                 quickHeartAllowed128(item)&&
-                !item.reactions?.some(reaction=>reaction.emoji==='❤️'&&reaction.mine);
+                groupQuickHeartAllowed203(item,isSafeGifUrl(item.content));
               const tap199=groupDoubleTap199(lastGroupTextTap199.current,
                 item.id,photoScope124,Date.now(),
                 event.nativeEvent.pageX,event.nativeEvent.pageY,mayHeart199);
@@ -1721,7 +1735,8 @@ export default function ChatScreen({
               const dy = last.pageY - origin.y;
               const gesture=messageSwipe128(dx,dy,
                 writable&&!item.deleted_at,
-                writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item));
+                writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item)&&
+                groupQuickHeartAllowed203(item,isSafeGifUrl(item.content)));
               if(gesture==='reply'){
                 lastGroupTextTap199.current=null;
                 swipeHandled.current=true;
@@ -1814,6 +1829,19 @@ export default function ChatScreen({
                 ?'Copy unsent text':'Restore unsent draft'}
             </Text>
           </Pressable>}
+          {reactionBusyId128===item.id && <Text accessibilityLiveRegion="polite"
+            style={[styles.reactionStatus203,mine&&styles.reactionStatusOwn203]}>
+            Updating reaction…
+          </Text>}
+          {reactionError203?.id===item.id&&
+            reactionError203.revision===sendOwner202.current.revision &&
+            <Pressable accessibilityRole="button" accessibilityLabel="Dismiss reaction error"
+              onPress={()=>setReactionError203(null)}
+              style={[styles.reactionFailure203,mine&&styles.reactionStatusOwn203]}>
+              <Text style={styles.reactionFailureText203}>
+                Reaction not saved · Dismiss
+              </Text>
+            </Pressable>}
           {!!item.reactions?.length && <View style={[styles.reactionBadges, mine && styles.reactionBadgesMine]}>
             {item.reactions.map(reaction => <Pressable key={reaction.emoji}
               accessibilityRole="button"
@@ -2771,6 +2799,13 @@ const styles = StyleSheet.create({
   reactionBadge:{backgroundColor:'#34343B',paddingHorizontal:10,paddingVertical:6,borderColor:'#45454E',borderWidth:1,borderRadius:99},
   ownReactionBadge:{borderColor:'#7E6A93',backgroundColor:'#493D5A'},
   reactionBadgeText:{fontSize:12,color:'#F2F2F5'},
+  reactionStatus203:{alignSelf:'flex-start',fontSize:11,fontWeight:'700',
+    color:'#B7B0FF',paddingHorizontal:9,paddingVertical:4},
+  reactionStatusOwn203:{alignSelf:'flex-end'},
+  reactionFailure203:{alignSelf:'flex-start',minHeight:44,
+    justifyContent:'center',paddingHorizontal:11,
+    borderRadius:12,backgroundColor:'#41303C'},
+  reactionFailureText203:{fontSize:12,fontWeight:'700',color:'#FFBDC8'},
   panelHeading: { color: '#536579', fontWeight: '700', fontSize: 12, marginBottom: 8 },
   stickerPanel: { paddingHorizontal: 12, paddingTop: 10 },
   stickerGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
