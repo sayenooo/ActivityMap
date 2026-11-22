@@ -100,7 +100,11 @@ export default function JoinedChatPanel({
         if (!access || !['ACTIVE', 'READ_ONLY'].includes(access.status) || !Array.isArray(rows)) {
           throw new Error('Invalid verified chat response');
         }
-        if(applyHistoryRead221(ticket221,rows))setChat(access);
+        // Authorization is independent from snapshot ordering. A confirmed
+        // READ_ONLY transition must apply even if this GET began before a
+        // local Send/reaction and its history is rejected by the write barrier.
+        setChat(access);
+        applyHistoryRead221(ticket221,rows);
         setVerifiedRevision204(startedRevision204);
         setError('');
         consecutiveFailures118 = 0;

@@ -408,3 +408,12 @@ Integration bug: a slower GET (reaction refresh or 2-second poll) could overwrit
 - **Release is not verified:** GitHub Actions still fails before job steps and no full Expo mobile tests or device milestone has been completed. PR #58 stays draft/unmerged and Expo QR is deliberately deferred.
 
 **Executed isolated verification (v221):** A byte-for-byte copy of the committed pure `mobile/groupHistoryClock221.ts` was checked by Git blob SHA (`af8c4a75702ab5947735e43d785c995564dfd58d`) and passed **18/18 real Node v22.16.0 runtime tests** via `node --experimental-strip-types --test`. Standalone **TypeScript 5.8.3 `tsc --noEmit --strict --target es2022 --module esnext` PASS**. These 18 local unit checks are separate from the 18 committed source/integration tests, which have not run as a full suite. The latest CI workflows for `60f484a` completed with failure **before any job step ran**, across mobile, API and database jobs; job logs unavailable. CI is blocked, not proven to contain a test failure. Full Expo app typecheck, backend tests and iPhone UX acceptance remain pending. Do not merge PR or send milestone QR.
+
+
+## Authorization independent of history response ordering — v222 (22 November 2026)
+
+**Security regression in v221:** `JoinedChatPanel` updated the verified chat access status only when `applyHistoryRead221(ticket,rows)` accepted the messages GET. After a confirmed local Send/Reply/reaction, the write barrier can correctly reject an earlier GET, but that must *not* suppress the verified transition from `ACTIVE` to `READ_ONLY`. The result could otherwise leave a stale writable chat screen.
+
+- `JoinedChatPanel` now separately applies verified `setChat(access)` and attempts the ordered history update. The authorized session check and validation of `ACTIVE` / `READ_ONLY` remain prerequisites, and denied access still clears private history.
+- Updated v221 source assertions and added `mobile/tests/groupAccessHistory222.test.mjs` with 10 cases: read-only after a confirmed write, stale GET rejection, A → B → A, authorized session, access-loss cleanup, both entry points and TSX parsing.
+- The independent GitHub Actions blocker persists: previous runs completed before any steps and logs returned missing objects. This does not certify a mobile test failure or success. **Do not merge draft PR #58 or issue milestone QR** until real integrated tests and device checks pass.
