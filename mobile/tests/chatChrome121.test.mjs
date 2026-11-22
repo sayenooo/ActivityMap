@@ -119,14 +119,14 @@ test('v121 direct chat groups verified loaded messages by calendar date',()=>{
  assert.ok(direct.includes('message.sender_id===userId'));
  assert.ok(direct.includes('message.read_at'));
 });
-test('v121 both messages screens retain original palette but reduce visual clutter',()=>{
+test('v178 both message screens keep v121 avatar affordances within new night surfaces',()=>{
  for(const source of [group,direct]){
-  assert.ok(source.includes("root:{flex:1,backgroundColor:AM108.canvas}"));
-  assert.ok(source.includes("backgroundColor:'#F3F6FC'"));
+  assert.ok(source.includes("root:{flex:1,backgroundColor:'#121315'}"));
+  assert.ok(source.includes("backgroundColor:'#101114'"));
   assert.ok(source.includes('chatAvatar121:'));
   assert.ok(source.includes('chatAvatarText121:'));
  }
- assert.ok(group.includes('listContent:{paddingHorizontal:13'));
+ assert.ok(group.includes('listContent:{paddingHorizontal:12'));
  assert.ok(direct.includes('listContent:{paddingHorizontal:12'));
 });
 test('v121 direct chat still uses existing member-only APIs and never guesses statuses',()=>{
