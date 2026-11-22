@@ -134,9 +134,20 @@ export default function ChatScreen({
 }: Props) {
   const {height:galleryWindowHeight182}=useWindowDimensions();
 
-  const [groupSettings,setGroupSettings]=useState<GroupSettings|null>(null);
-  const [settingsOpen,setSettingsOpen]=useState(false);
-  const [editingSettings,setEditingSettings]=useState<GroupSettings|null>(null);
+  // A -> B -> A can reuse the same activity ID while retaining React state.
+  // Scope loaded settings to a monotonically increasing render session; never
+  // display a previous group's organizer rights even for the first frame.
+  const settingsScope209=[activityId??'',userId??'',authToken??''].join('|');
+  const settingsOwner209=useRef({scope:settingsScope209,revision:0});
+  settingsOwner209.current=nextGroupSendOwner202(settingsOwner209.current,settingsScope209);
+  const [settingsLoadedRevision209,setSettingsLoadedRevision209]=useState(-1);
+  const [groupSettingsValue209,setGroupSettings]=useState<GroupSettings|null>(null);
+  const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision;
+  const groupSettings=settingsCurrent209?groupSettingsValue209:null;
+  const [settingsOpenValue209,setSettingsOpen]=useState(false);
+  const settingsOpen=settingsCurrent209&&settingsOpenValue209;
+  const [editingSettingsValue209,setEditingSettings]=useState<GroupSettings|null>(null);
+  const editingSettings=settingsCurrent209?editingSettingsValue209:null;
   const [groupBusy,setGroupBusy]=useState(false);
   // Group settings / pin / moderation from a former chat must not hold the
   // next group's controls disabled after navigation or app backgrounding.
@@ -180,20 +191,24 @@ export default function ChatScreen({
   useEffect(()=>{
     setGroupSettings(null);setEditingSettings(null);setSettingsOpen(false);
     setRemovedMembers107([]);setRemovedOpen107(false);setRemovedError107('');
-    if(!activityId||!authToken)return;
+    if(!activityId||!authToken||!userId)return;
     let active=true;
+    const startedRevision209=settingsOwner209.current.revision;
     async function fetchSettings(){
       try{
         const value=await api<GroupSettings>(
           `/activities/${activityId}/group-settings`,authToken);
-        if(active){setGroupSettings(value);setEditingSettings(current=>
-          current===null?value:current);}
+        if(active&&currentGroupSend202(startedRevision209,settingsOwner209.current)){
+          setGroupSettings(value);
+          setSettingsLoadedRevision209(startedRevision209);
+          setEditingSettings(current=>current===null?value:current);
+        }
       }catch{/* Preserve existing settings if network briefly fails. */}
     }
     void fetchSettings();
     const timer=setInterval(()=>{void fetchSettings()},15000);
     return()=>{active=false;clearInterval(timer);};
-  },[activityId,authToken]);
+  },[activityId,userId,authToken]);
   async function updateGroupSettings(){
     if(!editingSettings||!activityId||!authToken||groupBusy||!isForeground)return;
     const revision208=mutationOwner207.current.revision;
