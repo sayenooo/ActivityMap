@@ -77,12 +77,13 @@ test('v161 swipe still ignores diagonal/vertical gestures using v128 guard',()=>
  has(renderer,'messageSwipe128(dx,dy,!message.deleted_at,');
  has(renderer,'isForeground&&!reactionLock.current&&quickHeartAllowed128(message)');
 });
-test('v161 own-message edit uses current permissions after typing',()=>{
- has(renderer,'if(mine&&!message.deleted_at){');
- has(renderer,'action?.scope===directScope156&&!action.edit(message)');
+test('v180 tapping a private bubble no longer triggers edit after typing',()=>{
+ has(renderer,'onPress={()=>{');
+ assert.ok(!renderer.includes('action.edit(message)'));
+ has(source,'onPress={()=>beginDirectEdit(selectedMessage)}');
 });
 test('v161 other-person tap does not force edit or reveal message actions',()=>{
- has(renderer,'if(mine&&!message.deleted_at){');
+ has(renderer,'onPress={()=>{');
  has(renderer,'onLongPress={event=>{');
  has(renderer,'if(!message.deleted_at){');
 });
