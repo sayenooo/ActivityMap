@@ -95,7 +95,7 @@ test('v67 Chat and Members remain independently reachable',()=>{
   assert.ok(detail.includes('onPress={onOpenChat}'));
   assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
   assert.ok(screen.includes("accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}"));
-  assert.ok(screen.includes("membersOpen ? 'Chat' : 'Members'"));
+  assert.ok(screen.includes("{membersOpen?'Back to chat':'Members'}"));
 });
 test('v67 Back and event switch restore original chat screen behavior',()=>{
   assert.ok(app.includes('onBack={() => setChatOpen(false)}'));
