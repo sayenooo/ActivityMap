@@ -96,7 +96,7 @@ test('v135 group list remains virtualized with server-supplied visible history',
  assert.ok(group.includes('<FlatList<ChatViewMessage>'));
  assert.ok(group.includes('data={visibleMessages}'));
  assert.ok(group.includes('keyExtractor={item => item.id}'));
- assert.ok(group.includes('visibleChatMessages<ChatViewMessage>(messages, outbox)'));
+ assert.ok(group.includes('visibleChatMessages<ChatViewMessage>(messages, scopedOutbox202)'));
 });
 test('v135 group preserves original 90pt boundary but only sets latest on transition',()=>{
  const start=group.indexOf('onScroll={event => {',group.indexOf('<FlatList<ChatViewMessage>'));
