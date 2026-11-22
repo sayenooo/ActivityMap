@@ -2078,7 +2078,9 @@ export default function ChatScreen({
           <View style={styles.photoViewerHeaderCopy124}>
             <Text style={styles.photoViewerTitle124} numberOfLines={1}>{title}</Text>
             <Text style={styles.photoViewerCounter124}>
-              {photoPositionCurrent124
+              {photoGridOpen189
+                ?`${photoGridData189.length} shared photos · loaded history`
+                :photoPositionCurrent124
                 ?`Photo ${photoPositionCurrent124.index+1} of ${photoPositionCurrent124.total}`
                 :'Photo unavailable'}
             </Text>
