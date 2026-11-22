@@ -97,6 +97,15 @@ test('v206 reaction permissions stay independent of the visual gate',()=>{
   assert.ok(!helper.includes('onReact('));
 });
 
+test('v206 the actual Node 22 strip-types runner resolves both reaction helpers',()=>{
+  const quick=read('../groupQuickHeart203.ts');
+  const importLine="import {quickHeartAllowed128} from './messageGestures128.ts';";
+  assert.ok(helper.includes(importLine));
+  assert.ok(quick.includes(importLine));
+  assert.ok(read('../package.json').includes('node --experimental-strip-types --test'));
+  assert.ok(read('../tsconfig.json').includes('"allowImportingTsExtensions": true'));
+});
+
 test('v206 helper and entire group screen still parse as TypeScript',()=>{
   for(const [name,body,kind] of [
     ['groupReactionEnabled206.ts',helper,ts.ScriptKind.TS],
