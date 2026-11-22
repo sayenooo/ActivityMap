@@ -261,3 +261,16 @@ The v209 settings fetch protected **conversation identity**, but not **request o
   with the correct feature branch, Node 22 and dependencies installed. This runs lockfile validation, TypeScript, the full mobile Node tests, and Expo dependency validation. **No local invocation was performed in this assistant environment.**
 
 Do not merge draft PR #58 or declare the Group Chat Experience milestone complete until a real runner or local test execution succeeds and iPhone UX acceptance is performed. QR review stays deferred.
+
+
+## Session-scoped stickers/GIF composer and media send — v211 (22 November 2026)
+
+**Finding:** `ChatScreen.sendMedia` awaited a sticker/GIF POST and then unconditionally closed panels, cleared the GIF draft and released busy state, even after switching to another activity. The GIF input and the media tray also held unscoped React state for the first render of the next group. `App.sendChatMedia` always returned `true` after any successful old send and could show error alerts in a newly opened chat.
+
+- **No cross-chat draft flash:** `scopedMediaComposer211.ts` hides a saved GIF link, sticker/GIF panel and expanded attachment tools outside their originating activity/account/token on the very first render; the handler cannot expose the previous group's input during A → B transitions.
+- **One synchronous dispatch:** a `mediaInFlight211` request lock prevents a second same-frame Send tap from dispatching another GIF/sticker. The spinner is bound to the active media owner, so an old group cannot disable the new group's controls.
+- **Late result isolation:** async media success/error/cleanup are valid only for the original group, account, foreground and chat status. Unmount invalidates media ownership. On failure or an unconfirmed result, retain the GIF input and do not retry automatically.
+- **Both entry points:** Explore `App.sendChatMedia` checks the original activity, React chat-open session, foreground, chat ACTIVE/read-only transition and account epoch before reporting success or showing failure. My Events already uses the v204 group send-owner revision; preserved that contract.
+- **Tests:** added `mobile/tests/scopedMediaComposer211.test.mjs` (13 scenarios) and updated v122 media-composer assertions. **22/22 isolated helper/runtime and code-wiring checks passed**; full TypeScript compilation, mobile tests and real iPhone UX remain unverified.
+
+**CI blocker remains:** the latest GitHub Actions runs fail before runner assignment. Neither automatic test success nor application failure can be inferred from them. Keep draft PR #58 open/unmerged and defer QR until a full mobile verification milestone.
