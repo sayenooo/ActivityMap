@@ -27,6 +27,7 @@ import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
+import {scopedMediaValue211} from './scopedMediaComposer211';
 import type {SettingsIO210} from './settingsReadEpoch210';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
 import {groupReactionEnabled206} from './groupReactionEnabled206';
@@ -962,11 +963,38 @@ export default function ChatScreen({
       }},
     ]);
   }
-  const [mediaPanel, setMediaPanel] = useState<'stickers' | 'gif' | null>(null);
-  const [mediaToolsOpen121,setMediaToolsOpen121]=useState(false);
+  // Scope every composer panel and GIF draft to the displayed group. The
+  // previous group's URL must be hidden before a cleanup effect can run.
+  const [mediaPanelState211,setMediaPanelState211]=useState<{
+    scope:string;value:'stickers'|'gif'|null
+  }>({scope:photoScope124,value:null});
+  const mediaPanel=scopedMediaValue211(photoScope124,mediaPanelState211,null);
+  const setMediaPanel=(value:'stickers'|'gif'|null)=>
+    setMediaPanelState211({scope:photoScope124,value});
+  const [mediaToolsState211,setMediaToolsState211]=useState({
+    scope:photoScope124,value:false,
+  });
+  const mediaToolsOpen121=scopedMediaValue211(photoScope124,mediaToolsState211,false);
+  const setMediaToolsOpen121=(next:boolean|((open:boolean)=>boolean))=>
+    setMediaToolsState211(previous=>({
+      scope:photoScope124,
+      value:typeof next==='function'
+        ?next(scopedMediaValue211(photoScope124,previous,false)):next,
+    }));
   const attachments122=attachmentOptions122(!!onSendMedia,!!onUploadMedia,MEDIA_UPLOADS_PAUSED);
-  const [gifUrl, setGifUrl] = useState('');
-  const [mediaBusy, setMediaBusy] = useState(false);
+  const [gifDraft211,setGifDraft211]=useState({scope:photoScope124,value:''});
+  const gifUrl=scopedMediaValue211(photoScope124,gifDraft211,'');
+  const setGifUrl=(value:string)=>setGifDraft211({scope:photoScope124,value});
+  const mediaScope211=mutationScope207+'|'+chat.status;
+  const mediaOwner211=useRef({scope:mediaScope211,revision:0});
+  mediaOwner211.current=nextGroupSendOwner202(mediaOwner211.current,mediaScope211);
+  useEffect(()=>()=>{mediaOwner211.current={
+    scope:mediaOwner211.current.scope,
+    revision:mediaOwner211.current.revision+1,
+  };},[]);
+  const mediaInFlight211=useRef({revision:-1,active:false});
+  const [mediaBusyRevision211,setMediaBusyRevision211]=useState<number|null>(null);
+  const mediaBusy=mediaBusyRevision211===mediaOwner211.current.revision;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swipeHandled = useRef(false);
   const longPressHandled=useRef(false);
@@ -1268,12 +1296,31 @@ export default function ChatScreen({
     }
   }
   async function sendMedia(content: string) {
-    if (!onSendMedia || mediaBusy || busy) return;
-    setMediaBusy(true);
-    try {
-      const success = await onSendMedia(content);
-      if (success) { setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl(''); }
-    } finally { setMediaBusy(false); }
+    if(!onSendMedia||mediaBusy||busy||!isForeground||chat.status!=='ACTIVE')return;
+    const startedRevision211=mediaOwner211.current.revision;
+    // A same-frame second tap must not dispatch another POST while React
+    // has not yet rendered the pending/disabled button.
+    if(mediaInFlight211.current.revision===startedRevision211&&
+      mediaInFlight211.current.active)return;
+    mediaInFlight211.current={revision:startedRevision211,active:true};
+    setMediaBusyRevision211(startedRevision211);
+    try{
+      const success=await onSendMedia(content);
+      if(!currentGroupSend202(startedRevision211,mediaOwner211.current))return;
+      if(success){
+        setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl('');
+      }
+      // If not confirmed, keep the user's GIF link for manual recovery;
+      // never auto-retry an ambiguous network result.
+    }catch(reason){
+      if(currentGroupSend202(startedRevision211,mediaOwner211.current))
+        Alert.alert('Send media',reason instanceof Error?reason.message:'Media not confirmed.');
+    }finally{
+      if(mediaInFlight211.current.revision===startedRevision211)
+        mediaInFlight211.current={revision:startedRevision211,active:false};
+      if(currentGroupSend202(startedRevision211,mediaOwner211.current))
+        setMediaBusyRevision211(null);
+    }
   }
   return <View ref={chatRootRef} onLayout={remeasureKeyboardOnLayout}
     style={[styles.root, keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined]}>
