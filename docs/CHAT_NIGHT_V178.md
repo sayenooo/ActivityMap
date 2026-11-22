@@ -45,6 +45,29 @@ From the feature branch run `npm run typecheck` and `npm test`. On iPhone:
 
 **Validation status:** edits were committed and static code paths inspected. Full TypeScript compilation, `npm test`, Expo and physical iPhone acceptance are **still unverified**. Avoid merging into `main` until these complete.
 
+## v182 — Native Photos staging and confirmation (22 November 2026)
+
+**Goal:** make the existing optional, experimental gallery picker safer and more predictable, without pretending to have the fully custom Telegram Recents sheet.
+
+- The iOS/Android native Photos picker now **stages** the chosen image or video. It does **not** immediately transmit it.
+- A dark, single-selection review sheet appears: local photo thumbnail when the device can render it, honest video-file placeholder (no playback claim), sanitized filename/size/duration, and explicit **Cancel** / **Send Photo / Send Video** buttons.
+- Cancel and switching to another account/activity discard the staged file. The UI checks the current group permissions and message access again before Send.
+- Send has a synchronous duplicate-tap lock, retains the existing authenticated raw-file upload, and displays a modest in-chat confirmation after a verified server response. Ambiguous network failures require manually checking the chat rather than auto-retrying.
+- The uploader retains server-aligned 40 MB photo / 15 MB video limits and HEIC conversion. No new public URLs, API endpoints, permissions, or native modules were added. The app config's photo-permission description now names group attachments accurately.
+- The preview remains **beta opt-in**, because previous iOS picker/upload behavior has not yet passed a real-device acceptance run.
+- Added `galleryPreview182.ts` and `galleryPreview182.test.mjs`. The old v123 gallery preflight test was adapted to require the new explicit confirmation.
+
+**Important limitations:** this is **not** a custom Telegram Recents thumbnail grid, there is no multi-select, and only existing group media endpoints support uploading. Direct messages still do not support arbitrary photo/video sending. Video playback is not implemented inside the preview.
+
+### iPhone media test
+
+1. Open a writable group with Photos allowed; choose **＋ → Try gallery upload · beta → Choose file**.
+2. Select a small non-private JPEG. Verify preview is shown **without uploading**; cancel and confirm no message is created.
+3. Select again and press **Send Photo** once; verify a single message or pending-moderation status, depending on server settings.
+4. Try HEIC, MP4/MOV under 15 MB, a disabled-media group, an expired read-only chat, airplane mode and quickly switching accounts while the native picker is open.
+5. Verify oversized files are rejected, no file path is shown in the sheet, and a failed network request never silently retries.
+6. Run `npm run typecheck` and `npm test` from `mobile` before merging this draft PR.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
