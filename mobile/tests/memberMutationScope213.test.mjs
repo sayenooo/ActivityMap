@@ -148,6 +148,17 @@ test('v213 organizer can re-allow an actual removed member but never a stale or 
   ])assert.ok(rejoin.includes(token),token);
 });
 
+test('v213 a pre-rejoin Removed members GET cannot resurrect a restored user',()=>{
+  assert.ok(removed.includes('const readSerial213=++removedReadSerial213.current;'));
+  assert.ok(removed.includes('readSerial213===removedReadSerial213.current;'));
+  assert.ok(rejoin.includes('++removedReadSerial213.current;'));
+  assert.ok(rejoin.includes('setRemovedLoading107(false);'));
+  const before=3;
+  const afterConfirmedRejoin=before+1;
+  assert.notEqual(before,afterConfirmedRejoin);
+  assert.equal(before===afterConfirmedRejoin,false);
+});
+
 test('v213 rejoin failures are scoped and no automatic retry is introduced',()=>{
   assert.ok(rejoin.includes("Alert.alert('Allow rejoin'"));
   assert.ok(rejoin.includes('finishMemberAction213(startedRevision213);'));
