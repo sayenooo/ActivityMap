@@ -13,7 +13,10 @@ export function directQuickPeople193(
   limit=8,
 ):DirectQuickPerson193[]{
   if(!Array.isArray(rows)||rows.length===0)return [];
-  const max=Number.isInteger(limit)&&limit>0?Math.min(limit,8):8;
+  // A disabled shortcut row must never silently fall back to eight people.
+  // Invalid limits remain a safe, empty selection instead of expanding UI.
+  if(!Number.isInteger(limit)||limit<=0)return [];
+  const max=Math.min(limit,8);
   const seen=new Set<string>();
   const result:DirectQuickPerson193[]=[];
   const sorted=[...rows].filter((row):row is DirectQuickPerson193=>
