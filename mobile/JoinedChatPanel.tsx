@@ -183,7 +183,8 @@ export default function JoinedChatPanel({
   }
 
   async function react(messageId: string, emoji: string): Promise<boolean> {
-    if (!chat || !!error || loading || !isForeground) return false;
+    if (!chat || chat.status!=='ACTIVE' || !!error || loading || !isForeground ||
+      !currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)) return false;
     const startedRevision204=currentOwner204.current.revision;
     try {
       await request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
