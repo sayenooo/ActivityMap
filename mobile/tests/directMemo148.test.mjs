@@ -96,7 +96,7 @@ test('v148 raw invite content remains selectable during message search',()=>{
  assert.ok(body.includes('highlightSegments(content,searchText)'));
 });
 test('v148 read receipt reflects only the server-confirmed read timestamp',()=>{
- assert.ok(rendering.includes('read={!!message.read_at}'));
+ assert.ok(rendering.includes('read={confirmedDirectRead194(message.read_at)}'));
  assert.ok(time.includes("mine&&read?' · ✓✓ Read':''"));
  assert.ok(time.includes("mine&&!read?' · ✓ Sent':''"));
 });
