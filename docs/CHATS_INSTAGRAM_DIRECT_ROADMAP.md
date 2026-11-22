@@ -274,3 +274,18 @@ Do not merge draft PR #58 or declare the Group Chat Experience milestone complet
 - **Tests:** added `mobile/tests/scopedMediaComposer211.test.mjs` (13 scenarios) and updated v122 media-composer assertions. **22/22 isolated helper/runtime and code-wiring checks passed**. Also executed a standalone copy of the pure v211 helper under **Node 22 strip-types** (8/8 isolated assertions pass) and **strict standalone `tsc --noEmit`** (PASS). This does not execute the 13 committed integration tests: full React Native compilation, mobile tests and real iPhone UX remain unverified.
 
 **CI blocker remains:** the latest GitHub Actions runs fail before runner assignment. Neither automatic test success nor application failure can be inferred from them. Keep draft PR #58 open/unmerged and defer QR until a full mobile verification milestone.
+
+
+## Native gallery session isolation — v212 (22 November 2026)
+
+**Finding:** the optional iPhone beta photo/video picker and sequential upload batch shared one unscoped `uploadInFlight123.current` boolean. After A → B → A, a late picker result from the first A could be accepted if the activity/token matched again. Worse, an old picker/upload's `finally` could clear the new group's busy lock while another batch was in progress. This is a UX and duplicate-send risk.
+
+- **Explicit gallery session epoch:** `gallerySession212` tracks activity, account, JWT, foreground and ACTIVE/READ_ONLY status with a monotonically increasing revision. The session also expires on component unmount, protecting native picker results that arrive after the view is gone.
+- **Single dispatch even before rerender:** both picker and batch Send read `uploadLockedNow212()` directly from a ref **at tap time**. Two same-frame taps cannot start separate picker requests or duplicate uploads.
+- **Owned lock and busy state:** every picker/batch captures `startedRevision212`; its `finally` releases the lock and spinner only if still owned by that operation/session. A new chat may start its own upload without waiting for the old response, but the old upload is never retried automatically.
+- **Staged media is private to its originating session:** selected files carry `sessionRevision212`; the review modal and Send handler require an exact current revision, activity and token match. A → B → A cannot display or send files selected in the former A.
+- **Old confirmation inert:** the beta `Choose file` native Alert captures its session before showing, and refuses to open Photos after account/navigation/background changes.
+- **No cross-chat status flash:** the upload success notice is revision-scoped, not only cleared by a later `useEffect`. Existing sequential permission preflight remains in place before each POST. Failures stop the queue; no implicit resend of ambiguous transfers.
+- **Verification:** 16 new regression cases in `mobile/tests/groupGallerySession212.test.mjs`; updated `galleryPilot123`, `galleryPreview182`, `gallerySelection184`, and `groupGalleryLifetime185` assertions to retain the safety checks under the session-owned lock. **24/24 isolated runtime owner and source-wiring assertions passed**. Full mobile TypeScript/test runner and real device acceptance remain unverified until GitHub Actions runners or a local Windows test run are available.
+
+Do not mark this beta feature as generally released or merge draft PR #58. User-facing Expo QR review remains deferred until the larger Group Chat milestone.
