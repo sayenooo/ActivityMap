@@ -167,7 +167,7 @@ test('v137 existing manual search, reply, gestures and permission gates remain i
  assert.ok(group.includes('chat.status === \'ACTIVE\''));
  assert.ok(group.includes('messageSwipe128(dx,dy'));
  assert.ok(direct.includes('action.jumpReply(message.id)'));
- assert.ok(direct.includes('action.edit(message)'));
+ assert.ok(direct.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(direct.includes('message.sender_id===userId'));
 });
 test('v137 new helper never sends, fetches, marks read, stores text or guesses accounts',()=>{
