@@ -355,3 +355,14 @@ Work continues on draft PR #58, not `main`. Expo QR waits until a substantial ve
 Draft PR #58 remains unmerged. QR stays deferred to a substantial verified milestone.
 
 **Executed isolated verification (v217):** a local copy of the committed pure helper passed **14/14 Node 22.16 strip-types runtime checks**; standalone `tsc --noEmit --strict` passed with TypeScript 5.8.3. These are **not** the committed 14 integration test scenarios, nor proof that the full React Native project compiles. Both GitHub Actions workflows for commit `d589705` failed with **zero job steps**, so an actual integrated CI result and iPhone review remain outstanding.
+
+
+## Group reactions and context menu: session-owned interactions — v218 (22 November 2026)
+
+**Finding:** the old reaction boolean and effect-based reset could leave old busy state visible on the first frame of another group or clear a newer request. The long-press menu was identified only by reusable activity/account/token strings; A → B → A could momentarily revive an old menu before cleanup.
+
+- Added `groupReactionSession218.ts`: synchronous lock owned by reaction revision and message ID; old completion cannot release new operation. Revision captures group/account/JWT, foreground and ACTIVE/READ_ONLY status. Row and menu reaction eligibility share the current in-flight state, and prior failure/busy indicators are masked at render time.
+- Action menu uses the current mutation-owner revision to hide old message data before effects, including A → B → A and backgrounding. Stale native popup dismiss/forward/copy and long-press callbacks are scoped to their originating session. Existing server authorization and message permissions remain unchanged.
+- Added `mobile/tests/groupReactionSession218.test.mjs` (21 focused tests) and adjusted older source assertions to preserve their original behavioral intent. Full React Native app, existing mobile test suite, and iPhone acceptance are **not yet verified**.
+
+Draft PR #58 remains unmerged. QR stays deferred to a substantial verified milestone.

@@ -37,6 +37,8 @@ import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210'
 import {scopedMediaValue211} from './scopedMediaComposer211';
 import type {SettingsIO210} from './settingsReadEpoch210';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
+import {groupReactionLocked218,releaseGroupReaction218,visibleReactionBusy218,visibleGroupMenu218} from './groupReactionSession218';
+import type {GroupReactionLock218,GroupMenuState218} from './groupReactionSession218';
 import {groupReactionEnabled206} from './groupReactionEnabled206';
 import {canModerateGroupMedia208} from './groupMediaPermissions208';
 import {dispatchGroupSend204} from './dispatchGroupSend204';
@@ -845,17 +847,25 @@ export default function ChatScreen({
   // is computed from already-authorized visible photos in this group.
   const photoAlbums188=useMemo(()=>photoAlbumPositions188(visibleMessages,photoIds124),
     [visibleMessages,photoIds124]);
-  const reactionLock128=useRef(false);
-  const reactionOwner128=useRef(photoScope124);
-  reactionOwner128.current=photoScope124;
-  const [reactionBusyId128,setReactionBusyId128]=useState<string|null>(null);
+  // No unscoped boolean or effect may release another session's reaction.
+  const reactionScope218=mutationScope207+'|'+chat.status;
+  const reactionOwner218=useRef({scope:reactionScope218,revision:0});
+  reactionOwner218.current=nextGroupSendOwner202(reactionOwner218.current,reactionScope218);
+  useEffect(()=>()=>{reactionOwner218.current={
+    scope:reactionOwner218.current.scope,
+    revision:reactionOwner218.current.revision+1,
+  };},[]);
+  const reactionLock128=useRef<GroupReactionLock218>({revision:-1,messageId:null});
+  const [reactionBusyState218,setReactionBusyState218]=useState<GroupReactionLock218|null>(null);
+  const reactionBusyId128=visibleReactionBusy218(
+    reactionBusyState218,reactionOwner218.current.revision);
+  const reactionLocked218=groupReactionLocked218(
+    reactionLock128.current,reactionOwner218.current.revision);
   const [reactionError203,setReactionError203]=useState<{
     id:string;revision:number
   }|null>(null);
-  useEffect(()=>{
-    reactionLock128.current=false;setReactionBusyId128(null);
-    setReactionError203(null);
-  },[activityId,userId,authToken]);
+  useEffect(()=>{setReactionError203(null);},
+    [activityId,userId,authToken,isForeground,chat.status]);
   const [photoSelection124,setPhotoSelection124]=useState<{id:string;scope:string}|null>(null);
   const [photoGridOpen189,setPhotoGridOpen189]=useState(false);
   const [photoLoading124,setPhotoLoading124]=useState(false);
@@ -1020,11 +1030,26 @@ export default function ChatScreen({
     setOutbox(previous => pruneConfirmedOutbox(
       activeGroupPending202(previous,sendOwner202.current),messages));
   }, [messages]);
-  const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
+  // Only the active group+account+foreground revision may render the menu.
+  const menuRevision218=mutationOwner207.current.revision;
+  const [actionMessageState218,setActionMessageState218]=useState<GroupMenuState218<ChatMessage>>({
+    revision:menuRevision218,value:null,
+  });
+  const actionMessage=visibleGroupMenu218(actionMessageState218,menuRevision218);
+  function setActionMessage(next:React.SetStateAction<ChatMessage|null>){
+    if(!currentGroupSend202(menuRevision218,mutationOwner207.current)||
+       mutationOwner207.current.scope!==mutationScope207)return;
+    setActionMessageState218(previous=>{
+      const current=visibleGroupMenu218(previous,menuRevision218);
+      return {revision:menuRevision218,
+        value:typeof next==='function'?next(current):next};
+    });
+  }
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
   const [messageScope180,setMessageScope180]=useState('');
-  // Never carry a selected private group message into another activity/account.
-  useEffect(()=>{setActionMessage(null);setMessageAnchor180(null);},[activityId,userId,authToken]);
+  // Render-time mask prevents A -> B -> A menu flash before effect cleanup.
+  useEffect(()=>{setActionMessage(null);setMessageAnchor180(null);},
+    [activityId,userId,authToken,isForeground]);
   useEffect(()=>{if(membersOpen){setActionMessage(null);setMessageAnchor180(null);}},[membersOpen]);
   // Own the Save request before React rerenders; mask stale busy UI immediately.
   const groupSaveLock215=useRef<GroupSaveLock215>({revision:-1,messageId:null});
@@ -1114,7 +1139,8 @@ export default function ChatScreen({
     Number.isFinite(Date.parse(message.sent_at))&&
     Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
   async function copyGroupMessage(message:ChatMessage){
-    if(!copyableMessage(message)||!isForeground)return;
+    if(!copyableMessage(message)||!isForeground||
+       mutationOwner207.current.scope!==mutationScope207)return;
     const revision208=mutationOwner207.current.revision;
     try{
       await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
@@ -1458,7 +1484,7 @@ export default function ChatScreen({
   // Read-only history may show emoji counts but never send a new write.
   const authenticatedReact206=!!onReact&&!!activityId&&!!authToken&&!!userId;
   const canReactMenu206=groupReactionEnabled206(
-    chat.status,isForeground,authenticatedReact206,reactionBusyId128!==null,
+    chat.status,isForeground,authenticatedReact206,reactionLocked218,
     actionMessage?messagesById.get(actionMessage.id):null);
   function sendSelectedReply() {
     const content = draft.trim();
@@ -1507,34 +1533,31 @@ export default function ChatScreen({
     });
   }
   async function reactToMessage(messageId: string, emoji: string) {
-    // Same backend authorization as before, but never dispatch duplicate taps
-    // while the server is confirming an earlier reaction.
-    if (!onReact ||
-       !REACTION_EMOJIS.some(value=>value===emoji) ||
+    // The lock is checked and acquired synchronously at tap time.
+    if(!onReact||reactionOwner218.current.scope!==reactionScope218||
+       !REACTION_EMOJIS.some(value=>value===emoji)||
        !groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,
-         reactionLock128.current,messagesById.get(messageId)))return;
-    reactionLock128.current=true;
-    const scope=photoScope124;
-    const revision203=sendOwner202.current.revision;
+         groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision),
+         messagesById.get(messageId)))return;
+    const revision203=reactionOwner218.current.revision;
+    reactionLock128.current={revision:revision203,messageId};
+    setReactionBusyState218(reactionLock128.current);
     setReactionError203(null);
-    setReactionBusyId128(messageId);
     try{
       const success=await onReact(messageId,emoji);
-      if(reactionOwner128.current===scope&&
-          currentGroupSend202(revision203,sendOwner202.current)){
+      if(currentGroupSend202(revision203,reactionOwner218.current)){
         if(success)setActionMessage(current=>current?.id===messageId?null:current);
         else setReactionError203({id:messageId,revision:revision203});
       }
     }catch{
-      if(reactionOwner128.current===scope&&
-          currentGroupSend202(revision203,sendOwner202.current))
+      if(currentGroupSend202(revision203,reactionOwner218.current))
         setReactionError203({id:messageId,revision:revision203});
     }
     finally{
-      if(reactionOwner128.current===scope&&
-          currentGroupSend202(revision203,sendOwner202.current)){
-        reactionLock128.current=false;setReactionBusyId128(null);
-      }
+      reactionLock128.current=releaseGroupReaction218(
+        reactionLock128.current,revision203,messageId);
+      if(currentGroupSend202(revision203,reactionOwner218.current))
+        setReactionBusyState218(null);
     }
   }
   async function sendMedia(content: string) {
@@ -2092,7 +2115,7 @@ export default function ChatScreen({
         const bubblePosition134=bubblePositions134[index];
         const showFooter198=showGroupBubbleFooter198(bubblePosition134,item);
         const canReactRow206=groupReactionEnabled206(chat.status,isForeground,
-          authenticatedReact206,reactionBusyId128!==null,messagesById.get(item.id));
+          authenticatedReact206,reactionLocked218,messagesById.get(item.id));
         const photoAlbum188=photoAlbums188[index];
         const albumJoinedBefore188=photoAlbum188?.placement==='middle'||
           photoAlbum188?.placement==='last';
@@ -2136,7 +2159,7 @@ export default function ChatScreen({
               if(canOpenVideo186){
                 lastGroupTextTap199.current=null;void openGroupVideo(item.id);return;
               }
-              const mayHeart199=writable&&!!onReact&&!reactionLock128.current&&
+              const mayHeart199=writable&&!!onReact&&!reactionLocked218&&
                 quickHeartAllowed128(item)&&canReactRow206&&
                 groupQuickHeartAllowed203(item,isSafeGifUrl(item.content));
               const tap199=groupDoubleTap199(lastGroupTextTap199.current,
@@ -2150,6 +2173,8 @@ export default function ChatScreen({
               lastGroupTextTap199.current=null;
               longPressHandled.current=true;
               if(!item.id.startsWith('local-')){
+                if(!isForeground||
+                   !currentGroupSend202(menuRevision218,mutationOwner207.current))return;
                 Keyboard.dismiss();
                 setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
                 setMessageScope180(photoScope124);
@@ -2171,7 +2196,7 @@ export default function ChatScreen({
               const dy = last.pageY - origin.y;
               const gesture=messageSwipe128(dx,dy,
                 writable&&!item.deleted_at,
-                writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item)&&
+                writable&&!!onReact&&!reactionLocked218&&quickHeartAllowed128(item)&&
                 canReactRow206&&groupQuickHeartAllowed203(item,isSafeGifUrl(item.content)));
               if(gesture==='reply'){
                 lastGroupTextTap199.current=null;
@@ -2270,7 +2295,7 @@ export default function ChatScreen({
             Updating reaction…
           </Text>}
           {reactionError203?.id===item.id&&
-            reactionError203.revision===sendOwner202.current.revision &&
+            reactionError203.revision===reactionOwner218.current.revision &&
             <Pressable accessibilityRole="button" accessibilityLabel="Dismiss reaction error"
               onPress={()=>setReactionError203(null)}
               style={[styles.reactionFailure203,mine&&styles.reactionStatusOwn203]}>
@@ -2297,8 +2322,12 @@ export default function ChatScreen({
     <MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}
       anchor={messageAnchor180}
       accessibilityLabel="Group message context menu"
-      onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}}
+      onClose={()=>{
+        if(!isForeground||!currentGroupSend202(menuRevision218,mutationOwner207.current))return;
+        setActionMessage(null);setMessageAnchor180(null);
+      }}
       onDismiss={()=>{
+        if(!isForeground||!currentGroupSend202(menuRevision218,mutationOwner207.current))return;
         if(editingMessage)editComposerRef181.current?.focus();
         else if(focusReplyAfterMenu183.current&&replyTo&&chat.status==='ACTIVE')
           replyComposerRef183.current?.focus();
@@ -2334,7 +2363,7 @@ export default function ChatScreen({
               })}
             </ScrollView>
             {reactionError203?.id===actionMessage.id&&
-              reactionError203.revision===sendOwner202.current.revision &&
+              reactionError203.revision===reactionOwner218.current.revision &&
               <Text accessibilityLiveRegion="polite" style={styles.reactionMenuError203}>
                 Reaction not saved. Tap a reaction to try again.
               </Text>}
@@ -2353,7 +2382,11 @@ export default function ChatScreen({
               </Pressable>}
               {forwardableMessage(actionMessage)&&onForwardText&&<Pressable accessibilityRole="button"
                 accessibilityLabel="Forward group message"
-                onPress={()=>{setActionMessage(null);onForwardText(actionMessage.content);}}
+                onPress={()=>{
+                  if(!isForeground||
+                    !currentGroupSend202(menuRevision218,mutationOwner207.current))return;
+                  setActionMessage(null);onForwardText(actionMessage.content);
+                }}
                 style={[styles.actionReply,styles.actionQuick129]}>
                 <Text style={styles.actionReplyText}>↗ Forward</Text>
               </Pressable>}
