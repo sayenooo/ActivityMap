@@ -2075,7 +2075,7 @@ export default function ChatScreen({
       </SafeAreaView>
     </Modal>
     <Modal visible={!!photoSource124} animationType="fade"
-      onRequestClose={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}
+      onRequestClose={()=>{resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);}}
       accessibilityLabel="Private group photo viewer">
       <SafeAreaView style={styles.photoViewer124}>
         <View style={styles.photoViewerHeader124}>
@@ -2087,11 +2087,48 @@ export default function ChatScreen({
                 :'Photo unavailable'}
             </Text>
           </View>
+          {!!photoSource124&&photoIds124.length>1&&
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={photoGridOpen189?'Back to selected photo':'Show shared photo grid'}
+              accessibilityState={{expanded:photoGridOpen189}}
+              style={styles.photoGridToggle189}
+              onPress={()=>{resetPhotoZoom126();setPhotoGridOpen189(open=>!open);}}>
+              <Text style={styles.photoGridToggleLabel189}>
+                {photoGridOpen189?'Photo':'Grid'}
+              </Text>
+            </Pressable>}
           <Pressable accessibilityRole="button" accessibilityLabel="Close photo viewer"
-            style={styles.photoClose124} onPress={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}>
+            style={styles.photoClose124} onPress={()=>{resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);}}>
             <Text style={styles.photoCloseText124}>✕</Text>
           </Pressable>
         </View>
+        {photoGridOpen189
+          ? <FlatList
+              accessibilityLabel="Shared group photo grid"
+              data={photoGridData189}
+              numColumns={2}
+              keyExtractor={item=>item.id}
+              columnWrapperStyle={styles.photoGridColumns189}
+              contentContainerStyle={styles.photoGridBody189}
+              initialNumToRender={8}
+              maxToRenderPerBatch={8}
+              windowSize={5}
+              renderItem={({item})=>
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={`Open photo ${item.index+1} of ${item.total}`}
+                  accessibilityState={{selected:item.id===activePhotoId124}}
+                  style={[styles.photoGridTile189,
+                    item.id===activePhotoId124&&styles.photoGridTileSelected189]}
+                  onPress={()=>{movePhoto124(item.id);setPhotoGridOpen189(false);}}>
+                  <Image source={item.source} style={styles.photoGridImage189}
+                    resizeMode="cover"
+                    accessibilityLabel={`Group photo ${item.index+1} thumbnail`}/>
+                  <View pointerEvents="none" style={styles.photoGridIndex189}>
+                    <Text style={styles.photoGridIndexText189}>{item.index+1}</Text>
+                  </View>
+                </Pressable>}
+            />
+          : <>
         <View style={styles.photoStage124}
           onLayout={event=>{
             const {width,height}=event.nativeEvent.layout;
@@ -2238,6 +2275,7 @@ export default function ChatScreen({
           {photoZoom126>1?'Drag to explore · Double-tap to reset':
             'Double-tap or pinch to zoom · Swipe to browse'}
         </Text>
+        </>}
       </SafeAreaView>
     </Modal>
   </View>;
@@ -2391,6 +2429,18 @@ const styles = StyleSheet.create({
   photoViewerHeaderCopy124:{flex:1,minWidth:0,gap:3},
   photoViewerTitle124:{fontSize:15,fontWeight:'800',color:'#f7faff'},
   photoViewerCounter124:{fontSize:12,fontWeight:'600',color:'#BBB0C4'},
+  photoGridToggle189:{minHeight:44,minWidth:55,borderRadius:16,
+    paddingHorizontal:10,alignItems:'center',justifyContent:'center',backgroundColor:'#393340'},
+  photoGridToggleLabel189:{color:'#DFC8FC',fontWeight:'800',fontSize:13},
+  photoGridColumns189:{justifyContent:'space-between',paddingHorizontal:14,gap:10},
+  photoGridBody189:{paddingTop:12,paddingBottom:22,gap:10},
+  photoGridTile189:{width:'48%',aspectRatio:1,borderRadius:14,overflow:'hidden',
+    backgroundColor:'#29262D',borderWidth:2,borderColor:'transparent'},
+  photoGridTileSelected189:{borderColor:'#D5B7FF'},
+  photoGridImage189:{width:'100%',height:'100%'},
+  photoGridIndex189:{position:'absolute',bottom:7,left:7,borderRadius:10,
+    paddingHorizontal:7,paddingVertical:4,backgroundColor:'rgba(22,20,28,0.75)'},
+  photoGridIndexText189:{fontSize:11,color:'#FFFFFF',fontWeight:'800'},
   photoClose124:{minWidth:48,minHeight:48,alignItems:'center',justifyContent:'center',
     borderRadius:18,backgroundColor:'#343039'},
   photoCloseText124:{fontSize:21,fontWeight:'700',color:'#fff'},
