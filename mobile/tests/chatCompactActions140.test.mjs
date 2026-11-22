@@ -99,13 +99,13 @@ test('v140 emoji touch areas remain comfortable rounded targets',()=>{
  }
 });
 test('v180 group actions render in an anchored overlay, not inside the FlatList row',()=>{
- assert.ok(group.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
+ assert.ok(group.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}'));
  assert.ok(!group.includes('actionMessage?.id === item.id && <View'));
  assert.ok(group.includes('setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})'));
  assert.ok(popover.includes('position:'));
 });
 test('v180 DM uses a bounded anchored popover instead of a bottom action sheet',()=>{
- assert.ok(dm.includes('<MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at}'));
+ assert.ok(dm.includes('<MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156}'));
  assert.ok(!dm.includes('<View style={styles.messageActions}>'));
  assert.ok(placement.includes('MAX_MENU_HEIGHT180=460'));
  assert.ok(popover.includes('maxHeight:position.maxHeight'));
