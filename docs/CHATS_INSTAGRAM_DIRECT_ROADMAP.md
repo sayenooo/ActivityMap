@@ -170,3 +170,18 @@ The **Group Chat Experience** milestone remains open; **do not ask for a per-com
 - Added `mobile/scopedChatDraft205.ts`, hooked it into `mobile/useChatDraft.ts`, and added `mobile/tests/scopedChatDraft205.test.mjs` (9 tests), updating old `chatDrafts.test.mjs` and `chatKeyboard.test.mjs` source checks. **12/12 isolated runtime cases passed**, but full TS compilation, Node test suite and native iPhone keyboard behavior still need a functioning runner.
 
 **Milestone remains open.** No QR review requested for these internal improvements; consolidate a substantial group messaging checkpoint first.
+
+
+## Read-only reaction correctness & runnable helper checks — v206 (22 November 2026)
+
+**Regression closed:** historical group chat reactions were visible as expected, but their reaction chips and long-press emoji menu still allowed a tap after chat state changed from `ACTIVE` to `READ_ONLY`. The visual disabled state was missing, and the local reaction dispatcher did not independently check closed/foreground/authorized status.
+
+- Created pure `groupReactionEnabled206.ts`: requires **ACTIVE** chat, foreground view, authenticated handler, no pending reaction, and a current confirmed nondeleted server message.
+- Added the gate to **double-tap ❤️, left-swipe ❤️, existing emoji chips, long-press emoji menu, and the `reactToMessage` handler**. Historical counts remain readable, and closed controls are visibly muted with accessibility-disabled state and an explanation.
+- Hardened **both actual group entry points**: `App.reactChatMessage` now requires an active foreground group; `JoinedChatPanel.react` additionally requires a current verified session. The backend remains authoritative.
+- Discovered two pre-existing helper compatibility errors while verifying against the actual `mobile/package.json` runner: Node 22's `--experimental-strip-types` cannot resolve extensionless runtime imports. Both `groupQuickHeart203.ts` and `groupReactionEnabled206.ts` now import `./messageGestures128.ts`, supported by `allowImportingTsExtensions` in the project's tsconfig.
+- Discovered and fixed strict TypeScript null-narrowing in `groupQuickHeart203.ts`.
+- Added **14 automated test cases** to `groupReactionEnabled206.test.mjs`; updated `messageGestures128.test.mjs`, `chatCompactActions140.test.mjs` and `joinedChatResilience118.test.mjs` source assertions. **30/30 isolated runtime/connection checks**, plus an **actual standalone strict `tsc --noEmit` PASS** and **Node 22 native TypeScript import PASS** for the two reaction helpers.
+- **Still blocked:** GitHub Actions jobs fail before assigning a runner (all jobs expose zero executed steps). The full mobile TypeScript suite, all 236+ Node test files and native Expo acceptance have not passed.
+
+Do **not** claim the group milestone is fully verified or ask for an Expo QR yet. Keep draft PR #58 separate from `main`.
