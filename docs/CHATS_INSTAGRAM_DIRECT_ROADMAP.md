@@ -78,3 +78,14 @@ The owner chose to prioritize **group-chat visual UX** before more private-chat 
 - Updated older source assertions and added `mobile/tests/groupDirectStyle195.test.mjs` for group options, visual scope and send safeguards.
 
 **Expo preview from Windows:** Use the feature branch `feat/telegram-inspired-chat-v178-20261122` (the branch name is retained for continuity despite the new Instagram Direct-inspired design), then run the root `scripts/start_mobile_demo_windows.ps1` launcher. It checks the Expo 58 dependencies, TypeScript and mobile tests before showing a new QR. Use `-Tunnel` only when the phone cannot reach the computer's LAN server. **Physical iPhone and CI green acceptance remain pending; do not merge PR #58 yet.**
+
+
+## Milestone-based group chat workflow — v197/v198 (22 November 2026)
+
+The owner explicitly requested **no Expo QR or launcher command after each small change**. The current branch/PR remains the single source of work. Research and milestone acceptance are documented in `docs/INSTAGRAM_DIRECT_GROUP_UX_AUDIT.md`.
+
+- **v197:** Group tools now appear in an absolute, dismissible overlay sheet (tap outside, close button, accessibility Escape). Unlike the v195 inline panel, the overlay does **not** resize or scroll the thread, and avoids iOS nested-native-modal presentation conflicts when handing off to shared-photo view. Authorized actions and visibility checks remain the same.
+- **v198:** Regular consecutive message bubbles display their visual timestamp at the **end** of each safe cluster, rather than repeating it on every bubble. Edited/deleted/replied/media/reaction/pending/failed messages retain their footer, and every individual message still has an accessible timestamp.
+- **Tests:** `groupOptionsOverlay197.test.mjs` and `groupBubbleFooter198.test.mjs`. Pure group footer + existing grouping logic were exercised on Node 22 with 15 focused cases passing and no TS syntax diagnostics in the two helper modules. Full mobile TypeScript/unit suite and native iPhone acceptance **are not yet confirmed**; GitHub Actions runners still require investigation.
+
+**Next:** focus on message interaction affordances and stable composer/media handling, then one coordinated milestone review. Do not request Expo Go until the user-visible checkpoint is substantial and the applicable test gates have evidence.
