@@ -60,7 +60,7 @@ test('v118 join-to-chat request waits for TWO authenticated verified responses',
  assert.ok(source.includes("!['ACTIVE', 'READ_ONLY'].includes(access.status)"));
  assert.ok(source.includes('!Array.isArray(rows)'));
  assert.ok(source.includes('setChat(access)'));
- assert.ok(source.includes('setMessages(rows)'));
+ assert.ok(source.includes('applyHistoryRead221(ticket221,rows)'));
  assert.ok(source.includes('setError(\'\')'));
 });
 test('v118 known unauthorized access removes old private messages, not merely a badge',()=>{
@@ -92,7 +92,7 @@ test('v118 no overlapping refresh timers and stale account updates are ignored',
  assert.ok(panel.includes('timer118 = setTimeout(() => { void refresh(); }'));
  assert.ok(panel.includes('if (timer118) clearTimeout(timer118)'));
  assert.ok(panel.includes('if (!active) return;'));
- assert.ok(panel.includes('}, [activity.id, token, isForeground, request, retryRequest118]);'));
+ assert.ok(panel.includes('}, [activity.id, userId, token, isForeground, request, retryRequest118]);'));
 });
 test('v118 degraded chat exposes accessible immediate recovery without auto-sending',()=>{
  assert.ok(panel.includes('const [retryRequest118, setRetryRequest118] = useState(0);'));

@@ -51,7 +51,7 @@ test('direct chat fetches the existing server-authorized access and messages', (
 });
 
 test('directly opened chat preserves unread/read-position behavior', () => {
-  assert.ok(joined.includes('if (!chat || !isForeground) return;'));
+  assert.ok(joined.includes('if (!chat || !isForeground ||\n      !currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)) return;'));
   assert.ok(joined.includes('messages.filter(message => message.sender_id !== userId)'));
   assert.ok(joined.includes('onIncomingRead(activity.id, latest)'));
   assert.ok(app.includes('readTracker.current.markRead(userId, activityId, newestIncomingAt)'));

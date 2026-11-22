@@ -50,6 +50,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
+import {mayApplyGroupForward224} from './groupForwardSurface224';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
@@ -1226,12 +1227,27 @@ export default function App() {
     if(target.kind==='group'){
       const eligible=inboxRows.some(row=>row.activity.id===target.id&&row.activity.status==='ACTIVE');
       if(!eligible)throw Error('This activity chat is no longer available.');
+      // Capture both view and history lifetimes BEFORE the network request.
+      // A -> B -> A, closing/reopening a chat, losing access or backgrounding
+      // must not re-insert an old response into a newly authorized timeline.
+      const forwardStarted224={
+        destinationId:target.id,visibleId:selectedEventId.current,chatOpen,
+        chatRevision:chatMediaOwner211.current.revision,
+        historyRevision:historyClock221.current.revision,
+      };
       const saved=await api<Message>(
         `/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content});
       if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
         throw Error('Forward status is unknown. Check the destination chat first.');
-      if(selectedEventId.current===target.id&&chatOpen)
+      if(mayApplyGroupForward224(forwardStarted224,{
+        destinationId:target.id,visibleId:selectedEventId.current,chatOpen,
+        chatRevision:chatMediaOwner211.current.revision,
+        historyRevision:historyClock221.current.revision,
+      })){
+        noteHistoryWrite221();
         setMessages(rows=>rows.some(row=>row.id===saved.id)?rows:[...rows,saved]);
+      }
+      // The destination is still refreshed even if it is not the open group.
       setInboxRefreshTick(value=>value+1);
     }else{
       const eligible=directInboxRows.some(row=>row.user_id===target.id&&validDirectInbox(row));
