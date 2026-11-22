@@ -1116,11 +1116,8 @@ export default function ChatScreen({
       </Pressable>}
     </View>
     {groupOptionsOpen195&&(onLoadMembers||!!activityId)&&
-      <Modal visible transparent animationType="fade"
-        presentationStyle="overFullScreen"
-        onRequestClose={()=>setGroupOptionsOpen195(false)}>
-        <View style={styles.groupOptionsOverlay197}
-          accessibilityViewIsModal onAccessibilityEscape={()=>setGroupOptionsOpen195(false)}>
+      <View style={styles.groupOptionsOverlay197}
+        accessibilityViewIsModal onAccessibilityEscape={()=>setGroupOptionsOpen195(false)}>
           <Pressable style={styles.groupOptionsBackdrop197}
             accessibilityRole="button" accessibilityLabel="Close group options"
             onPress={()=>setGroupOptionsOpen195(false)}/>
@@ -1166,8 +1163,7 @@ export default function ChatScreen({
           <Text style={styles.groupOptionChevron195}>›</Text>
         </Pressable>}
           </View>
-        </View>
-      </Modal>}
+      </View>}
 
     {/* v99 uses only the currently displayed, server-authorized activity.
         Never derive metadata or permissions from message text or a chat title. */}
@@ -2575,7 +2571,10 @@ const styles = StyleSheet.create({
   photoZoomValue126:{color:'#f7faff',fontSize:12,fontWeight:'800'},
   photoViewerHint124:{fontSize:11,textAlign:'center',color:'#A99FB6',
     paddingBottom:12,paddingHorizontal:12},
-  groupOptionsOverlay197:{flex:1,justifyContent:'flex-end'},
+  // Overlay is in the same native view as the group chat, avoiding iOS
+  // presentation races when a group-photo modal opens from these options.
+  groupOptionsOverlay197:{...StyleSheet.absoluteFillObject,zIndex:100,elevation:30,
+    justifyContent:'flex-end'},
   groupOptionsBackdrop197:{...StyleSheet.absoluteFillObject,
     backgroundColor:'rgba(0,0,0,0.66)'},
   groupOptionsHandle197:{width:42,height:4,borderRadius:3,alignSelf:'center',
