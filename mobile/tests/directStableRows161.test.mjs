@@ -83,8 +83,8 @@ test('v161 own-message edit uses current permissions after typing',()=>{
 });
 test('v161 other-person tap does not force edit or reveal message actions',()=>{
  has(renderer,'if(mine&&!message.deleted_at){');
- has(renderer,'onLongPress={()=>{');
- has(renderer,'if(!message.deleted_at)setSelectedMessage(message);');
+ has(renderer,'onLongPress={event=>{');
+ has(renderer,'if(!message.deleted_at){');
 });
 test('v161 reply-to-quote routes through current scope checked handler',()=>{
  has(renderer,'action?.scope===directScope156)action.jumpReply(message.id);');
@@ -132,7 +132,7 @@ test('v161 event invitation remains preview only and calls existing routes',()=>
  has(renderer,'Searches current public activities; does not reserve or join');
 });
 test('v161 optimistic pending actions remain inside footer, not confirmed rows',()=>{
- const footer=source.slice(source.indexOf('ListFooterComponent={<'),source.indexOf('/>\n    {!!selectedMessage',source.indexOf('ListFooterComponent={<')));
+ const footer=source.slice(source.indexOf('ListFooterComponent={<'),source.indexOf('/>\n    <MessageActionPopover180',source.indexOf('ListFooterComponent={<')));
  has(footer,'Restore failed private draft');
  has(footer,'Copy failed private message');
  has(footer,'Dismiss failed private message');
