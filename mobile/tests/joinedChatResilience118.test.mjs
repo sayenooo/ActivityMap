@@ -76,7 +76,7 @@ test('v118 temporary errors preserve previously verified history but disable com
  assert.ok(panel.includes('chat={verifiedChat118}'));
  assert.ok(panel.includes("!!error || loading || !text || !isForeground"));
  assert.ok(panel.includes("if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)"));
- assert.ok(panel.includes('if (!chat || !!error || loading || !isForeground) return false;'));
+ assert.ok(panel.includes('if (!chat || chat.status!=='ACTIVE' || !!error || loading || !isForeground ||'));
  assert.ok(chatScreen.includes("const writable = chat.status === 'ACTIVE';"));
  assert.ok(panel.includes('Messages are temporarily read-only.'));
 });
