@@ -120,7 +120,7 @@ test('v123 beta iPhone gallery requires explicit confirmation and is not globall
 });
 test('v123 selecting a media asset is protected against duplicate picker taps',()=>{
  assert.ok(group.includes('const uploadInFlight123=useRef<{revision:number;active:boolean}>({'));
- assert.ok(group.includes('galleryUploadLocked212||uploadBusy||busy'));
+ assert.ok(group.includes('uploadLockedNow212()||uploadBusy||busy'));
  assert.ok(group.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true}')<group.indexOf('ImagePicker.launchImageLibraryAsync'));
  assert.ok(group.includes('uploadInFlight123.current={revision:startedRevision212,active:false};'));
 });
