@@ -543,6 +543,15 @@ export default function ChatScreen({
   const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
   const sendOwner202=useRef({scope:photoScope124,revision:0});
   sendOwner202.current=nextGroupSendOwner202(sendOwner202.current,photoScope124);
+  // A native Delete alert can outlive the screen. A separate mutation epoch
+  // additionally expires on app background and component unmount.
+  const mutationScope207=photoScope124+'|'+(isForeground?'foreground':'background');
+  const mutationOwner207=useRef({scope:mutationScope207,revision:0});
+  mutationOwner207.current=nextGroupSendOwner202(mutationOwner207.current,mutationScope207);
+  useEffect(()=>()=>{mutationOwner207.current={
+    scope:mutationOwner207.current.scope,
+    revision:mutationOwner207.current.revision+1,
+  };},[]);
   const scopedOutbox202=useMemo(()=>
     activeGroupPending202(outbox,sendOwner202.current),
     [outbox,photoScope124]);
@@ -807,22 +816,22 @@ export default function ChatScreen({
     const text=editingText.trim();
     if(!onEditMessage||!editingMessage||!canEditOwnText(editingMessage)
        ||text.length===0||text.length>2000||editBusy)return;
-    const startedRevision207=sendOwner202.current.revision;
+    const startedRevision207=mutationOwner207.current.revision;
     const targetId207=editingMessage.id;
     setEditBusy(true);
     try{
       await onEditMessage(targetId207,text);
       // The request may finish after A -> B -> A. Only its original
       // conversation may dismiss the edit UI or show a result.
-      if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;
+      if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;
       setEditingMessage(current=>current?.id===targetId207?null:current);
       setEditingText('');
       setActionMessage(current=>current?.id===targetId207?null:current);
     }catch(reason){
-      if(currentGroupSend202(startedRevision207,sendOwner202.current))
+      if(currentGroupSend202(startedRevision207,mutationOwner207.current))
         Alert.alert('Edit message',reason instanceof Error?reason.message:'Edit failed.');
     }finally{
-      if(currentGroupSend202(startedRevision207,sendOwner202.current))
+      if(currentGroupSend202(startedRevision207,mutationOwner207.current))
         setEditBusy(false);
     }
   }
@@ -830,21 +839,21 @@ export default function ChatScreen({
     if(!onDeleteMessage||!canDeleteOwnText(message)||editBusy)return;
     // Capture when the confirmation opens. Pressing "Delete" after leaving
     // the group cannot dispatch a stale mutation to its old account.
-    const startedRevision207=sendOwner202.current.revision;
+    const startedRevision207=mutationOwner207.current.revision;
     Alert.alert('Delete message?','Remove this message for everyone in the group?',[
       {text:'Cancel',style:'cancel'},
       {text:'Delete for everyone',style:'destructive',onPress:()=>{
-        if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;
+        if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;
         setEditBusy(true);
         void onDeleteMessage(message.id).then(()=>{
-          if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;
+          if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;
           setActionMessage(current=>current?.id===message.id?null:current);
           setEditingMessage(current=>current?.id===message.id?null:current);
         }).catch(reason=>{
-          if(currentGroupSend202(startedRevision207,sendOwner202.current))
+          if(currentGroupSend202(startedRevision207,mutationOwner207.current))
             Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');
         }).finally(()=>{
-          if(currentGroupSend202(startedRevision207,sendOwner202.current))
+          if(currentGroupSend202(startedRevision207,mutationOwner207.current))
             setEditBusy(false);
         });
       }},
