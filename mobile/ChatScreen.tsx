@@ -2101,6 +2101,7 @@ export default function ChatScreen({
         {photoGridOpen189
           ? <FlatList
               accessibilityLabel="Shared group photo grid"
+              style={styles.photoGridList189}
               data={photoGridData189}
               numColumns={2}
               keyExtractor={item=>item.id}
@@ -2428,6 +2429,7 @@ const styles = StyleSheet.create({
   photoGridToggle189:{minHeight:44,minWidth:55,borderRadius:16,
     paddingHorizontal:10,alignItems:'center',justifyContent:'center',backgroundColor:'#393340'},
   photoGridToggleLabel189:{color:'#DFC8FC',fontWeight:'800',fontSize:13},
+  photoGridList189:{flex:1},
   photoGridColumns189:{justifyContent:'space-between',paddingHorizontal:14,gap:10},
   photoGridBody189:{paddingTop:12,paddingBottom:22,gap:10},
   photoGridTile189:{width:'48%',aspectRatio:1,borderRadius:14,overflow:'hidden',
