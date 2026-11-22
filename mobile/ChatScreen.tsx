@@ -390,8 +390,12 @@ export default function ChatScreen({
     try{
       await api('/activities/'+activityId+'/members/'+encodeURIComponent(memberId)+
         '/allow-rejoin',authToken,'POST');
-      if(currentGroupSend202(startedRevision213,mutationOwner207.current))
+      if(currentGroupSend202(startedRevision213,mutationOwner207.current)){
+        // Invalidate an older "removed members" GET that began before rejoin.
+        ++removedReadSerial213.current;
+        setRemovedLoading107(false);
         setRemovedMembers107(old=>old.filter(row=>row.user_id!==memberId));
+      }
     }catch(error){
       if(currentGroupSend202(startedRevision213,mutationOwner207.current))
         Alert.alert('Allow rejoin',
