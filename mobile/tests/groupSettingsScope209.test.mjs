@@ -49,7 +49,7 @@ test('v209 group settings are render-scoped before any useEffect runs',()=>{
     "const settingsScope209=[activityId??'',userId??'',authToken??''].join('|');",
     'settingsOwner209.current=nextGroupSendOwner202(settingsOwner209.current,settingsScope209);',
     'const [settingsLoadedRevision209,setSettingsLoadedRevision209]=useState(-1);',
-    'const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision;',
+    'const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision&&',
     'const groupSettings=settingsCurrent209?groupSettingsValue209:null;',
     'const settingsOpen=settingsCurrent209&&settingsOpenValue209;',
     'const editingSettings=settingsCurrent209?editingSettingsValue209:null;',
@@ -86,7 +86,8 @@ test('v209 media permissions and pinned metadata consume only scoped groupSettin
     'groupSettings?.pinned_message_id',
     "review_media:editingSettings.review_media",
   ])assert.ok(group.includes(marker),marker);
-  assert.ok(group.includes('const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision;'));
+  assert.ok(group.includes('const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision&&'));
+  assert.ok(group.includes('settingsLoadedIO210===settingsIO210.current;'));
 });
 
 test('v209 settings update remains separately protected against old async requests',()=>{
