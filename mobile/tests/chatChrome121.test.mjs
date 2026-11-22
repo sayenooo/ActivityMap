@@ -102,7 +102,7 @@ test('v121 group composer exposes one default attachment toggle and opt-in media
  assert.ok(!group.includes('setMediaToolsOpen121(true);void sendSelectedReply()'));
 });
 test('v121 composer keeps guarded send, authenticated uploads and multiline keyboard',()=>{
- for(const feature of ['disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}','onPress={sendSelectedReply}',
+ for(const feature of ['disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}','onPress={sendSelectedReply}',
     'submitBehavior="newline"','onPress={()=>void chooseGroupUpload()}',
     'mediaPanel === \'gif\'','mediaPanel === \'stickers\'']){
   assert.ok(group.includes(feature),feature);
