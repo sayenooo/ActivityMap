@@ -198,3 +198,17 @@ Do **not** claim the group milestone is fully verified or ask for an Expo QR yet
 - **Tests:** new `mobile/tests/groupMutationScope207.test.mjs` with 13 cases, plus an update to one stale v180 photo-tap assertion. **19/19 isolated session logic and source-integration checks passed.** Native TypeScript compilation, the complete mobile Node test suite and on-device acceptance remain outstanding because GitHub Actions jobs currently fail before executing steps.
 
 Milestone gate remains open. Keep **draft PR #58** unmerged and do not request an Expo QR for this incremental change.
+
+
+## Group menu async actions and media rights — v208 (22 November 2026)
+
+**Finding:** after the v207 Edit/Delete lifetime fix, the long-press menu still had async `Save message`, `Pin/Unpin`, `Group settings`, `Approve/Remove media`, `Copy` and video-link operations capable of applying results in another group or closing another message's currently open menu. Native **Remove attachment?** alerts could also stay open after leaving the original group.
+
+- **One mutation owner, separate from Send:** v208 applies the v207 foreground-, account-, activity-, auth- and unmount-sensitive mutation revision to those menu callbacks. Late successes, failures and busy cleanup cannot update a new conversation, display obsolete alerts or open a stale video link.
+- **Menu identity matters:** Pin, Save, Copy and moderation dismiss **only the original message's menu**, never a different message selected while the request was pending.
+- **Stale native confirmations are inert:** Remove attachment captures its revision **when the alert opens**; the user-triggered confirmation checks it before dispatching the existing authorized moderation POST.
+- **Preserved member rights:** `groupMediaPermissions208.ts` checks the server-loaded message: organizers/managers can approve pending media and remove media; regular authors may remove their **own** pending/visible photo or video, but cannot approve it or remove another user's attachment. Deleted, removed, missing and optimistic local items are rejected. The server remains the ultimate authorization authority.
+- **Recoverable controls:** Save and group mutation busy indicators reset when group/account/foreground changes, while old network results do not clear the next group's newer actions.
+- **Coverage:** 11 pure permission tests in `mobile/tests/groupMediaPermissions208.test.mjs` and 12 menu/session integration tests in `mobile/tests/groupMenuAsyncScope208.test.mjs`; old v129 and v181 menu tests updated for current UI. **20/20 isolated runtime permission scenarios and 8/8 source-wiring assertions passed**. The complete mobile Node/TypeScript suite and device testing remain unverified while GitHub Actions runners execute zero steps.
+
+Keep draft PR #58 unmerged. This is a group-chat reliability increment, **not** the finished Expo QR review milestone.
