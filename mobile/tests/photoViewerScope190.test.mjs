@@ -22,7 +22,7 @@ test('v190 current photo revocation discards the modal and old grid selection',(
  const guard=section('  // Dismiss immediately when the selected photo is no longer authorized.',
   '  // v127: quoted replies navigate only within this freshly loaded group history.');
  assert.ok(guard.includes('if(photoSelection124&&!photoSource124)'));
- assert.ok(guard.includes('setPhotoGridOpen189(false);setPhotoSelection124(null);'));
+ assert.ok(guard.includes('closePhotoViewer191();'));
  assert.ok(guard.includes('resetPhotoZoom126();setPhotoLoading124(false);setPhotoFailed124(false);'));
  assert.ok(guard.includes('photoSource124?.uri,isForeground'));
  assert.ok(screen.includes('photoPosition124(photoIds124,photoSelection124?.id)'));
