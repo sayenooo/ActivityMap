@@ -437,15 +437,32 @@ export default function ChatScreen({
       error instanceof Error?error.message:'Video unavailable.');}
   }
   async function moderateMedia(messageId:string,action:'approve'|'remove'){
-    if(!activityId||!authToken||groupBusy)return;
+    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy||!isForeground)return;
+    const revision208=mutationOwner207.current.revision;
     setGroupBusy(true);
     try{
       await api(`/activities/${activityId}/media/${messageId}/moderate?action=${action}`,
         authToken,'POST');
-      setActionMessage(null);
-    }catch(error){Alert.alert('Moderate media',
-      error instanceof Error?error.message:'Unable to update attachment.');}
-    finally{setGroupBusy(false);}
+      if(!currentGroupSend202(revision208,mutationOwner207.current))return;
+      setActionMessage(current=>current?.id===messageId?null:current);
+    }catch(error){
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        Alert.alert('Moderate media',
+          error instanceof Error?error.message:'Unable to update attachment.');
+    }finally{
+      if(currentGroupSend202(revision208,mutationOwner207.current))setGroupBusy(false);
+    }
+  }
+  function confirmRemoveMedia208(messageId:string){
+    if(!activityId||!authToken||groupBusy||!isForeground)return;
+    const revision208=mutationOwner207.current.revision;
+    Alert.alert('Remove attachment?','This cannot be undone.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Remove',style:'destructive',onPress:()=>{
+        if(!currentGroupSend202(revision208,mutationOwner207.current))return;
+        void moderateMedia(messageId,'remove');
+      }},
+    ]);
   }
   const pinnedMessage=groupSettings?.pinned_message_id
     ?messages.find(message=>message.id===groupSettings.pinned_message_id):null;
@@ -779,19 +796,26 @@ export default function ChatScreen({
   useEffect(()=>{setActionMessage(null);setMessageAnchor180(null);},[activityId,userId,authToken]);
   useEffect(()=>{if(membersOpen){setActionMessage(null);setMessageAnchor180(null);}},[membersOpen]);
   const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
+  useEffect(()=>{setSavingMessageId(null);},[activityId,userId,authToken,isForeground]);
   async function saveGroupText(message:ChatMessage){
-    if(!activityId||!authToken||!copyableMessage(message)||savingMessageId)return;
+    if(!activityId||!authToken||!isForeground||!copyableMessage(message)||savingMessageId)return;
+    const revision208=mutationOwner207.current.revision;
     setSavingMessageId(message.id);
     try{
       const result=await api<{id:string;already_saved:boolean}>('/me/saved-messages/group',
         authToken,'POST',{activity_id:activityId,message_id:message.id});
+      if(!currentGroupSend202(revision208,mutationOwner207.current))return;
       if(!result?.id)throw Error('Save was not confirmed.');
-      setActionMessage(null);
+      setActionMessage(current=>current?.id===message.id?null:current);
       Alert.alert(result.already_saved?'Already saved':'Saved',
         result.already_saved?'This message is already in Saved Messages.':'Open Chats → Saved to find it.');
     }catch(reason){
-      Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
-    }finally{setSavingMessageId(null);}
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
+    }finally{
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        setSavingMessageId(null);
+    }
   }
   const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);
   const [editingText,setEditingText]=useState('');
@@ -2024,10 +2048,7 @@ export default function ChatScreen({
               {isValidGroupMedia(actionMessage.media)&&actionMessage.media.status!=='removed'&&
                 (actionMessage.sender_id===userId||groupSettings?.can_manage)&&
                 <Pressable accessibilityRole="button" accessibilityLabel="Remove group media"
-                  onPress={()=>Alert.alert('Remove attachment?','This cannot be undone.',[
-                    {text:'Cancel',style:'cancel'},
-                    {text:'Remove',style:'destructive',onPress:()=>{void moderateMedia(actionMessage.id,'remove');}},
-                  ])} style={[styles.actionReply,styles.actionExtra129]}>
+                  onPress={()=>confirmRemoveMedia208(actionMessage.id)} style={[styles.actionReply,styles.actionExtra129]}>
                   <Text style={styles.actionDanger129}>Remove media</Text>
                 </Pressable>}
               {canDeleteOwnText(actionMessage)&&onDeleteMessage&&<Pressable accessibilityRole="button"
