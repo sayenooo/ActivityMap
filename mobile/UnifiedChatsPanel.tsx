@@ -7,6 +7,7 @@ import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedCha
 import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
 import {isUnreadChat171,unreadChatLabel171} from './chatUnreadVisual171';
+import {chatSearchPlaceholder172,chatSearchSummary172} from './chatSearchClarity172';
 import {CHAT_INBOX_BATCH169,canCollapseChatPage170,nextChatInboxLimit169,visibleChatPage169} from './chatInboxPage169';
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
 import {chatDraftVault106} from './chatDraftVault106';
@@ -206,6 +207,11 @@ export default function UnifiedChatsPanel({
         search,previewsHidden105):[],
     [sortedRows103,search,folder,archived,archivedLoaded,pinsReady101,
       previewsHidden105,draftsReady106,draftKeys106]);
+  // Display the count from the same authorized, privacy-filtered rows rendered
+  // below. Do not imply all message history is searchable.
+  const searchReady172=archivedLoaded&&(folder!=='pinned'||pinsReady101)&&
+    (folder!=='drafts'||draftsReady106);
+  const searchSummary172=chatSearchSummary172(search,visible.length,previewsHidden105);
   // Parent App already has the vertical ScrollView. Incrementally mount only
   // the first matching rows rather than nesting a competing virtualized list.
   const page169=useMemo(()=>visibleChatPage169(visible,visibleLimit169),
@@ -325,10 +331,17 @@ export default function UnifiedChatsPanel({
     <View style={styles.searchWrap}>
       <Text style={styles.searchIcon}>⌕</Text>
       <TextInput value={search} onChangeText={setSearch} style={styles.search}
-        accessibilityLabel="Search all conversations" placeholder="Search chats and messages"
+        accessibilityLabel="Search all conversations"
+        accessibilityHint={previewsHidden105
+          ?'Searches chat names only while previews are hidden'
+          :'Searches chat names and visible message previews, not full chat history'}
+        placeholder={chatSearchPlaceholder172(previewsHidden105)}
         autoCapitalize="none" autoCorrect={false} returnKeyType="search"/>
       {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
-        onPress={()=>setSearch('')}><Text style={styles.clear}>×</Text></Pressable>}
+        accessibilityHint="Clears the search without changing your chat folder"
+        onPress={()=>setSearch('')} style={styles.clearSearch172}>
+        <Text style={styles.clear}>×</Text>
+      </Pressable>}
       <Pressable accessibilityRole="button"
         accessibilityLabel={previewsHidden105?'Show chat message previews':'Hide chat message previews'}
         accessibilityState={{selected:previewsHidden105,disabled:!previewReady105}}
@@ -346,6 +359,8 @@ export default function UnifiedChatsPanel({
         </Text>
       </Pressable>}
     </View>
+    {searchReady172&&!!searchSummary172&&<Text accessibilityLiveRegion="polite"
+      style={styles.searchSummary172}>{searchSummary172}</Text>}
     {invitationCount75>0&&folder!=='invitations'&&<Pressable accessibilityRole="button"
       accessibilityLabel={`Review ${invitationCount75} activity invitation conversations`}
       onPress={()=>{setSearch('');setFolder('invitations');}}
@@ -545,7 +560,11 @@ const styles=StyleSheet.create({
     borderWidth:1,borderColor:AM108.border},
   searchIcon:{fontSize:21,color:'#758a9d',paddingRight:8},
   search:{fontSize:15,color:'#1b334c',flex:1,paddingVertical:11},
-  clear:{fontSize:24,color:'#60788f',paddingHorizontal:7},
+  clear:{fontSize:24,color:'#60788f'},
+  clearSearch172:{minHeight:44,minWidth:44,alignItems:'center',
+    justifyContent:'center',borderRadius:11},
+  searchSummary172:{fontSize:12,color:'#5b7187',fontWeight:'700',
+    paddingHorizontal:6},
   densityButton104:{minHeight:44,minWidth:62,paddingHorizontal:8,alignItems:'center',
     justifyContent:'center',borderLeftWidth:1,borderColor:'#d1dde9'},
   densitySelected104:{backgroundColor:'#dcecff',borderRadius:9},
