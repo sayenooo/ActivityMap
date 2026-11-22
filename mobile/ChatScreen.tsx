@@ -136,6 +136,12 @@ export default function ChatScreen({
   useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status]);
   const galleryOwner123=useRef({activityId,authToken});
   galleryOwner123.current={activityId,authToken};
+  const galleryRuntime184=useRef({status:chat.status,
+    allowPhotos:groupSettings?.allow_photos===true,
+    allowVideos:groupSettings?.allow_videos===true});
+  galleryRuntime184.current={status:chat.status,
+    allowPhotos:groupSettings?.allow_photos===true,
+    allowVideos:groupSettings?.allow_videos===true};
   const [memberActionBusy107,setMemberActionBusy107]=useState(false);
   const [removedOpen107,setRemovedOpen107]=useState(false);
   const [removedLoading107,setRemovedLoading107]=useState(false);
@@ -312,33 +318,54 @@ export default function ChatScreen({
     if(selection.activityId!==activityId||selection.authToken!==authToken){
       setStagedGallery182(null);return;
     }
-    const check=galleryPilotPreflight123(selection.asset,
+    // The picker is a beta. Never start with a partially valid selection.
+    const checkBatch=gallerySelection184(selection.items.map(item=>item.asset),
       groupSettings?.allow_photos===true,groupSettings?.allow_videos===true);
-    if(!check.ok||check.kind!==selection.kind){
-      setStagedGallery182(null);
-      Alert.alert('Cannot send media',check.ok?'The selected media changed.':check.reason);
-      return;
+    if(!checkBatch.ok){
+      setStagedGallery182(null);Alert.alert('Cannot send media',checkBatch.reason);return;
     }
-    uploadInFlight123.current=true;setUploadBusy(true);
+    uploadInFlight123.current=true;setUploadBusy(true);setGalleryProgress184(0);
+    let confirmed184=0;
+    const total184=selection.items.length;
+    const isCurrent184=()=>galleryOwner123.current.activityId===selection.activityId&&
+      galleryOwner123.current.authToken===selection.authToken;
     try{
-      await onUploadMedia(selection.asset);
-      if(galleryOwner123.current.activityId!==selection.activityId||
-         galleryOwner123.current.authToken!==selection.authToken)return;
-      setStagedGallery182(null);setMediaPanel(null);setMediaToolsOpen121(false);
-      setGalleryNotice182('Upload confirmed. Media may be waiting for group review.');
-    }catch(error){
-      if(galleryOwner123.current.activityId===selection.activityId&&
-         galleryOwner123.current.authToken===selection.authToken){
-        setStagedGallery182(null);
-        Alert.alert('Media upload',
-          error instanceof Error?error.message:'Upload status unknown. Check the chat before trying again.');
+      // Each authenticated POST returns a confirmed message or throws.
+      // Stop at the first ambiguous failure; do NOT auto-retry or resend items.
+      for(const item of selection.items){
+        if(!isCurrent184())return;
+        if(galleryRuntime184.current.status!=='ACTIVE')
+          throw Error('This group became read-only. Remaining attachments were not sent.');
+        const check=galleryPilotPreflight123(item.asset,
+          galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos);
+        if(!check.ok||check.kind!==item.kind)
+          throw Error(check.ok?'The selection changed.':check.reason);
+        await onUploadMedia(item.asset);
+        confirmed184+=1;
+        if(isCurrent184())setGalleryProgress184(confirmed184);
       }
-    }finally{uploadInFlight123.current=false;setUploadBusy(false);}
+      if(!isCurrent184())return;
+      setStagedGallery182(null);setMediaPanel(null);setMediaToolsOpen121(false);
+      setGalleryNotice182(confirmed184===1
+        ?'Upload confirmed. Media may be waiting for group review.'
+        :`${confirmed184} attachments confirmed. Media may be waiting for group review.`);
+    }catch(error){
+      if(isCurrent184()){
+        setStagedGallery182(null);
+        const reason=error instanceof Error?error.message:
+          'Upload status unknown. Check the chat before trying again.';
+        Alert.alert('Media upload',confirmed184>0
+          ?`${confirmed184} of ${total184} confirmed. Remaining attachments were not sent. Check the chat before trying again. ${reason}`
+          :reason);
+      }
+    }finally{
+      uploadInFlight123.current=false;setUploadBusy(false);setGalleryProgress184(0);
+    }
   }
   function confirmGalleryPilot123(){
     if(!onUploadMedia||chat.status!=='ACTIVE'||uploadBusy||busy||!groupSettings)return;
     Alert.alert('Try photo/video upload · beta',
-      'Gallery uploads are being tested on iPhone. Choosing a file will send it to this private group. Start with a small, non-private photo. If transfer fails, check the chat before retrying.',
+      'Gallery uploads are being tested on iPhone. Choose up to 4 photos or videos, review them, and explicitly tap Send to share with this private group. If transfer fails, check the chat before retrying.',
       [{text:'Cancel',style:'cancel'},
        {text:'Choose file',onPress:()=>{setMediaToolsOpen121(false);
          void chooseGroupUpload();}}]);
