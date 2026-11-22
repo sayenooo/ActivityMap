@@ -28,6 +28,7 @@ import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupActio
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
 import {groupReactionEnabled206} from './groupReactionEnabled206';
+import {canModerateGroupMedia208} from './groupMediaPermissions208';
 import {dispatchGroupSend204} from './dispatchGroupSend204';
 import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
@@ -437,7 +438,9 @@ export default function ChatScreen({
       error instanceof Error?error.message:'Video unavailable.');}
   }
   async function moderateMedia(messageId:string,action:'approve'|'remove'){
-    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy||!isForeground)return;
+    if(!activityId||!authToken||groupBusy||!isForeground||
+      !canModerateGroupMedia208(messages.find(row=>row.id===messageId),
+        userId,groupSettings?.can_manage===true,action))return;
     const revision208=mutationOwner207.current.revision;
     setGroupBusy(true);
     try{
@@ -454,7 +457,9 @@ export default function ChatScreen({
     }
   }
   function confirmRemoveMedia208(messageId:string){
-    if(!activityId||!authToken||groupBusy||!isForeground)return;
+    if(!activityId||!authToken||groupBusy||!isForeground||
+      !canModerateGroupMedia208(messages.find(row=>row.id===messageId),
+        userId,groupSettings?.can_manage===true,'remove'))return;
     const revision208=mutationOwner207.current.revision;
     Alert.alert('Remove attachment?','This cannot be undone.',[
       {text:'Cancel',style:'cancel'},
