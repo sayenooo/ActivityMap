@@ -2241,7 +2241,7 @@ export default function ChatScreen({
               photoTap126(end.pageX,end.pageY);
           }}>
           {photoSource124 && <Image
-            key={activePhotoId124+':'+photoScope124+':'+photoLoadEvent191?.generation}
+            key={activePhotoId124+':'+photoLoadEvent191?.generation}
             source={photoSource124}
             style={[styles.photoFullImage124,
               {transform:[{translateX:photoPan126.x},{translateY:photoPan126.y},{scale:photoZoom126}]}]}
