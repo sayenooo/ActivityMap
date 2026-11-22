@@ -208,7 +208,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
   const editComposerRef181=useRef<TextInput>(null);
-  useEffect(()=>{setEditingMessage(null);setEditingText('');},[peer.user_id,userId,token]);
+  const replyComposerRef183=useRef<TextInput>(null);
+  const focusReplyAfterMenu183=useRef(false);
+  useEffect(()=>{
+    setEditingMessage(null);setEditingText('');
+    focusReplyAfterMenu183.current=false;
+  },[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
   const [error,setError]=useState('');
   // If a slow send fails after new typing, keep the older unsent text recoverable.
@@ -1302,7 +1307,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       anchor={messageAnchor180}
       accessibilityLabel="Private message context menu"
       onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}}
-      onDismiss={()=>{if(editingMessage)editComposerRef181.current?.focus();}}>
+      onDismiss={()=>{
+        if(editingMessage)editComposerRef181.current?.focus();
+        else if(focusReplyAfterMenu183.current&&replyTo&&isForeground)
+          replyComposerRef183.current?.focus();
+        focusReplyAfterMenu183.current=false;
+      }}>
       {!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156&&<>
         <Text style={styles.actionPreview129} numberOfLines={2}>
           {pinnedMessagePreview121(selectedMessage)}
@@ -1331,7 +1341,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </ScrollView>
         <View style={styles.actionQuickGrid129}>
           <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
-            onPress={()=>beginDirectReply(selectedMessage)}
+            onPress={()=>{focusReplyAfterMenu183.current=true;beginDirectReply(selectedMessage);}}
             style={[styles.actionButton,styles.actionQuick129]}>
             <Text style={styles.actionLabel}>↩ Reply</Text>
           </Pressable>
@@ -1478,7 +1488,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             accessibilityLabel="Edit private message text"
             placeholder="Edit message" placeholderTextColor="#8E909C"
             textAlignVertical="center" submitBehavior="newline"/>
-        : <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
+        : <TextInput ref={replyComposerRef183}
+          style={[styles.input,inputFocused135&&styles.inputFocused135]}
         value={composerValue131} onChangeText={changePrivateDraft130}
         onFocus={()=>{
           setInputFocused135(true);
