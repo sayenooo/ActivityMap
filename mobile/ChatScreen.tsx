@@ -498,6 +498,9 @@ export default function ChatScreen({
   },[messages,groupScope137,userId]);
   const [inputFocused135,setInputFocused135]=useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
+  // v195: extra group tools are available without occupying the chat header.
+  const [groupOptionsOpen195,setGroupOptionsOpen195]=useState(false);
+  useEffect(()=>{setGroupOptionsOpen195(false);},[activityId,userId,authToken]);
   const [eventCardOpen99,setEventCardOpen99]=useState(false);
   const eventPreview99=activity99&&activityId===activity99.id
     ? chatEventPreview99(activity99):null;
@@ -1089,7 +1092,7 @@ export default function ChatScreen({
       {onLoadMembers ? <Pressable accessibilityRole="button"
         accessibilityLabel={membersOpen ? 'Return to group messages' : 'View people in this group'}
         accessibilityHint={groupHeader98.titleHint}
-        onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}
+        onPress={() => { setGroupOptionsOpen195(false);if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}
         style={styles.headerTitle98}>
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         <Text style={styles.subtitle} numberOfLines={1}>{groupHeader98.subtitle}</Text>
@@ -1097,34 +1100,58 @@ export default function ChatScreen({
         <Text style={styles.title} numberOfLines={1}>{title}</Text>
         <Text style={styles.subtitle} numberOfLines={1}>{groupHeader98.subtitle}</Text>
       </View>}
-      {onLoadMembers && <Pressable accessibilityRole="button"
-        accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
-        style={styles.searchToggle}
-        onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}>
-        <Text style={styles.searchToggleText}>{membersOpen ? 'Chat' : 'Members'}</Text>
-      </Pressable>}
-      {!!activityId&&!membersOpen&&isForeground&&photoGridData189.length>0&&
-        <Pressable accessibilityRole="button"
-          accessibilityLabel="Browse shared group photos"
-          accessibilityHint="Opens the private photo grid of loaded group messages"
-          style={[styles.searchToggle,styles.photoShortcut190]}
-          onPress={openGroupPhotoGrid190}>
-          <Text style={styles.photoShortcutText190}>▦</Text>
-        </Pressable>}
-      {!!activityId && !membersOpen && <Pressable accessibilityRole="button"
-        accessibilityLabel="Group settings" style={[styles.searchToggle,styles.groupSettingsButton107]}
-        onPress={()=>{setSettingsOpen(value=>!value);setEditingSettings(groupSettings);}}>
-        <Text style={styles.searchToggleText}>⚙</Text>
-      </Pressable>}
       {!membersOpen && <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}
         style={styles.searchToggle} onPress={() => {
+          setGroupOptionsOpen195(false);
           if (searchOpen) closeSearch(); else setSearchOpen(true);
         }}>
         <Text style={styles.searchToggleText}>{searchOpen ? '×' : '⌕'}</Text>
       </Pressable>}
+      {(onLoadMembers||!!activityId)&&<Pressable accessibilityRole="button"
+        accessibilityLabel={groupOptionsOpen195?'Close group options':'More group options'}
+        accessibilityState={{expanded:groupOptionsOpen195}}
+        style={[styles.searchToggle,groupOptionsOpen195&&styles.groupOptionsActive195]}
+        onPress={()=>{Keyboard.dismiss();setGroupOptionsOpen195(value=>!value);}}>
+        <Text style={styles.groupMoreIcon195}>{groupOptionsOpen195?'×':'⋯'}</Text>
+      </Pressable>}
     </View>
+    {groupOptionsOpen195&&(onLoadMembers||!!activityId)&&
+      <View style={styles.groupOptionsTray195}>
+        <Text style={styles.groupOptionsHeading195}>GROUP OPTIONS</Text>
+        {onLoadMembers && <Pressable accessibilityRole="button"
+          accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
+          style={styles.groupOption195}
+          onPress={() => {
+            setGroupOptionsOpen195(false);
+            if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); }
+          }}>
+          <Text style={styles.groupOptionIcon195}>♙</Text>
+          <Text style={styles.groupOptionText195}>{membersOpen?'Back to chat':'Members'}</Text>
+          <Text style={styles.groupOptionChevron195}>›</Text>
+        </Pressable>}
+        {!!activityId&&!membersOpen&&isForeground&&photoGridData189.length>0&&
+          <Pressable accessibilityRole="button"
+            accessibilityLabel="Browse shared group photos"
+            accessibilityHint="Opens the private photo grid of loaded group messages"
+            style={styles.groupOption195}
+            onPress={()=>{setGroupOptionsOpen195(false);openGroupPhotoGrid190();}}>
+            <Text style={styles.groupOptionIcon195}>▦</Text>
+            <Text style={styles.groupOptionText195}>Shared photos</Text>
+            <Text style={styles.groupOptionChevron195}>›</Text>
+          </Pressable>}
+        {!!activityId && !membersOpen && <Pressable accessibilityRole="button"
+          accessibilityLabel="Group settings" style={styles.groupOption195}
+          onPress={()=>{
+            setGroupOptionsOpen195(false);
+            setSettingsOpen(value=>!value);setEditingSettings(groupSettings);
+          }}>
+          <Text style={styles.groupOptionIcon195}>⚙</Text>
+          <Text style={styles.groupOptionText195}>Group settings</Text>
+          <Text style={styles.groupOptionChevron195}>›</Text>
+        </Pressable>}
+      </View>}
 
-    {/* v99 uses only the currently displayed, server-authorized activity.
+        {/* v99 uses only the currently displayed, server-authorized activity.
         Never derive metadata or permissions from message text or a chat title. */}
     {!membersOpen && eventPreview99 && <View style={styles.eventCard99}>
       <Pressable accessibilityRole="button"
@@ -2527,6 +2554,17 @@ const styles = StyleSheet.create({
   photoZoomValue126:{color:'#f7faff',fontSize:12,fontWeight:'800'},
   photoViewerHint124:{fontSize:11,textAlign:'center',color:'#A99FB6',
     paddingBottom:12,paddingHorizontal:12},
+  groupOptionsTray195:{backgroundColor:'#202129',paddingHorizontal:14,paddingVertical:10,
+    gap:4,borderBottomWidth:1,borderBottomColor:'#373847'},
+  groupOptionsHeading195:{fontSize:10,fontWeight:'800',color:'#9A9EB1',
+    letterSpacing:1,paddingHorizontal:10,paddingBottom:3},
+  groupOption195:{minHeight:48,flexDirection:'row',alignItems:'center',
+    paddingHorizontal:12,gap:12,borderRadius:14,backgroundColor:'#292B36'},
+  groupOptionIcon195:{color:'#C6C5FF',fontSize:19,minWidth:24,textAlign:'center'},
+  groupOptionText195:{flex:1,color:'#F0EFF9',fontSize:14,fontWeight:'700'},
+  groupOptionChevron195:{color:'#AAAFC0',fontSize:22},
+  groupMoreIcon195:{color:'#F2F0FF',fontWeight:'800',fontSize:24},
+  groupOptionsActive195:{backgroundColor:'#3E3C65'},
   headerTitle: { flex: 1 }, 
   headerTitle98:{flex:1,minWidth:0,minHeight:44,justifyContent:'center',gap:1},
   title:{fontSize:17,fontWeight:'800',color:'#F4F3F7',letterSpacing:-0.2},
