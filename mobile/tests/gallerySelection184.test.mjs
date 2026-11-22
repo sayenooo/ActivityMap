@@ -89,7 +89,7 @@ test('v184 preview shows numbered thumbnails, remove action, Send count and Canc
 
 test('v184 Send uploads only after confirmation, sequentially and with revalidation',()=>{
  assert.ok(send.includes('const checkBatch=gallerySelection184('));
- assert.ok(send.includes('uploadInFlight123.current=true;setUploadBusy(true);'));
+ assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
  assert.ok(send.includes('for(const item of selection.items)'));
  assert.ok(send.includes('if(!isCurrent184())return;'));
  assert.ok(send.includes("galleryRuntime184.current.status!=='ACTIVE'"));
@@ -97,7 +97,7 @@ test('v184 Send uploads only after confirmation, sequentially and with revalidat
  assert.ok(send.includes('await onUploadMedia(item.asset)'));
  assert.ok(send.includes('confirmed184+=1;'));
  assert.ok(send.includes('if(isCurrent184())setGalleryProgress184(confirmed184)'));
- assert.ok(send.indexOf('uploadInFlight123.current=true;setUploadBusy(true);')<
+ assert.ok(send.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};')<
   send.indexOf('await onUploadMedia(item.asset)'));
 });
 
