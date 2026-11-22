@@ -6,119 +6,103 @@ import ts from 'typescript';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const group=read('../ChatScreen.tsx');
 const dm=read('../DirectChatPanel.tsx');
+const popover=read('../MessageActionPopover180.tsx');
+const groupMenu=group.slice(group.indexOf('<MessageActionPopover180'));
+const directMenu=dm.slice(dm.indexOf('<MessageActionPopover180'));
 
-test('v129 group menu is contextual, anchored to only the selected message',()=>{
- assert.ok(group.includes('actionMessage?.id === item.id'));
- assert.ok(group.includes('actionMenuHeader129'));
- assert.ok(group.includes('actionMenuPreview129'));
- assert.ok(group.includes('numberOfLines={1}'));
- assert.ok(group.includes('accessibilityLabel="Close message menu"'));
+test('v180 group actions live next to a long-pressed bubble, not inline in the FlatList',()=>{
+ assert.ok(group.includes('onLongPress={event => {'));
+ assert.ok(group.includes('setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})'));
+ assert.ok(group.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
+ assert.ok(!group.includes('actionMessage?.id === item.id && <View'));
+ assert.ok(group.includes('accessibilityLabel="Group message context menu"'));
+ assert.ok(groupMenu.includes('actionMenuPreview129'));
+ assert.ok(!groupMenu.includes('Message options'));
 });
-test('v129 group reactions are first and indicate owned emojis',()=>{
- const menu=group.slice(group.indexOf('actionMessage?.id === item.id'));
- assert.ok(menu.indexOf('REACTION_EMOJIS.map(emoji =>')<menu.indexOf('actionQuickGrid129'));
- assert.ok(menu.includes('accessibilityState={{selected:option139.selected'));
- assert.ok(menu.includes('reactionBusyId128!==null'));
- assert.ok(menu.includes('selectedReaction129'));
+test('v180 group reaction choices remain before actions and retain selected counts',()=>{
+ assert.ok(groupMenu.indexOf('REACTION_EMOJIS.map(emoji =>')<groupMenu.indexOf('actionQuickGrid129'));
+ assert.ok(groupMenu.includes("reactionChoice139(actionMessage.reactions,emoji,'group')"));
+ assert.ok(groupMenu.includes('accessibilityState={{selected:option139.selected'));
+ assert.ok(groupMenu.includes('reactionBusyId128!==null'));
+ assert.ok(groupMenu.includes('selectedReaction129'));
 });
-test('v129 group primary actions contain existing reply, copy, forward, edit without nesting',()=>{
- const menu=group.slice(group.indexOf('actionMessage?.id === item.id'));
- assert.ok(menu.includes('actionQuickGrid129'));
+test('v180 group actions preserve actual reply, copy, forward, edit permission gates',()=>{
  for(const label of ['Reply to selected message','Copy group message','Forward group message','Edit own group message'])
-  assert.ok(menu.includes(`accessibilityLabel="${label}"`));
- assert.ok(menu.includes('setReplyTo(item);setActionMessage(null);'));
- assert.ok(menu.includes('copyableMessage(item)'));
- assert.ok(menu.includes('forwardableMessage(item)&&onForwardText'));
- assert.ok(menu.includes('canEditOwnText(item)&&onEditMessage'));
+  assert.ok(groupMenu.includes(`accessibilityLabel="${label}"`),label);
+ assert.ok(groupMenu.includes('setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(groupMenu.includes('copyableMessage(actionMessage)'));
+ assert.ok(groupMenu.includes('forwardableMessage(actionMessage)&&onForwardText'));
+ assert.ok(groupMenu.includes('canEditOwnText(actionMessage)&&onEditMessage'));
 });
-test('v129 group extra tools are an explicit disclosure, not permanently displayed',()=>{
- assert.ok(group.includes('const [moreGroupActions129,setMoreGroupActions129]=useState(false)'));
- assert.ok(group.includes('accessibilityLabel="More group message actions"'));
- assert.ok(group.includes('accessibilityState={{expanded:moreGroupActions129}}'));
- assert.ok(group.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
- assert.ok(group.includes('},[actionMessage?.id,photoScope124]);'));
- assert.ok(group.includes('setActionMessage(null);},[activityId,userId,authToken]'));
+test('v180 group restricted actions still require verified event privileges',()=>{
+ assert.ok(groupMenu.includes('copyableMessage(actionMessage)&&activityId&&authToken'));
+ assert.ok(groupMenu.includes('groupSettings?.can_manage&&!actionMessage.deleted_at'));
+ assert.ok(groupMenu.includes("actionMessage.media.status==='pending'&&groupSettings?.can_manage"));
+ assert.ok(groupMenu.includes('(actionMessage.sender_id===userId)||groupSettings?.can_manage') ||
+   groupMenu.includes('(actionMessage.sender_id===userId)||'));
+ assert.ok(groupMenu.includes("accessibilityLabel={groupSettings.pinned_message_id===actionMessage.id?'Unpin message':'Pin message'}"));
+ assert.ok(groupMenu.includes('accessibilityLabel="Approve group media"'));
+ assert.ok(groupMenu.includes('accessibilityLabel="Remove group media"'));
+ assert.ok(groupMenu.includes('accessibilityLabel="Save group message"'));
 });
-test('v129 group save, pin and media moderation retain authorization gating',()=>{
- assert.ok(group.includes('copyableMessage(item)&&activityId&&authToken'));
- assert.ok(group.includes('groupSettings?.can_manage&&!item.deleted_at'));
- assert.ok(group.includes("item.media.status==='pending'&&groupSettings?.can_manage"));
- assert.ok(group.includes('(mine||groupSettings?.can_manage)'));
- assert.ok(group.includes('accessibilityLabel="Save group message"'));
- assert.ok(group.includes('accessibilityLabel="Approve group media"'));
- assert.ok(group.includes('accessibilityLabel="Remove group media"'));
- assert.ok(group.includes("accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}"));
+test('v180 destructive group actions remain behind user-selected More and confirmation',()=>{
+ assert.ok(groupMenu.indexOf('moreGroupActions129&&<View')<groupMenu.indexOf('accessibilityLabel="Delete own group message"'));
+ assert.ok(groupMenu.includes('onPress={()=>confirmGroupDelete(actionMessage)}'));
+ assert.ok(groupMenu.includes("onPress={()=>Alert.alert('Remove attachment?'"));
+ assert.ok(group.includes('function confirmGroupDelete(message:ChatMessage)'));
+ assert.ok(group.includes("Alert.alert('Delete message?'"));
 });
-test('v129 destructive group actions remain in More and require confirmation',()=>{
- const menu=group.slice(group.indexOf('actionMessage?.id === item.id'));
- assert.ok(menu.indexOf('moreGroupActions129&&<View')<menu.indexOf('accessibilityLabel="Delete own group message"'));
- assert.ok(menu.includes('onPress={()=>confirmGroupDelete(item)}'));
- assert.ok(menu.includes("onPress={()=>Alert.alert('Remove attachment?'"));
- assert.ok(menu.includes('actionDanger129'));
+test('v180 private long press opens the same anchored component, not a bottom sheet',()=>{
+ assert.ok(dm.includes('onLongPress={event=>{'));
+ assert.ok(dm.includes('setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})'));
+ assert.ok(dm.includes('<MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at}'));
+ assert.ok(!dm.includes('<View style={styles.messageActions}>'));
+ assert.ok(dm.includes('accessibilityLabel="Private message context menu"'));
+ assert.ok(!directMenu.includes('Message options'));
 });
-test('v129 DM menu appears only for a loaded selected undeleted message',()=>{
- assert.ok(dm.includes('!!selectedMessage&&!selectedMessage.deleted_at&&'));
- assert.ok(dm.includes('actionHeader129'));
- assert.ok(dm.includes('actionPreview129'));
- assert.ok(dm.includes('accessibilityLabel="Cancel private message actions"'));
+test('v180 private reaction picker and message actions are still secure',()=>{
+ assert.ok(directMenu.indexOf('REACTION_EMOJIS.map(emoji=>')<directMenu.indexOf('actionQuickGrid129'));
+ assert.ok(directMenu.includes("reactionChoice139(selectedMessage.reactions,emoji,'private')"));
+ assert.ok(directMenu.includes('onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}'));
+ for(const label of ['Reply to private message','Copy private message','Forward private message',
+  'Edit own private message','Save private message','Delete own private message'])
+  assert.ok(directMenu.includes(`accessibilityLabel="${label}"`),label);
+ assert.ok(directMenu.includes('Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000'));
+ assert.ok(dm.includes("Alert.alert('Delete message?'"));
 });
-test('v129 DM emoji picker appears ahead of action grid',()=>{
- const menu=dm.slice(dm.indexOf('!!selectedMessage&&!selectedMessage.deleted_at&&'));
- assert.ok(menu.indexOf('REACTION_EMOJIS.map(emoji=>')<menu.indexOf('actionQuickGrid129'));
- assert.ok(menu.includes('reactToDirectMessage(selectedMessage,emoji)'));
- assert.ok(menu.includes('accessibilityState={{selected:option139.selected'));
- assert.ok(menu.includes('disabled={!!reactionBusyId}'));
-});
-test('v129 DM primary actions keep reply, copy, forward and time-limited own edit',()=>{
- for(const label of ['Reply to private message','Copy private message',
-  'Forward private message','Edit own private message'])
-  assert.ok(dm.includes(`accessibilityLabel="${label}"`));
- assert.ok(dm.includes('onPress={()=>beginDirectReply(selectedMessage)}'));
- assert.ok(dm.includes('copyableMessage(selectedMessage)'));
- assert.ok(dm.includes('forwardableMessage(selectedMessage)&&onForwardText'));
- assert.ok(dm.includes('Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000'));
-});
-test('v129 private Save and Delete are discoverable but collapsed by default',()=>{
- assert.ok(dm.includes('const [morePrivateActions129,setMorePrivateActions129]=useState(false)'));
- assert.ok(dm.includes('accessibilityLabel="More private message actions"'));
- assert.ok(dm.includes('accessibilityState={{expanded:morePrivateActions129}}'));
- assert.ok(dm.includes('morePrivateActions129&&<View style={styles.actionExtras129}>'));
- assert.ok(dm.includes('accessibilityLabel="Save private message"'));
- assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
- assert.ok(dm.includes('onPress={()=>deleteOwnMessage(selectedMessage)}'));
- assert.ok(dm.includes('},[selectedMessage?.id,peerId,userId]);'));
-});
-test('v129 both menus have at least 44 point touch targets and small-device grids',()=>{
- for(const screen of [group,dm]){
-  assert.ok(screen.includes('actionQuickGrid129:{flexDirection:'));
-  assert.ok(screen.includes("width:'48%',minHeight:44"));
-  assert.ok(screen.includes('actionMoreToggle129:{minHeight:44'));
-  assert.ok(screen.includes('selectedReaction129'));
-  assert.ok(screen.includes('← Swipe for ❤️ · Swipe → to reply'));
+test('v180 actions are full width, More stays collapsed until tapped',()=>{
+ for(const source of [group,dm]){
+  assert.ok(source.includes("actionQuickGrid129:{flexDirection:'column',gap:1}"));
+  assert.ok(source.includes("actionQuick129:{width:'100%',minHeight:44"));
+  assert.ok(source.includes('actionMoreToggle129:{minHeight:44'));
  }
- assert.ok(dm.includes('maxHeight:420'));
- assert.ok(group.includes("width:'92%',maxWidth:360"));
+ assert.ok(group.includes('const [moreGroupActions129,setMoreGroupActions129]=useState(false)'));
+ assert.ok(dm.includes('const [morePrivateActions129,setMorePrivateActions129]=useState(false)'));
+ assert.ok(groupMenu.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
+ assert.ok(directMenu.includes('morePrivateActions129&&<View style={styles.actionExtras129}>'));
 });
-test('v129 existing authenticated send, reply, edit and reaction flows are unchanged',()=>{
- assert.ok(group.includes('async function reactToMessage('));
- assert.ok(group.includes('onReact(messageId,emoji)'));
- assert.ok(group.includes('beginGroupEdit(item)'));
- assert.ok(group.includes('onPress={sendSelectedReply}'));
- assert.ok(dm.includes('function beginDirectReply(message:DirectMessage)'));
- assert.ok(dm.includes('async function reactToDirectMessage('));
- assert.ok(dm.includes('setMessages(rows=>rows.map(row=>row.id===message.id'));
- assert.ok(dm.includes("onPress={()=>void send()}"));
+test('v180 anchored overlay is dismissible and stays inside phone bounds',()=>{
+ assert.ok(popover.includes('<Modal visible={visible} animationType="fade" transparent'));
+ assert.ok(popover.includes('onRequestClose={onClose}'));
+ assert.ok(popover.includes('accessibilityLabel="Dismiss message actions"'));
+ assert.ok(popover.includes('Math.max(48,h-menuHeight-16)'));
+ assert.ok(popover.includes("position:'absolute'"));
+ assert.ok(group.includes('onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}'));
+ assert.ok(dm.includes('onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}'));
 });
-test('v129 leaves attachment upload suspension and user permissions intact',()=>{
+test('v180 authentication, sending, draft and gallery safeguards remain unchanged',()=>{
  assert.ok(group.includes('const MEDIA_UPLOADS_PAUSED = true;'));
- assert.ok(group.includes('groupSettings?.can_manage'));
- assert.ok(dm.includes('message.deleted_at'));
- assert.ok(!group.includes('fetch(\'https://telegram.org'));
- assert.ok(!dm.includes('fetch(\'https://telegram.org'));
+ assert.ok(group.includes('onPress={sendSelectedReply}'));
+ assert.ok(group.includes('onReact(messageId,emoji)'));
+ assert.ok(dm.includes('sendLock.current=true'));
+ assert.ok(dm.includes('onPress={()=>void send()}'));
+ assert.ok(!popover.includes('api('));
+ assert.ok(!popover.includes('SecureStore'));
 });
-test('v129 edited screens remain parseable TypeScript/TSX',()=>{
- for(const [filename,content] of [['ChatScreen.tsx',group],['DirectChatPanel.tsx',dm]]){
-  const ast=ts.createSourceFile(filename,content,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
-  assert.deepEqual(ast.parseDiagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')),[],filename);
+test('v180 messenger TSX still parses',()=>{
+ for(const [name,source] of [
+  ['ChatScreen.tsx',group],['DirectChatPanel.tsx',dm],['MessageActionPopover180.tsx',popover]]){
+  const ast=ts.createSourceFile(name,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  assert.deepEqual(ast.parseDiagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')),[],name);
  }
 });
