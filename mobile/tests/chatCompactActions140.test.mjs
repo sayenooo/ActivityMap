@@ -6,6 +6,7 @@ import ts from 'typescript';
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const group=read('../ChatScreen.tsx');
 const dm=read('../DirectChatPanel.tsx');
+const placement=read('../messagePopoverPosition180.ts');
 const popover=read('../MessageActionPopover180.tsx');
 
 function picker(source,label){
@@ -106,7 +107,7 @@ test('v180 group actions render in an anchored overlay, not inside the FlatList 
 test('v180 DM uses a bounded anchored popover instead of a bottom action sheet',()=>{
  assert.ok(dm.includes('<MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at}'));
  assert.ok(!dm.includes('<View style={styles.messageActions}>'));
- assert.ok(popover.includes('MAX_MENU_HEIGHT180=460'));
+ assert.ok(placement.includes('MAX_MENU_HEIGHT180=460'));
  assert.ok(popover.includes('maxHeight:position.maxHeight'));
 });
 test('v180 both action lists use full-width 44pt rows, not two-column tiles',()=>{
