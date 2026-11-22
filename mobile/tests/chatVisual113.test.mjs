@@ -55,7 +55,8 @@ test('v113 messages keep actual sender names, times, delivery status and failure
  assert.ok(group.includes('getSenderName(item)'));
  assert.ok(group.includes('displayMessageTime(item.sent_at)'));
  assert.ok(group.includes('Not confirmed'));
- assert.ok(group.includes('Restore unsent message'));
+ assert.ok(group.includes('accessibilityLabel={failedGroupActionLabel201(draft)}'));
+ assert.ok(group.includes("import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';"));
  assert.ok(dm.includes('message.sender_id===userId'));
  assert.ok(dm.includes('message.deleted_at'));
 });
@@ -108,11 +109,11 @@ test('v113 send still uses original callbacks and disabled empty states',()=>{
 });
 test('v113 input and send targets are at least 48pt on narrow phones',()=>{
  assert.ok(group.includes('messageInput:{flex:1,minWidth:0,minHeight:48'));
- assert.ok(group.includes("send:{backgroundColor:'#BFA2F3',minWidth:48,minHeight:48"));
+ assert.ok(group.includes("send:{backgroundColor:'#7677FF',minWidth:48,minHeight:48"));
  // v135 increases the multiline maximum height but keeps the 48pt tap target.
  assert.ok(dm.includes('paddingVertical:11,minHeight:48,maxHeight:140'));
  assert.ok(dm.includes("send:{minHeight:48,minWidth:48,backgroundColor:'#777BFF'"));
- assert.ok(group.includes("sendText:{color:'#201729',fontWeight:'900'"));
+ assert.ok(group.includes("sendText:{color:'#FFFFFF',fontWeight:'900'"));
 });
 test('v113 search and refresh are still available without new data requests',()=>{
  assert.ok(group.includes("accessibilityLabel={searchOpen ? 'Close message search' : 'Search messages'}"));
