@@ -13,7 +13,7 @@ import MemberProfileCard from './MemberProfileCard';
 import { memberAvatarInitial, verifiedMemberFromDirectory } from './memberProfile';
 import {filterActivityPeople68} from './activityPeopleSearch68';
 import {groupChatHeader98} from './groupChatHeader98';
-import {chatAvatarInitials121} from './chatChrome121';
+import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {contentHeightChanged138} from './chatScrollStability138';
@@ -1521,7 +1521,7 @@ export default function ChatScreen({
       onDismiss={()=>{if(editingMessage)editComposerRef181.current?.focus();}}>
       {!!actionMessage&&messageScope180===photoScope124&&<>
         <Text style={styles.actionMenuPreview129} numberOfLines={2}>
-          {actionMessage.deleted_at?'Deleted message':actionMessage.content||'Attachment'}
+          {pinnedMessagePreview121(actionMessage)}
         </Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
