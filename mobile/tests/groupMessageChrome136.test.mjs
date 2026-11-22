@@ -186,7 +186,7 @@ test('v136 original keyboard and latest controls remain native and interactive',
 test('v136 previous v134 bubble grouping and sender heading still work',()=>{
  assert.ok(group.includes('chatBubbleGrouping134(visibleMessages)'));
  assert.ok(group.includes('const bubblePosition134=bubblePositions134[index]'));
- assert.ok(group.includes('!mine && !bubblePosition134?.joinedBefore && (onLoadMembers'));
+ assert.ok(group.includes('!mine && !bubblePosition134?.joinedBefore && !albumJoinedBefore188 && (onLoadMembers'));
 });
 test('v136 group helper has no network calls, credential handling or persistence',()=>{
  for(const forbidden of ['fetch(', 'api(', 'SecureStore','AsyncStorage','authorization',
