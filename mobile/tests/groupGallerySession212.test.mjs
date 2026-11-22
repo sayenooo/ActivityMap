@@ -44,7 +44,7 @@ test('v212 account token foreground and read-only transitions expire gallery ses
 
 test('v212 picker starts a synchronous current-session lock before opening native Photos',()=>{
   assert.ok(picker.includes('gallerySession212.current.scope!==gallerySessionScope212'));
-  assert.ok(picker.includes('galleryUploadLocked212||uploadBusy||busy||'));
+  assert.ok(picker.includes('uploadLockedNow212()||uploadBusy||busy||'));
   assert.ok(picker.includes('const startedRevision212=gallerySession212.current.revision;'));
   assert.ok(picker.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
   assert.ok(picker.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};')<
@@ -70,9 +70,9 @@ test('v212 the staged photo review never shows another group pending files',()=>
 });
 
 test('v212 user may begin a new upload without waiting for an old group network callback',()=>{
-  assert.ok(group.includes('const galleryUploadLocked212=uploadInFlight123.current.active&&'));
+  assert.ok(group.includes('const uploadLockedNow212=()=>uploadInFlight123.current.active&&'));
   assert.ok(group.includes('uploadInFlight123.current.revision===gallerySession212.current.revision;'));
-  assert.ok(group.includes('const uploadBusy=uploadBusyRevision212===gallerySession212.current.revision;'));
+  assert.ok(group.includes('const uploadBusy=uploadBusyRevision212===gallerySession212.current.revision||galleryUploadLocked212;'));
   assert.ok(queue.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
 });
 
