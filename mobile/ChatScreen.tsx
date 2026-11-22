@@ -26,6 +26,8 @@ import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
+import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
+import type {SettingsIO210} from './settingsReadEpoch210';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
 import {groupReactionEnabled206} from './groupReactionEnabled206';
 import {canModerateGroupMedia208} from './groupMediaPermissions208';
@@ -140,6 +142,13 @@ export default function ChatScreen({
   const settingsScope209=[activityId??'',userId??'',authToken??''].join('|');
   const settingsOwner209=useRef({scope:settingsScope209,revision:0});
   settingsOwner209.current=nextGroupSendOwner202(settingsOwner209.current,settingsScope209);
+  // A slow polling GET must not undo a newer Settings or Pin POST.
+  // Foreground transitions expire even same-group pending requests.
+  const settingsIOscope210=settingsScope209+'|'+(isForeground?'foreground':'background');
+  const settingsIO210=useRef<SettingsIO210>({
+    scope:settingsIOscope210,serial:0,writeSerial:null,
+  });
+  settingsIO210.current=nextSettingsIO210(settingsIO210.current,settingsIOscope210);
   const [settingsLoadedRevision209,setSettingsLoadedRevision209]=useState(-1);
   const [groupSettingsValue209,setGroupSettings]=useState<GroupSettings|null>(null);
   const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision;
@@ -191,14 +200,19 @@ export default function ChatScreen({
   useEffect(()=>{
     setGroupSettings(null);setEditingSettings(null);setSettingsOpen(false);
     setRemovedMembers107([]);setRemovedOpen107(false);setRemovedError107('');
-    if(!activityId||!authToken||!userId)return;
+    if(!activityId||!authToken||!userId||!isForeground)return;
     let active=true;
     const startedRevision209=settingsOwner209.current.revision;
     async function fetchSettings(){
+      // Never fetch an old snapshot during a local write.
+      const requestOwner210=settingsIO210.current;
+      if(requestOwner210.writeSerial!==null)return;
+      const requestSerial210=++requestOwner210.serial;
       try{
         const value=await api<GroupSettings>(
           `/activities/${activityId}/group-settings`,authToken);
-        if(active&&currentGroupSend202(startedRevision209,settingsOwner209.current)){
+        if(active&&currentGroupSend202(startedRevision209,settingsOwner209.current)&&
+            canApplySettingsRead210(settingsIO210.current,requestOwner210,requestSerial210)){
           setGroupSettings(value);
           setSettingsLoadedRevision209(startedRevision209);
           setEditingSettings(current=>current===null?value:current);
@@ -208,10 +222,14 @@ export default function ChatScreen({
     void fetchSettings();
     const timer=setInterval(()=>{void fetchSettings()},15000);
     return()=>{active=false;clearInterval(timer);};
-  },[activityId,userId,authToken]);
+  },[activityId,userId,authToken,isForeground]);
   async function updateGroupSettings(){
-    if(!editingSettings||!activityId||!authToken||groupBusy||!isForeground)return;
+    if(!editingSettings||!activityId||!authToken||groupBusy||!isForeground||
+        settingsIO210.current.writeSerial!==null)return;
     const revision208=mutationOwner207.current.revision;
+    const writeOwner210=settingsIO210.current;
+    const writeSerial210=++writeOwner210.serial;
+    writeOwner210.writeSerial=writeSerial210;
     setGroupBusy(true);
     try{
       const updated=await api<GroupSettings>(`/activities/${activityId}/group-settings`,
@@ -227,13 +245,19 @@ export default function ChatScreen({
         Alert.alert('Group settings',
           error instanceof Error?error.message:'Settings unavailable.');
     }finally{
+      if(settingsIO210.current===writeOwner210&&writeOwner210.writeSerial===writeSerial210)
+        writeOwner210.writeSerial=null;
       if(currentGroupSend202(revision208,mutationOwner207.current))setGroupBusy(false);
     }
   }
   async function changePin(messageId:string|null){
-    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy||!isForeground)return;
+    if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy||!isForeground||
+        settingsIO210.current.writeSerial!==null)return;
     const revision208=mutationOwner207.current.revision;
     const selectedMenuId208=actionMessage?.id;
+    const writeOwner210=settingsIO210.current;
+    const writeSerial210=++writeOwner210.serial;
+    writeOwner210.writeSerial=writeSerial210;
     setGroupBusy(true);
     try{
       const result=await api<{message_id:string|null}>(
@@ -246,6 +270,8 @@ export default function ChatScreen({
       if(currentGroupSend202(revision208,mutationOwner207.current))
         Alert.alert('Pin message',error instanceof Error?error.message:'Pin failed.');
     }finally{
+      if(settingsIO210.current===writeOwner210&&writeOwner210.writeSerial===writeSerial210)
+        writeOwner210.writeSerial=null;
       if(currentGroupSend202(revision208,mutationOwner207.current))setGroupBusy(false);
     }
   }
