@@ -154,7 +154,7 @@ test('v134 group screen only uses currently visible, authorized message rows',()
  assert.ok(group.includes('keyExtractor={item => item.id}'));
 });
 test('v134 grouped sender header stays clickable only at genuine first message',()=>{
- assert.ok(group.includes('!mine && !bubblePosition134?.joinedBefore && (onLoadMembers'));
+ assert.ok(group.includes('!mine && !bubblePosition134?.joinedBefore && !albumJoinedBefore188 && (onLoadMembers'));
  assert.ok(group.includes('View member profile:'));
  assert.ok(group.includes('void openMembers(item.sender_id, true)'));
  assert.ok(group.includes('getSenderName(item)'));
