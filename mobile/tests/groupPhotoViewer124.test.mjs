@@ -87,7 +87,8 @@ test('v124 URL builder rejects external, malformed and unauthenticated media sou
  assert.equal(privateGroupPhotoSource124('https://example.org',ids[0],'bad','valid'),null);
 });
 test('v124 group photo tap opens the viewer but does not add nested Pressables',()=>{
- assert.ok(group.includes("if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id)"));
+ assert.ok(group.includes('if(photoIds124.includes(item.id)&&activityId&&authToken){') &&
+    group.includes('lastGroupTextTap199.current=null;openPhoto124(item.id);return;'));
  assert.ok(group.includes("accessibilityLabel={photoIds124.includes(item.id)&&activityId&&authToken"));
  assert.ok(!group.includes('onPress={()=>openPhoto124(item.id)}'));
  assert.ok(mediaBubble.includes('accessibilityLabel="Shared group photo"'));
@@ -131,7 +132,8 @@ test('v124 photo load errors never falsely claim an accessible image',()=>{
 });
 test('v124 existing photo JWT request and video signed-link flow stay present',()=>{
  assert.ok(mediaBubble.includes('privateGroupPhotoSource124(baseUrl,activityId,messageId,authToken)'));
- assert.ok(group.includes('else if(canOpenVideo186)void openGroupVideo(item.id);'));
+ assert.ok(group.includes('if(canOpenVideo186){') &&
+    group.includes('lastGroupTextTap199.current=null;void openGroupVideo(item.id);return;'));
  assert.ok(group.includes('/video-link`'));
  assert.ok(group.includes('await Linking.openURL(result.url)'));
 });
