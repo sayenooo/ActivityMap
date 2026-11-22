@@ -61,7 +61,7 @@ test('v126 double-tap requires the same photo and account/group scope',()=>{
  assert.equal(photoIsDoubleTap126(null,tap(300)),false);
 });
 test('v126 the full-screen viewer resets on close, navigation, and identity change',()=>{
- assert.ok(group.includes('resetPhotoZoom126();setPhotoSelection124(null);'));
+ assert.ok(group.includes('resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);'));
  assert.ok(group.includes('resetPhotoZoom126();\n    Keyboard.dismiss();'));
  assert.ok(group.includes('resetPhotoZoom126();\n    setPhotoLoading124(true);'));
  assert.ok(group.includes('setPhotoFailed124(false);resetPhotoZoom126();},[activityId,userId,authToken]'));
