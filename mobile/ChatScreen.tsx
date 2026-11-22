@@ -560,6 +560,7 @@ export default function ChatScreen({
   const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);
   const [editingText,setEditingText]=useState('');
   const [editBusy,setEditBusy]=useState(false);
+  useEffect(()=>{setEditingMessage(null);setEditingText('');},[activityId,userId,authToken]);
   const canEditOwnText=(message:ChatMessage)=>
     message.sender_id===userId&&!message.deleted_at&&!message.media&&
     chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
@@ -576,6 +577,8 @@ export default function ChatScreen({
     if(!onEditMessage||!canEditOwnText(message)||editBusy)return;
     setEditingMessage(message);
     setEditingText(message.content);
+    setReplyTo(null);
+    setMediaToolsOpen121(false);setMediaPanel(null);
     setActionMessage(null);
   }
   const canDeleteOwnText=(message:ChatMessage)=>
@@ -1623,23 +1626,6 @@ export default function ChatScreen({
             </View>}
       </>}
     </MessageActionPopover180>
-    {!membersOpen && editingMessage && <View style={styles.editBox}>
-      <Text style={styles.editHeading}>Edit message</Text>
-      <TextInput accessibilityLabel="Edit group message text"
-        value={editingText} onChangeText={setEditingText}
-        style={styles.editInput} multiline autoFocus maxLength={2000} editable={!editBusy}/>
-      <View style={styles.editActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancel group message edit"
-          onPress={()=>{setEditingMessage(null);setEditingText('');}} style={styles.editCancel}>
-          <Text style={styles.actionReplyText}>Cancel</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Save group message edit"
-          disabled={editBusy||!editingText.trim()}
-          onPress={()=>void saveGroupEdit()} style={styles.editSave}>
-          <Text style={styles.editSaveText}>{editBusy?'Saving…':'Save edit'}</Text>
-        </Pressable>
-      </View>
-    </View>}
     {!membersOpen && (showJumpToLatest||newIncoming137>0) && <Pressable accessibilityRole="button"
       accessibilityLabel="Jump to latest message"
       accessibilityHint={newIncoming137>0
@@ -1652,7 +1638,18 @@ export default function ChatScreen({
     </Pressable>}
     {!membersOpen && (writable
       ? <View style={styles.composerWrapper}>
-          {!!replyTo && <View style={styles.composerReply}>
+          {!!editingMessage && <View style={styles.composerReply}>
+            <View style={styles.composerReplyText}>
+              <Text style={styles.composerReplyName}>✎ Edit message</Text>
+              <Text style={styles.composerReplyBody} numberOfLines={1}>{editingMessage.content}</Text>
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel group message edit"
+              style={styles.cancelReply}
+              onPress={()=>{setEditingMessage(null);setEditingText('');}}>
+              <Text style={styles.cancelReplyText}>✕</Text>
+            </Pressable>
+          </View>}
+          {!editingMessage && !!replyTo && <View style={styles.composerReply}>
             <View style={styles.composerReplyText}>
               <Text style={styles.composerReplyName} numberOfLines={1}>Reply to {getSenderName(replyTo)}</Text>
               <Text style={styles.composerReplyBody} numberOfLines={1}>{replyTo.content}</Text>
@@ -1662,7 +1659,7 @@ export default function ChatScreen({
               <Text style={styles.cancelReplyText}>✕</Text>
             </Pressable>
           </View>}
-          {mediaPanel === 'stickers' && <View style={styles.stickerPanel}>
+          {!editingMessage && mediaPanel === 'stickers' && <View style={styles.stickerPanel}>
             <View style={styles.mediaPanelHeader122}>
               <Text style={styles.panelHeading}>Stickers</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Close stickers"
@@ -1676,7 +1673,7 @@ export default function ChatScreen({
               accessibilityRole="button" accessibilityLabel={`Send sticker ${sticker}`}
               style={styles.stickerOption}><Text style={styles.stickerIcon}>{sticker}</Text></Pressable>)}</View>
           </View>}
-          {mediaPanel === 'gif' && <View style={styles.gifPanel}>
+          {!editingMessage && mediaPanel === 'gif' && <View style={styles.gifPanel}>
             <View style={styles.mediaPanelHeader122}>
               <Text style={styles.panelHeading}>Share a direct GIF link (GIPHY or Tenor)</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Close GIF panel"
@@ -1699,7 +1696,7 @@ export default function ChatScreen({
             {!!gifUrl && !isSafeGifUrl(gifUrl) &&
               <Text style={styles.mediaHint}>Use a direct HTTPS .gif URL from GIPHY or Tenor.</Text>}
           </View>}
-          {mediaToolsOpen121 && attachments122.available &&
+          {!editingMessage && mediaToolsOpen121 && attachments122.available &&
             <View style={styles.mediaTray121}>
               <View style={styles.mediaPanelHeader122}>
                 <Text style={styles.mediaTrayTitle121}>Share in this group</Text>
@@ -1744,14 +1741,25 @@ export default function ChatScreen({
           </Pressable>}
             </View>}
           <View style={styles.composer}>
-            {attachments122.available && <Pressable accessibilityRole="button"
+            {!editingMessage && attachments122.available && <Pressable accessibilityRole="button"
               accessibilityLabel={mediaToolsOpen121 ? 'Hide chat attachments' : 'Show chat attachments'}
               accessibilityState={{expanded:mediaToolsOpen121}}
               onPress={()=>{Keyboard.dismiss();setMediaToolsOpen121(open=>!open);setMediaPanel(null);}}
               style={styles.mediaToggle121}>
               <Text style={styles.mediaToggleLabel121}>{mediaToolsOpen121?'×':'＋'}</Text>
             </Pressable>}
-          <TextInput
+          {editingMessage
+            ? <TextInput
+                style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
+                value={editingText} onChangeText={setEditingText}
+                onFocus={()=>setInputFocused135(true)}
+                onBlur={()=>setInputFocused135(false)}
+                editable={!editBusy} multiline autoFocus
+                maxLength={CHAT_TEXT_LIMIT130}
+                placeholder="Edit message" placeholderTextColor="#8E909C"
+                accessibilityLabel="Edit group message text" textAlignVertical="center"
+              />
+            : <TextInput
             style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
             value={draft}
             onChangeText={onDraftChange}
@@ -1769,8 +1777,16 @@ export default function ChatScreen({
             placeholder="Message" placeholderTextColor="#8E909C"
             accessibilityLabel="Message your group"
             textAlignVertical="center"
-          />
-          <Pressable
+          />}
+          {editingMessage
+            ? <Pressable accessibilityRole="button" accessibilityLabel="Save group message edit"
+                disabled={editBusy||!editingText.trim()||editingText.trim().length>CHAT_TEXT_LIMIT130}
+                onPress={()=>void saveGroupEdit()}
+                style={[styles.send,(editBusy||!editingText.trim()||
+                  editingText.trim().length>CHAT_TEXT_LIMIT130)&&styles.sendDisabled]}>
+                <Text style={styles.sendText}>{editBusy?'…':'✓'}</Text>
+              </Pressable>
+            : <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
             disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}
@@ -1778,10 +1794,12 @@ export default function ChatScreen({
             style={[styles.send, (busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130) && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>{busy ? '…' : '➤'}</Text>
-          </Pressable>
+          </Pressable>}
           </View>
-          {!!composerLimitHint130(draft)&&<Text accessibilityLiveRegion="polite"
-            style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>}
+          {!!composerLimitHint130(editingMessage?editingText:draft)&&<Text accessibilityLiveRegion="polite"
+            style={styles.composerLimitHint130}>
+            {composerLimitHint130(editingMessage?editingText:draft)}
+          </Text>}
         </View>
       : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
     <Modal visible={!!photoSource124} animationType="fade"
