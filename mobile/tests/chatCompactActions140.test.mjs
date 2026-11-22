@@ -129,25 +129,25 @@ test('v140 DM quick actions preserve private editing time limit and reply target
  assert.ok(dm.includes('forwardableMessage(selectedMessage)&&onForwardText'));
  assert.ok(dm.includes('Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000'));
 });
-test('v140 More actions remain user-controlled and collapsed by default',()=>{
- assert.ok(group.includes('const [moreGroupActions129,setMoreGroupActions129]=useState(false)'));
- assert.ok(dm.includes('const [morePrivateActions129,setMorePrivateActions129]=useState(false)'));
- assert.ok(group.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
- assert.ok(dm.includes('morePrivateActions129&&<View style={styles.actionExtras129}>'));
+test('v181 Save Pin and Delete are present without a second More disclosure',()=>{
+ assert.ok(group.includes('<View style={styles.actionExtraGrid129}>'));
+ assert.ok(dm.includes('<View style={styles.actionExtras129}>'));
+ assert.ok(!group.includes('setMoreGroupActions129'));
+ assert.ok(!dm.includes('setMorePrivateActions129'));
 });
-test('v180 backdrop dismisses both menus and More actions remain accessible',()=>{
+test('v181 backdrop dismisses both menus and all actions remain accessible',()=>{
  assert.ok(popover.includes('accessibilityLabel="Dismiss message actions"'));
  assert.ok(group.includes('accessibilityLabel="Group message context menu"'));
  assert.ok(dm.includes('accessibilityLabel="Private message context menu"'));
  assert.ok(popover.includes('onRequestClose={onClose}'));
- assert.ok(group.includes('accessibilityLabel="More group message actions"'));
- assert.ok(dm.includes('accessibilityLabel="More private message actions"'));
+ assert.ok(group.includes('accessibilityLabel="Save group message"'));
+ assert.ok(dm.includes('accessibilityLabel="Save private message"'));
 });
-test('v140 message deletion remains behind More and confirmation',()=>{
+test('v181 message deletion is directly accessible but retains confirmation',()=>{
  assert.ok(group.includes('onPress={()=>confirmGroupDelete(actionMessage)}'));
  assert.ok(dm.includes('onPress={()=>deleteOwnMessage(selectedMessage)}'));
- assert.ok(group.includes('moreGroupActions129&&<View'));
- assert.ok(dm.includes('morePrivateActions129&&<View'));
+ assert.ok(group.includes("Alert.alert('Delete message?'"));
+ assert.ok(dm.includes("Alert.alert('Delete message?'"));
 });
 test('v140 swipe reply and heart still operate only on the message bubble',()=>{
  assert.ok(group.includes('onTouchEnd={event => {'));
