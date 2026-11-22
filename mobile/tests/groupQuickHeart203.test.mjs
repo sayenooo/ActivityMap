@@ -83,7 +83,7 @@ test('v203 A-B-A late reactions cannot clear a different session lock or show fa
   const end=screen.indexOf('async function sendMedia(content: string)',start);
   const fn=screen.slice(start,end);
   assert.ok(fn.includes('const revision203=reactionOwner218.current.revision;'));
-  assert.equal((fn.match(/currentGroupSend202\(revision203,sendOwner202.current\)/g)||[]).length,3);
+  assert.equal((fn.match(/currentGroupSend202\(revision203,reactionOwner218.current\)/g)||[]).length,3);
   assert.ok(fn.includes('reactionOwner218.current.scope!==reactionScope218'));
   assert.ok(!fn.includes('setOutbox('));
   assert.ok(!fn.includes('setTimeout('));
