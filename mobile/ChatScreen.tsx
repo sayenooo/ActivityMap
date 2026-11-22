@@ -1474,6 +1474,7 @@ export default function ChatScreen({
               if(gesture==='reply'){
                 swipeHandled.current=true;
                 setReplyTo(item); setActionMessage(null);
+                replyComposerRef183.current?.focus();
               }else if(gesture==='heart'){
                 swipeHandled.current=true;setActionMessage(null);
                 void reactToMessage(item.id,'❤️');
