@@ -1,41 +1,57 @@
 import {useEffect,useRef,useState} from 'react';
 import {chatDraftVault106} from './chatDraftVault106';
 import type {ChatDraftKind} from './chatDrafts';
+import {applyLoadedDraft205,scopedDraftStatus205,visibleScopedDraft205} from './scopedChatDraft205';
+import type {DraftLoadStatus205,ScopedDraft205} from './scopedChatDraft205';
 
 const drafts=chatDraftVault106;
 
 /** Persistent, per-account composer shared by group and private chat screens. */
 export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string) {
-  const [draft,setLocalDraft]=useState('');
-  const [draftReady70,setDraftReady70]=useState(false);
-  const [draftLoadError70,setDraftLoadError70]=useState(false);
-  const touched=useRef(false);
+  const scope=[accountId,kind,threadId].join('|');
+  // No cross-chat flash even for the first render before useEffect runs.
+  const [draftValue205,setLocalDraft]=useState<ScopedDraft205>({scope,value:''});
+  const [loadStatus205,setLoadStatus205]=useState<DraftLoadStatus205>(
+    {scope,ready:false,error:false});
+  const scopeOwner205=useRef(scope);
+  scopeOwner205.current=scope;
+  const touched=useRef<{scope:string;dirty:boolean}>({scope,dirty:false});
+  if(touched.current.scope!==scope)touched.current={scope,dirty:false};
+  const draft=visibleScopedDraft205(scope,draftValue205);
+  const {ready:draftReady70,error:draftLoadError70}=
+    scopedDraftStatus205(scope,loadStatus205);
+
   useEffect(()=>{
     let active=true;
-    touched.current=false;
-    setLocalDraft('');
-    setDraftReady70(false);
-    setDraftLoadError70(false);
+    setLocalDraft(previous=>previous.scope===scope?previous:{scope,value:''});
+    setLoadStatus205({scope,ready:false,error:false});
     // Root navigation is mounted even before sign-in or activity selection.
     if(!accountId||!threadId){
-      setDraftReady70(true);
+      setLoadStatus205({scope,ready:true,error:false});
       return ()=>{active=false;};
     }
     void drafts.load(accountId,kind,threadId).then(value=>{
-      // A late read may never replace characters typed during the fetch.
-      if(active&&!touched.current)setLocalDraft(value);
-      // Only a successful secure read can authorize a prefilled invitation.
-      if(active)setDraftReady70(true);
+      // A late read never replaces newer typing and is always scope-bound.
+      if(applyLoadedDraft205(active,scope,scopeOwner205.current,
+        touched.current.scope===scope&&touched.current.dirty))
+        setLocalDraft({scope,value});
+      if(active&&scopeOwner205.current===scope)
+        setLoadStatus205({scope,ready:true,error:false});
     }).catch(()=>{
       // Secure storage may contain an unreadable existing draft.
       // Fail closed rather than permitting an invitation to overwrite it.
-      if(active)setDraftLoadError70(true);
+      if(active&&scopeOwner205.current===scope)
+        setLoadStatus205({scope,ready:false,error:true});
     });
     return ()=>{active=false;};
-  },[accountId,kind,threadId]);
+  },[accountId,kind,threadId,scope]);
+
   function setDraft(value:string){
-    touched.current=true;
-    setLocalDraft(value);
+    // A late callback from the previous chat must never edit the new chat.
+    if(scopeOwner205.current!==scope)return;
+    touched.current={scope,dirty:true};
+    setLocalDraft({scope,value});
+    if(!accountId||!threadId)return;
     // Every change is queued: leaving the screen cannot lose the last write.
     // A successful send saves an empty value and deletes the stored draft.
     void drafts.save(accountId,kind,threadId,value).catch(()=>{});
