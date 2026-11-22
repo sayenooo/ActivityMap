@@ -309,64 +309,95 @@ export default function ChatScreen({
     }
   }
   async function changeAdmin107(memberId:string,admin:boolean){
-    if(!activityId||!authToken||!groupSettings?.is_organizer||memberActionBusy107)return;
-    setMemberActionBusy107(true);
+    const target=members.find(row=>row.user_id===memberId);
+    if(!activityId||!authToken||!isForeground||memberActionBusy107||
+       mutationOwner207.current.scope!==mutationScope207||
+       !target||!canAssignGroupAdmin107(!!groupSettings?.is_organizer,userId,target))return;
+    const startedRevision213=beginMemberAction213();
+    if(startedRevision213===null)return;
     try{
       await api('/activities/'+activityId+'/members/'+encodeURIComponent(memberId)+'/admin',
         authToken,'PUT',{admin});
-      const expectedScope=(activityId||'')+':'+(authToken||'');
+      if(!currentGroupSend202(startedRevision213,mutationOwner207.current))return;
       const fresh=await onLoadMembers?.();
-      if(fresh&&moderationScope107.current===expectedScope)setMembers(fresh);
+      if(!currentGroupSend202(startedRevision213,mutationOwner207.current))return;
+      if(fresh)setMembers(fresh);
       setMembersError('');
-    }catch(error){Alert.alert('Admin permissions',
-      error instanceof Error?error.message:'Could not update role.');}
-    finally{setMemberActionBusy107(false);}
+    }catch(error){
+      if(currentGroupSend202(startedRevision213,mutationOwner207.current))
+        Alert.alert('Admin permissions',
+          error instanceof Error?error.message:'Could not update role.');
+    }finally{
+      finishMemberAction213(startedRevision213);
+    }
   }
   function confirmRemove107(member:ChatMember){
-    if(!activityId||!authToken||memberActionBusy107||
-      !canRemoveGroupMember107(!!groupSettings?.can_manage,!!groupSettings?.is_organizer,
-        userId,member))return;
+    if(!activityId||!authToken||!isForeground||memberActionBusy107||
+       mutationOwner207.current.scope!==mutationScope207||
+       !canRemoveGroupMember107(!!groupSettings?.can_manage,!!groupSettings?.is_organizer,
+         userId,member))return;
+    // A native confirmation may remain open after A -> B -> A or unmount.
+    const alertRevision213=mutationOwner207.current.revision;
     Alert.alert('Remove member?',member.display_name+
       ' will lose access and cannot rejoin until the organizer allows it.',[
       {text:'Cancel',style:'cancel'},
       {text:'Remove member',style:'destructive',onPress:()=>{
-        setMemberActionBusy107(true);
+        if(!currentGroupSend202(alertRevision213,mutationOwner207.current))return;
+        const startedRevision213=beginMemberAction213();
+        if(startedRevision213===null)return;
         void api('/activities/'+activityId+'/members/'+encodeURIComponent(member.user_id),
           authToken,'DELETE').then(()=>{
+          if(!currentGroupSend202(startedRevision213,mutationOwner207.current))return;
           setMembers(old=>old.filter(row=>row.user_id!==member.user_id));
-          setSelectedMemberId(null);
-          setProfileFromMessage(false);
-        }).catch(error=>Alert.alert('Remove member',
-          error instanceof Error?error.message:'Unable to remove member.'))
-          .finally(()=>setMemberActionBusy107(false));
+          if(selectedMemberRef213.current===member.user_id){
+            setSelectedMemberId(null);
+            setProfileFromMessage(false);
+          }
+        }).catch(error=>{
+          if(currentGroupSend202(startedRevision213,mutationOwner207.current))
+            Alert.alert('Remove member',
+              error instanceof Error?error.message:'Unable to remove member.');
+        }).finally(()=>finishMemberAction213(startedRevision213));
       }},
     ]);
   }
   async function loadRemoved107(){
-    if(!activityId||!authToken||!groupSettings?.can_manage)return;
-    const expectedScope=moderationScope107.current;
+    if(!activityId||!authToken||!isForeground||!groupSettings?.can_manage||
+       mutationOwner207.current.scope!==mutationScope207)return;
+    const startedRevision213=mutationOwner207.current.revision;
+    const readSerial213=++removedReadSerial213.current;
+    const isCurrent213=()=>currentGroupSend202(startedRevision213,mutationOwner207.current)&&
+      readSerial213===removedReadSerial213.current;
     setRemovedOpen107(true);setRemovedLoading107(true);setRemovedError107('');
     try{
       const rows=await api<{user_id:string;display_name:string}[]>(
         '/activities/'+activityId+'/removed-members',authToken);
-      if(moderationScope107.current===expectedScope)setRemovedMembers107(rows);
+      if(isCurrent213())setRemovedMembers107(rows);
     }catch(error){
-      if(moderationScope107.current===expectedScope)setRemovedError107(
+      if(isCurrent213())setRemovedError107(
         error instanceof Error?error.message:'Could not load removed members.');
     }finally{
-      if(moderationScope107.current===expectedScope)setRemovedLoading107(false);
+      if(isCurrent213())setRemovedLoading107(false);
     }
   }
   async function allowRejoin107(memberId:string){
-    if(!activityId||!authToken||!groupSettings?.is_organizer||memberActionBusy107)return;
-    setMemberActionBusy107(true);
+    if(!activityId||!authToken||!isForeground||!groupSettings?.is_organizer||
+       memberActionBusy107||mutationOwner207.current.scope!==mutationScope207||
+       !removedMembers107.some(row=>row.user_id===memberId))return;
+    const startedRevision213=beginMemberAction213();
+    if(startedRevision213===null)return;
     try{
       await api('/activities/'+activityId+'/members/'+encodeURIComponent(memberId)+
         '/allow-rejoin',authToken,'POST');
-      setRemovedMembers107(old=>old.filter(row=>row.user_id!==memberId));
-    }catch(error){Alert.alert('Allow rejoin',
-      error instanceof Error?error.message:'Unable to restore join permission.');}
-    finally{setMemberActionBusy107(false);}
+      if(currentGroupSend202(startedRevision213,mutationOwner207.current))
+        setRemovedMembers107(old=>old.filter(row=>row.user_id!==memberId));
+    }catch(error){
+      if(currentGroupSend202(startedRevision213,mutationOwner207.current))
+        Alert.alert('Allow rejoin',
+          error instanceof Error?error.message:'Unable to restore join permission.');
+    }finally{
+      finishMemberAction213(startedRevision213);
+    }
   }
   async function chooseGroupUpload(){
     if(!onUploadMedia||!activityId||!authToken||!userId||
@@ -670,6 +701,8 @@ export default function ChatScreen({
     filterActivityPeople68(members,memberQuery68,memberRole68),
     [members,memberQuery68,memberRole68]);
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const selectedMemberRef213=useRef(selectedMemberId);
+  selectedMemberRef213.current=selectedMemberId;
   const groupHeader98 = groupChatHeader98(chat.status,membersOpen,membersLoading,
     membersError,members.length,selectedMemberId!==null);
   const [profileFromMessage, setProfileFromMessage] = useState(false);
