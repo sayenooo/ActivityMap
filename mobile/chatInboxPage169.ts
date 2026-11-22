@@ -22,3 +22,9 @@ export function nextChatInboxLimit169(current:unknown,total:unknown):number{
   const needed=Math.min(total,current+CHAT_INBOX_BATCH169);
   return Math.max(CHAT_INBOX_BATCH169,needed);
 }
+
+/** v170: offer a return-to-top collapse only after more than one batch is mounted. */
+export function canCollapseChatPage170(rendered:unknown):boolean{
+  return typeof rendered==='number'&&Number.isSafeInteger(rendered)&&
+    rendered>CHAT_INBOX_BATCH169;
+}
