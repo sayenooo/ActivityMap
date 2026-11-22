@@ -52,7 +52,7 @@ test('v195 composer preserves one real send and prior message safety',()=>{
   assert.ok(screen.includes("messageInput:{flex:1,minWidth:0,minHeight:48"));
   for(const required of [
     'onPress={sendSelectedReply}',
-    'disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}',
+    'disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}',
     'keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined',
     'onPress={() => void reactToMessage(item.id, reaction.emoji)}',
     'onPress={() => {',
