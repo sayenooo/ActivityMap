@@ -657,12 +657,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const directRowActions161=useRef<{
     scope:string;
     reply:(message:DirectMessage)=>void;
-    edit:(message:DirectMessage)=>boolean;
     react:(message:DirectMessage,emoji:string)=>Promise<void>;
     jumpReply:(messageId:string)=>void;
   }|null>(null);
   directRowActions161.current={
-    scope:directScope156,reply:beginDirectReply,edit:beginDirectEdit,
+    scope:directScope156,reply:beginDirectReply,
     react:reactToDirectMessage,jumpReply:jumpToPrivateReply127,
   };
   const renderDirectMessage161=React.useCallback(
@@ -679,7 +678,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
          <Pressable
           accessibilityRole="button"
           accessibilityLabel={mine&&!message.deleted_at
-            ?'Your private message. Tap to edit. Hold for options':'Private message'}
+            ?'Your private message. Hold for options':'Private message. Hold for options'}
           onPressIn={()=>{dmLongPressHandled.current=false;}}
           onTouchStart={event=>{
             dmSwipeHandled.current=false;
@@ -702,17 +701,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               if(action?.scope===directScope156)void action.react(message,'❤️');
             }
           }}
-          onPress={event=>{
+          onPress={()=>{
+            // A text tap never triggers editing; hold for contextual actions.
             if(dmSwipeHandled.current||dmLongPressHandled.current){
-              dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;
-            }
-            if(mine&&!message.deleted_at){
-              const action=directRowActions161.current;
-              if(action?.scope===directScope156&&!action.edit(message)){
-                Keyboard.dismiss();
-                setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
-                setSelectedMessage(message);
-              }
+              dmSwipeHandled.current=false;dmLongPressHandled.current=false;
             }
           }}
           onLongPress={event=>{
