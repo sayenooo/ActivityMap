@@ -560,6 +560,14 @@ export default function ChatScreen({
     [photoIds124,activePhotoId124]);
   const photoSource124=activePhotoId124&&activityId&&authToken
     ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
+  // Stable authenticated thumbnail objects prevent needless reloads during pinch/pan.
+  const photoThumbSources187=useMemo(()=>{
+    if(!activityId||!authToken)return [];
+    return photoStrip187.flatMap(thumb=>{
+      const source=privateGroupPhotoSource124(BASE_URL,activityId,thumb.id,authToken);
+      return source?[{...thumb,source}]:[];
+    });
+  },[photoStrip187,activityId,authToken]);
   function applyPhotoZoom126(scale:number,pan:PhotoPan126=photoPanRef126.current){
     const safeScale=photoZoomScale126(scale);
     const safePan=photoClampPan126(pan,safeScale,photoViewport126);
@@ -2149,11 +2157,8 @@ export default function ChatScreen({
               style={styles.photoStripScroll187}
               contentContainerStyle={styles.photoStripContent187}
               accessibilityLabel="Nearby group photos">
-              {photoStrip187.map(thumb=>{
-                const thumbSource=activityId&&authToken
-                  ?privateGroupPhotoSource124(BASE_URL,activityId,thumb.id,authToken):null;
-                if(!thumbSource)return null;
-                return <Pressable key={thumb.id}
+              {photoThumbSources187.map(thumb=>
+                <Pressable key={thumb.id}
                   accessibilityRole="button"
                   accessibilityLabel={`View photo ${thumb.index+1} of ${thumb.total}`}
                   accessibilityState={{selected:thumb.selected}}
@@ -2161,11 +2166,11 @@ export default function ChatScreen({
                   onPress={()=>movePhoto124(thumb.id)}
                   style={[styles.photoStripThumb187,
                     thumb.selected&&styles.photoStripSelected187]}>
-                  <Image source={thumbSource} style={styles.photoStripImage187}
+                  <Image source={thumb.source} style={styles.photoStripImage187}
                     resizeMode="cover"
                     accessibilityLabel={`Group photo thumbnail ${thumb.index+1}`}/>
-                </Pressable>;
-              })}
+                </Pressable>
+              )}
             </ScrollView>
           </View>}
         <View style={styles.photoViewerActions124}>
