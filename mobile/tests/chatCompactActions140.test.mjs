@@ -6,9 +6,10 @@ import ts from 'typescript';
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8').replace(/\r\n/g,'\n');
 const group=read('../ChatScreen.tsx');
 const dm=read('../DirectChatPanel.tsx');
+const popover=read('../MessageActionPopover180.tsx');
 
 function picker(source,label){
- const start=source.indexOf('<ScrollView horizontal',source.indexOf('Message options'));
+ const start=source.indexOf('<ScrollView horizontal',source.indexOf('<MessageActionPopover180'));
  const a=source.indexOf('accessibilityLabel="'+label+'"',start);
  const end=source.indexOf('</ScrollView>',a);
  assert.ok(start>=0&&a>start&&end>a,'reaction picker must be inside a horizontal ScrollView');
@@ -43,15 +44,15 @@ test('v140 no horizontal scroll bars clutter message action cards',()=>{
 });
 test('v140 group still renders all six original reaction options',()=>{
  assert.ok(groupPicker.includes('REACTION_EMOJIS.map(emoji => {'));
- assert.ok(groupPicker.includes("reactionChoice139(item.reactions,emoji,'group')"));
+ assert.ok(groupPicker.includes("reactionChoice139(actionMessage.reactions,emoji,'group')"));
 });
 test('v140 DM still renders all six original reaction options',()=>{
  assert.ok(dmPicker.includes('REACTION_EMOJIS.map(emoji=>{'));
  assert.ok(dmPicker.includes("reactionChoice139(selectedMessage.reactions,emoji,'private')"));
 });
 test('v140 group still sends reactions only on explicit user tap',()=>{
- assert.ok(groupPicker.includes('onPress={() => void reactToMessage(item.id, emoji)}'));
- assert.ok(groupPicker.includes('disabled={!onReact||reactionBusyId128!==null||!!item.deleted_at}'));
+ assert.ok(groupPicker.includes('onPress={() => void reactToMessage(actionMessage.id, emoji)}'));
+ assert.ok(groupPicker.includes('disabled={!onReact||reactionBusyId128!==null||!!actionMessage.deleted_at}'));
 });
 test('v140 DM still sends reactions only on explicit user tap',()=>{
  assert.ok(dmPicker.includes('onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}'));
@@ -96,28 +97,30 @@ test('v140 emoji touch areas remain comfortable rounded targets',()=>{
   assert.ok(source.includes('reactionStrip140:{flexGrow:0,alignSelf:'));
  }
 });
-test('v140 group menu stays inside its original bounded contextual card',()=>{
- assert.ok(group.includes("actionMenu:{alignSelf:'flex-start',width:'92%',maxWidth:360"));
- assert.ok(group.includes('actionMessage?.id === item.id'));
- assert.ok(group.includes('actionMenuHeader129'));
+test('v180 group actions render in an anchored overlay, not inside the FlatList row',()=>{
+ assert.ok(group.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
+ assert.ok(!group.includes('actionMessage?.id === item.id && <View'));
+ assert.ok(group.includes('setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})'));
+ assert.ok(popover.includes('position:'));
 });
-test('v140 DM action card retains a bounded max height',()=>{
- assert.ok(dm.includes('messageActions:{paddingHorizontal:12,paddingTop:8,paddingBottom:6,'));
- assert.ok(dm.includes('maxHeight:420'));
- assert.ok(dm.includes('!!selectedMessage&&!selectedMessage.deleted_at&&'));
+test('v180 DM uses a bounded anchored popover instead of a bottom action sheet',()=>{
+ assert.ok(dm.includes('<MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at}'));
+ assert.ok(!dm.includes('<View style={styles.messageActions}>'));
+ assert.ok(popover.includes('MAX_MENU_HEIGHT180=460'));
+ assert.ok(popover.includes('maxHeight:position.maxHeight'));
 });
-test('v140 both quick-action grids preserve 44pt Reply Copy Forward Edit controls',()=>{
+test('v180 both action lists use full-width 44pt rows, not two-column tiles',()=>{
  for(const source of [group,dm]){
-  assert.ok(source.includes("actionQuick129:{width:'48%',minHeight:44"));
-  assert.ok(source.includes("actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap'"));
+  assert.ok(source.includes("actionQuick129:{width:'100%',minHeight:44"));
+  assert.ok(source.includes("actionQuickGrid129:{flexDirection:'column',gap:1}"));
  }
 });
 test('v140 group quick actions retain their original authorization and handlers',()=>{
- assert.ok(group.includes('writable&&!item.deleted_at&&<Pressable'));
- assert.ok(group.includes('onPress={()=>{setReplyTo(item);setActionMessage(null);}'));
- assert.ok(group.includes('copyableMessage(item)&&<Pressable'));
- assert.ok(group.includes('forwardableMessage(item)&&onForwardText'));
- assert.ok(group.includes('canEditOwnText(item)&&onEditMessage'));
+ assert.ok(group.includes('writable&&!actionMessage.deleted_at&&<Pressable'));
+ assert.ok(group.includes('onPress={()=>{setReplyTo(actionMessage);setActionMessage(null);}'));
+ assert.ok(group.includes('copyableMessage(actionMessage)&&<Pressable'));
+ assert.ok(group.includes('forwardableMessage(actionMessage)&&onForwardText'));
+ assert.ok(group.includes('canEditOwnText(actionMessage)&&onEditMessage'));
 });
 test('v140 DM quick actions preserve private editing time limit and reply target',()=>{
  assert.ok(dm.includes('onPress={()=>beginDirectReply(selectedMessage)}'));
@@ -131,14 +134,16 @@ test('v140 More actions remain user-controlled and collapsed by default',()=>{
  assert.ok(group.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
  assert.ok(dm.includes('morePrivateActions129&&<View style={styles.actionExtras129}>'));
 });
-test('v140 original message and action dismiss controls remain accessible',()=>{
- assert.ok(group.includes('accessibilityLabel="Close message menu"'));
- assert.ok(dm.includes('accessibilityLabel="Cancel private message actions"'));
+test('v180 backdrop dismisses both menus and More actions remain accessible',()=>{
+ assert.ok(popover.includes('accessibilityLabel="Dismiss message actions"'));
+ assert.ok(group.includes('accessibilityLabel="Group message context menu"'));
+ assert.ok(dm.includes('accessibilityLabel="Private message context menu"'));
+ assert.ok(popover.includes('onRequestClose={onClose}'));
  assert.ok(group.includes('accessibilityLabel="More group message actions"'));
  assert.ok(dm.includes('accessibilityLabel="More private message actions"'));
 });
 test('v140 message deletion remains behind More and confirmation',()=>{
- assert.ok(group.includes('onPress={()=>confirmGroupDelete(item)}'));
+ assert.ok(group.includes('onPress={()=>confirmGroupDelete(actionMessage)}'));
  assert.ok(dm.includes('onPress={()=>deleteOwnMessage(selectedMessage)}'));
  assert.ok(group.includes('moreGroupActions129&&<View'));
  assert.ok(dm.includes('morePrivateActions129&&<View'));
