@@ -53,6 +53,7 @@ import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
 import {isValidGroupMedia} from './groupMediaValidation';
 import GroupMediaBubble186 from './GroupMediaBubble186';
+import {photoAlbumPositions188} from './photoAlbum188';
 import type {GroupSettings} from './groupMediaValidation';
 import {canAssignGroupAdmin107,canRemoveGroupMember107,groupRoleLabel107} from './groupAdmin107';
 
@@ -533,6 +534,10 @@ export default function ChatScreen({
 
   // Only server-loaded, currently visible media in THIS authorized group.
   const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages]);
+  // Each server message stays a distinct FlatList row. Only visual adjacency
+  // is computed from already-authorized visible photos in this group.
+  const photoAlbums188=useMemo(()=>photoAlbumPositions188(visibleMessages,photoIds124),
+    [visibleMessages,photoIds124]);
   const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
   const reactionLock128=useRef(false);
   const reactionOwner128=useRef(photoScope124);
@@ -1508,13 +1513,19 @@ export default function ChatScreen({
           item.media.kind==='video'&&item.media.status==='visible'&&
           !item.deleted_at&&!!activityId&&!!authToken;
         const bubblePosition134=bubblePositions134[index];
+        const photoAlbum188=photoAlbums188[index];
+        const albumJoinedBefore188=photoAlbum188?.placement==='middle'||
+          photoAlbum188?.placement==='last';
         const rowChrome136=groupChrome136[index];
         const replyPlan127=rowChrome136?.replyPlan??null;
         const day=rowChrome136?.day??'';
         const previous=rowChrome136?.previousDay??'';
-        return <View style={bubblePosition134?.joinedBefore&&styles.messageFollowing134}>
+        return <View style={[
+          bubblePosition134?.joinedBefore&&styles.messageFollowing134,
+          albumJoinedBefore188&&styles.photoAlbumRow188,
+        ]}>
           {day !== previous && <Text style={styles.dayHeader}>{day}</Text>}
-          {!mine && !bubblePosition134?.joinedBefore && (onLoadMembers
+          {!mine && !bubblePosition134?.joinedBefore && !albumJoinedBefore188 && (onLoadMembers
             ? <Pressable accessibilityRole="button"
                 accessibilityLabel={`View member profile: ${getSenderName(item)}`}
                 onPress={() => { closeSearch(); void openMembers(item.sender_id, true); }}
@@ -1576,6 +1587,9 @@ export default function ChatScreen({
                 !item.deleted_at&&!item.reply_to_id&&styles.mediaBubble186,
               bubblePosition134?.joinedBefore&&(mine?styles.ownTopJoined134:styles.otherTopJoined134),
               bubblePosition134?.joinedAfter&&(mine?styles.ownTailHidden134:styles.otherTailHidden134),
+              photoAlbum188?.placement==='first'&&styles.photoAlbumFirst188,
+              photoAlbum188?.placement==='middle'&&styles.photoAlbumMiddle188,
+              photoAlbum188?.placement==='last'&&styles.photoAlbumLast188,
               searchOpen && activeMatchId === item.id && styles.activeMatchBubble,
               replyHighlightId127===item.id&&styles.replyTargetHighlight127]}>
             {!!item.reply_to_id && <Pressable accessibilityRole="button"
@@ -1602,7 +1616,8 @@ export default function ChatScreen({
                   media={item.media} deletedAt={item.deleted_at}
                   activityId={activityId} authToken={authToken}
                   baseUrl={BASE_URL}
-                  canOpenPhoto={photoIds124.includes(item.id)}/>
+                  canOpenPhoto={photoIds124.includes(item.id)}
+                  album={photoAlbum188}/>
               : isSafeGifUrl(item.content) ?
               <Image source={{ uri: item.content.trim() }} style={styles.gifImage}
                 accessibilityLabel="Shared animated GIF" resizeMode="contain" /> :
@@ -2421,6 +2436,11 @@ const styles = StyleSheet.create({
   dayHeader:{alignSelf:'center',marginVertical:11,color:'#E2DFE9',fontSize:11,fontWeight:'700',backgroundColor:'#292A30',paddingHorizontal:14,paddingVertical:6,borderRadius:99,overflow:'hidden'},
   bubble:{maxWidth:'85%',borderRadius:19,paddingHorizontal:13,paddingVertical:8,gap:5},
   mediaBubble186:{paddingHorizontal:5,paddingTop:5,paddingBottom:7,gap:6},
+  // An album is a close visual stack of independent 44pt+ message targets.
+  photoAlbumRow188:{marginTop:-6},
+  photoAlbumFirst188:{borderBottomLeftRadius:5,borderBottomRightRadius:5},
+  photoAlbumMiddle188:{borderRadius:5},
+  photoAlbumLast188:{borderTopLeftRadius:5,borderTopRightRadius:5},
   ownBubble:{backgroundColor:'#625179',alignSelf:'flex-end',borderBottomRightRadius:6},
   messageFollowing134:{marginTop:-7},
   ownTopJoined134:{borderTopRightRadius:7},
