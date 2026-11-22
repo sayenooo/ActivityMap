@@ -24,7 +24,7 @@ test('server-owned pinned messages require organizer and same-chat message',()=>
  assert.ok(!friendFix.includes("to anon;"));
  assert.ok(backend.includes("rpc('chat_pin_message'"));
  assert.ok(chat.includes("accessibilityLabel=\"Jump to pinned message\""));
- assert.ok(chat.includes("accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}"));
+ assert.ok(chat.includes("accessibilityLabel={groupSettings.pinned_message_id===actionMessage.id?'Unpin message':'Pin message'}"));
 });
 test('new storage bucket stays private and each asset has authenticated per-activity permissions',()=>{
  assert.ok(sql.includes("'activitymap-chat-media','activitymap-chat-media',false"));
