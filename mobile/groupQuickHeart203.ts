@@ -19,7 +19,7 @@ export function groupQuickHeartAllowed203(
   message:QuickHeartMessage203|null|undefined,
   isGif:boolean,
 ):boolean{
-  if(!quickHeartAllowed128(message)||isGif||!!message?.media)return false;
+  if(!message||!quickHeartAllowed128(message)||isGif||!!message.media)return false;
   if(message.reactions!=null&&!Array.isArray(message.reactions))return false;
   return !message.reactions?.some(reaction=>
     reaction?.emoji==='❤️'&&reaction.mine===true);
