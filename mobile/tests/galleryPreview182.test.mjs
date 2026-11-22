@@ -81,7 +81,7 @@ test('v182 small-iPhone layout and visible send feedback are accessible',()=>{
   assert.ok(screen.includes("maxHeight:'90%'"));
   assert.ok(screen.includes('accessibilityLiveRegion="polite"'));
   assert.ok(screen.includes('accessibilityLabel="Dismiss gallery notice"'));
-  assert.ok(screen.includes(''Upload confirmed. Media may be waiting for group review.''));
+  assert.ok(screen.includes("'Upload confirmed. Media may be waiting for group review.'"));
 });
 test('v182 gallery source and UI parse as TS and TSX',()=>{
   for(const [name,source,kind] of [
