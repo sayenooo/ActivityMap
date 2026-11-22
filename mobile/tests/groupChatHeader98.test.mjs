@@ -75,21 +75,22 @@ test('v98 loading and error take precedence over cached directory count',()=>{
    'People unavailable');
 });
 test('v98 title is an accessible single-tap entry to authorized group people',()=>{
- const part=screen.slice(screen.indexOf('{onLoadMembers ? <Pressable'),screen.indexOf('      {onLoadMembers && <Pressable'));
+ const part=screen.slice(screen.indexOf('{onLoadMembers ? <Pressable'),screen.indexOf('      {!membersOpen && <Pressable accessibilityRole="button"'));
  assert.ok(part.length>0);
  assert.ok(part.includes('accessibilityRole="button"'));
  assert.ok(part.includes('accessibilityHint={groupHeader98.titleHint}'));
- assert.ok(part.includes('onPress={() => { if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); } }}'));
+ assert.ok(part.includes('setGroupOptionsOpen195(false)'));
+ assert.ok(part.includes('if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); }'));
 });
 test('v98 a missing directory loader leaves noninteractive title, no fake access',()=>{
- const part=screen.slice(screen.indexOf('{onLoadMembers ? <Pressable'),screen.indexOf('      {onLoadMembers && <Pressable'));
+ const part=screen.slice(screen.indexOf('{onLoadMembers ? <Pressable'),screen.indexOf('      {!membersOpen && <Pressable accessibilityRole="button"'));
  assert.ok(part.includes(': <View style={styles.headerTitle98}>'));
  assert.equal((part.match(/<Pressable\b/g)||[]).length,1);
  assert.ok(part.includes('onLoadMembers ? <Pressable'));
 });
-test('v98 existing separate Members button and return route still work',()=>{
+test('v98 Members route remains accessible via group options',()=>{
  assert.ok(screen.includes("accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}"));
- assert.ok(screen.includes("membersOpen ? 'Chat' : 'Members'"));
+ assert.ok(screen.includes("membersOpen?'Back to chat':'Members'"));
  assert.ok(screen.includes('if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); }'));
 });
 test('v98 header uses on-server verified directory result only after request',()=>{
