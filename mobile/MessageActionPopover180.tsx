@@ -20,21 +20,35 @@ export default function MessageActionPopover180({
   anchor,visible,onClose,accessibilityLabel,children,
 }:PopoverProps){
   const {width,height}=useWindowDimensions();
-  const [measuredHeight,setMeasuredHeight]=useState(340);
-  useEffect(()=>{if(!visible)setMeasuredHeight(340);},[visible]);
-  const position=messagePopoverPosition180(anchor,width,height,measuredHeight);
+  const [viewport181,setViewport181]=useState<{width:number;height:number}|null>(null);
+  const [measuredHeight,setMeasuredHeight]=useState<number|null>(null);
+  // The native modal viewport can differ from the non-modal window (status bar).
+  // Measure the true menu height before revealing it, so it cannot visibly jump.
+  useEffect(()=>{if(!visible)setMeasuredHeight(null);},[visible]);
+  const position=messagePopoverPosition180(anchor,viewport181?.width??width,
+    viewport181?.height??height,measuredHeight??340);
   return <Modal visible={visible} animationType="fade" transparent
     presentationStyle="overFullScreen" statusBarTranslucent
     onRequestClose={onClose}>
-    <View style={styles.cover} accessibilityViewIsModal>
+    <View style={styles.cover} accessibilityViewIsModal
+      onAccessibilityEscape={onClose}
+      onLayout={({nativeEvent:{layout}})=>{
+        if(layout.width<100||layout.height<100)return;
+        setViewport181(previous=>previous&&
+          Math.abs(previous.width-layout.width)<1&&Math.abs(previous.height-layout.height)<1
+          ?previous:{width:layout.width,height:layout.height});
+      }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss message actions"
         style={styles.scrim} onPress={onClose}/>
       <View accessibilityLabel={accessibilityLabel}
-        style={[styles.menu,{left:position.left,top:position.top,
+        pointerEvents={measuredHeight===null?'none':'auto'}
+        style={[styles.menu,measuredHeight===null&&styles.measuring181,
+          {left:position.left,top:position.top,
           width:position.width,maxHeight:position.maxHeight}]}
         onLayout={event=>{
           const actual=event.nativeEvent.layout.height;
-          if(Math.abs(actual-measuredHeight)>6)setMeasuredHeight(actual);
+          if(measuredHeight===null||Math.abs(actual-measuredHeight)>6)
+            setMeasuredHeight(actual);
         }}>
         <ScrollView keyboardShouldPersistTaps="always" nestedScrollEnabled
           showsVerticalScrollIndicator={false}
@@ -53,4 +67,5 @@ const styles=StyleSheet.create({
     shadowColor:'#000',shadowOpacity:0.36,shadowRadius:18,
     shadowOffset:{width:0,height:8},elevation:16},
   menuContent:{paddingHorizontal:8,paddingVertical:8,gap:7},
+  measuring181:{opacity:0},
 });
