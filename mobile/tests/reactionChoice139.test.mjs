@@ -144,13 +144,13 @@ test('v139 DM picker retains original request lock and deletion guard',()=>{
  assert.ok(dm.includes('if(!isForeground||message.deleted_at||reactionLock.current'));
  assert.ok(dm.includes('reactionLock.current=true;'));
 });
-test('v139 primary Reply Copy Forward Edit and collapsed dangerous actions remain',()=>{
+test('v181 primary Reply Copy Forward Edit and directly visible gated actions remain',()=>{
  for(const label of ['Reply to selected message','Copy group message','Forward group message','Edit own group message'])
   assert.ok(group.includes(label));
  for(const label of ['Reply to private message','Copy private message','Forward private message','Edit own private message'])
   assert.ok(dm.includes(label));
- assert.ok(group.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
- assert.ok(dm.includes('morePrivateActions129&&<View style={styles.actionExtras129}>'));
+ assert.ok(group.includes('<View style={styles.actionExtraGrid129}>'));
+ assert.ok(dm.includes('<View style={styles.actionExtras129}>'));
 });
 test('v139 no media uploads, new native modules, API endpoints, or chat writes in helper',()=>{
  for(const forbidden of ['fetch(', 'api(', 'SecureStore', 'AsyncStorage','setMessages(', 'onReact(', 'onSend(', 'setTimeout('])
