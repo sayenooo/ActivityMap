@@ -18,8 +18,12 @@ Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
 $mobile = Join-Path $root 'mobile'
 
-# Check before launching npm or showing a QR; old branches must not silently pass.
+# Check before launching npm or showing a QR; unknown/detached branches must fail.
+# Since v131, merged releases are delivered on main, while the original
+# organizer feature branch is retained only for legacy demos.
+$preferredBranch = 'main'
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
+$allowedBranches175 = @($preferredBranch, $expectedBranch)
 $expectedMarker = 'v98'
 $expectedDmMarker = 'v17.0'
 $expectedInboxMarker = 'v15.0'
@@ -59,8 +63,12 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
     throw "Git was not found. Install Git for Windows and reopen CMD."
 }
 $actualBranch = (& git -C $root branch --show-current 2>$null)
-if ($LASTEXITCODE -ne 0 -or ($actualBranch -join '').Trim() -ne $expectedBranch) {
-    throw "WRONG ACTIVITYMAP BRANCH: expected $expectedBranch. Run: git switch $expectedBranch; git pull --ff-only"
+$actualBranchName175 = ($actualBranch -join '').Trim()
+if ($LASTEXITCODE -ne 0 -or $actualBranchName175 -notin $allowedBranches175) {
+    throw "WRONG ACTIVITYMAP BRANCH: expected main or $expectedBranch, found '$actualBranchName175'. Check 'git status' before 'git switch main' and 'git pull --ff-only origin main'."
+}
+if ($actualBranchName175 -eq $expectedBranch) {
+    Write-Warning "Legacy ActivityMap organizer branch selected. For the latest merged Chats and CI fixes, use 'git switch main' then 'git pull --ff-only origin main' (keep local edits; never reset)."
 }
 $exploreSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'App.tsx'))
 $myEventsSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'MyEventsPanel.tsx'))
@@ -221,8 +229,15 @@ if (-not $groupSource.Contains("import {groupChatHeader98} from './groupChatHead
     -not $groupHeader98Source.Contains("status==='READ_ONLY'?'Group chat")) {
     throw "STALE ACTIVITYMAP FILES: Group Chat v98 header or participant shortcut missing. Run git pull --ff-only, then restart Expo on a NEW port."
 }
+# On main, require concrete merged v173/v174 source before printing VERIFIED.
+# Legacy organizer demos retain their original v98+ verification path.
+if ($actualBranchName175 -eq $preferredBranch -and
+    (-not $inboxSource.Contains('chatTitleMatch173') -or
+     -not (Test-Path (Join-Path $root 'scripts/repair_mobile_lockfile_v174.cjs')))) {
+    throw "STALE ACTIVITYMAP MAIN: missing merged Chats v173 or CI recovery v174. Run 'git pull --ff-only origin main' before showing Expo QR."
+}
 $localCommit = (& git -C $root rev-parse --short HEAD)
-Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, $expectedManageNavMarker, $expectedOrganizerListMarker, $expectedOrganizerCardsMarker, $expectedManageCompactMarker, $expectedRosterMarker, $expectedRosterNamesMarker, $expectedQuickCheckInMarker, $expectedOrganizerHubMarker, $expectedSocialConnectionsMarker, $expectedSocialRequestsMarker, $expectedJoiningJourneyMarker, $expectedPinBrowserMarker, $expectedMapQuickActionsMarker, $expectedTodayAgendaMarker, $expectedMyEventsSearchMarker, $expectedQuickActions44Marker, $expectedScheduleConflictsMarker, $expectedMyCalendarMarker, $expectedBookingPickerMarker, $expectedSmartCalendarMarker, $expectedNextUpMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $expectedBranch ($localCommit)" -ForegroundColor Green
+Write-Host "VERIFIED ActivityMap $expectedExploreMarker, $expectedSearchMarker, $expectedMapMarker, $expectedFitMarker, $expectedCardsMarker, $expectedRefineMarker, $expectedCompactMarker, $expectedDetailsMarker, $expectedDirectionsMarker, $expectedCalendarMarker, $expectedOrganizerMarker, $expectedManageNavMarker, $expectedOrganizerListMarker, $expectedOrganizerCardsMarker, $expectedManageCompactMarker, $expectedRosterMarker, $expectedRosterNamesMarker, $expectedQuickCheckInMarker, $expectedOrganizerHubMarker, $expectedSocialConnectionsMarker, $expectedSocialRequestsMarker, $expectedJoiningJourneyMarker, $expectedPinBrowserMarker, $expectedMapQuickActionsMarker, $expectedTodayAgendaMarker, $expectedMyEventsSearchMarker, $expectedQuickActions44Marker, $expectedScheduleConflictsMarker, $expectedMyCalendarMarker, $expectedBookingPickerMarker, $expectedSmartCalendarMarker, $expectedNextUpMarker, Chats $expectedInboxMarker, DM $expectedDmMarker and Chat $expectedMarker on $actualBranchName175 ($localCommit)" -ForegroundColor Green
 if (-not (Test-Path (Join-Path $mobile 'package.json'))) {
     throw 'ActivityMap mobile/package.json is missing; run from the project checkout.'
 }
