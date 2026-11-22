@@ -384,3 +384,13 @@ Keep draft PR #58 unmerged and do not issue a QR before an integrated verificati
 **v219 follow-up — friendship GET/write ordering:** a confirmed friend request or block/unblock now invalidates any in-flight friendship status GET (including its error/loading cleanup). A late status response cannot overwrite a newer user action in the same profile. Three further regression cases were added, bringing the new v219 test file to **23 scenarios**; full repository execution remains outstanding.
 
 **Executed isolated verification (v219):** a standalone copy of `memberProfileScope219.ts` was tested with **Node 22.16 `--experimental-strip-types`: 15/15 isolated runtime checks PASS**, and compiled with **TypeScript 5.8.3 `tsc --noEmit --strict --target es2020`: PASS**. This does *not* execute the 23 committed source/integration tests or compile the whole Expo app. Both CI workflows for commit `a12ec9b` failed with **zero executed job steps**, including mobile, API and database jobs. Continue to require an integrated Windows run and physical iPhone UX acceptance before releasing or showing the milestone QR.
+
+
+## Acknowledged reactions across both group entry points — v220 (22 November 2026)
+
+**Integration finding:** the group reaction endpoint is a toggle. Both `App.tsx` and `JoinedChatPanel.tsx` previously coupled the POST and its follow-up history GET. In My Events, a successful POST followed by failed GET was incorrectly shown as `Reaction could not be saved. Please retry.`, so the next tap could *undo* the reaction. On the main App route, a history refresh failure could trigger a false global error despite POST acknowledgement.
+
+- Added `mobile/reactionWriteAndRefresh220.ts` and integrated it into **both real entry points**. The toggle POST is performed exactly once, synchronously. Only a failed POST is treated as an action failure. A failed follow-up GET is best-effort; normal authenticated polling refreshes history.
+- Refresh writes back only while the original group+account session still owns the screen, and never on A → B → A or background. All backend authorization and v218 same-frame reaction lock remain intact.
+- Added `mobile/tests/reactionWriteAndRefresh220.test.mjs` (15 cases) including a confirmed POST with broken GET, denied POST, late GET after group switch, non-retry and both entry point wiring. Updated v204 source assertions to the acknowledged-write helper.
+- **Release gate stays blocked** until the full Expo TypeScript/test suite and physical device journey are executed; GitHub Actions previously failed before running job steps. PR #58 remains draft and no QR is requested yet.

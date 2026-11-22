@@ -110,8 +110,9 @@ test('v204 stale A -> B -> A reaction response cannot overwrite the new group',(
   const react=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string)'),
     joined.indexOf('const verifiedChat118 ='));
   assert.ok(react.includes('const startedRevision204=currentOwner204.current.revision;'));
-  assert.equal((react.match(/if\(!currentGroupSend202\(startedRevision204,currentOwner204.current\)\)return false;/g)||[]).length,2);
-  assert.ok(react.includes('setMessages(rows);'));
+  assert.ok(react.includes('return await reactionWriteAndRefresh220('));
+  assert.ok(react.includes('rows => setMessages(rows)'));
+  assert.ok(react.includes('() => currentGroupSend202(startedRevision204,currentOwner204.current)'));
   assert.ok(react.includes('if(currentGroupSend202(startedRevision204,currentOwner204.current))'));
   assert.ok(react.includes('Reaction could not be saved. Please retry.'));
 });

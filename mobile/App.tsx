@@ -47,6 +47,7 @@ import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
+import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
@@ -1145,14 +1146,16 @@ export default function App() {
     await action(async () => {
       const eventId = selected.id;
       const generation = sessionEpoch.current.snapshot();
-      await api(`/activities/${eventId}/messages/reactions`, token, 'POST',
-        { message_id: messageId, emoji });
-      if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
-      saved = true;
-      const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
-      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
-        setMessages(updated);
-      }
+      // POST acknowledgement is authoritative. A failed history refresh must
+      // never encourage a second toggle that removes the new reaction.
+      saved = await reactionWriteAndRefresh220(
+        () => api(`/activities/${eventId}/messages/reactions`, token, 'POST',
+          { message_id: messageId, emoji }),
+        () => api<Message[]>(`/activities/${eventId}/messages`, token),
+        updated => setMessages(updated),
+        () => sessionEpoch.current.isCurrent(generation) &&
+          selectedEventId.current === eventId && isForeground,
+      );
     });
     return saved;
   }

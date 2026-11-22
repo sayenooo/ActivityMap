@@ -3,6 +3,7 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import ChatScreen from './ChatScreen';
 import {joinedChatDenied118,nextJoinedChatRefresh118,safeJoinedChat118} from './joinedChatResilience118';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
+import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
@@ -187,14 +188,17 @@ export default function JoinedChatPanel({
       !currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)) return false;
     const startedRevision204=currentOwner204.current.revision;
     try {
-      await request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
-        { message_id: messageId, emoji });
-      if(!currentGroupSend202(startedRevision204,currentOwner204.current))return false;
-      const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
-      if(!currentGroupSend202(startedRevision204,currentOwner204.current))return false;
-      setMessages(rows);
-      return true;
+      return await reactionWriteAndRefresh220(
+        () => request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
+          { message_id: messageId, emoji }),
+        () => request<ChatMessage[]>(`/activities/${activity.id}/messages`, token),
+        rows => setMessages(rows),
+        () => currentGroupSend202(startedRevision204,currentOwner204.current) &&
+          isForeground,
+      );
     } catch {
+      // Only a failed POST merits retry. A GET failure after an acknowledged
+      // toggle leaves the reaction saved and normal polling will catch up.
       if(currentGroupSend202(startedRevision204,currentOwner204.current))
         Alert.alert('ActivityMap', 'Reaction could not be saved. Please retry.');
       return false;
