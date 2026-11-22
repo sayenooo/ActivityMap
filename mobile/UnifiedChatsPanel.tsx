@@ -301,15 +301,15 @@ export default function UnifiedChatsPanel({
     <View style={styles.header}>
       <View style={styles.headerTitle}>
         <Text accessibilityRole="header" style={styles.title}>Chats</Text>
-        <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread · v15.0</Text>
+        <Text style={styles.subtitle}>{rows.length} chats · {unreadChats} unread</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Saved Messages"
         style={styles.savedShortcut} onPress={onOpenSaved}>
-        <Text style={styles.savedShortcutText}>☆ Saved</Text>
+        <Text style={styles.savedShortcutText}>☆</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh all chats"
         disabled={!isForeground||loading} style={styles.refresh} onPress={onRefresh}>
-        <Text style={styles.refreshText}>{loading?'Loading…':'↻ Refresh'}</Text>
+        <Text style={styles.refreshText}>{loading?'…':'↻'}</Text>
       </Pressable>
     </View>
     {unreadQuickTarget!==null&&<Pressable accessibilityRole="button"
@@ -336,7 +336,7 @@ export default function UnifiedChatsPanel({
         accessibilityHint={previewsHidden105
           ?'Searches chat names only while previews are hidden'
           :'Searches chat names and visible message previews, not full chat history'}
-        placeholder={chatSearchPlaceholder172(previewsHidden105)}
+        placeholder={chatSearchPlaceholder172(previewsHidden105)} placeholderTextColor="#838590"
         autoCapitalize="none" autoCorrect={false} returnKeyType="search"/>
       {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
         accessibilityHint="Clears the search without changing your chat folder"
@@ -458,7 +458,7 @@ export default function UnifiedChatsPanel({
         style={[styles.openArea,compact104&&styles.compactOpenArea104]}>
         <View style={[styles.avatar,row.kind==='group'&&styles.groupAvatar,
           compact104&&styles.compactAvatar104]}>
-          <Text style={styles.avatarText}>{row.kind==='group'?'♧':row.title.charAt(0).toUpperCase()||'•'}</Text>
+          <Text style={styles.avatarText}>{row.title.trim().charAt(0).toUpperCase()||'•'}</Text>
         </View>
         <View style={[styles.textColumn,compact104&&styles.compactTextColumn104]}>
           <View style={styles.topLine}>
@@ -482,7 +482,7 @@ export default function UnifiedChatsPanel({
                 :row.kind==='private'&&row.unreadInvitations>0
                   ?`✦ ${row.unreadInvitations} new invitation${row.unreadInvitations===1?'':'s'} · Open chat`
                 :row.kind==='private'&&isInvitationPreview75(row.preview)
-                  ?INVITATION_PREVIEW_LABEL75:`${row.kind==='group'?'Group · ':''}${row.preview}`}
+                  ?INVITATION_PREVIEW_LABEL75:row.preview}
             </Text>
             {row.unread>0&&<View style={styles.badge}><Text style={styles.badgeText}>
               {row.unread>99?'99+':row.unread}</Text></View>}
@@ -539,128 +539,100 @@ export default function UnifiedChatsPanel({
       <Text style={styles.collapseText170}>↑ Back to Chats top</Text>
       <Text style={styles.collapseDetail170}>Show first 24</Text>
     </Pressable>}
-    <Text style={styles.foot}>Drafts lists unfinished messages in accessible, nonarchived chats and never shows their text; open a draft chat to continue writing. Use the eye icon to hide inbox previews; this does not hide chat names, unread counts, notifications or messages inside a conversation. Use Comfy or Compact in the search bar to choose chat row spacing. Compact keeps unread badges and chat actions; pinned reordering keeps full-height rows. Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
+    <Text style={styles.foot}>Long-press a chat to pin, mute or archive. Previews are private until you show them.</Text>
   </View>;
 }
 const styles=StyleSheet.create({
-  panel:{padding:12,gap:14,backgroundColor:AM108.canvas},
-  header:{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:4},
+  panel:{paddingHorizontal:14,paddingTop:16,paddingBottom:22,gap:13,backgroundColor:'#141518',minHeight:580},
+  header:{flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:4,paddingBottom:4},
   headerTitle:{flex:1,gap:3},
-  title:{fontSize:29,fontWeight:'900',color:AM108.ink,letterSpacing:-0.7},
-  subtitle:{fontSize:12,color:'#637a91'},
-  savedShortcut:{padding:9,borderRadius:11,backgroundColor:'#e6f0ff'},
-  savedShortcutText:{fontSize:12,fontWeight:'800',color:'#186abd'},
-  refresh:{padding:9,borderRadius:11,backgroundColor:'#eaf3ff'},
-  refreshText:{fontSize:12,fontWeight:'700',color:'#1c70c8'},
-  unreadQuick168:{minHeight:48,flexDirection:'row',alignItems:'center',
-    justifyContent:'space-between',gap:10,paddingHorizontal:14,
-    paddingVertical:9,borderRadius:14,backgroundColor:'#eaf3ff',
-    borderWidth:1,borderColor:'#cfe3fc'},
-  unreadQuickActive168:{backgroundColor:'#f2f6fc'},
-  unreadQuickTitle168:{fontSize:13,fontWeight:'800',color:'#1769b8',flexShrink:1},
-  unreadQuickAction168:{fontSize:12,fontWeight:'700',color:'#477598'},
-  searchWrap:{flexDirection:'row',alignItems:'center',borderRadius:18,
-    paddingHorizontal:12,backgroundColor:AM108.surface,minHeight:52,
-    borderWidth:1,borderColor:AM108.border},
-  searchIcon:{fontSize:21,color:'#758a9d',paddingRight:8},
-  search:{fontSize:15,color:'#1b334c',flex:1,paddingVertical:11},
-  clear:{fontSize:24,color:'#60788f'},
+  title:{fontSize:29,fontWeight:'800',color:'#F6F6F8',letterSpacing:-0.6},
+  subtitle:{fontSize:11,color:'#9597A1'},
+  savedShortcut:{minWidth:44,minHeight:44,borderRadius:24,backgroundColor:'#303036',alignItems:'center',justifyContent:'center'},
+  savedShortcutText:{fontSize:27,fontWeight:'600',color:'#D7B8FF'},
+  refresh:{minWidth:44,minHeight:44,borderRadius:24,backgroundColor:'#26272C',alignItems:'center',justifyContent:'center'},
+  refreshText:{fontSize:23,fontWeight:'600',color:'#E6E6EA'},
+  unreadQuick168:{minHeight:42,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingHorizontal:13,paddingVertical:7,borderRadius:16,backgroundColor:'#24232C'},
+  unreadQuickActive168:{backgroundColor:'#30283D'},
+  unreadQuickTitle168:{fontSize:12,fontWeight:'700',color:'#D9C2FF',flexShrink:1},
+  unreadQuickAction168:{fontSize:11,fontWeight:'600',color:'#B8A5D6'},
+  searchWrap:{flexDirection:'row',alignItems:'center',borderRadius:19,paddingHorizontal:10,backgroundColor:'#0B0C0F',minHeight:50,borderWidth:1,borderColor:'#26272B'},
+  searchIcon:{fontSize:24,color:'#8E8F9A',paddingRight:7},
+  search:{fontSize:15,color:'#F0F0F2',flex:1,paddingVertical:9},
+  clear:{fontSize:24,color:'#A6A6B0'},
   clearSearch172:{minHeight:44,minWidth:44,alignItems:'center',
     justifyContent:'center',borderRadius:11},
-  searchSummary172:{fontSize:12,color:'#5b7187',fontWeight:'700',
-    paddingHorizontal:6},
-  densityButton104:{minHeight:44,minWidth:62,paddingHorizontal:8,alignItems:'center',
-    justifyContent:'center',borderLeftWidth:1,borderColor:'#d1dde9'},
-  densitySelected104:{backgroundColor:'#dcecff',borderRadius:9},
-  densityText104:{fontSize:11,fontWeight:'800',color:'#59748e'},
-  densitySelectedText104:{color:'#1769c2'},
-  previewButton105:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',
-    borderRadius:10},
-  previewActive105:{backgroundColor:'#dcecff'},
-  previewIcon105:{fontSize:19},
-  previewHint105:{fontSize:11,color:'#57758d',paddingHorizontal:5},
-  invitationShortcut75:{borderRadius:13,backgroundColor:'#e9f3ff',borderWidth:1,
-    borderColor:'#c6ddf5',paddingVertical:12,paddingHorizontal:14,gap:3,minHeight:58},
-  invitationShortcutTitle75:{fontSize:13,color:'#18578b',fontWeight:'800'},
-  invitationShortcutHint75:{fontSize:11,color:'#547993'},
-  folders:{gap:8,paddingVertical:2},
-  folder:{paddingVertical:11,paddingHorizontal:17,minHeight:43,
-    borderRadius:99,backgroundColor:'#EDF0F6',justifyContent:'center'},
-  activeFolder:{backgroundColor:AM108.primary},
-  folderText:{fontSize:13,color:'#54708b',fontWeight:'700'},
-  activeFolderText:{color:'#fff'},
-  sortBar103:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
-    gap:10,paddingHorizontal:4},
-  sortLabel103:{fontSize:12,color:'#5b7187',fontWeight:'700'},
+  searchSummary172:{fontSize:11,color:'#9B9DAC',fontWeight:'600',paddingHorizontal:7},
+  densityButton104:{minHeight:44,minWidth:55,paddingHorizontal:6,alignItems:'center',justifyContent:'center'},
+  densitySelected104:{backgroundColor:'#3C344A',borderRadius:14},
+  densityText104:{fontSize:11,fontWeight:'700',color:'#B2B3BD'},
+  densitySelectedText104:{color:'#DDCAFF'},
+  previewButton105:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:14},
+  previewActive105:{backgroundColor:'#35303D'},
+  previewIcon105:{fontSize:17},
+  previewHint105:{fontSize:11,color:'#9495A0',paddingHorizontal:7},
+  invitationShortcut75:{borderRadius:16,backgroundColor:'#272333',paddingVertical:11,paddingHorizontal:14,gap:3,minHeight:56},
+  invitationShortcutTitle75:{fontSize:13,color:'#DEC7FF',fontWeight:'800'},
+  invitationShortcutHint75:{fontSize:11,color:'#A9A1B6'},
+  folders:{gap:7,paddingVertical:4,paddingHorizontal:1},
+  folder:{paddingVertical:10,paddingHorizontal:16,minHeight:42,borderRadius:99,backgroundColor:'#28292D',justifyContent:'center'},
+  activeFolder:{backgroundColor:'#D1B3FF'},
+  folderText:{fontSize:13,color:'#D5D5DD',fontWeight:'700'},
+  activeFolderText:{color:'#17121E',fontWeight:'900'},
+  sortBar103:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingHorizontal:5},
+  sortLabel103:{fontSize:11,color:'#90919C',fontWeight:'700'},
   sortChoices103:{flexDirection:'row',gap:6},
-  sortChoice103:{minHeight:44,paddingHorizontal:13,borderRadius:12,backgroundColor:'#eef3f8',
-    alignItems:'center',justifyContent:'center'},
-  sortSelected103:{backgroundColor:'#dcecff',borderWidth:1,borderColor:'#a9cafa'},
-  sortChoiceText103:{fontSize:12,color:'#56708a',fontWeight:'700'},
-  sortSelectedText103:{color:'#1769c2'},
-  conversation:{flexDirection:'row',alignItems:'center',backgroundColor:AM108.surface,
-    borderRadius:19,borderWidth:1,borderColor:AM108.border,minHeight:75,
-    shadowColor:'#1B3052',shadowOpacity:0.035,shadowRadius:6,
-    shadowOffset:{width:0,height:3},elevation:1},
-  compactConversation104:{minHeight:60},
-  unreadConversation171:{backgroundColor:'#F2F6FF',borderColor:'#BFCFFF',
-    borderLeftWidth:3,borderLeftColor:AM108.primary},
-  openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:12,
-    paddingLeft:10,paddingRight:2,gap:12},
-  compactOpenArea104:{paddingVertical:6,minHeight:60,gap:9},
-  avatar:{width:48,height:48,borderRadius:24,backgroundColor:'#e1efff',
-    alignItems:'center',justifyContent:'center'},
-  compactAvatar104:{width:38,height:38,borderRadius:19},
-  groupAvatar:{backgroundColor:'#dff2e8'},
-  avatarText:{fontSize:20,color:'#2270b6',fontWeight:'800'},
-  textColumn:{flex:1,gap:7},
+  sortChoice103:{minHeight:40,paddingHorizontal:12,borderRadius:13,backgroundColor:'#24252A',alignItems:'center',justifyContent:'center'},
+  sortSelected103:{backgroundColor:'#41354F'},
+  sortChoiceText103:{fontSize:11,color:'#A6A7B1',fontWeight:'700'},
+  sortSelectedText103:{color:'#E3CBFF'},
+  conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#141518',borderBottomWidth:1,borderBottomColor:'#28292D',minHeight:76},
+  compactConversation104:{minHeight:62},
+  unreadConversation171:{backgroundColor:'#1A1A21',borderLeftWidth:2,borderLeftColor:'#C9A5FF'},
+  openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:10,paddingLeft:2,paddingRight:0,gap:12,minHeight:76},
+  compactOpenArea104:{paddingVertical:5,minHeight:62,gap:10},
+  avatar:{width:54,height:54,borderRadius:27,backgroundColor:'#4E3859',alignItems:'center',justifyContent:'center'},
+  compactAvatar104:{width:44,height:44,borderRadius:22},
+  groupAvatar:{backgroundColor:'#2F4E57'},
+  avatarText:{fontSize:22,color:'#F7EFFF',fontWeight:'800'},
+  textColumn:{flex:1,gap:6,minWidth:0},
   compactTextColumn104:{gap:3},
-  topLine:{flexDirection:'row',alignItems:'center',gap:6},
-  name:{flex:1,fontSize:15,fontWeight:'900',color:AM108.ink},
+  topLine:{flexDirection:'row',alignItems:'center',gap:5},
+  name:{flex:1,fontSize:15,fontWeight:'800',color:'#F6F6F9'},
   compactName104:{fontSize:14},
-  unreadName171:{color:AM108.primaryDark},
-  chatTitleMatch173:{backgroundColor:AM108.lime,color:AM108.ink,fontWeight:'900'},
-  draftMark106:{fontSize:14,fontWeight:'800',color:'#bc6727'},
-  muteIcon:{fontSize:12,color:'#7e91a5'},
-  time:{fontSize:10,color:'#7d8da1',maxWidth:122},
-  bottomLine:{flexDirection:'row',alignItems:'center',gap:6},
-  preview:{flex:1,fontSize:12,color:'#667b8d'},
-  compactPreview104:{fontSize:11},
-  unreadPreview171:{color:AM108.inkSoft,fontWeight:'700'},
-  invitationPreview75:{color:'#186abb',fontWeight:'800'},
-  badge:{borderRadius:14,backgroundColor:AM108.primary,
-    paddingHorizontal:8,paddingVertical:3},
-  badgeText:{color:'#fff',fontWeight:'800',fontSize:11},
-  pin:{paddingHorizontal:10,paddingVertical:19},
-  compactPin104:{minWidth:44,minHeight:44,paddingVertical:8,
-    justifyContent:'center',alignItems:'center'},
-  reorderHint102:{fontSize:12,color:'#56718b',paddingHorizontal:5},
+  unreadName171:{color:'#FFFFFF',fontWeight:'900'},
+  chatTitleMatch173:{backgroundColor:'#C4A4FF',color:'#17121E',fontWeight:'900'},
+  draftMark106:{fontSize:13,fontWeight:'800',color:'#E7AB76'},
+  muteIcon:{fontSize:11,color:'#9B9CA5'},
+  time:{fontSize:10,color:'#93949E',maxWidth:102},
+  bottomLine:{flexDirection:'row',alignItems:'center',gap:7},
+  preview:{flex:1,fontSize:13,color:'#9597A3'},
+  compactPreview104:{fontSize:12},
+  unreadPreview171:{color:'#D2D2DE',fontWeight:'600'},
+  invitationPreview75:{color:'#D8B8FF',fontWeight:'800'},
+  badge:{minWidth:22,minHeight:22,borderRadius:12,backgroundColor:'#BCA2EF',paddingHorizontal:5,paddingVertical:2,alignItems:'center',justifyContent:'center'},
+  badgeText:{color:'#17131E',fontWeight:'900',fontSize:11},
+  pin:{paddingHorizontal:8,paddingVertical:16,minWidth:40,alignItems:'center',justifyContent:'center'},
+  compactPin104:{minWidth:40,minHeight:44,paddingVertical:8,justifyContent:'center',alignItems:'center'},
+  reorderHint102:{fontSize:11,color:'#9899A3',paddingHorizontal:5},
   reorderControls102:{flexDirection:'column',alignItems:'center',justifyContent:'center'},
   reorderButton102:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
-  reorderText102:{fontSize:22,fontWeight:'800',color:'#1769c2'},
-  reorderDisabled102:{color:'#b8c5d2'},
-  pinIcon:{fontSize:15},
-  unpinned:{color:'#8294a5',fontSize:22},
+  reorderText102:{fontSize:22,fontWeight:'800',color:'#D4B8FF'},
+  reorderDisabled102:{color:'#64656D'},
+  pinIcon:{fontSize:15,color:'#B7A1D1'},
+  unpinned:{color:'#72747D',fontSize:22},
   empty:{alignItems:'center',padding:25,gap:8},
-  clearFilters101:{minHeight:44,alignItems:'center',justifyContent:'center',
-    borderRadius:10,backgroundColor:'#e6f1ff',paddingHorizontal:15,marginTop:5},
-  clearFiltersText101:{fontSize:13,fontWeight:'800',color:'#1769c2'},
-  emptyTitle:{color:'#224057',fontWeight:'700',fontSize:15},
-  emptyBody:{color:'#6b7e90',fontSize:12,lineHeight:18,textAlign:'center'},
-  error:{fontSize:12,color:'#a23838'},
-  pageProgress170:{fontSize:12,color:'#607a92',textAlign:'center',fontWeight:'600'},
-  collapseChats170:{minHeight:48,flexDirection:'row',alignItems:'center',
-    justifyContent:'space-between',gap:10,paddingHorizontal:14,
-    paddingVertical:11,borderRadius:14,backgroundColor:AM108.surface,
-    borderWidth:1,borderColor:AM108.border},
-  collapseText170:{fontSize:13,color:'#1769b8',fontWeight:'800',flexShrink:1},
-  collapseDetail170:{fontSize:12,color:'#60788f',fontWeight:'700',flexShrink:1},
-  showMore169:{minHeight:48,flexDirection:'row',alignItems:'center',
-    justifyContent:'space-between',gap:9,paddingHorizontal:14,
-    paddingVertical:11,borderRadius:14,backgroundColor:'#eaf3ff',
-    borderWidth:1,borderColor:'#c8def7'},
-  showMoreTitle169:{fontSize:13,fontWeight:'800',color:'#1769b8',flexShrink:1},
-  showMoreDetail169:{fontSize:11,fontWeight:'600',color:'#597992',
-    flexShrink:1,textAlign:'right'},
-  foot:{fontSize:11,color:'#708499',lineHeight:17,paddingHorizontal:6},
+  clearFilters101:{minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:13,backgroundColor:'#353043',paddingHorizontal:15,marginTop:5},
+  clearFiltersText101:{fontSize:13,fontWeight:'800',color:'#D9C0FF'},
+  emptyTitle:{color:'#F4F4F7',fontWeight:'700',fontSize:15},
+  emptyBody:{color:'#A4A4B0',fontSize:12,lineHeight:18,textAlign:'center'},
+  error:{fontSize:12,color:'#FF999E',paddingHorizontal:5},
+  pageProgress170:{fontSize:12,color:'#9A9CAA',textAlign:'center',fontWeight:'600'},
+  collapseChats170:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,paddingHorizontal:14,paddingVertical:11,borderRadius:14,backgroundColor:'#292A2F'},
+  collapseText170:{fontSize:13,color:'#D4B8FF',fontWeight:'800',flexShrink:1},
+  collapseDetail170:{fontSize:12,color:'#9596A2',fontWeight:'700',flexShrink:1},
+  showMore169:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:9,paddingHorizontal:14,paddingVertical:11,borderRadius:14,backgroundColor:'#292A31'},
+  showMoreTitle169:{fontSize:13,fontWeight:'800',color:'#D3B7FF',flexShrink:1},
+  showMoreDetail169:{fontSize:11,fontWeight:'600',color:'#A0A1AB',flexShrink:1,textAlign:'right'},
+  foot:{fontSize:11,color:'#797A83',lineHeight:17,paddingHorizontal:6,marginTop:8},
 });
