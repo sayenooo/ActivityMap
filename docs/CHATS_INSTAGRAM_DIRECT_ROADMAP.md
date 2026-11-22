@@ -1,0 +1,58 @@
+# ActivityMap Direct — Instagram-inspired messenger roadmap
+
+**Decision: 22 November 2026** — Pivot the chat *experience* from Telegram-inspired toward **Instagram Direct-inspired**. Product name remains **ActivityMap**. Do not imitate Instagram branding, logos, proprietary assets, or claim an Instagram connection.
+
+> This replaces the previous **Telegram-as-primary-design-reference** plan. Existing chat functionality, privacy, authorization and tested workflows remain assets; they should NOT be deleted or rebuilt.
+
+## Product goals
+
+1. **Direct messages first:** quickly find a real friend, open their chat, send/reply/react without searching through event screens.
+2. **Visual simplicity:** a clean **Messages** inbox with circular people shortcuts, readable recent conversations, clear unread count and a minimal composer. Start in a dark, high-contrast theme with ActivityMap's own indigo accent.
+3. **Warm social interactions:** quick ❤️ reactions, emoji/GIF/sticker affordances and intuitive photo sharing when supported by the backend.
+4. **ActivityMap identity:** groups are for events, with safety, capacity and organizer moderation. They share design patterns but need not pretend to be regular DMs.
+5. **Safety and reliability before feature count:** no fabricated presence, Stories or Notes; no cross-account preview, hidden images, duplicate sends or misleading delivery states.
+
+## What is already usable
+
+- Existing **UnifiedChatsPanel**, **DirectChatPanel**, and **ChatScreen**, backend authenticated group and private messages.
+- Inbox sorting, unread badges, search, pinned/archived chats, account-scoped drafts, notifications/badge flows.
+- Long-press contextual actions, Reply, message edit, reactions, save/delete/forward where authorized, friend blocking and privacy checks.
+- Existing group photos, media moderation, authenticated gallery/filmstrip and v184–v191 beta upload safeguards.
+
+These are **implementation building blocks**, not claims of complete iPhone acceptance. Native gallery and runners remain unverified.
+
+## Phased delivery (finish and verify each milestone)
+
+| Phase | Scope | Acceptance |
+| --- | --- | --- |
+| **D1 — Direct inbox foundation (v193)** | Messages title, People shortcuts from real non-archived private chats, indigo outgoing DM style. Preserve all existing inbox folders as accessible secondary controls. | Shortcuts only appear from authenticated inbox rows, unread indicator uses server count, account switch and archive remove a shortcut, search and regular rows still work |
+| **D2 — Comfortable private conversation** | More profile-focused private header, fewer visual distractions, clear sent/seen/failed states using only confirmed server data, simple compact rounded bubbles. | Reliable keyboard positioning and send/Reply, no duplicate send, no fake online / read statuses |
+| **D3 — Instagram-like interactions** | Quick heart on double tap, reachable reply/edit/emoji actions, compact reaction chips, sticker/GIF chooser for existing allowed media types. | One gesture → one intended action, server-confirmed reaction, no gesture conflict with scroll or long-press |
+| **D4 — Photos and videos** | Stable picker → preview → explicit Send in allowed group contexts; evaluate **DM media** only after confirming authenticated backend/storage API. | No unsupported upload controls, no public media links, cancellation/partial failure clear, iPhone tested |
+| **D5 — Personalization** | Optional per-chat color themes and safe UI preferences stored account-scope; pinned and muted chat entrypoints without crowding Inbox. | No server schema change for purely local UI preferences; no preference bleed across accounts |
+| **D6 — Hardening and release** | Windows mobile checks, iPhone UX acceptance, backend/API/database tests, fix Actions runner allocation, split/review oversized changes before main merge. | Green local/npm typecheck/tests, physical iPhone walkthrough, genuinely executed green CI, user-approved release |
+
+## Explicit non-goals
+
+- Pixel-perfect clone of Instagram; use original ActivityMap visual identity.
+- Fake Story/Note/online circles or read receipts. **People** is labeled “Recent private chats” and uses only existing private conversations.
+- Voice/video calling, ephemeral/vanishing messaging and DM file uploads without server capabilities and privacy review.
+- Introducing new public storage URLs, weakening moderation, auto-merging PRs, replacing backend or rewriting existing messages.
+- Recreating Telegram's deep folder/power-user workflows as the primary screen. Existing power features may remain accessible instead of being prioritized.
+
+## Implementation rules
+
+- **Keep current GitHub feature branch** `feat/telegram-inspired-chat-v178-20261122` for continuity with Windows checkouts and PR #58; the historical branch name does NOT represent the new product direction.
+- Continue in draft PR #58. Before merging, evaluate splitting the large PR into smaller reviewable changes; do not force push/reset or merge automatically.
+- Make each iteration small and testable. Preserve current group/DM backend contracts, authenticated scope, individual message actions and available accessibility semantics.
+- Use only server-authorized rows for shortcuts, not a separate contacts enumeration or cached previews.
+- On real device verify keyboard, voiceover/accessibility, tapping private chats, group membership changes, hidden/archived privacy, and small-screen layout. Avoid statements of tested success until tests actually run.
+
+## v193 initial implementation (committed)
+
+- `directQuickPeople193.ts`: at most 8 recent non-archived, server-authorized private conversations; no presence or Stories.
+- `UnifiedChatsPanel.tsx`: **Messages** header, `People` horizontal avatar shortcuts with actual unread dots; existing search/filters/actions preserved.
+- `DirectChatPanel.tsx`: new indigo outgoing bubbles, incoming dark neutral surface and send composer accent.
+- Tests: `directQuickPeople193.test.mjs` and updated old night palette checks.
+
+**Next:** D2 private chat screen polish and actual Windows + iPhone acceptance for the D1 changes.
