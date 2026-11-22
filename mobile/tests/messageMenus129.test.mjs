@@ -24,7 +24,8 @@ test('v180 group reaction choices remain before actions and retain selected coun
  assert.ok(groupMenu.indexOf('REACTION_EMOJIS.map(emoji =>')<groupMenu.indexOf('actionQuickGrid129'));
  assert.ok(groupMenu.includes("reactionChoice139(actionMessage.reactions,emoji,'group')"));
  assert.ok(groupMenu.includes('accessibilityState={{selected:option139.selected'));
- assert.ok(groupMenu.includes('reactionBusyId128!==null'));
+ assert.ok(groupMenu.includes('disabled={!canReactMenu206}'));
+ assert.ok(group.includes('reactionBusyId128!==null'));
  assert.ok(groupMenu.includes('selectedReaction129'));
 });
 test('v180 group actions preserve actual reply, copy, forward, edit permission gates',()=>{
@@ -48,7 +49,8 @@ test('v180 group restricted actions still require verified event privileges',()=
 test('v181 destructive group actions appear directly but still require confirmation',()=>{
  assert.ok(groupMenu.indexOf('<View style={styles.actionExtraGrid129}>')<groupMenu.indexOf('accessibilityLabel="Delete own group message"'));
  assert.ok(groupMenu.includes('onPress={()=>confirmGroupDelete(actionMessage)}'));
- assert.ok(groupMenu.includes("onPress={()=>Alert.alert('Remove attachment?'"));
+ assert.ok(groupMenu.includes('onPress={()=>confirmRemoveMedia208(actionMessage.id)}'));
+ assert.ok(group.includes("Alert.alert('Remove attachment?'"));
  assert.ok(group.includes('function confirmGroupDelete(message:ChatMessage)'));
  assert.ok(group.includes("Alert.alert('Delete message?'"));
 });
