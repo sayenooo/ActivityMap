@@ -341,3 +341,15 @@ Draft PR #58 stays unmerged. No Expo QR until the integrated Windows/iPhone mile
 - Added `mobile/tests/groupMutationScope216.test.mjs` (17 focused regression cases), and updated older v207 source assertions to the new scoped lock. Full repository mobile TypeScript/tests and native iPhone acceptance **remain unverified** until executed.
 
 Work continues on draft PR #58, not `main`. Expo QR waits until a substantial verified milestone.
+
+
+## Group Reply selection: no first-frame cross-chat quote — v217 (22 November 2026)
+
+**Finding:** the selected group reply was stored in unscoped React state, cleared only by a group-change effect. On the first render after navigating A → B or A → B → A, the former group's quote or unavailable-reply banner could briefly appear. A callback from a stale gesture or native context menu could also set Reply or initiate Send after navigation.
+
+- New pure `groupReplyScope217.ts` masks the selected Reply at render time using the monotonically increasing chat send-owner revision. A stale A quote cannot reappear in B or newly revisited A.
+- The Reply setter verifies both the group send revision and foreground mutation revision before applying a selection; replies cannot be opened by stale callbacks. Unselect remains allowed for current-session cleanup.
+- The Send handler checks the same current epochs before clearing draft or dispatching a POST, and existing v200 server-confirmed reply-target validation remains unchanged. No automatic retry, backend permission change or invented quote data.
+- Added `mobile/tests/groupReplyScope217.test.mjs` with **14 scenarios**. Full React Native compilation, all committed tests and iPhone UX remain pending a local Windows/device verification or working CI runners.
+
+Draft PR #58 remains unmerged. QR stays deferred to a substantial verified milestone.

@@ -24,6 +24,7 @@ import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {showGroupBubbleFooter198} from './groupBubbleFooter198';
 import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupReplyState200} from './groupReplyState200';
+import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
@@ -762,7 +763,6 @@ export default function ChatScreen({
   },[activityId,userId,authToken,isForeground]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
-  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const pendingSequence = useRef(0);
   const submitGuard = useRef<string | null>(null);
   useEffect(() => {
@@ -780,6 +780,22 @@ export default function ChatScreen({
   const mutationScope207=photoScope124+'|'+(isForeground?'foreground':'background');
   const mutationOwner207=useRef({scope:mutationScope207,revision:0});
   mutationOwner207.current=nextGroupSendOwner202(mutationOwner207.current,mutationScope207);
+  // v217: a Reply belongs to the render epoch that selected its message.
+  // No first-frame quote from group A may appear after A -> B -> A.
+  const replyRevision217=sendOwner202.current.revision;
+  const [replySelection217,setReplySelection217]=useState<{
+    revision:number;message:ChatMessage|null;
+  }>({revision:replyRevision217,message:null});
+  const replyTo=visibleGroupReply217(replySelection217,replyRevision217);
+  // The old render may still have a queued gesture or context-menu callback.
+  // Check both the current conversation and the foreground mutation lifetime.
+  const replyMutationRevision217=mutationOwner207.current.revision;
+  function setReplyTo(next:ChatMessage|null){
+    if(!currentGroupSend202(replyRevision217,sendOwner202.current)||
+       !currentGroupSend202(replyMutationRevision217,mutationOwner207.current)||
+       (next!==null&&!isForeground))return;
+    setReplySelection217({revision:replyRevision217,message:next});
+  }
   useEffect(()=>()=>{mutationOwner207.current={
     scope:mutationOwner207.current.scope,
     revision:mutationOwner207.current.revision+1,
@@ -1446,6 +1462,9 @@ export default function ChatScreen({
     actionMessage?messagesById.get(actionMessage.id):null);
   function sendSelectedReply() {
     const content = draft.trim();
+    if (!isForeground||
+      !currentGroupSend202(replyRevision217,sendOwner202.current)||
+      !currentGroupSend202(replyMutationRevision217,mutationOwner207.current))return;
     if (busy || !writable || !userId || replyUnavailable200 ||
       !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
     submitGuard.current = content;
