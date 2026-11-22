@@ -547,6 +547,7 @@ export default function ChatScreen({
     reactionLock128.current=false;setReactionBusyId128(null);
   },[activityId,userId,authToken]);
   const [photoSelection124,setPhotoSelection124]=useState<{id:string;scope:string}|null>(null);
+  const [photoGridOpen189,setPhotoGridOpen189]=useState(false);
   const [photoLoading124,setPhotoLoading124]=useState(false);
   const [photoFailed124,setPhotoFailed124]=useState(false);
   const photoTouch125=useRef<{x:number;y:number;id:string;scope:string}|null>(null);
@@ -565,6 +566,15 @@ export default function ChatScreen({
     [photoIds124,activePhotoId124]);
   const photoSource124=activePhotoId124&&activityId&&authToken
     ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
+  // Source data is only the authenticated, bounded, server-visible photo history.
+  // FlatList keeps thumbnail decoding limited to the visible rows.
+  const photoGridData189=useMemo(()=>{
+    if(!activityId||!authToken)return [];
+    return photoIds124.flatMap((id,index)=>{
+      const source=privateGroupPhotoSource124(BASE_URL,activityId,id,authToken);
+      return source?[{id,index,total:photoIds124.length,source}]:[];
+    });
+  },[photoIds124,activityId,authToken]);
   // Stable authenticated thumbnail objects prevent needless reloads during pinch/pan.
   const photoThumbSources187=useMemo(()=>{
     if(!activityId||!authToken)return [];
@@ -593,7 +603,8 @@ export default function ChatScreen({
       applyPhotoZoom126(photoZoomRef126.current>1?1:2,{x:0,y:0});
     }else photoLastTap126.current=tap;
   }
-  useEffect(()=>{setPhotoSelection124(null);setPhotoLoading124(false);
+  useEffect(()=>{setPhotoSelection124(null);setPhotoGridOpen189(false);
+    setPhotoLoading124(false);
     setPhotoFailed124(false);resetPhotoZoom126();},[activityId,userId,authToken]);
   // v127: quoted replies navigate only within this freshly loaded group history.
   const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
@@ -659,6 +670,7 @@ export default function ChatScreen({
     resetPhotoZoom126();
     Keyboard.dismiss();
     setPhotoLoading124(true);setPhotoFailed124(false);
+    setPhotoGridOpen189(false);
     setPhotoSelection124({id:messageId,scope:photoScope124});
   }
   function movePhoto124(nextId:string|null){
