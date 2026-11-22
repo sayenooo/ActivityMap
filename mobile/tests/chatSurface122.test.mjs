@@ -97,7 +97,7 @@ test('v122 chat submission and failure safety stay unchanged',()=>{
  assert.ok(group.includes('submitGuard.current === content) return;'));
  assert.ok(group.includes('submitGuard.current = content;'));
  assert.ok(group.includes("onDraftChange('')"));
- assert.ok(group.includes("setOutbox(previous => previous.map(message => message.id === localId"));
+ assert.ok(group.includes('message.id === localId && message.ownerRevision202 === startedRevision202'));
  assert.ok(group.includes("Not confirmed. Check the chat before sending again."));
  assert.ok(group.includes('!membersOpen && (writable'));
  assert.ok(group.includes('keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined'));
