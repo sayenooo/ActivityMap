@@ -200,7 +200,6 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
   const [messageScope180,setMessageScope180]=useState('');
-  const [morePrivateActions129,setMorePrivateActions129]=useState(false);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const latestReplyId130=useRef<string|null>(null);
   latestReplyId130.current=replyTo?.id??null;
@@ -301,7 +300,6 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     const incoming=countNewIncoming137(previous.rows,messages,userId,!followLatest.current);
     if(incoming>0)setNewIncoming137(count=>Math.min(100,count+incoming));
   },[messages,directScope137,userId]);
-  useEffect(()=>{setMorePrivateActions129(false);},[selectedMessage?.id,peerId,userId]);
   useEffect(()=>{setSelectedMessage(null);setMessageAnchor180(null);},[directScope156]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
@@ -1355,15 +1353,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             </Pressable>}
         </View>
         {(copyableMessage(selectedMessage)||selectedMessage.sender_id===userId)&&
-          <Pressable accessibilityRole="button" accessibilityLabel="More private message actions"
-            accessibilityState={{expanded:morePrivateActions129}}
-            onPress={()=>setMorePrivateActions129(value=>!value)}
-            style={styles.actionMoreToggle129}>
-            <Text style={styles.actionMoreLabel129}>
-              {morePrivateActions129?'Less options  ⌃':'More options  ⌄'}
-            </Text>
-          </Pressable>}
-        {morePrivateActions129&&<View style={styles.actionExtras129}>
+          <View style={styles.actionExtras129}>
           {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
             accessibilityLabel="Save private message" disabled={savingMessageId===selectedMessage.id}
             onPress={()=>void saveDirectText(selectedMessage)}
@@ -1561,7 +1551,7 @@ const styles=StyleSheet.create({
   actionDismissLabel129:{fontSize:18,color:AM108.muted},
   actionQuickGrid129:{flexDirection:'column',gap:1},
   actionQuick129:{width:'100%',minHeight:44,justifyContent:'center',alignItems:'flex-start',backgroundColor:'transparent',borderRadius:10,paddingHorizontal:12},
-  actionExtras129:{gap:1},
+  actionExtras129:{gap:1,borderTopWidth:1,borderTopColor:'#49434F',paddingTop:6},
   actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:12,backgroundColor:'transparent',borderRadius:10},
   actionMoreToggle129:{minHeight:44,justifyContent:'center',alignItems:'flex-start',paddingHorizontal:12,borderRadius:10},
   actionMoreLabel129:{fontSize:13,fontWeight:'700',color:'#D8C2F1'},
