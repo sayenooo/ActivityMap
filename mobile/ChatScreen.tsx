@@ -24,6 +24,7 @@ import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {showGroupBubbleFooter198} from './groupBubbleFooter198';
 import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupReplyState200} from './groupReplyState200';
+import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -1767,17 +1768,30 @@ export default function ChatScreen({
             </View>}
           </Pressable>
           {'delivery' in item && item.delivery === 'failed' && <Pressable
-            accessibilityRole="button" accessibilityLabel="Restore unsent message"
+            accessibilityRole="button" accessibilityLabel={failedGroupActionLabel201(draft)}
+            accessibilityHint={failedGroupAction201(draft)==='copy'
+              ?'Copies the failed message without changing what you are typing'
+              :'Returns the failed message to the composer without sending it'}
             style={styles.failedMessageAction}
             onPress={() => {
-              // Restore into an empty composer, never overwrite a newer draft.
+              // Never send automatically: an ambiguous POST may already exist.
+              // Never overwrite an unrelated newer message in the composer.
               if (!draft.trim()) {
                 onDraftChange(item.content);
                 setReplyTo(messagesById.get(item.reply_to_id || '') ?? null);
                 setOutbox(previous => previous.filter(message => message.id !== item.id));
+                replyComposerRef183.current?.focus();
+              } else {
+                void Clipboard.setStringAsync(item.content,{android:{isSensitive:true}})
+                  .then(()=>Alert.alert('Unsent text copied',
+                    'Your current draft is unchanged. Check the chat before sending again.'))
+                  .catch(()=>Alert.alert('Copy unsent message','Could not copy the failed message.'));
               }
             }}>
-            <Text style={styles.failedMessageText}>{item.deliveryError} Tap to restore draft</Text>
+            <Text style={styles.failedMessageText}>
+              {item.deliveryError} {failedGroupAction201(draft)==='copy'
+                ?'Copy unsent text':'Restore unsent draft'}
+            </Text>
           </Pressable>}
           {!!item.reactions?.length && <View style={[styles.reactionBadges, mine && styles.reactionBadgesMine]}>
             {item.reactions.map(reaction => <Pressable key={reaction.emoji}
