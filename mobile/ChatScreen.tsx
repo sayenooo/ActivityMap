@@ -80,6 +80,7 @@ export type ChatMember = {
 type Props = {
   title: string;
   userId?: string;
+  isForeground: boolean;
   chat: ChatAccess;
   messages: ChatMessage[];
   draft: string;
@@ -107,7 +108,7 @@ type Props = {
 };
 
 export default function ChatScreen({
-  title, userId, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack,
+  title, userId, isForeground, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   initialMembersOpen67 = false,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
@@ -121,6 +122,11 @@ export default function ChatScreen({
   const [groupBusy,setGroupBusy]=useState(false);
   const [uploadBusy,setUploadBusy]=useState(false);
   const uploadInFlight123=useRef(false);
+  const galleryMounted185=useRef(false);
+  useEffect(()=>{
+    galleryMounted185.current=true;
+    return ()=>{galleryMounted185.current=false;};
+  },[]);
   const [stagedGallery182,setStagedGallery182]=useState<{
     asset:ImagePicker.ImagePickerAsset;
     kind:'photo'|'video';
@@ -134,12 +140,13 @@ export default function ChatScreen({
   const [galleryImageFailed182,setGalleryImageFailed182]=useState(false);
   useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken]);
   useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status]);
+  useEffect(()=>{if(!isForeground)setStagedGallery182(null);},[isForeground]);
   const galleryOwner123=useRef({activityId,authToken});
   galleryOwner123.current={activityId,authToken};
-  const galleryRuntime184=useRef({status:chat.status,
+  const galleryRuntime184=useRef({status:chat.status,foreground:isForeground,
     allowPhotos:groupSettings?.allow_photos===true,
     allowVideos:groupSettings?.allow_videos===true});
-  galleryRuntime184.current={status:chat.status,
+  galleryRuntime184.current={status:chat.status,foreground:isForeground,
     allowPhotos:groupSettings?.allow_photos===true,
     allowVideos:groupSettings?.allow_videos===true};
   const [memberActionBusy107,setMemberActionBusy107]=useState(false);
@@ -254,7 +261,7 @@ export default function ChatScreen({
     finally{setMemberActionBusy107(false);}
   }
   async function chooseGroupUpload(){
-    if(!onUploadMedia||!activityId||!authToken||chat.status!=='ACTIVE'||
+    if(!onUploadMedia||!activityId||!authToken||chat.status!=='ACTIVE'||!isForeground||
        uploadInFlight123.current||uploadBusy||busy||stagedGallery182)return;
     uploadInFlight123.current=true;setUploadBusy(true);
     const owner123={activityId,authToken};
@@ -268,7 +275,8 @@ export default function ChatScreen({
         videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
       });
       if(picked.canceled||!picked.assets?.[0])return;
-      if(galleryOwner123.current.activityId!==owner123.activityId||
+      if(!galleryMounted185.current||!galleryRuntime184.current.foreground||
+         galleryOwner123.current.activityId!==owner123.activityId||
          galleryOwner123.current.authToken!==owner123.authToken)
         throw Error('The chat changed while choosing media. Choose the file again.');
       const preflight184=gallerySelection184(picked.assets,
@@ -280,13 +288,14 @@ export default function ChatScreen({
       // Native picker never sends; all selections require explicit review and Send.
       setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items});
     }catch(error){
-      if(galleryOwner123.current.activityId===owner123.activityId&&
+      if(galleryMounted185.current&&galleryRuntime184.current.foreground&&
+         galleryOwner123.current.activityId===owner123.activityId&&
          galleryOwner123.current.authToken===owner123.authToken)
         Alert.alert('Choose photo or video',
           error instanceof Error?error.message:'Could not open Photos.');
     }finally{uploadInFlight123.current=false;setUploadBusy(false);}
   }
-  const stagedGalleryVisible182=!!stagedGallery182&&
+  const stagedGalleryVisible182=isForeground&&!!stagedGallery182&&
     stagedGallery182.activityId===activityId&&
     stagedGallery182.authToken===authToken&&chat.status==='ACTIVE';
   const selectedGalleryItem184=stagedGallery182?.items[galleryActiveIndex184]||
@@ -314,7 +323,7 @@ export default function ChatScreen({
   async function sendStagedGallery182(){
     const selection=stagedGallery182;
     if(!selection||!onUploadMedia||!activityId||!authToken||
-       uploadInFlight123.current||uploadBusy||busy||chat.status!=='ACTIVE')return;
+       uploadInFlight123.current||uploadBusy||busy||chat.status!=='ACTIVE'||!isForeground)return;
     if(selection.activityId!==activityId||selection.authToken!==authToken){
       setStagedGallery182(null);return;
     }
@@ -327,7 +336,9 @@ export default function ChatScreen({
     uploadInFlight123.current=true;setUploadBusy(true);setGalleryProgress184(0);
     let confirmed184=0;
     const total184=selection.items.length;
-    const isCurrent184=()=>galleryOwner123.current.activityId===selection.activityId&&
+    const isCurrent184=()=>galleryMounted185.current&&
+      galleryRuntime184.current.foreground&&
+      galleryOwner123.current.activityId===selection.activityId&&
       galleryOwner123.current.authToken===selection.authToken;
     try{
       // Each authenticated POST returns a confirmed message or throws.
@@ -359,11 +370,12 @@ export default function ChatScreen({
           :reason);
       }
     }finally{
-      uploadInFlight123.current=false;setUploadBusy(false);setGalleryProgress184(0);
+      uploadInFlight123.current=false;
+      if(galleryMounted185.current){setUploadBusy(false);setGalleryProgress184(0);}
     }
   }
   function confirmGalleryPilot123(){
-    if(!onUploadMedia||chat.status!=='ACTIVE'||uploadBusy||busy||!groupSettings)return;
+    if(!onUploadMedia||chat.status!=='ACTIVE'||!isForeground||uploadBusy||busy||!groupSettings)return;
     Alert.alert('Try photo/video upload · beta',
       'Gallery uploads are being tested on iPhone. Choose up to 4 photos or videos, review them, and explicitly tap Send to share with this private group. If transfer fails, check the chat before retrying.',
       [{text:'Cancel',style:'cancel'},
