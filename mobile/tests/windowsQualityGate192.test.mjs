@@ -11,7 +11,7 @@ test('v192 mobile-only quality gate is an explicit opt-in without backend prereq
   assert.ok(script.includes('if (-not $MobileOnly) {'));
   assert.ok(script.includes("$python = Join-Path $root 'backend\\.venv\\Scripts\\python.exe'"));
   assert.ok(script.includes('if ($MobileOnly -and ($CheckSupabase -or $CheckRender))'));
-  assert.ok(script.includes('No Python/backend/database'));
+  assert.ok(script.includes('no Python/backend/database'));
 });
 
 test('v192 strict mobile sequence checks lockfile before TypeScript and tests',()=>{
