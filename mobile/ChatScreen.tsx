@@ -775,6 +775,9 @@ export default function ChatScreen({
   const focusReplyAfterMenu183=useRef(false);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
+    // A stale mutation from the prior chat must not leave this chat
+    // disabled while its old request is still resolving.
+    setEditBusy(false);
     focusReplyAfterMenu183.current=false;
   },[activityId,userId,authToken]);
   const canEditOwnText=(message:ChatMessage)=>
@@ -804,23 +807,46 @@ export default function ChatScreen({
     const text=editingText.trim();
     if(!onEditMessage||!editingMessage||!canEditOwnText(editingMessage)
        ||text.length===0||text.length>2000||editBusy)return;
+    const startedRevision207=sendOwner202.current.revision;
+    const targetId207=editingMessage.id;
     setEditBusy(true);
     try{
-      await onEditMessage(editingMessage.id,text);
-      setEditingMessage(null);setEditingText('');setActionMessage(null);
-    }catch(reason){Alert.alert('Edit message',reason instanceof Error?reason.message:'Edit failed.');}
-    finally{setEditBusy(false);}
+      await onEditMessage(targetId207,text);
+      // The request may finish after A -> B -> A. Only its original
+      // conversation may dismiss the edit UI or show a result.
+      if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;
+      setEditingMessage(current=>current?.id===targetId207?null:current);
+      setEditingText('');
+      setActionMessage(current=>current?.id===targetId207?null:current);
+    }catch(reason){
+      if(currentGroupSend202(startedRevision207,sendOwner202.current))
+        Alert.alert('Edit message',reason instanceof Error?reason.message:'Edit failed.');
+    }finally{
+      if(currentGroupSend202(startedRevision207,sendOwner202.current))
+        setEditBusy(false);
+    }
   }
   function confirmGroupDelete(message:ChatMessage){
     if(!onDeleteMessage||!canDeleteOwnText(message)||editBusy)return;
+    // Capture when the confirmation opens. Pressing "Delete" after leaving
+    // the group cannot dispatch a stale mutation to its old account.
+    const startedRevision207=sendOwner202.current.revision;
     Alert.alert('Delete message?','Remove this message for everyone in the group?',[
       {text:'Cancel',style:'cancel'},
       {text:'Delete for everyone',style:'destructive',onPress:()=>{
+        if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;
         setEditBusy(true);
         void onDeleteMessage(message.id).then(()=>{
-          setActionMessage(null);setEditingMessage(null);
-        }).catch(reason=>Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.'))
-          .finally(()=>setEditBusy(false));
+          if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;
+          setActionMessage(current=>current?.id===message.id?null:current);
+          setEditingMessage(current=>current?.id===message.id?null:current);
+        }).catch(reason=>{
+          if(currentGroupSend202(startedRevision207,sendOwner202.current))
+            Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');
+        }).finally(()=>{
+          if(currentGroupSend202(startedRevision207,sendOwner202.current))
+            setEditBusy(false);
+        });
       }},
     ]);
   }
