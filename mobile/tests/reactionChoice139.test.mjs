@@ -110,7 +110,7 @@ test('v139 helper is pure and preserves server reaction arrays',()=>{
  assert.equal(JSON.stringify(rows),before);
 });
 test('v139 group picker uses verified row reactions and selected metadata',()=>{
- assert.ok(group.includes("reactionChoice139(item.reactions,emoji,'group')"));
+ assert.ok(group.includes("reactionChoice139(actionMessage.reactions,emoji,'group')"));
  assert.ok(group.includes('accessibilityLabel={option139.label}'));
  assert.ok(group.includes('accessibilityState={{selected:option139.selected'));
  assert.ok(group.includes('option139.selected&&styles.reactionPicked139'));
@@ -125,17 +125,17 @@ test('v139 picker gives selected check and confirmed total without fake counts',
  for(const screen of [group,dm]){
   assert.ok(screen.includes("{option139.count>0&&<Text style={styles.reactionMeta139}>"));
   assert.ok(screen.includes("{option139.selected?'✓ ':''}{option139.count>99?'99+':option139.count}"));
-  assert.ok(screen.includes("reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary"));
+  assert.ok(screen.includes("reactionPicked139:{borderWidth:1.5,borderColor:'#D5B2FF'"));
  }
 });
 test('v139 existing six emoji pickers still call original authorized reaction handlers',()=>{
  assert.ok(group.includes('REACTION_EMOJIS.map(emoji => {'));
- assert.ok(group.includes('onPress={() => void reactToMessage(item.id, emoji)}'));
+ assert.ok(group.includes('onPress={() => void reactToMessage(actionMessage.id, emoji)}'));
  assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>{'));
  assert.ok(dm.includes('onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}'));
 });
 test('v139 group picker cannot send while another reaction is in flight',()=>{
- assert.ok(group.includes('disabled={!onReact||reactionBusyId128!==null||!!item.deleted_at}'));
+ assert.ok(group.includes('disabled={!onReact||reactionBusyId128!==null||!!actionMessage.deleted_at}'));
  assert.ok(group.includes('quickHeartAllowed128(messages.find(item=>item.id===messageId))'));
  assert.ok(group.includes('reactionLock128.current=true;'));
 });
