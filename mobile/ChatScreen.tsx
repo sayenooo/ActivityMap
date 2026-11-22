@@ -197,7 +197,14 @@ export default function ChatScreen({
   }|null>(null);
   const [galleryActiveIndex184,setGalleryActiveIndex184]=useState(0);
   const [galleryProgress184,setGalleryProgress184]=useState(0);
-  const [galleryNotice182,setGalleryNotice182]=useState('');
+  const [galleryNoticeState212,setGalleryNoticeState212]=useState({
+    revision:gallerySession212.current.revision,value:'',
+  });
+  const galleryNotice182=galleryNoticeState212.revision===gallerySession212.current.revision
+    ?galleryNoticeState212.value:'';
+  const setGalleryNotice182=(value:string)=>setGalleryNoticeState212({
+    revision:gallerySession212.current.revision,value,
+  });
   const [galleryImageFailed182,setGalleryImageFailed182]=useState(false);
   useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},
     [activityId,userId,authToken,isForeground,chat.status]);
