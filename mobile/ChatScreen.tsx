@@ -33,7 +33,7 @@ import {groupMutationLocked216,releaseGroupMutation216,visibleGroupEdit216} from
 import type {GroupMutationLock216} from './groupMutationScope216';
 import type {GroupSaveLock215} from './groupSaveLock215';
 import {visibleMemberView214} from './memberViewScope214';
-import {visibleMemberProfile219,profileActionLocked219,releaseProfileAction219} from './memberProfileScope219';
+import {visibleMemberProfile219,profileActionLocked219,releaseProfileAction219,profileStatusFresh219} from './memberProfileScope219';
 import type {ProfileActionLock219} from './memberProfileScope219';
 import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
 import {scopedMediaValue211} from './scopedMediaComposer211';
@@ -1443,7 +1443,11 @@ export default function ChatScreen({
     if(!profileCurrent219(revision,memberId)||
        profileActionLocked219(profileActionLock219.current,revision))return false;
     profileActionLock219.current={revision,memberId};
-    updateProfile219(revision,{busy:true,error:''});
+    // A previous friendship GET must not undo a confirmed friend/block action.
+    friendStatusReadEpoch219.current={
+      revision,serial:friendStatusReadEpoch219.current.serial+1,
+    };
+    updateProfile219(revision,{busy:true,error:'',friendLoading:false});
     return true;
   }
   function finishProfileAction219(revision:number,memberId:string){
@@ -1457,6 +1461,7 @@ export default function ChatScreen({
   friendStatusLoader.current=onLoadFriendStatus;
   const friendTargetRef=useRef<string|null>(null);
   friendTargetRef.current=membersOpen?selectedMember?.user_id??null:null;
+  const friendStatusReadEpoch219=useRef({revision:-1,serial:0});
   useEffect(()=>{
     let active=true;
     const startedRevision219=profileOwner219.current.revision;
@@ -1481,20 +1486,27 @@ export default function ChatScreen({
     const startedRevision219=profileOwner219.current.revision;
     const verifiedId=membersOpen?selectedMember?.user_id:null;
     const shouldLoad=!!(verifiedId&&verifiedId!==userId&&friendStatusLoader.current);
+    const readTicket219={
+      revision:startedRevision219,serial:friendStatusReadEpoch219.current.serial+1,
+    };
+    friendStatusReadEpoch219.current=readTicket219;
+    const isCurrentRead219=()=>active&&
+      profileCurrent219(startedRevision219,verifiedId??'')&&
+      profileStatusFresh219(readTicket219,friendStatusReadEpoch219.current);
     updateProfile219(startedRevision219,{
       friendship:null,friendForId:null,friendLoading:shouldLoad,error:'',busy:false,
     });
     if(shouldLoad&&verifiedId&&friendStatusLoader.current){
       void friendStatusLoader.current(verifiedId).then(result=>{
-        if(active&&profileCurrent219(startedRevision219,verifiedId))
+        if(isCurrentRead219())
           updateProfile219(startedRevision219,{friendForId:verifiedId,friendship:result});
       }).catch(()=>{
-        if(active&&profileCurrent219(startedRevision219,verifiedId))
+        if(isCurrentRead219())
           updateProfile219(startedRevision219,{
             error:'Unable to check friend request. Reopen this profile to retry.',
           });
       }).finally(()=>{
-        if(active&&profileCurrent219(startedRevision219,verifiedId))
+        if(isCurrentRead219())
           updateProfile219(startedRevision219,{friendLoading:false});
       });
     }

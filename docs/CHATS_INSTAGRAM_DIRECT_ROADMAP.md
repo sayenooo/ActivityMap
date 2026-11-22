@@ -380,3 +380,5 @@ Draft PR #58 remains unmerged. QR stays deferred to a substantial verified miles
 - Updated legacy friendship source assertions and added `mobile/tests/memberProfileScope219.test.mjs` (20 cases). Full npm test/typecheck, backend integration and iPhone verification remain pending; GitHub Actions runner still fails before executing any steps.
 
 Keep draft PR #58 unmerged and do not issue a QR before an integrated verification milestone.
+
+**v219 follow-up — friendship GET/write ordering:** a confirmed friend request or block/unblock now invalidates any in-flight friendship status GET (including its error/loading cleanup). A late status response cannot overwrite a newer user action in the same profile. Three further regression cases were added, bringing the new v219 test file to **23 scenarios**; full repository execution remains outstanding.

@@ -22,3 +22,13 @@ export function releaseProfileAction219(
   return lock.revision===revision&&lock.memberId===memberId
     ? {revision,memberId:null}:lock;
 }
+
+/** Reject stale friendship reads when any newer mutation or GET starts. */
+export type ProfileStatusTicket219={revision:number;serial:number};
+export function profileStatusFresh219(
+  ticket:ProfileStatusTicket219,current:ProfileStatusTicket219,
+):boolean{
+  return Number.isSafeInteger(ticket.revision)&&ticket.revision>=0&&
+    Number.isSafeInteger(ticket.serial)&&ticket.serial>=0&&
+    current.revision===ticket.revision&&current.serial===ticket.serial;
+}

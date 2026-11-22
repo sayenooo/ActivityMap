@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-import {visibleMemberProfile219,profileActionLocked219,releaseProfileAction219}
+import {visibleMemberProfile219,profileActionLocked219,releaseProfileAction219,profileStatusFresh219}
  from '../memberProfileScope219.ts';
 import {nextGroupSendOwner202,currentGroupSend202} from '../groupSendOwner202.ts';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
@@ -108,4 +108,20 @@ test('TypeScript and TSX source parse cleanly',()=>{
   assert.deepEqual(ast.parseDiagnostics.map(x=>
    ts.flattenDiagnosticMessageText(x.messageText,' ')),[],file);
  }
+});
+
+test('confirmed friendship mutation supersedes a pending GET ticket',()=>{
+ const pending={revision:3,serial:1};
+ const afterWrite={revision:3,serial:2};
+ assert.equal(profileStatusFresh219(pending,afterWrite),false);
+});
+test('only newest profile read ticket can refresh status',()=>{
+ assert.equal(profileStatusFresh219({revision:3,serial:2},{revision:3,serial:2}),true);
+ assert.equal(profileStatusFresh219({revision:2,serial:2},{revision:3,serial:2}),false);
+});
+test('friendship read callbacks and action start share invalidation ticket',()=>{
+ assert.ok(profile.includes('friendStatusReadEpoch219.current={'));
+ assert.ok(profile.includes('profileStatusFresh219(readTicket219,friendStatusReadEpoch219.current)'));
+ assert.ok(profile.includes('if(isCurrentRead219())'));
+ assert.ok(profile.includes('friendLoading:false'));
 });
