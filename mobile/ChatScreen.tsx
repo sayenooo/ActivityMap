@@ -25,6 +25,8 @@ import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
 import {galleryPreviewDetails182} from './galleryPreview182';
+import {gallerySelection184,GALLERY_BATCH_LIMIT184,removeStagedGallery184} from './gallerySelection184';
+import type {GalleryItem184} from './gallerySelection184';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {photoSwipeTarget125} from './photoSwipe125';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
@@ -122,9 +124,12 @@ export default function ChatScreen({
   const [stagedGallery182,setStagedGallery182]=useState<{
     asset:ImagePicker.ImagePickerAsset;
     kind:'photo'|'video';
+    items:GalleryItem184<ImagePicker.ImagePickerAsset>[];
     activityId:string;
     authToken:string;
   }|null>(null);
+  const [galleryActiveIndex184,setGalleryActiveIndex184]=useState(0);
+  const [galleryProgress184,setGalleryProgress184]=useState(0);
   const [galleryNotice182,setGalleryNotice182]=useState('');
   const [galleryImageFailed182,setGalleryImageFailed182]=useState(false);
   useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken]);
@@ -251,6 +256,8 @@ export default function ChatScreen({
       if(!groupSettings)throw Error('Group permissions are still loading. Try again.');
       const picked=await ImagePicker.launchImageLibraryAsync({
         mediaTypes:['images','videos'],allowsEditing:false,quality:0.8,
+        allowsMultipleSelection:true,selectionLimit:GALLERY_BATCH_LIMIT184,
+        orderedSelection:true,
         preferredAssetRepresentationMode:ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
         videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
       });
@@ -258,13 +265,14 @@ export default function ChatScreen({
       if(galleryOwner123.current.activityId!==owner123.activityId||
          galleryOwner123.current.authToken!==owner123.authToken)
         throw Error('The chat changed while choosing media. Choose the file again.');
-      const asset=picked.assets[0];
-      const preflight123=galleryPilotPreflight123(asset,
+      const preflight184=gallerySelection184(picked.assets,
         groupSettings.allow_photos,groupSettings.allow_videos);
-      if(!preflight123.ok)throw Error(preflight123.reason);
+      if(!preflight184.ok)throw Error(preflight184.reason);
+      const first=preflight184.items[0];
       setGalleryNotice182('');setGalleryImageFailed182(false);
-      // Native picker never sends; this remains a user-confirmed beta flow.
-      setStagedGallery182({...owner123,asset,kind:preflight123.kind});
+      setGalleryActiveIndex184(0);setGalleryProgress184(0);
+      // Native picker never sends; all selections require explicit review and Send.
+      setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items});
     }catch(error){
       if(galleryOwner123.current.activityId===owner123.activityId&&
          galleryOwner123.current.authToken===owner123.authToken)
@@ -275,8 +283,24 @@ export default function ChatScreen({
   const stagedGalleryVisible182=!!stagedGallery182&&
     stagedGallery182.activityId===activityId&&
     stagedGallery182.authToken===authToken&&chat.status==='ACTIVE';
-  const stagedGalleryInfo182=stagedGallery182
-    ?galleryPreviewDetails182(stagedGallery182.asset,stagedGallery182.kind):null;
+  const selectedGalleryItem184=stagedGallery182?.items[galleryActiveIndex184]||
+    stagedGallery182?.items[0]||null;
+  const stagedGalleryInfo182=selectedGalleryItem184
+    ?galleryPreviewDetails182(selectedGalleryItem184.asset,selectedGalleryItem184.kind):null;
+  function selectStagedGallery184(index:number){
+    if(uploadBusy||uploadInFlight123.current||!stagedGallery182?.items[index])return;
+    setGalleryActiveIndex184(index);setGalleryImageFailed182(false);
+  }
+  function removeSelectedGallery184(index:number){
+    if(uploadBusy||uploadInFlight123.current||!stagedGallery182)return;
+    const items=removeStagedGallery184(stagedGallery182.items,index);
+    if(items.length===0){setStagedGallery182(null);return;}
+    const first=items[0];
+    setStagedGallery182({...stagedGallery182,items,asset:first.asset,kind:first.kind});
+    setGalleryActiveIndex184(Math.min(galleryActiveIndex184>=index
+      ?Math.max(0,galleryActiveIndex184-1):galleryActiveIndex184,items.length-1));
+    setGalleryImageFailed182(false);
+  }
   function cancelStagedGallery182(){
     if(uploadBusy||uploadInFlight123.current)return;
     setStagedGallery182(null);
