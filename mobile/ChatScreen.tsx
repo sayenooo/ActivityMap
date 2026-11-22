@@ -24,6 +24,7 @@ import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
+import {galleryPreviewDetails182} from './galleryPreview182';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {photoSwipeTarget125} from './photoSwipe125';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
@@ -117,6 +118,14 @@ export default function ChatScreen({
   const [groupBusy,setGroupBusy]=useState(false);
   const [uploadBusy,setUploadBusy]=useState(false);
   const uploadInFlight123=useRef(false);
+  const [stagedGallery182,setStagedGallery182]=useState<{
+    asset:ImagePicker.ImagePickerAsset;
+    kind:'photo'|'video';
+    activityId:string;
+    authToken:string;
+  }|null>(null);
+  const [galleryNotice182,setGalleryNotice182]=useState('');
+  useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken]);
   const galleryOwner123=useRef({activityId,authToken});
   galleryOwner123.current={activityId,authToken};
   const [memberActionBusy107,setMemberActionBusy107]=useState(false);
@@ -232,22 +241,17 @@ export default function ChatScreen({
   }
   async function chooseGroupUpload(){
     if(!onUploadMedia||!activityId||!authToken||chat.status!=='ACTIVE'||
-       uploadInFlight123.current||uploadBusy||busy)return;
-    // Set the synchronous lock BEFORE opening the iOS picker; two taps cannot
-    // open two pickers and submit two private uploads.
-    uploadInFlight123.current=true;
-    setUploadBusy(true);
+       uploadInFlight123.current||uploadBusy||busy||stagedGallery182)return;
+    uploadInFlight123.current=true;setUploadBusy(true);
     const owner123={activityId,authToken};
     try{
       if(!groupSettings)throw Error('Group permissions are still loading. Try again.');
       const picked=await ImagePicker.launchImageLibraryAsync({
         mediaTypes:['images','videos'],allowsEditing:false,quality:0.8,
-         preferredAssetRepresentationMode:ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
-         videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
+        preferredAssetRepresentationMode:ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+        videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
       });
       if(picked.canceled||!picked.assets?.[0])return;
-      // A user may switch accounts or activities while the native picker is
-      // open. Never use a callback from the previous chat in that case.
       if(galleryOwner123.current.activityId!==owner123.activityId||
          galleryOwner123.current.authToken!==owner123.authToken)
         throw Error('The chat changed while choosing media. Choose the file again.');
@@ -255,16 +259,54 @@ export default function ChatScreen({
       const preflight123=galleryPilotPreflight123(asset,
         groupSettings.allow_photos,groupSettings.allow_videos);
       if(!preflight123.ok)throw Error(preflight123.reason);
-      await onUploadMedia(asset);
-      // Never surface previous-account success in the newly displayed chat.
-      if(galleryOwner123.current.activityId!==owner123.activityId||
-         galleryOwner123.current.authToken!==owner123.authToken)return;
-      setMediaPanel(null);setMediaToolsOpen121(false);
-      Alert.alert('Upload confirmed',
-        'The media was sent to the group. Media review rules may still apply.');
-    }catch(error){Alert.alert('Attach photo or video',
-      error instanceof Error?error.message:'Upload status unknown. Check the chat first.');}
-    finally{uploadInFlight123.current=false;setUploadBusy(false);}
+      setGalleryNotice182('');
+      // Native picker never sends; this remains a user-confirmed beta flow.
+      setStagedGallery182({...owner123,asset,kind:preflight123.kind});
+    }catch(error){
+      if(galleryOwner123.current.activityId===owner123.activityId&&
+         galleryOwner123.current.authToken===owner123.authToken)
+        Alert.alert('Choose photo or video',
+          error instanceof Error?error.message:'Could not open Photos.');
+    }finally{uploadInFlight123.current=false;setUploadBusy(false);}
+  }
+  const stagedGalleryVisible182=!!stagedGallery182&&
+    stagedGallery182.activityId===activityId&&
+    stagedGallery182.authToken===authToken&&chat.status==='ACTIVE';
+  const stagedGalleryInfo182=stagedGallery182
+    ?galleryPreviewDetails182(stagedGallery182.asset,stagedGallery182.kind):null;
+  function cancelStagedGallery182(){
+    if(uploadBusy||uploadInFlight123.current)return;
+    setStagedGallery182(null);
+  }
+  async function sendStagedGallery182(){
+    const selection=stagedGallery182;
+    if(!selection||!onUploadMedia||!activityId||!authToken||
+       uploadInFlight123.current||uploadBusy||busy||chat.status!=='ACTIVE')return;
+    if(selection.activityId!==activityId||selection.authToken!==authToken){
+      setStagedGallery182(null);return;
+    }
+    const check=galleryPilotPreflight123(selection.asset,
+      groupSettings?.allow_photos===true,groupSettings?.allow_videos===true);
+    if(!check.ok||check.kind!==selection.kind){
+      setStagedGallery182(null);
+      Alert.alert('Cannot send media',check.ok?'The selected media changed.':check.reason);
+      return;
+    }
+    uploadInFlight123.current=true;setUploadBusy(true);
+    try{
+      await onUploadMedia(selection.asset);
+      if(galleryOwner123.current.activityId!==selection.activityId||
+         galleryOwner123.current.authToken!==selection.authToken)return;
+      setStagedGallery182(null);setMediaPanel(null);setMediaToolsOpen121(false);
+      setGalleryNotice182('Upload confirmed. Media may be waiting for group review.');
+    }catch(error){
+      if(galleryOwner123.current.activityId===selection.activityId&&
+         galleryOwner123.current.authToken===selection.authToken){
+        setStagedGallery182(null);
+        Alert.alert('Media upload',
+          error instanceof Error?error.message:'Upload status unknown. Check the chat before trying again.');
+      }
+    }finally{uploadInFlight123.current=false;setUploadBusy(false);}
   }
   function confirmGalleryPilot123(){
     if(!onUploadMedia||chat.status!=='ACTIVE'||uploadBusy||busy||!groupSettings)return;
