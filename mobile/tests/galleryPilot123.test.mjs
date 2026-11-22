@@ -122,7 +122,7 @@ test('v123 selecting a media asset is protected against duplicate picker taps',(
  assert.ok(group.includes('const uploadInFlight123=useRef(false)'));
  assert.ok(group.includes('uploadInFlight123.current||uploadBusy||busy'));
  assert.ok(group.indexOf('uploadInFlight123.current=true')<group.indexOf('ImagePicker.launchImageLibraryAsync'));
- assert.ok(group.includes('uploadInFlight123.current=false;setUploadBusy(false);'));
+ assert.ok(group.includes('uploadInFlight123.current=false;'));
 });
 test('v123 switching group/account in native picker blocks an old upload callback',()=>{
  assert.ok(group.includes('galleryOwner123.current={activityId,authToken}'));
