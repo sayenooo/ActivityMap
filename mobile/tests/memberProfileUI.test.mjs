@@ -42,7 +42,7 @@ test('sender profile access does not hijack message bubble reactions or swipe-to
   assert.ok(chat.includes('swipeHandled.current=true;'));
   assert.ok(chat.includes('longPressHandled.current || item.id.startsWith(\'local-\')'));
   assert.ok(chat.includes("}else if(gesture==='heart'){"));
-  assert.ok(chat.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
+  assert.ok(chat.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}'));
   assert.ok(chat.includes('onPress={sendSelectedReply}'));
   assert.ok(chat.includes('submitBehavior="newline"'));
   assert.ok(chat.includes('!membersOpen && (writable'));
