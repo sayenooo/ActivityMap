@@ -1,0 +1,64 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+
+const read=(path)=>readFileSync(new URL(path,import.meta.url),'utf8');
+const group=read('../ChatScreen.tsx');
+const dm=read('../DirectChatPanel.tsx');
+const overlay=read('../MessageActionPopover180.tsx');
+
+test('v183 group Reply from context actions focuses the existing composer after popup closes',()=>{
+ assert.ok(group.includes('const replyComposerRef183=useRef<TextInput>(null)'));
+ assert.ok(group.includes('const focusReplyAfterMenu183=useRef(false)'));
+ assert.ok(group.includes('focusReplyAfterMenu183.current=true;setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(group.includes('if(focusReplyAfterMenu183.current&&replyTo&&chat.status===\'ACTIVE\')'));
+ assert.ok(group.includes('replyComposerRef183.current?.focus()'));
+ assert.ok(group.includes('ref={replyComposerRef183}'));
+ assert.ok(group.includes('focusReplyAfterMenu183.current=false;'));
+});
+
+test('v183 direct Reply focuses only for its live authorized conversation',()=>{
+ assert.ok(dm.includes('const replyComposerRef183=useRef<TextInput>(null)'));
+ assert.ok(dm.includes('const focusReplyAfterMenu183=useRef(false)'));
+ assert.ok(dm.includes('focusReplyAfterMenu183.current=true;beginDirectReply(selectedMessage);'));
+ assert.ok(dm.includes('if(focusReplyAfterMenu183.current&&replyTo&&isForeground)'));
+ assert.ok(dm.includes('replyComposerRef183.current?.focus()'));
+ assert.ok(dm.includes('ref={replyComposerRef183}'));
+ assert.ok(dm.includes('focusReplyAfterMenu183.current=false;'));
+});
+
+test('v183 Reply does not send, erase drafts, or reuse edit composer refs',()=>{
+ for(const screen of [group,dm]){
+  assert.ok(screen.includes('const editComposerRef181=useRef<TextInput>(null)'));
+  assert.ok(screen.includes('const replyComposerRef183=useRef<TextInput>(null)'));
+  assert.ok(screen.includes('onDismiss={()=>{')||screen.includes('onDismiss={() => {'));
+ }
+ assert.ok(group.includes('onPress={sendSelectedReply}'));
+ assert.ok(group.includes('value={draft}'));
+ assert.ok(dm.includes('onPress={()=>void send()}'));
+ assert.ok(dm.includes('value={composerValue131}'));
+ assert.ok(!overlay.includes('onSend('));
+});
+
+test('v183 account and peer switches clear pending reply focus',()=>{
+ assert.ok(group.includes('focusReplyAfterMenu183.current=false;\n  },[activityId,userId,authToken]);'));
+ assert.ok(dm.includes('focusReplyAfterMenu183.current=false;\n  },[peer.user_id,userId,token]);'));
+ assert.ok(group.includes('onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}'));
+ assert.ok(dm.includes('onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}'));
+});
+
+test('v183 gallery picker no longer uploads on selection (old test regression)',()=>{
+ const mediaTest=read('./galleryMedia.test.mjs');
+ assert.ok(mediaTest.includes('setStagedGallery182({...owner123,asset,kind:preflight123.kind})'));
+ assert.ok(mediaTest.includes('await onUploadMedia(selection.asset)'));
+ assert.ok(mediaTest.includes('Send selected attachment'));
+ assert.ok(!mediaTest.includes("chat.includes('onUploadMedia(asset)')"));
+});
+
+test('v183 changed chat screens still parse as TSX',()=>{
+ for(const [name,source] of [['ChatScreen.tsx',group],['DirectChatPanel.tsx',dm]]){
+  const parsed=ts.createSourceFile(name,source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+  assert.deepEqual(parsed.parseDiagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')),[],name);
+ }
+});
