@@ -39,15 +39,14 @@ test('v180 group restricted actions still require verified event privileges',()=
  assert.ok(groupMenu.includes('copyableMessage(actionMessage)&&activityId&&authToken'));
  assert.ok(groupMenu.includes('groupSettings?.can_manage&&!actionMessage.deleted_at'));
  assert.ok(groupMenu.includes("actionMessage.media.status==='pending'&&groupSettings?.can_manage"));
- assert.ok(groupMenu.includes('(actionMessage.sender_id===userId)||groupSettings?.can_manage') ||
-   groupMenu.includes('(actionMessage.sender_id===userId)||'));
+ assert.ok(groupMenu.includes('(actionMessage.sender_id===userId||groupSettings?.can_manage)'));
  assert.ok(groupMenu.includes("accessibilityLabel={groupSettings.pinned_message_id===actionMessage.id?'Unpin message':'Pin message'}"));
  assert.ok(groupMenu.includes('accessibilityLabel="Approve group media"'));
  assert.ok(groupMenu.includes('accessibilityLabel="Remove group media"'));
  assert.ok(groupMenu.includes('accessibilityLabel="Save group message"'));
 });
-test('v180 destructive group actions remain behind user-selected More and confirmation',()=>{
- assert.ok(groupMenu.indexOf('moreGroupActions129&&<View')<groupMenu.indexOf('accessibilityLabel="Delete own group message"'));
+test('v181 destructive group actions appear directly but still require confirmation',()=>{
+ assert.ok(groupMenu.indexOf('<View style={styles.actionExtraGrid129}>')<groupMenu.indexOf('accessibilityLabel="Delete own group message"'));
  assert.ok(groupMenu.includes('onPress={()=>confirmGroupDelete(actionMessage)}'));
  assert.ok(groupMenu.includes("onPress={()=>Alert.alert('Remove attachment?'"));
  assert.ok(group.includes('function confirmGroupDelete(message:ChatMessage)'));
@@ -71,16 +70,17 @@ test('v180 private reaction picker and message actions are still secure',()=>{
  assert.ok(directMenu.includes('Date.now()-Date.parse(selectedMessage.sent_at)<=48*60*60*1000'));
  assert.ok(dm.includes("Alert.alert('Delete message?'"));
 });
-test('v180 actions are full width, More stays collapsed until tapped',()=>{
+test('v181 all authorized actions appear in one scrolling popover with full-width touch rows',()=>{
  for(const source of [group,dm]){
   assert.ok(source.includes("actionQuickGrid129:{flexDirection:'column',gap:1}"));
   assert.ok(source.includes("actionQuick129:{width:'100%',minHeight:44"));
-  assert.ok(source.includes('actionMoreToggle129:{minHeight:44'));
  }
- assert.ok(group.includes('const [moreGroupActions129,setMoreGroupActions129]=useState(false)'));
- assert.ok(dm.includes('const [morePrivateActions129,setMorePrivateActions129]=useState(false)'));
- assert.ok(groupMenu.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
- assert.ok(directMenu.includes('morePrivateActions129&&<View style={styles.actionExtras129}>'));
+ assert.ok(groupMenu.includes('<View style={styles.actionExtraGrid129}>'));
+ assert.ok(directMenu.includes('<View style={styles.actionExtras129}>'));
+ assert.ok(!groupMenu.includes('More options'));
+ assert.ok(!directMenu.includes('More options'));
+ assert.ok(!group.includes('setMoreGroupActions129'));
+ assert.ok(!dm.includes('setMorePrivateActions129'));
 });
 test('v180 anchored overlay is dismissible and stays inside phone bounds',()=>{
  assert.ok(popover.includes('<Modal visible={visible} animationType="fade" transparent'));
