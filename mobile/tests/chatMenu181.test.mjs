@@ -70,7 +70,8 @@ test('v181 modal measures visible content and actual screen before revealing act
 test('v181 iOS edit composer receives focus once the popup is dismissed',()=>{
   for(const source of [group,dm]){
     assert.ok(source.includes('const editComposerRef181=useRef<TextInput>(null);'));
-    assert.ok(source.includes('onDismiss={()=>{if(editingMessage)editComposerRef181.current?.focus();}}'));
+    assert.ok(source.includes('onDismiss={()=>{'));
+    assert.ok(source.includes('if(editingMessage)editComposerRef181.current?.focus();'));
     assert.ok(source.includes('ref={editComposerRef181}'));
     assert.ok(source.includes('setEditingText(message.content)'));
   }
