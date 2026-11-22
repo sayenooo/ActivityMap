@@ -212,3 +212,29 @@ Milestone gate remains open. Keep **draft PR #58** unmerged and do not request a
 - **Coverage:** 11 pure permission tests in `mobile/tests/groupMediaPermissions208.test.mjs` and 12 menu/session integration tests in `mobile/tests/groupMenuAsyncScope208.test.mjs`; old v129 and v181 menu tests updated for current UI. **20/20 isolated runtime permission scenarios and 8/8 source-wiring assertions passed**. The complete mobile Node/TypeScript suite and device testing remain unverified while GitHub Actions runners execute zero steps.
 
 Keep draft PR #58 unmerged. This is a group-chat reliability increment, **not** the finished Expo QR review milestone.
+
+
+## Group milestone stabilization: legacy tests and render-time settings isolation — v209 (22 November 2026)
+
+**Scope:** rather than adding more chat actions, this pass aligns older static UX tests with the current v199–v208 implementation and closes an initial-render organizer-settings disclosure after A → B or A → B → A navigation.
+
+### Real implementation
+- Added a **monotonic owner revision** for fetched group settings, scoped to activity ID, account ID and auth token. A new conversation immediately sees `groupSettings=null`, even before the old `useEffect` cleanup runs. Old organizer/media permissions and pinned metadata cannot appear in the new group's first render.
+- Group settings, editing-settings contents and Settings panel visibility all use the derived **current-revision guard**. Pending periodic settings responses are ignored if they originate from another render-session. The server continues to be the only permission authority.
+- Added `mobile/tests/groupSettingsScope209.test.mjs`: 10 targeted tests for group/account/token changes, A → B → A, fetch races and settings/media/pin wiring.
+
+### Legacy test reconciliation
+Seven older chat tests had exact-source assertions for previous UI designs; updated **without removing the underlying safety goals**:
+
+- `chatVisual113.test.mjs`: current accessible failed-send action and 48pt purple Send design
+- `chatSurface122.test.mjs`: v202 session-scoped outbox reconciliation rather than global local-ID matching
+- `groupMediaBubble186.test.mjs` and `groupPhotoViewer124.test.mjs`: v199 safe photo/video tap routing that suppresses accidental double-tap ❤️
+- `savedMessages.test.mjs`: current anchored message-menu Save target
+- `photoViewerScope190.test.mjs`: Shared Photos entry in v197 group options rather than removed header shortcut
+- `messageComposer130.test.mjs`: character counter follows the existing edit text when Edit is open, instead of using the unrelated unsent draft
+
+The static review revisited dozens of group/chat tests and compared **171 literal source expectations** from these eight modified test files against the current group screen; no remaining unconditional mismatch was observed (one old test deliberately uses an OR fallback). This is **not** the same as running Node tests or compiling React Native.
+
+### Release gate still open
+- Remote GitHub Actions `Mobile checks` and `ActivityMap checks` fail with **zero job steps and no assigned runner**. Workflow definitions require Node 22 and execute `npm ci`, `npm run typecheck` and `npm test`; there is no evidence of a source-code failure from those runs.
+- Existing `scripts/verify_windows.ps1 -MobileOnly -SkipInstall` is the intended local fallback after dependencies are installed. Do not request an Expo QR or merge draft PR #58 until the comprehensive test run and real device UX acceptance have actually succeeded.
