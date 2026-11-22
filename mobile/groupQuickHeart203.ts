@@ -1,4 +1,4 @@
-import {quickHeartAllowed128} from './messageGestures128';
+import {quickHeartAllowed128} from './messageGestures128.ts';
 
 export type QuickHeartMessage203={
   id?:unknown;
