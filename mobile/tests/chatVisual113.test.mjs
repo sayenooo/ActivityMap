@@ -98,7 +98,7 @@ test('v113 group message composer accommodates real iPhone keyboard resizing',()
 });
 test('v113 send still uses original callbacks and disabled empty states',()=>{
  assert.ok(group.includes('onPress={sendSelectedReply}'));
- assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}'));
+ assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
  assert.ok(dm.includes('onPress={()=>void send()}'));
  assert.ok(dm.includes('disabled={!draft.trim()||sending||'));
   assert.ok(dm.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
