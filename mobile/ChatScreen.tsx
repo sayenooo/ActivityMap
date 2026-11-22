@@ -23,6 +23,7 @@ import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {showGroupBubbleFooter198} from './groupBubbleFooter198';
 import {groupDoubleTap199} from './groupDoubleTap199';
+import {groupReplyState200} from './groupReplyState200';
 import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -531,6 +532,14 @@ export default function ChatScreen({
     submitGuard.current = null;
   }, [draft]);
   const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
+  // A selected reply and optimistic bubbles belong to the current account
+  // and group. A different group cannot inherit them on navigation.
+  useEffect(()=>{
+    setReplyTo(null);
+    setOutbox([]);
+  },[activityId,userId,authToken]);
+  const replyState200=useMemo(()=>groupReplyState200(replyTo,messages),[replyTo,messages]);
+  const replyUnavailable200=replyState200.status==='unavailable';
   const visibleMessages = useMemo<ChatViewMessage[]>(() =>
     visibleChatMessages<ChatViewMessage>(messages, outbox), [messages, outbox]);
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(visibleMessages),[visibleMessages]);
@@ -1024,7 +1033,8 @@ export default function ChatScreen({
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
   function sendSelectedReply() {
     const content = draft.trim();
-    if (busy || !writable || !userId || !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
+    if (busy || !writable || !userId || replyUnavailable200 ||
+      !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
     submitGuard.current = content;
     const replyToId = replyTo?.id;
     const localId = `local-${++pendingSequence.current}`;
@@ -1916,10 +1926,17 @@ export default function ChatScreen({
               <Text style={styles.cancelReplyText}>✕</Text>
             </Pressable>
           </View>}
-          {!editingMessage && !!replyTo && <View style={styles.composerReply}>
+          {!editingMessage && !!replyTo && <View style={[styles.composerReply,
+            replyUnavailable200&&styles.replyUnavailable200]}>
             <View style={styles.composerReplyText}>
-              <Text style={styles.composerReplyName} numberOfLines={1}>Reply to {getSenderName(replyTo)}</Text>
-              <Text style={styles.composerReplyBody} numberOfLines={1}>{replyTo.content}</Text>
+              <Text style={styles.composerReplyName} numberOfLines={1}>
+                {replyUnavailable200?'Reply unavailable':`Reply to ${getSenderName(replyState200.target??replyTo)}`}
+              </Text>
+              <Text style={styles.composerReplyBody} numberOfLines={2}>
+                {replyUnavailable200
+                  ?'Original message is no longer available. Cancel this reply to send.'
+                  :replyState200.target?.content??replyTo.content}
+              </Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply"
               style={styles.cancelReply} onPress={() => setReplyTo(null)}>
@@ -2065,9 +2082,12 @@ export default function ChatScreen({
             : <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
-            disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}
+            disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}
+            accessibilityState={{disabled:busy || !draft.trim() ||
+              draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}}
             onPress={sendSelectedReply}
-            style={[styles.send, (busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130) && styles.sendDisabled]}
+            style={[styles.send, (busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 ||
+              replyUnavailable200) && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>{busy ? '…' : '➤'}</Text>
           </Pressable>}
@@ -2755,6 +2775,7 @@ const styles = StyleSheet.create({
   replyAction: { fontSize: 11, fontWeight: '600', color: '#507eaf', paddingVertical: 3 },
   composerWrapper:{backgroundColor:'#15161C',borderTopWidth:1,borderColor:'#292A36'},
   composerReply:{flexDirection:'row',alignItems:'center',paddingHorizontal:16,paddingTop:10,paddingBottom:9,gap:12,backgroundColor:'#322B3C'},
+  replyUnavailable200:{backgroundColor:'#48323A',borderTopWidth:1,borderTopColor:'#80505B'},
   composerReplyText:{flex:1,borderLeftWidth:3,borderLeftColor:'#C4A4FF',paddingLeft:10},
   composerReplyName:{fontSize:12,color:'#EDD9FF',fontWeight:'900'},
   composerReplyBody:{fontSize:12,color:'#C2B4C8'},
