@@ -1199,7 +1199,7 @@ export default function App() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178]}>
       {directPeer && token && userId
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
@@ -2306,6 +2306,7 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
+  chatsSafe178:{backgroundColor:'#141518'},
   chatsScroll178:{backgroundColor:'#141518'},
   chatsContent178:{backgroundColor:'#141518',padding:0,gap:0,paddingBottom:14},
   exploreSection: { gap:16,paddingHorizontal:2,paddingVertical:8 },
