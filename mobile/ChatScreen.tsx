@@ -27,6 +27,8 @@ import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
+import {groupSaveLocked215,releaseGroupSave215} from './groupSaveLock215';
+import type {GroupSaveLock215} from './groupSaveLock215';
 import {visibleMemberView214} from './memberViewScope214';
 import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
 import {scopedMediaValue211} from './scopedMediaComposer211';
@@ -1006,12 +1008,18 @@ export default function ChatScreen({
   // Never carry a selected private group message into another activity/account.
   useEffect(()=>{setActionMessage(null);setMessageAnchor180(null);},[activityId,userId,authToken]);
   useEffect(()=>{if(membersOpen){setActionMessage(null);setMessageAnchor180(null);}},[membersOpen]);
-  const [savingMessageId,setSavingMessageId]=useState<string|null>(null);
-  useEffect(()=>{setSavingMessageId(null);},[activityId,userId,authToken,isForeground]);
+  // Own the Save request before React rerenders; mask stale busy UI immediately.
+  const groupSaveLock215=useRef<GroupSaveLock215>({revision:-1,messageId:null});
+  const [groupSaveState215,setGroupSaveState215]=useState<GroupSaveLock215|null>(null);
+  const savingMessageId=groupSaveState215?.revision===mutationOwner207.current.revision
+    ?groupSaveState215.messageId:null;
   async function saveGroupText(message:ChatMessage){
-    if(!activityId||!authToken||!isForeground||!copyableMessage(message)||savingMessageId)return;
+    if(!activityId||!authToken||!isForeground||!copyableMessage(message)||
+       mutationOwner207.current.scope!==mutationScope207||
+       groupSaveLocked215(groupSaveLock215.current,mutationOwner207.current.revision))return;
     const revision208=mutationOwner207.current.revision;
-    setSavingMessageId(message.id);
+    groupSaveLock215.current={revision:revision208,messageId:message.id};
+    setGroupSaveState215(groupSaveLock215.current);
     try{
       const result=await api<{id:string;already_saved:boolean}>('/me/saved-messages/group',
         authToken,'POST',{activity_id:activityId,message_id:message.id});
@@ -1024,8 +1032,10 @@ export default function ChatScreen({
       if(currentGroupSend202(revision208,mutationOwner207.current))
         Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
     }finally{
+      groupSaveLock215.current=releaseGroupSave215(
+        groupSaveLock215.current,revision208,message.id);
       if(currentGroupSend202(revision208,mutationOwner207.current))
-        setSavingMessageId(null);
+        setGroupSaveState215(null);
     }
   }
   const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);

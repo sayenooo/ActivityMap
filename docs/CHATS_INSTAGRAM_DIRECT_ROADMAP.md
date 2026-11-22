@@ -318,3 +318,14 @@ Do not mark this beta feature as generally released or merge draft PR #58. User-
 - **Executed locally:** standalone copy of the exact v214 helper under Node 22 `--experimental-strip-types` passed **8/8 runtime tests**, and its strict `tsc --noEmit` compilation passed. This does **not** verify the full React Native app or execute all 17 repository integration cases; GitHub Actions runners remain the full-suite blocker.
 
 Keep draft PR #58 unmerged and defer the Expo QR until the integrated mobile check and native acceptance gate is actually passed.
+
+
+## Save Message: session-safe one-tap feedback — v215 (22 November 2026)
+
+**Finding:** **Save message** relied on React busy state alone. A rapid second tap before React rerender could issue an unintended duplicate POST; a pending spinner from the previous group could also be shown until effect cleanup.
+
+- Pure `groupSaveLock215.ts` gives each Save a synchronous ref lock tagged with the current mutation revision and message ID. Former group A cannot unlock B, even when navigating A → B → A.
+- The `Saving…` state is masked by the current activity/account/foreground revision at render time. Existing authorization, copyability rules, server-confirmed saved ID, alerts and no-retry behavior are preserved.
+- Added `mobile/tests/groupSaveScope215.test.mjs` (14 unit and source checks). A separately executed copy of the pure helper passed **6/6 Node 22 runtime checks** and **strict standalone TypeScript compilation**. Full repository tests and React Native/iPhone acceptance are **not yet verified**.
+
+Draft PR #58 stays unmerged. No Expo QR until the integrated Windows/iPhone milestone.
