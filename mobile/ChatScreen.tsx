@@ -359,6 +359,7 @@ export default function ChatScreen({
   }
   async function chooseGroupUpload(){
     if(!onUploadMedia||!activityId||!authToken||!userId||
+       gallerySession212.current.scope!==gallerySessionScope212||
        chat.status!=='ACTIVE'||!isForeground||
        galleryUploadLocked212||uploadBusy||busy||
        (stagedGallery182&&stagedGallery182.sessionRevision212===
@@ -505,12 +506,17 @@ export default function ChatScreen({
     }
   }
   function confirmGalleryPilot123(){
-    if(!onUploadMedia||chat.status!=='ACTIVE'||!isForeground||uploadBusy||busy||!groupSettings)return;
+    if(!onUploadMedia||chat.status!=='ACTIVE'||!isForeground||uploadBusy||busy||
+      !groupSettings||gallerySession212.current.scope!==gallerySessionScope212)return;
+    const alertRevision212=gallerySession212.current.revision;
     Alert.alert('Try photo/video upload · beta',
       'Gallery uploads are being tested on iPhone. Choose up to 4 photos or videos, review them, and explicitly tap Send to share with this private group. If transfer fails, check the chat before retrying.',
       [{text:'Cancel',style:'cancel'},
-       {text:'Choose file',onPress:()=>{setMediaToolsOpen121(false);
-         void chooseGroupUpload();}}]);
+       {text:'Choose file',onPress:()=>{
+          if(!currentGroupSend202(alertRevision212,gallerySession212.current))return;
+          setMediaToolsOpen121(false);
+          void chooseGroupUpload();
+       }}]);
   }
   async function openGroupVideo(messageId:string){
     if(!activityId||!authToken||!isForeground)return;
