@@ -125,6 +125,20 @@ test('v210 settings polling restarts on resume while preserving A-B-A masking',(
   assert.ok(screen.includes("const groupSettings=settingsCurrent209?groupSettingsValue209:null;"));
 });
 
+test('v210 on foreground resume old organizer rights are hidden until GET confirms',()=>{
+  const oldRead=fresh('A|account|token|foreground');
+  const loaded=oldRead;
+  const background=nextSettingsIO210(oldRead,'A|account|token|background');
+  const resumed=nextSettingsIO210(background,'A|account|token|foreground');
+  assert.notStrictEqual(loaded,resumed);
+  assert.equal(loaded===resumed,false);
+  const snippet=screen.slice(screen.indexOf('const [settingsLoadedRevision209,'),
+    screen.indexOf('const [groupBusy,setGroupBusy]'));
+  assert.ok(snippet.includes('const [settingsLoadedIO210,setSettingsLoadedIO210]=useState<SettingsIO210|null>(null);'));
+  assert.ok(snippet.includes('settingsLoadedIO210===settingsIO210.current;'));
+  assert.ok(snippet.includes('const groupSettings=settingsCurrent209?groupSettingsValue209:null;'));
+});
+
 test('v210 helper does not include networking or persistence and compiles syntactically',()=>{
   for(const forbidden of ['fetch(','api(','AsyncStorage','SecureStore','setTimeout('])
     assert.ok(!src.includes(forbidden),forbidden);
