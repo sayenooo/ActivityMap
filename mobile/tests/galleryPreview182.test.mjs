@@ -26,7 +26,7 @@ test('v182 video information is local only and gives a truthful no-thumbnail sta
   const meta=galleryPreviewDetails182({fileName:'clip.mp4',fileSize:1500000,duration:9000},'video');
   assert.deepEqual(meta,{title:'clip.mp4',mediaLabel:'Video',details:'Video · 1.5 MB · 0:09'});
   assert.ok(screen.includes('Video selected · Playback preview not available'));
-  assert.ok(screen.includes("stagedGallery182?.kind==='video'?'▶':'▣'"));
+  assert.ok(screen.includes("selectedGalleryItem184?.kind==='video'?'▶':'▣'"));
 });
 test('v182 unknown or malformed picker metadata fails gracefully',()=>{
   for(const value of [null,undefined,{},42]){
@@ -41,8 +41,8 @@ test('v182 unknown or malformed picker metadata fails gracefully',()=>{
 test('v182 a gallery selection is staged, never silently sent to the group',()=>{
   assert.ok(beforePreview.includes('ImagePicker.launchImageLibraryAsync({'));
   assert.ok(beforePreview.includes('if(picked.canceled||!picked.assets?.[0])return;'));
-  assert.ok(beforePreview.includes('galleryPilotPreflight123(asset,'));
-  assert.ok(beforePreview.includes('setStagedGallery182({...owner123,asset,kind:preflight123.kind})'));
+  assert.ok(beforePreview.includes('gallerySelection184(picked.assets,'));
+  assert.ok(beforePreview.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
   assert.ok(!beforePreview.includes('await onUploadMedia('));
   assert.ok(screen.includes('visible={stagedGalleryVisible182}'));
   assert.ok(screen.includes('accessibilityLabel="Cancel selected attachment"'));
@@ -53,16 +53,16 @@ test('v182 a second explicit Send is locked before upload begins',()=>{
   assert.ok(send.includes('uploadInFlight123.current||uploadBusy||busy'));
   assert.ok(send.includes('uploadInFlight123.current=true;setUploadBusy(true);'));
   assert.ok(send.indexOf('uploadInFlight123.current=true;setUploadBusy(true);')<
-    send.indexOf('await onUploadMedia(selection.asset)'));
-  assert.ok(send.includes('finally{uploadInFlight123.current=false;setUploadBusy(false);}'));
+    send.indexOf('await onUploadMedia(item.asset)'));
+  assert.ok(send.includes('uploadInFlight123.current=false;setUploadBusy(false);'));
 });
 test('v182 permissions and authenticated chat are rechecked at Send time',()=>{
   assert.ok(send.includes("chat.status!=='ACTIVE'"));
   assert.ok(send.includes('selection.activityId!==activityId||selection.authToken!==authToken'));
   assert.ok(send.includes('groupSettings?.allow_photos===true,groupSettings?.allow_videos===true'));
-  assert.ok(send.includes('if(!check.ok||check.kind!==selection.kind)'));
-  assert.ok(send.includes('galleryOwner123.current.activityId!==selection.activityId'));
-  assert.ok(send.includes('galleryOwner123.current.authToken!==selection.authToken'));
+  assert.ok(send.includes('if(!check.ok||check.kind!==item.kind)'));
+  assert.ok(send.includes('galleryOwner123.current.activityId===selection.activityId'));
+  assert.ok(send.includes('galleryOwner123.current.authToken===selection.authToken'));
   assert.ok(screen.includes("useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken])"));
   assert.ok(screen.includes("useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status])"));
 });
@@ -81,7 +81,7 @@ test('v182 small-iPhone layout and visible send feedback are accessible',()=>{
   assert.ok(screen.includes("maxHeight:'90%'"));
   assert.ok(screen.includes('accessibilityLiveRegion="polite"'));
   assert.ok(screen.includes('accessibilityLabel="Dismiss gallery notice"'));
-  assert.ok(screen.includes('setGalleryNotice182(\'Upload confirmed. Media may be waiting for group review.\')'));
+  assert.ok(screen.includes(''Upload confirmed. Media may be waiting for group review.''));
 });
 test('v182 gallery source and UI parse as TS and TSX',()=>{
   for(const [name,source,kind] of [
