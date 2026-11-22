@@ -108,6 +108,15 @@ test('v212 beta confirmation left over from prior chat never launches Photos',()
   assert.ok(confirm.includes('gallerySession212.current.scope!==gallerySessionScope212'));
 });
 
+test('v212 previous group upload notice is hidden on first render of new group',()=>{
+  const state=group.slice(group.indexOf('const [galleryNoticeState212,'),
+    group.indexOf('const [galleryImageFailed182,'));
+  assert.ok(state.includes('revision:gallerySession212.current.revision'));
+  assert.ok(state.includes('galleryNoticeState212.revision===gallerySession212.current.revision'));
+  assert.ok(state.includes("?galleryNoticeState212.value:'';"));
+  assert.ok(group.includes('{!!galleryNotice182 && <View style={styles.galleryNotice182}>'));
+});
+
 test('v212 unmount cleanup expires old picker and pending native alert',()=>{
   assert.ok(group.includes('galleryMounted185.current=false;'));
   assert.ok(group.includes('revision:gallerySession212.current.revision+1'));
