@@ -548,6 +548,7 @@ export default function ChatScreen({
   // A selected reply and optimistic bubbles belong to the current account
   // and group. A different group cannot inherit them on navigation.
   useEffect(()=>{
+    submitGuard.current=null;
     setReplyTo(null);
     setOutbox([]);
   },[activityId,userId,authToken]);
