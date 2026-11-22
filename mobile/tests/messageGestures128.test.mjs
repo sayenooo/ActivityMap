@@ -61,7 +61,7 @@ test('v128 group gestures cannot override a long press or cause edit on release'
  assert.ok(group.includes("if (!origin || longPressHandled.current || item.id.startsWith('local-')) return"));
  assert.ok(group.includes('swipeHandled.current=true;'));
  assert.ok(group.includes('if(swipeHandled.current||longPressHandled.current)'));
- assert.ok(group.includes('beginGroupEdit(item)'));
+ assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
 });
 test('v128 group quick heart is only possible through writable, verified server messages',()=>{
  assert.ok(group.includes('writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item)'));
