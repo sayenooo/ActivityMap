@@ -97,6 +97,21 @@ test('v206 reaction permissions stay independent of the visual gate',()=>{
   assert.ok(!helper.includes('onReact('));
 });
 
+test('v206 both authenticated group entry points reject reactions after closure',()=>{
+  const app=read('../App.tsx');
+  const joined=read('../JoinedChatPanel.tsx');
+  const appHandler=app.slice(app.indexOf('async function reactChatMessage('),
+    app.indexOf('async function sendForwardText(',app.indexOf('async function reactChatMessage(')));
+  const joinedHandler=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string)'),
+    joined.indexOf('const verifiedChat118 ='));
+  assert.ok(appHandler.includes("chat?.status !== 'ACTIVE'"));
+  assert.ok(appHandler.includes('!isForeground'));
+  assert.ok(joinedHandler.includes("chat.status!=='ACTIVE'"));
+  assert.ok(joinedHandler.includes('!currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)'));
+  assert.ok(joinedHandler.includes('currentGroupSend202(startedRevision204,currentOwner204.current)'));
+  assert.ok(group.includes('Messaging is closed. You can still read the conversation.'));
+});
+
 test('v206 the actual Node 22 strip-types runner resolves both reaction helpers',()=>{
   const quick=read('../groupQuickHeart203.ts');
   const importLine="import {quickHeartAllowed128} from './messageGestures128.ts';";
