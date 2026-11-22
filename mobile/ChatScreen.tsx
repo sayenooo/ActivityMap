@@ -1928,8 +1928,40 @@ export default function ChatScreen({
               <Text style={styles.galleryPreviewCloseText182}>×</Text>
             </Pressable>
           </View>
-          {stagedGallery182?.kind==='photo'&&!galleryImageFailed182
-            ? <Image source={{uri:stagedGallery182.asset.uri}}
+          <Text style={styles.gallerySelectedCount184}>
+            {stagedGallery182?.items.length??0} selected · Tap to preview · × to remove
+          </Text>
+          {(stagedGallery182?.items.length??0)>1&&
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="always"
+              style={styles.galleryThumbnailsScroll184}
+              contentContainerStyle={styles.galleryThumbnails184}>
+              {stagedGallery182?.items.map((item,index)=>
+                <View key={index} style={[
+                  styles.galleryThumbnailCard184,
+                  index===galleryActiveIndex184&&styles.galleryThumbnailSelected184,
+                ]}>
+                  <Pressable accessibilityRole="button"
+                    accessibilityLabel={`Preview attachment ${index+1} of ${stagedGallery182.items.length}`}
+                    onPress={()=>selectStagedGallery184(index)}
+                    disabled={uploadBusy} style={styles.galleryThumbnailOpen184}>
+                    {item.kind==='photo'
+                      ? <Image source={{uri:item.asset.uri}}
+                          style={styles.galleryThumbnailImage184} resizeMode="cover"/>
+                      : <Text style={styles.galleryThumbnailVideo184}>▶</Text>}
+                    <Text style={styles.galleryThumbnailIndex184}>{index+1}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button"
+                    accessibilityLabel={`Remove attachment ${index+1}`}
+                    disabled={uploadBusy} onPress={()=>removeSelectedGallery184(index)}
+                    style={styles.galleryThumbnailRemove184}>
+                    <Text style={styles.galleryThumbnailRemoveText184}>×</Text>
+                  </Pressable>
+                </View>
+              )}
+            </ScrollView>}
+          {selectedGalleryItem184?.kind==='photo'&&!galleryImageFailed182
+            ? <Image source={{uri:selectedGalleryItem184.asset.uri}}
                 resizeMode="contain" accessibilityLabel="Selected photo preview"
                 style={[styles.galleryPreviewImage182,
                   {height:Math.min(260,Math.max(130,galleryWindowHeight182*0.32))}]}
@@ -1937,10 +1969,10 @@ export default function ChatScreen({
             : <View style={[styles.galleryPreviewPlaceholder182,
                 {height:Math.min(170,Math.max(110,galleryWindowHeight182*0.23))}]}>
                 <Text style={styles.galleryPreviewPlaceholderIcon182}>
-                  {stagedGallery182?.kind==='video'?'▶':'▣'}
+                  {selectedGalleryItem184?.kind==='video'?'▶':'▣'}
                 </Text>
                 <Text style={styles.galleryPreviewPlaceholderText182}>
-                  {stagedGallery182?.kind==='video'
+                  {selectedGalleryItem184?.kind==='video'
                     ?'Video selected · Playback preview not available'
                     :'Photo selected · Preview unavailable'}
                 </Text>
@@ -1967,7 +1999,10 @@ export default function ChatScreen({
               disabled={uploadBusy||busy} onPress={()=>void sendStagedGallery182()}
               style={[styles.galleryPreviewSend182,(uploadBusy||busy)&&styles.galleryPreviewDisabled182]}>
               <Text style={styles.galleryPreviewSendLabel182}>
-                {uploadBusy?'Sending…':'Send '+(stagedGalleryInfo182?.mediaLabel??'file')}
+                {uploadBusy?`Sending ${galleryProgress184} of ${stagedGallery182?.items.length??1}…`
+                  :stagedGallery182?.items.length===1
+                  ?'Send '+(stagedGalleryInfo182?.mediaLabel??'file')
+                  :`Send ${stagedGallery182?.items.length??0} attachments`}
               </Text>
             </Pressable>
           </View>
@@ -2122,6 +2157,20 @@ export default function ChatScreen({
 }
 
 const styles = StyleSheet.create({
+  gallerySelectedCount184:{fontSize:12,fontWeight:'700',color:'#E9D9F4'},
+  galleryThumbnailsScroll184:{flexGrow:0,maxHeight:100},
+  galleryThumbnails184:{flexDirection:'row',gap:8,paddingVertical:3,paddingHorizontal:1},
+  galleryThumbnailCard184:{width:80,height:82,borderRadius:12,
+    backgroundColor:'#34303C',borderWidth:2,borderColor:'transparent',overflow:'hidden'},
+  galleryThumbnailSelected184:{borderColor:'#D2B5FF'},
+  galleryThumbnailOpen184:{width:76,height:78,justifyContent:'center',alignItems:'center'},
+  galleryThumbnailImage184:{width:76,height:78,borderRadius:10},
+  galleryThumbnailVideo184:{fontSize:30,color:'#E6D5F8'},
+  galleryThumbnailIndex184:{position:'absolute',bottom:4,left:5,backgroundColor:'#28232C',
+    color:'#E3D6EF',fontSize:10,fontWeight:'800',paddingHorizontal:5,borderRadius:9},
+  galleryThumbnailRemove184:{position:'absolute',top:1,right:1,width:30,height:30,
+    backgroundColor:'#302A35',borderRadius:15,justifyContent:'center',alignItems:'center'},
+  galleryThumbnailRemoveText184:{color:'#FFF',fontSize:20,fontWeight:'900'},
   galleryOverlay182:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(0,0,0,0.58)'},
   galleryBackdrop182:{position:'absolute',left:0,right:0,top:0,bottom:0},
   galleryPreviewSheet182:{backgroundColor:'#222127',padding:18,paddingBottom:24,
