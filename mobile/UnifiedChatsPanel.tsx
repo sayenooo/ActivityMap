@@ -6,6 +6,7 @@ import {displayEventTime} from './timeUI';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
+import {isUnreadChat171,unreadChatLabel171} from './chatUnreadVisual171';
 import {CHAT_INBOX_BATCH169,canCollapseChatPage170,nextChatInboxLimit169,visibleChatPage169} from './chatInboxPage169';
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
 import {chatDraftVault106} from './chatDraftVault106';
@@ -432,9 +433,11 @@ export default function UnifiedChatsPanel({
     {folder==='pinned'&&pinsReady101&&pinnedOrder102.length>1&&!search.trim()&&
       <Text style={styles.reorderHint102}>Use ↑ ↓ to arrange your pinned chats.</Text>}
     {page169.items.map(row=><View key={row.key}
-      style={[styles.conversation,compact104&&styles.compactConversation104]}>
+      style={[styles.conversation,compact104&&styles.compactConversation104,
+        isUnreadChat171(row.unread)&&styles.unreadConversation171]}>
       <Pressable accessibilityRole="button"
-        accessibilityLabel={`Open ${row.kind==='group'?'group':'private'} chat: ${row.title}`}
+        accessibilityLabel={`Open ${row.kind==='group'?'group':'private'} chat: ${row.title}${unreadChatLabel171(row.unread)}`}
+        accessibilityHint="Double tap to open, long press for chat actions"
         onPress={()=>open(row)} onLongPress={()=>showActions(row)}
         style={[styles.openArea,compact104&&styles.compactOpenArea104]}>
         <View style={[styles.avatar,row.kind==='group'&&styles.groupAvatar,
@@ -443,7 +446,8 @@ export default function UnifiedChatsPanel({
         </View>
         <View style={[styles.textColumn,compact104&&styles.compactTextColumn104]}>
           <View style={styles.topLine}>
-            <Text numberOfLines={1} style={[styles.name,compact104&&styles.compactName104]}>
+            <Text numberOfLines={1} style={[styles.name,compact104&&styles.compactName104,
+              isUnreadChat171(row.unread)&&styles.unreadName171]}>
               {row.title}</Text>
             {draftSet106.has(row.key)&&<Text accessibilityLabel="Unsent draft" style={styles.draftMark106}>✎</Text>}
             {mutedSet.has(row.key)&&<Text accessibilityLabel="Chat alerts muted" style={styles.muteIcon}>🔕</Text>}
@@ -451,6 +455,7 @@ export default function UnifiedChatsPanel({
           </View>
           <View style={styles.bottomLine}>
             <Text numberOfLines={1} style={[styles.preview,compact104&&styles.compactPreview104,
+              isUnreadChat171(row.unread)&&styles.unreadPreview171,
               row.kind==='private'&&
                 (row.unreadInvitations>0||isInvitationPreview75(row.preview))&&styles.invitationPreview75]}>
               {previewsHidden105?HIDDEN_PREVIEW105
@@ -575,6 +580,8 @@ const styles=StyleSheet.create({
     shadowColor:'#1B3052',shadowOpacity:0.035,shadowRadius:6,
     shadowOffset:{width:0,height:3},elevation:1},
   compactConversation104:{minHeight:60},
+  unreadConversation171:{backgroundColor:'#F2F6FF',borderColor:'#BFCFFF',
+    borderLeftWidth:3,borderLeftColor:AM108.primary},
   openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:12,
     paddingLeft:10,paddingRight:2,gap:12},
   compactOpenArea104:{paddingVertical:6,minHeight:60,gap:9},
@@ -588,12 +595,14 @@ const styles=StyleSheet.create({
   topLine:{flexDirection:'row',alignItems:'center',gap:6},
   name:{flex:1,fontSize:15,fontWeight:'900',color:AM108.ink},
   compactName104:{fontSize:14},
+  unreadName171:{color:AM108.primaryDark},
   draftMark106:{fontSize:14,fontWeight:'800',color:'#bc6727'},
   muteIcon:{fontSize:12,color:'#7e91a5'},
   time:{fontSize:10,color:'#7d8da1',maxWidth:122},
   bottomLine:{flexDirection:'row',alignItems:'center',gap:6},
   preview:{flex:1,fontSize:12,color:'#667b8d'},
   compactPreview104:{fontSize:11},
+  unreadPreview171:{color:AM108.inkSoft,fontWeight:'700'},
   invitationPreview75:{color:'#186abb',fontWeight:'800'},
   badge:{borderRadius:14,backgroundColor:AM108.primary,
     paddingHorizontal:8,paddingVertical:3},
