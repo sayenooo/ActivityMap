@@ -219,7 +219,9 @@ export default function ChatScreen({
   galleryRuntime184.current={status:chat.status,foreground:isForeground,
     allowPhotos:groupSettings?.allow_photos===true,
     allowVideos:groupSettings?.allow_videos===true};
-  const [memberActionBusy107,setMemberActionBusy107]=useState(false);
+  // Busy state is scoped to the current activity/account/foreground epoch.
+  // A stale member mutation cannot block buttons in another group.
+  const [memberActionBusyRevision213,setMemberActionBusyRevision213]=useState<number|null>(null);
   const [removedOpen107,setRemovedOpen107]=useState(false);
   const [removedLoading107,setRemovedLoading107]=useState(false);
   const [removedMembers107,setRemovedMembers107]=useState<{user_id:string;display_name:string}[]>([]);
@@ -229,6 +231,7 @@ export default function ChatScreen({
   useEffect(()=>{
     setGroupSettings(null);setEditingSettings(null);setSettingsOpen(false);
     setRemovedMembers107([]);setRemovedOpen107(false);setRemovedError107('');
+    setRemovedLoading107(false);
     if(!activityId||!authToken||!userId||!isForeground)return;
     let active=true;
     const startedRevision209=settingsOwner209.current.revision;
@@ -695,6 +698,24 @@ export default function ChatScreen({
     scope:mutationOwner207.current.scope,
     revision:mutationOwner207.current.revision+1,
   };},[]);
+  const memberActionLock213=useRef({revision:-1,active:false});
+  const memberActionBusy107=memberActionBusyRevision213===mutationOwner207.current.revision||
+    (memberActionLock213.current.active&&
+      memberActionLock213.current.revision===mutationOwner207.current.revision);
+  function beginMemberAction213():number|null{
+    const revision=mutationOwner207.current.revision;
+    if(memberActionLock213.current.active&&memberActionLock213.current.revision===revision)return null;
+    memberActionLock213.current={revision,active:true};
+    setMemberActionBusyRevision213(revision);
+    return revision;
+  }
+  function finishMemberAction213(startedRevision:number){
+    if(memberActionLock213.current.revision===startedRevision)
+      memberActionLock213.current={revision:startedRevision,active:false};
+    if(currentGroupSend202(startedRevision,mutationOwner207.current))
+      setMemberActionBusyRevision213(null);
+  }
+  const removedReadSerial213=useRef(0);
   const scopedOutbox202=useMemo(()=>
     activeGroupPending202(outbox,sendOwner202.current),
     [outbox,photoScope124]);
