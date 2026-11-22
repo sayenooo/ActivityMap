@@ -1125,7 +1125,7 @@ export default function ChatScreen({
             setGroupOptionsOpen195(false);
             if (membersOpen) closeMembers(); else { closeSearch(); void openMembers(); }
           }}>
-          <Text style={styles.groupOptionIcon195}>♙</Text>
+          <Text style={styles.groupOptionIcon195}>👥</Text>
           <Text style={styles.groupOptionText195}>{membersOpen?'Back to chat':'Members'}</Text>
           <Text style={styles.groupOptionChevron195}>›</Text>
         </Pressable>}
@@ -1607,6 +1607,9 @@ export default function ChatScreen({
                 accessibilityLabel={`View member profile: ${getSenderName(item)}`}
                 onPress={() => { closeSearch(); void openMembers(item.sender_id, true); }}
                 style={styles.senderLink}>
+                <View style={styles.senderMiniAvatar195} accessibilityElementsHidden>
+                  <Text style={styles.senderMiniInitial195}>{chatAvatarInitials121(getSenderName(item))}</Text>
+                </View>
                 <Text style={styles.senderLinkText}>{getSenderName(item)}  ›</Text>
               </Pressable>
             : <Text style={styles.senderLabel}>{getSenderName(item)}</Text>)}
@@ -2617,7 +2620,10 @@ const styles = StyleSheet.create({
   searchHighlight: { backgroundColor: '#ffe59a', color: '#142437' },
   otherBubble:{backgroundColor:'#262830',alignSelf:'flex-start',borderBottomLeftRadius:6},
   sender:{fontWeight:'700',color:'#D9B6FF',fontSize:12},
-  senderLink:{alignSelf:'flex-start',marginBottom:2,paddingVertical:5,paddingHorizontal:9,borderRadius:12,backgroundColor:'#22232C'},
+  senderLink:{alignSelf:'flex-start',marginBottom:2,paddingVertical:4,paddingHorizontal:5,paddingRight:10,borderRadius:18,backgroundColor:'#22232C',flexDirection:'row',alignItems:'center',gap:7},
+  senderMiniAvatar195:{width:27,height:27,borderRadius:14,backgroundColor:'#383962',
+    alignItems:'center',justifyContent:'center',borderWidth:1,borderColor:'#6669A4'},
+  senderMiniInitial195:{color:'#EEEDFF',fontSize:10,fontWeight:'900'},
   senderLinkText:{color:'#C7C4FF',fontWeight:'800',fontSize:12},
   senderLabel:{color:'#C7C4FF',fontSize:12,fontWeight:'700',marginBottom:2},
   body:{fontSize:15,lineHeight:22,color:'#F4F4F7'},
