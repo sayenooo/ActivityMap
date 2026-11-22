@@ -78,7 +78,7 @@ test('private chat offers six emoji choices and counts without hijacking edit or
  assert.ok(dm.includes('safeDirectReactions(saved.reactions)'));
  assert.ok(dm.includes('setMessages(rows=>rows.map(row=>row.id===message.id'));
  assert.ok(dm.includes('onPress={()=>void reactToDirectMessage'));
- assert.ok(dm.includes('onLongPress={()=>{'));
+ assert.ok(dm.includes('onLongPress={event=>{'));
  assert.ok(dm.includes('action.reply(message)'));
 });
 
