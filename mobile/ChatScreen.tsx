@@ -165,12 +165,27 @@ export default function ChatScreen({
   // Group settings / pin / moderation from a former chat must not hold the
   // next group's controls disabled after navigation or app backgrounding.
   useEffect(()=>{setGroupBusy(false);},[activityId,userId,authToken,isForeground]);
-  const [uploadBusy,setUploadBusy]=useState(false);
-  const uploadInFlight123=useRef(false);
+  const gallerySessionScope212=[
+    activityId??'',userId??'',authToken??'',
+    isForeground?'foreground':'background',chat.status,
+  ].join('|');
+  const gallerySession212=useRef({scope:gallerySessionScope212,revision:0});
+  gallerySession212.current=nextGroupSendOwner202(gallerySession212.current,gallerySessionScope212);
+  const uploadInFlight123=useRef<{revision:number;active:boolean}>({
+    revision:-1,active:false,
+  });
+  const galleryUploadLocked212=uploadInFlight123.current.active&&
+    uploadInFlight123.current.revision===gallerySession212.current.revision;
+  const [uploadBusyRevision212,setUploadBusyRevision212]=useState<number|null>(null);
+  const uploadBusy=uploadBusyRevision212===gallerySession212.current.revision;
   const galleryMounted185=useRef(false);
   useEffect(()=>{
     galleryMounted185.current=true;
-    return ()=>{galleryMounted185.current=false;};
+    return ()=>{
+      galleryMounted185.current=false;
+      gallerySession212.current={...gallerySession212.current,
+        revision:gallerySession212.current.revision+1};
+    };
   },[]);
   const [stagedGallery182,setStagedGallery182]=useState<{
     asset:ImagePicker.ImagePickerAsset;
@@ -178,12 +193,14 @@ export default function ChatScreen({
     items:GalleryItem184<ImagePicker.ImagePickerAsset>[];
     activityId:string;
     authToken:string;
+    sessionRevision212:number;
   }|null>(null);
   const [galleryActiveIndex184,setGalleryActiveIndex184]=useState(0);
   const [galleryProgress184,setGalleryProgress184]=useState(0);
   const [galleryNotice182,setGalleryNotice182]=useState('');
   const [galleryImageFailed182,setGalleryImageFailed182]=useState(false);
-  useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken]);
+  useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},
+    [activityId,userId,authToken,isForeground,chat.status]);
   useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status]);
   useEffect(()=>{if(!isForeground)setStagedGallery182(null);},[isForeground]);
   const galleryOwner123=useRef({activityId,authToken});
@@ -341,9 +358,14 @@ export default function ChatScreen({
     finally{setMemberActionBusy107(false);}
   }
   async function chooseGroupUpload(){
-    if(!onUploadMedia||!activityId||!authToken||chat.status!=='ACTIVE'||!isForeground||
-       uploadInFlight123.current||uploadBusy||busy||stagedGallery182)return;
-    uploadInFlight123.current=true;setUploadBusy(true);
+    if(!onUploadMedia||!activityId||!authToken||!userId||
+       chat.status!=='ACTIVE'||!isForeground||
+       galleryUploadLocked212||uploadBusy||busy||
+       (stagedGallery182&&stagedGallery182.sessionRevision212===
+         gallerySession212.current.revision))return;
+    const startedRevision212=gallerySession212.current.revision;
+    uploadInFlight123.current={revision:startedRevision212,active:true};
+    setUploadBusyRevision212(startedRevision212);
     const owner123={activityId,authToken};
     try{
       if(!groupSettings)throw Error('Group permissions are still loading. Try again.');
@@ -355,7 +377,9 @@ export default function ChatScreen({
         videoExportPreset:ImagePicker.VideoExportPreset.MediumQuality,
       });
       if(picked.canceled||!picked.assets?.[0])return;
-      if(!galleryMounted185.current||!galleryRuntime184.current.foreground||
+      if(!galleryMounted185.current||
+         !currentGroupSend202(startedRevision212,gallerySession212.current)||
+         !galleryRuntime184.current.foreground||
          galleryOwner123.current.activityId!==owner123.activityId||
          galleryOwner123.current.authToken!==owner123.authToken)
         throw Error('The chat changed while choosing media. Choose the file again.');
@@ -369,19 +393,25 @@ export default function ChatScreen({
       setGalleryNotice182('');setGalleryImageFailed182(false);
       setGalleryActiveIndex184(0);setGalleryProgress184(0);
       // Native picker never sends; all selections require explicit review and Send.
-      setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items});
+      setStagedGallery182({...owner123,sessionRevision212:startedRevision212,
+        asset:first.asset,kind:first.kind,items:preflight184.items});
     }catch(error){
-      if(galleryMounted185.current&&galleryRuntime184.current.foreground&&
+      if(galleryMounted185.current&&
+         currentGroupSend202(startedRevision212,gallerySession212.current)&&
+         galleryRuntime184.current.foreground&&
          galleryOwner123.current.activityId===owner123.activityId&&
          galleryOwner123.current.authToken===owner123.authToken)
         Alert.alert('Choose photo or video',
           error instanceof Error?error.message:'Could not open Photos.');
     }finally{
-      uploadInFlight123.current=false;
-      if(galleryMounted185.current)setUploadBusy(false);
+      if(uploadInFlight123.current.revision===startedRevision212)
+        uploadInFlight123.current={revision:startedRevision212,active:false};
+      if(currentGroupSend202(startedRevision212,gallerySession212.current))
+        setUploadBusyRevision212(null);
     }
   }
   const stagedGalleryVisible182=isForeground&&!!stagedGallery182&&
+    stagedGallery182.sessionRevision212===gallerySession212.current.revision&&
     stagedGallery182.activityId===activityId&&
     stagedGallery182.authToken===authToken&&chat.status==='ACTIVE';
   const selectedGalleryItem184=stagedGallery182?.items[galleryActiveIndex184]||
@@ -389,11 +419,12 @@ export default function ChatScreen({
   const stagedGalleryInfo182=selectedGalleryItem184
     ?galleryPreviewDetails182(selectedGalleryItem184.asset,selectedGalleryItem184.kind):null;
   function selectStagedGallery184(index:number){
-    if(uploadBusy||uploadInFlight123.current||!stagedGallery182?.items[index])return;
+    if(uploadBusy||galleryUploadLocked212||!stagedGalleryVisible182||
+       !stagedGallery182?.items[index])return;
     setGalleryActiveIndex184(index);setGalleryImageFailed182(false);
   }
   function removeSelectedGallery184(index:number){
-    if(uploadBusy||uploadInFlight123.current||!stagedGallery182)return;
+    if(uploadBusy||galleryUploadLocked212||!stagedGalleryVisible182||!stagedGallery182)return;
     const items=removeStagedGallery184(stagedGallery182.items,index);
     if(items.length===0){setStagedGallery182(null);return;}
     const first=items[0];
@@ -403,13 +434,14 @@ export default function ChatScreen({
     setGalleryImageFailed182(false);
   }
   function cancelStagedGallery182(){
-    if(uploadBusy||uploadInFlight123.current)return;
+    if(uploadBusy||galleryUploadLocked212||!stagedGalleryVisible182)return;
     setStagedGallery182(null);
   }
   async function sendStagedGallery182(){
     const selection=stagedGallery182;
     if(!selection||!onUploadMedia||!activityId||!authToken||
-       uploadInFlight123.current||uploadBusy||busy||chat.status!=='ACTIVE'||!isForeground)return;
+       galleryUploadLocked212||uploadBusy||busy||chat.status!=='ACTIVE'||!isForeground||
+       selection.sessionRevision212!==gallerySession212.current.revision)return;
     if(selection.activityId!==activityId||selection.authToken!==authToken){
       setStagedGallery182(null);return;
     }
@@ -419,10 +451,14 @@ export default function ChatScreen({
     if(!checkBatch.ok){
       setStagedGallery182(null);Alert.alert('Cannot send media',checkBatch.reason);return;
     }
-    uploadInFlight123.current=true;setUploadBusy(true);setGalleryProgress184(0);
+    const startedRevision212=gallerySession212.current.revision;
+    uploadInFlight123.current={revision:startedRevision212,active:true};
+    setUploadBusyRevision212(startedRevision212);setGalleryProgress184(0);
     let confirmed184=0;
     const total184=selection.items.length;
-    const isCurrent184=()=>isActiveGroupGalleryScope185({
+    const isCurrent184=()=>
+      currentGroupSend202(startedRevision212,gallerySession212.current)&&
+      isActiveGroupGalleryScope185({
       mounted:galleryMounted185.current,
       foreground:galleryRuntime184.current.foreground,
       expectedActivityId:selection.activityId,
@@ -460,8 +496,12 @@ export default function ChatScreen({
           :reason);
       }
     }finally{
-      uploadInFlight123.current=false;
-      if(galleryMounted185.current){setUploadBusy(false);setGalleryProgress184(0);}
+      if(uploadInFlight123.current.revision===startedRevision212)
+        uploadInFlight123.current={revision:startedRevision212,active:false};
+      if(galleryMounted185.current&&
+          currentGroupSend202(startedRevision212,gallerySession212.current)){
+        setUploadBusyRevision212(null);setGalleryProgress184(0);
+      }
     }
   }
   function confirmGalleryPilot123(){
