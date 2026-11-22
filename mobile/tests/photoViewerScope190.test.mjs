@@ -33,8 +33,9 @@ test('v190 photo shortcut only appears for authenticated, foreground, loaded pho
  assert.ok(screen.includes('!!activityId&&!membersOpen&&isForeground&&photoGridData189.length>0&&'));
  assert.ok(screen.includes('accessibilityLabel="Browse shared group photos"'));
  assert.ok(screen.includes('accessibilityHint="Opens the private photo grid of loaded group messages"'));
- assert.ok(screen.includes('onPress={openGroupPhotoGrid190}'));
- assert.ok(screen.includes('style={[styles.searchToggle,styles.photoShortcut190]}'));
+ assert.ok(screen.includes('onPress={()=>{setGroupOptionsOpen195(false);openGroupPhotoGrid190();}}'));
+ assert.ok(screen.includes('style={styles.groupOption195}') &&
+    screen.includes('accessibilityLabel="Browse shared group photos"'));
  assert.ok(screen.includes('photoShortcut190:{minWidth:42'));
  assert.ok(screen.includes('const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages])'));
 });
