@@ -71,7 +71,9 @@ test('v67 People fetch uses same authenticated group members route, not public u
   assert.ok(app.includes('initialMembersOpen67={chatMembersIntent67}'));
   assert.ok(app.includes('onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}'));
   assert.ok(directory.includes('const result = await onLoadMembers()'));
-  assert.ok(directory.includes('if (membersRequest.current === generation) setMembers(result)'));
+  assert.ok(directory.includes('if (membersRequest.current === generation&&'));
+  assert.ok(directory.includes('currentGroupSend202(startedRevision214,memberOwner214.current)'));
+  assert.ok(directory.includes('setMembers(result);'));
   assert.ok(!directory.includes('/users/search'));
   assert.ok(!directory.includes('contact'));
 });
