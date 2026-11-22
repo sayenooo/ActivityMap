@@ -105,7 +105,7 @@ export default function JoinedChatPanel({
     }
     void refresh();
     return () => { active = false; if (timer118) clearTimeout(timer118); };
-  }, [activity.id, token, isForeground, request, retryRequest118]);
+  }, [activity.id, userId, token, isForeground, request, retryRequest118]);
 
   // Only a chat actually displayed to the member advances its read position.
   useEffect(() => {
@@ -141,46 +141,58 @@ export default function JoinedChatPanel({
 
   async function editMessage(messageId:string,content:string):Promise<ChatMessage>{
     if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    const startedRevision204=currentOwner204.current.revision;
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'PATCH',{content});
     if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
-    setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
     return saved;
   }
   async function deleteMessage(messageId:string):Promise<ChatMessage>{
     if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    const startedRevision204=currentOwner204.current.revision;
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'DELETE');
     if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion was not confirmed.');
-    setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
     return saved;
   }
   async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
     if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    const startedRevision204=currentOwner204.current.revision;
     const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
-    setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+    if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
   }
 
   async function sendMedia(content: string): Promise<boolean> {
+    const startedRevision204=currentOwner204.current.revision;
     try {
       await send(content);
-      return true;
+      return currentGroupSend202(startedRevision204,currentOwner204.current);
     } catch (reason) {
-      Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
+      if(currentGroupSend202(startedRevision204,currentOwner204.current))
+        Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
       return false;
     }
   }
 
   async function react(messageId: string, emoji: string): Promise<boolean> {
     if (!chat || !!error || loading || !isForeground) return false;
+    const startedRevision204=currentOwner204.current.revision;
     try {
       await request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
         { message_id: messageId, emoji });
+      if(!currentGroupSend202(startedRevision204,currentOwner204.current))return false;
       const rows = await request<ChatMessage[]>(`/activities/${activity.id}/messages`, token);
+      if(!currentGroupSend202(startedRevision204,currentOwner204.current))return false;
       setMessages(rows);
       return true;
     } catch {
-      Alert.alert('ActivityMap', 'Reaction could not be saved. Please retry.');
+      if(currentGroupSend202(startedRevision204,currentOwner204.current))
+        Alert.alert('ActivityMap', 'Reaction could not be saved. Please retry.');
       return false;
     }
   }
