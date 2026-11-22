@@ -11,8 +11,9 @@ export type GalleryPreviewInfo182={
 function safeName182(input:unknown):string{
   if(typeof input!=='string')return '';
   // Never display path separators, private absolute paths or control characters.
-  if(input.length>200||/[\\/\x00-\x1f\x7f-\x9f]/u.test(input))return '';
+  if(input.length>200)return '';
   const normalized=input.normalize('NFKC').trim();
+  if(/[\\/\x00-\x1f\x7f-\x9f]/u.test(normalized))return '';
   if(!normalized||normalized==='.'||normalized==='..')return '';
   const plain=Array.from(normalized);
   return plain.length>46?plain.slice(0,45).join('')+'…':normalized;
