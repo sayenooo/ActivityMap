@@ -26,6 +26,7 @@ import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
 import {galleryPreviewDetails182} from './galleryPreview182';
 import {gallerySelection184,GALLERY_BATCH_LIMIT184,removeStagedGallery184} from './gallerySelection184';
+import {isActiveGroupGalleryScope185} from './groupGalleryLifetime185';
 import type {GalleryItem184} from './gallerySelection184';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {photoSwipeTarget125} from './photoSwipe125';
@@ -293,7 +294,10 @@ export default function ChatScreen({
          galleryOwner123.current.authToken===owner123.authToken)
         Alert.alert('Choose photo or video',
           error instanceof Error?error.message:'Could not open Photos.');
-    }finally{uploadInFlight123.current=false;setUploadBusy(false);}
+    }finally{
+      uploadInFlight123.current=false;
+      if(galleryMounted185.current)setUploadBusy(false);
+    }
   }
   const stagedGalleryVisible182=isForeground&&!!stagedGallery182&&
     stagedGallery182.activityId===activityId&&
@@ -336,10 +340,14 @@ export default function ChatScreen({
     uploadInFlight123.current=true;setUploadBusy(true);setGalleryProgress184(0);
     let confirmed184=0;
     const total184=selection.items.length;
-    const isCurrent184=()=>galleryMounted185.current&&
-      galleryRuntime184.current.foreground&&
-      galleryOwner123.current.activityId===selection.activityId&&
-      galleryOwner123.current.authToken===selection.authToken;
+    const isCurrent184=()=>isActiveGroupGalleryScope185({
+      mounted:galleryMounted185.current,
+      foreground:galleryRuntime184.current.foreground,
+      expectedActivityId:selection.activityId,
+      expectedAuthToken:selection.authToken,
+      currentActivityId:galleryOwner123.current.activityId,
+      currentAuthToken:galleryOwner123.current.authToken,
+    });
     try{
       // Each authenticated POST returns a confirmed message or throws.
       // Stop at the first ambiguous failure; do NOT auto-retry or resend items.
