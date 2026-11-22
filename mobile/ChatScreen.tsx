@@ -51,6 +51,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
 import {isValidGroupMedia} from './groupMediaValidation';
+import GroupMediaBubble186 from './GroupMediaBubble186';
 import type {GroupSettings} from './groupMediaValidation';
 import {canAssignGroupAdmin107,canRemoveGroupMember107,groupRoleLabel107} from './groupAdmin107';
 
@@ -1578,21 +1579,13 @@ export default function ChatScreen({
                 </Text>
               </> : <Text style={[styles.replyQuoteBody, mine && styles.ownText]}>Original message unavailable</Text>}
             </Pressable>}
-            {isValidGroupMedia(item.media) && item.media.status === 'removed'
-              ? <Text style={styles.removedMedia}>Attachment removed</Text>
-              : isValidGroupMedia(item.media) && item.media.status === 'pending'
-                && !mine && !groupSettings?.can_manage
-              ? <Text style={styles.removedMedia}>Media awaiting organizer review</Text>
-              : isValidGroupMedia(item.media) && item.media.kind === 'photo'
-                && activityId && authToken
-              ? <Image source={{uri:`${BASE_URL}/api/v1/activities/${activityId}/media/${item.id}`,
-                  headers:{Authorization:`Bearer ${authToken}`}}}
-                  style={styles.sharedPhoto} resizeMode="cover"
-                  accessibilityLabel="Shared group photo" />
-              : isValidGroupMedia(item.media) && item.media.kind === 'video'
-              ? <Pressable accessibilityRole="button"
-                  accessibilityLabel="Open shared video" onPress={()=>void openGroupVideo(item.id)}
-                  style={styles.videoCard}><Text style={styles.videoText}>▶ Play video</Text></Pressable>
+            {isValidGroupMedia(item.media)
+              ? <GroupMediaBubble186 messageId={item.id}
+                  media={item.media} deletedAt={item.deleted_at}
+                  activityId={activityId} authToken={authToken}
+                  baseUrl={BASE_URL}
+                  canOpenPhoto={photoIds124.includes(item.id)}
+                  onOpenVideo={()=>void openGroupVideo(item.id)}/>
               : isSafeGifUrl(item.content) ?
               <Image source={{ uri: item.content.trim() }} style={styles.gifImage}
                 accessibilityLabel="Shared animated GIF" resizeMode="contain" /> :
