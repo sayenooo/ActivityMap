@@ -9,7 +9,7 @@ const screen=read('../DirectChatPanel.tsx');
 const row=(id,deleted_at=null)=>({id,deleted_at});
 const rows=Array.from({length:100},(_,i)=>row('real-'+i));
 const validOriginal=(items,id)=>directVisibleIndex156(items,id)>=0;
-const start=screen.indexOf('    {!!replyTo&&<View style={styles.replyComposer}>');
+const start=screen.indexOf('    {!editingMessage&&!!replyTo&&<View style={styles.replyComposer}>');
 const end=screen.indexOf('    <View style={styles.composer}>',start);
 const bar=screen.slice(start,end);
 const preview=bar.slice(0,bar.indexOf('accessibilityLabel="Cancel private reply"'));
