@@ -13,6 +13,7 @@ import {CHAT_INBOX_BATCH169,canCollapseChatPage170,nextChatInboxLimit169,visible
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
 import {chatDraftVault106} from './chatDraftVault106';
 import {scanDraftIndicators106} from './draftInbox106';
+import {directQuickPeople193} from './directQuickPeople193';
 import type {ChatPreviewPreference105} from './chatPreviewPrivacy105';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {ChatDensity104,ChatFolder,ChatSort103,UnifiedChat} from './unifiedChats';
@@ -224,6 +225,10 @@ export default function UnifiedChatsPanel({
   const archivedSet=useMemo(()=>new Set(normalizeArchives(archived)),[archived]);
   const mutedSet=useMemo(()=>new Set(normalizeMuted(mutedKeys)),[mutedKeys]);
   const activeRows=rows.filter(row=>!archivedSet.has(row.key));
+  // Instagram Direct-inspired people row. Never claim these are Stories,
+  // active/online users, or people outside the current authorized inbox.
+  const quickPeople193=useMemo(()=>directQuickPeople193(rows,archivedSet),
+    [rows,archivedSet]);
   const pinnedOrder102=activeRows.filter(row=>row.pinned).map(row=>row.key);
   // Global badge/unread totals remain server-authoritative, even for archived chats.
   const unreadChats=rows.filter(row=>row.unread>0).length;
@@ -300,8 +305,9 @@ export default function UnifiedChatsPanel({
   return <View style={styles.panel}>
     <View style={styles.header}>
       <View style={styles.headerTitle}>
-        <Text accessibilityRole="header" style={styles.title}>Chats</Text>
-        <Text style={styles.subtitle}>{rows.length} chats · {unreadChats} unread</Text>
+        <Text style={styles.directEyebrow193}>ACTIVITYMAP · DIRECT</Text>
+        <Text accessibilityRole="header" style={styles.title}>Messages</Text>
+        <Text style={styles.subtitle}>{rows.length} conversations · {unreadChats} unread</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Open Saved Messages"
         style={styles.savedShortcut} onPress={onOpenSaved}>
@@ -362,6 +368,36 @@ export default function UnifiedChatsPanel({
     </View>
     {searchReady172&&!!searchSummary172&&<Text accessibilityLiveRegion="polite"
       style={styles.searchSummary172}>{searchSummary172}</Text>}
+    {folder==='all'&&!search.trim()&&archivedLoaded&&quickPeople193.length>0&&
+      <View style={styles.peopleSection193}>
+        <View style={styles.peopleHeading193}>
+          <Text style={styles.peopleTitle193}>People</Text>
+          <Text style={styles.peopleHint193}>Recent private chats</Text>
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.peopleStrip193}>
+          {quickPeople193.map(person=>
+            <Pressable key={person.key} accessibilityRole="button"
+              accessibilityLabel={`Open private chat with ${person.title}`}
+              accessibilityHint="Opens an existing private conversation"
+              onPress={()=>open(person)}
+              style={styles.personButton193}>
+              <View style={[styles.personAvatarOuter193,
+                person.unread>0&&styles.personAvatarUnread193]}>
+                <View style={styles.personAvatar193}>
+                  <Text style={styles.personInitial193}>
+                    {person.title.trim().charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+              </View>
+              <Text numberOfLines={1} style={styles.personName193}>
+                {person.title.trim().split(/\s+/)[0]}
+              </Text>
+              {person.unread>0&&<View style={styles.personUnreadDot193}/>}
+            </Pressable>)}
+        </ScrollView>
+      </View>}
     {invitationCount75>0&&folder!=='invitations'&&<Pressable accessibilityRole="button"
       accessibilityLabel={`Review ${invitationCount75} activity invitation conversations`}
       onPress={()=>{setSearch('');setFolder('invitations');}}
@@ -543,7 +579,23 @@ export default function UnifiedChatsPanel({
   </View>;
 }
 const styles=StyleSheet.create({
-  panel:{paddingHorizontal:14,paddingTop:16,paddingBottom:22,gap:13,backgroundColor:'#141518',minHeight:580},
+  panel:{paddingHorizontal:14,paddingTop:16,paddingBottom:22,gap:13,backgroundColor:'#101014',minHeight:580},
+  directEyebrow193:{fontSize:10,fontWeight:'900',letterSpacing:1.6,color:'#A8A4B5'},
+  peopleSection193:{gap:9,paddingTop:4},
+  peopleHeading193:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    paddingHorizontal:3},
+  peopleTitle193:{fontSize:15,color:'#F5F4FA',fontWeight:'800'},
+  peopleHint193:{fontSize:11,color:'#9597A3',fontWeight:'600'},
+  peopleStrip193:{gap:13,paddingHorizontal:1,paddingBottom:2},
+  personButton193:{width:68,minHeight:104,alignItems:'center',gap:5,position:'relative'},
+  personAvatarOuter193:{height:65,width:65,borderRadius:33,borderWidth:2,
+    borderColor:'#36323B',alignItems:'center',justifyContent:'center'},
+  personAvatarUnread193:{borderColor:'#BC6CF4'},
+  personAvatar193:{height:55,width:55,borderRadius:28,alignItems:'center',
+    justifyContent:'center',backgroundColor:'#40314E'},
+  personInitial193:{fontSize:22,fontWeight:'800',color:'#FCF5FF'},
+  personName193:{fontSize:11,color:'#E6E4EC',fontWeight:'700',maxWidth:67,textAlign:'center'},
+  personUnreadDot193:{width:8,height:8,borderRadius:4,backgroundColor:'#8D80FF'},
   header:{flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:4,paddingBottom:4},
   headerTitle:{flex:1,gap:3},
   title:{fontSize:29,fontWeight:'800',color:'#F6F6F8',letterSpacing:-0.6},
