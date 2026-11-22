@@ -119,10 +119,10 @@ test('v123 beta iPhone gallery requires explicit confirmation and is not globall
  assert.ok(group.includes('attachments122.gallery && <Pressable'));
 });
 test('v123 selecting a media asset is protected against duplicate picker taps',()=>{
- assert.ok(group.includes('const uploadInFlight123=useRef(false)'));
- assert.ok(group.includes('uploadInFlight123.current||uploadBusy||busy'));
- assert.ok(group.indexOf('uploadInFlight123.current=true')<group.indexOf('ImagePicker.launchImageLibraryAsync'));
- assert.ok(group.includes('uploadInFlight123.current=false;'));
+ assert.ok(group.includes('const uploadInFlight123=useRef<{revision:number;active:boolean}>({'));
+ assert.ok(group.includes('galleryUploadLocked212||uploadBusy||busy'));
+ assert.ok(group.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true}')<group.indexOf('ImagePicker.launchImageLibraryAsync'));
+ assert.ok(group.includes('uploadInFlight123.current={revision:startedRevision212,active:false};'));
 });
 test('v123 switching group/account in native picker blocks an old upload callback',()=>{
  assert.ok(group.includes('galleryOwner123.current={activityId,authToken}'));
