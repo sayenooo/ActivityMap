@@ -44,7 +44,7 @@ test('v207 edit success closes only its own message and current session',()=>{
 test('v207 edit error and busy cleanup cannot affect a different group',()=>{
   assert.ok(editBody.includes('if(currentGroupSend202(startedRevision207,mutationOwner207.current))'));
   assert.ok(editBody.includes("Alert.alert('Edit message'"));
-  assert.ok(editBody.includes('setEditBusy(false);'));
+  assert.ok(editBody.includes("finishGroupMutation216(startedRevision207,'edit',targetId207);"));
   assert.ok(!editBody.includes('setEditingMessage(null);setEditingText(\'\');setActionMessage(null);'));
 });
 
@@ -67,15 +67,16 @@ test('v207 delete failure and busy cleanup ignore stale promises',()=>{
   const n=(deleteBody.match(/currentGroupSend202\(startedRevision207,mutationOwner207.current\)/g)||[]).length;
   assert.equal(n,4,'one confirmation gate + success + failure + finally');
   assert.ok(deleteBody.includes("Alert.alert('Delete message'"));
-  assert.ok(deleteBody.includes('setEditBusy(false);'));
+  assert.ok(deleteBody.includes("finishGroupMutation216(startedRevision207,'delete',message.id);"));
   assert.ok(!deleteBody.includes('.catch(reason=>Alert.alert('));
 });
 
-test('v207 switching group resets old edit UI and mutation busy state',()=>{
-  const scope=screen.slice(screen.indexOf('const [editingMessage,setEditingMessage]'),
+test('v207 group switches mask edit UI immediately and expire the mutation busy revision',()=>{
+  const scope=screen.slice(screen.indexOf('const editScope216='),
     screen.indexOf('const canEditOwnText='));
   assert.ok(scope.includes('setEditingMessage(null);setEditingText(\'\');'));
-  assert.ok(scope.includes('setEditBusy(false);'));
+  assert.ok(scope.includes('visibleGroupEdit216('));
+  assert.ok(scope.includes('const editBusy=groupMutationBusyRevision216===mutationOwner207.current.revision'));
   assert.ok(scope.includes('focusReplyAfterMenu183.current=false;'));
   assert.ok(scope.includes('},[activityId,userId,authToken]);'));
 });
@@ -100,12 +101,13 @@ test('v207 unmount cleanup expires the native alert even without a new render',(
   assert.equal(currentGroupSend202(started.revision,unmounted),false);
 });
 
-test('v207 a backgrounded edit unlocks Save without erasing typed edit text',()=>{
-  const setup=screen.slice(screen.indexOf('const [editingMessage,setEditingMessage]'),
+test('v207 a backgrounded edit expires its lock without erasing the active group's typed text',()=>{
+  const setup=screen.slice(screen.indexOf('const editScope216='),
     screen.indexOf('const canEditOwnText='));
-  assert.ok(setup.includes('useEffect(()=>{setEditBusy(false);},[isForeground]);'));
-  assert.ok(setup.includes('setEditingMessage(null);setEditingText(\'\');'));
-  assert.ok(!setup.includes('setEditingText(\'\');},[isForeground]'));
+  assert.ok(screen.includes("const mutationScope207=photoScope124+'|'+(isForeground?'foreground':'background');"));
+  assert.ok(setup.includes('const editScope216=sendOwner202.current.revision;'));
+  assert.ok(setup.includes('revision:sendOwner202.current.revision,value'));
+  assert.ok(!setup.includes("},[isForeground]);"));
 });
 
 test('v207 no new authorization bypass or duplicate mutation dispatch introduced',()=>{

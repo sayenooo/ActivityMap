@@ -329,3 +329,15 @@ Keep draft PR #58 unmerged and defer the Expo QR until the integrated mobile che
 - Added `mobile/tests/groupSaveScope215.test.mjs` (14 unit and source checks). A separately executed copy of the pure helper passed **6/6 Node 22 runtime checks** and **strict standalone TypeScript compilation**. Full repository tests and React Native/iPhone acceptance are **not yet verified**.
 
 Draft PR #58 stays unmerged. No Expo QR until the integrated Windows/iPhone milestone.
+
+
+## Group Edit / Delete safety and draft isolation — v216 (22 November 2026)
+
+**Finding:** group Edit and Delete shared a React-only `editBusy` flag. Rapid repeated Save/Confirm actions could dispatch overlapping requests before the next render, and the previous group's edit text could appear on the first frame of another group before effect cleanup.
+
+- Added `groupMutationScope216.ts`: both Edit and Delete acquire one synchronous ref lock before PATCH/DELETE. Lock ownership includes the current mutation revision, action and message ID, so late results cannot release another action in B or a revisited A.
+- A late native destructive confirmation now rechecks the session, the live ACTIVE chat status and the shared lock before dispatch. The backend still enforces all permissions.
+- Group edit message and typed text now carry the group's monotonically increasing send-owner revision and are masked at render time. The original unsent message draft stays independent; backgrounding expires the mutation lock without clearing typed edit text.
+- Added `mobile/tests/groupMutationScope216.test.mjs` (17 focused regression cases), and updated older v207 source assertions to the new scoped lock. Full repository mobile TypeScript/tests and native iPhone acceptance **remain unverified** until executed.
+
+Work continues on draft PR #58, not `main`. Expo QR waits until a substantial verified milestone.

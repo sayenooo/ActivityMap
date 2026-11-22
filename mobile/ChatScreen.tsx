@@ -28,6 +28,8 @@ import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupActio
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
 import {groupSaveLocked215,releaseGroupSave215} from './groupSaveLock215';
+import {groupMutationLocked216,releaseGroupMutation216,visibleGroupEdit216} from './groupMutationScope216';
+import type {GroupMutationLock216} from './groupMutationScope216';
 import type {GroupSaveLock215} from './groupSaveLock215';
 import {visibleMemberView214} from './memberViewScope214';
 import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
@@ -1038,22 +1040,58 @@ export default function ChatScreen({
         setGroupSaveState215(null);
     }
   }
-  const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);
-  const [editingText,setEditingText]=useState('');
-  const [editBusy,setEditBusy]=useState(false);
+  // Preserve the private unsent draft; mask old edit text before effect cleanup.
+  // The send owner's epoch advances across A -> B -> A even for the same ID.
+  const editScope216=sendOwner202.current.revision;
+  const [editingMessageState216,setEditingMessageState216]=useState<{
+    revision:number;value:ChatMessage|null;
+  }>({revision:editScope216,value:null});
+  const editingMessage=visibleGroupEdit216<ChatMessage|null>(
+    editingMessageState216,editScope216,null);
+  function setEditingMessage(next:React.SetStateAction<ChatMessage|null>){
+    const revision=sendOwner202.current.revision;
+    setEditingMessageState216(previous=>{
+      const current=visibleGroupEdit216<ChatMessage|null>(previous,revision,null);
+      return {revision,value:typeof next==='function'?next(current):next};
+    });
+  }
+  const [editingTextState216,setEditingTextState216]=useState({
+    revision:editScope216,value:'',
+  });
+  const editingText=visibleGroupEdit216(editingTextState216,editScope216,'');
+  const setEditingText=(value:string)=>
+    setEditingTextState216({revision:sendOwner202.current.revision,value});
+  // One synchronous edit/delete lock for both actions, scoped by group epoch.
+  const groupMutationLock216=useRef<GroupMutationLock216>({
+    revision:-1,action:null,messageId:null,
+  });
+  const [groupMutationBusyRevision216,setGroupMutationBusyRevision216]=useState<number|null>(null);
+  const editBusy=groupMutationBusyRevision216===mutationOwner207.current.revision||
+    groupMutationLocked216(groupMutationLock216.current,mutationOwner207.current.revision);
+  const mutationStatus216=useRef(chat.status);
+  mutationStatus216.current=chat.status;
+  function beginGroupMutation216(action:'edit'|'delete',messageId:string,revision:number):boolean{
+    if(!isForeground||mutationStatus216.current!=='ACTIVE'||
+       mutationOwner207.current.scope!==mutationScope207||
+       !currentGroupSend202(revision,mutationOwner207.current)||
+       groupMutationLocked216(groupMutationLock216.current,revision))return false;
+    groupMutationLock216.current={revision,action,messageId};
+    setGroupMutationBusyRevision216(revision);
+    return true;
+  }
+  function finishGroupMutation216(revision:number,action:'edit'|'delete',messageId:string){
+    groupMutationLock216.current=releaseGroupMutation216(
+      groupMutationLock216.current,revision,action,messageId);
+    if(currentGroupSend202(revision,mutationOwner207.current))
+      setGroupMutationBusyRevision216(null);
+  }
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
   const focusReplyAfterMenu183=useRef(false);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
-    // A stale mutation from the prior chat must not leave this chat
-    // disabled while its old request is still resolving.
-    setEditBusy(false);
     focusReplyAfterMenu183.current=false;
   },[activityId,userId,authToken]);
-  // Backgrounding invalidates the mutation epoch without discarding a typed
-  // edit. A stale request must not leave Save permanently disabled on return.
-  useEffect(()=>{setEditBusy(false);},[isForeground]);
   const canEditOwnText=(message:ChatMessage)=>
     message.sender_id===userId&&!message.deleted_at&&!message.media&&
     chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
@@ -1072,7 +1110,9 @@ export default function ChatScreen({
     }
   }
   function beginGroupEdit(message:ChatMessage){
-    if(!onEditMessage||!canEditOwnText(message)||editBusy)return;
+    if(!onEditMessage||!canEditOwnText(message)||editBusy||!isForeground||
+       mutationStatus216.current!=='ACTIVE'||
+       mutationOwner207.current.scope!==mutationScope207)return;
     setEditingMessage(message);
     setEditingText(message.content);
     setReplyTo(null);
@@ -1088,7 +1128,7 @@ export default function ChatScreen({
        ||text.length===0||text.length>2000||editBusy)return;
     const startedRevision207=mutationOwner207.current.revision;
     const targetId207=editingMessage.id;
-    setEditBusy(true);
+    if(!beginGroupMutation216('edit',targetId207,startedRevision207))return;
     try{
       await onEditMessage(targetId207,text);
       // The request may finish after A -> B -> A. Only its original
@@ -1101,12 +1141,12 @@ export default function ChatScreen({
       if(currentGroupSend202(startedRevision207,mutationOwner207.current))
         Alert.alert('Edit message',reason instanceof Error?reason.message:'Edit failed.');
     }finally{
-      if(currentGroupSend202(startedRevision207,mutationOwner207.current))
-        setEditBusy(false);
+      finishGroupMutation216(startedRevision207,'edit',targetId207);
     }
   }
   function confirmGroupDelete(message:ChatMessage){
-    if(!onDeleteMessage||!canDeleteOwnText(message)||editBusy)return;
+    if(!onDeleteMessage||!canDeleteOwnText(message)||editBusy||!isForeground||
+       mutationOwner207.current.scope!==mutationScope207)return;
     // Capture when the confirmation opens. Pressing "Delete" after leaving
     // the group cannot dispatch a stale mutation to its old account.
     const startedRevision207=mutationOwner207.current.revision;
@@ -1114,7 +1154,9 @@ export default function ChatScreen({
       {text:'Cancel',style:'cancel'},
       {text:'Delete for everyone',style:'destructive',onPress:()=>{
         if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;
-        setEditBusy(true);
+        // The native Alert may outlive a read-only transition or another tap.
+        if(!canDeleteOwnText(message)||
+           !beginGroupMutation216('delete',message.id,startedRevision207))return;
         void onDeleteMessage(message.id).then(()=>{
           if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;
           setActionMessage(current=>current?.id===message.id?null:current);
@@ -1123,8 +1165,7 @@ export default function ChatScreen({
           if(currentGroupSend202(startedRevision207,mutationOwner207.current))
             Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');
         }).finally(()=>{
-          if(currentGroupSend202(startedRevision207,mutationOwner207.current))
-            setEditBusy(false);
+          finishGroupMutation216(startedRevision207,'delete',message.id);
         });
       }},
     ]);
