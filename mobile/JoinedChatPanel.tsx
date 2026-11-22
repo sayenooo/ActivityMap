@@ -119,7 +119,7 @@ export default function JoinedChatPanel({
         Date.parse(latest) <= Date.parse(latestReadReported.current))) return;
     latestReadReported.current = latest;
     onIncomingRead(activity.id, latest);
-  }, [activity.id, chat, isForeground, messages, userId, onIncomingRead,verifiedRevision204]);
+  }, [activity.id, token, chat, isForeground, messages, userId, onIncomingRead,verifiedRevision204]);
 
   async function send(content: string, replyToId?: string): Promise<ChatMessage> {
     const text = content.trim();
