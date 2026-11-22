@@ -31,10 +31,10 @@ test('v207 even A to B to A cannot resurrect old edit and delete callbacks',()=>
 
 test('v207 edit success closes only its own message and current session',()=>{
   for(const required of [
-    'const startedRevision207=sendOwner202.current.revision;',
+    'const startedRevision207=mutationOwner207.current.revision;',
     'const targetId207=editingMessage.id;',
     'await onEditMessage(targetId207,text);',
-    'if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;',
+    'if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;',
     'setEditingMessage(current=>current?.id===targetId207?null:current);',
     "setEditingText('');",
     'setActionMessage(current=>current?.id===targetId207?null:current);',
@@ -42,29 +42,29 @@ test('v207 edit success closes only its own message and current session',()=>{
 });
 
 test('v207 edit error and busy cleanup cannot affect a different group',()=>{
-  assert.ok(editBody.includes('if(currentGroupSend202(startedRevision207,sendOwner202.current))'));
+  assert.ok(editBody.includes('if(currentGroupSend202(startedRevision207,mutationOwner207.current))'));
   assert.ok(editBody.includes("Alert.alert('Edit message'"));
   assert.ok(editBody.includes('setEditBusy(false);'));
   assert.ok(!editBody.includes('setEditingMessage(null);setEditingText(\'\');setActionMessage(null);'));
 });
 
 test('v207 delete confirmation from an old group cannot dispatch a request',()=>{
-  assert.ok(deleteBody.includes('const startedRevision207=sendOwner202.current.revision;'));
+  assert.ok(deleteBody.includes('const startedRevision207=mutationOwner207.current.revision;'));
   const handler=deleteBody.slice(deleteBody.indexOf("onPress:()=>{"));
-  assert.ok(handler.indexOf('if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;')<
+  assert.ok(handler.indexOf('if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;')<
     handler.indexOf('void onDeleteMessage(message.id)'));
 });
 
 test('v207 delete completion cannot close the new group action menu or edit composer',()=>{
   for(const required of [
-    'if(!currentGroupSend202(startedRevision207,sendOwner202.current))return;',
+    'if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;',
     'setActionMessage(current=>current?.id===message.id?null:current);',
     'setEditingMessage(current=>current?.id===message.id?null:current);',
   ])assert.ok(deleteBody.includes(required),required);
 });
 
 test('v207 delete failure and busy cleanup ignore stale promises',()=>{
-  const n=(deleteBody.match(/currentGroupSend202\(startedRevision207,sendOwner202.current\)/g)||[]).length;
+  const n=(deleteBody.match(/currentGroupSend202\(startedRevision207,mutationOwner207.current\)/g)||[]).length;
   assert.equal(n,4,'one confirmation gate + success + failure + finally');
   assert.ok(deleteBody.includes("Alert.alert('Delete message'"));
   assert.ok(deleteBody.includes('setEditBusy(false);'));
@@ -78,6 +78,26 @@ test('v207 switching group resets old edit UI and mutation busy state',()=>{
   assert.ok(scope.includes('setEditBusy(false);'));
   assert.ok(scope.includes('focusReplyAfterMenu183.current=false;'));
   assert.ok(scope.includes('},[activityId,userId,authToken]);'));
+});
+
+test('v207 system Delete alerts become invalid when app backgrounds',()=>{
+  const scope=screen.slice(screen.indexOf('const mutationScope207='),
+    screen.indexOf('const scopedOutbox202='));
+  assert.ok(scope.includes("isForeground?'foreground':'background'"));
+  assert.ok(scope.includes('nextGroupSendOwner202(mutationOwner207.current,mutationScope207)'));
+  const before=owner('A|member|token|foreground',2);
+  const hidden=nextGroupSendOwner202(before,'A|member|token|background');
+  assert.equal(currentGroupSend202(before.revision,hidden),false);
+});
+
+test('v207 unmount cleanup expires the native alert even without a new render',()=>{
+  const scope=screen.slice(screen.indexOf('const mutationScope207='),
+    screen.indexOf('const scopedOutbox202='));
+  assert.ok(scope.includes('useEffect(()=>()=>{mutationOwner207.current={'));
+  assert.ok(scope.includes('revision:mutationOwner207.current.revision+1,'));
+  const started=owner('A|member|foreground',4);
+  const unmounted={...started,revision:started.revision+1};
+  assert.equal(currentGroupSend202(started.revision,unmounted),false);
 });
 
 test('v207 no new authorization bypass or duplicate mutation dispatch introduced',()=>{
