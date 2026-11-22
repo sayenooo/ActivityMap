@@ -124,7 +124,7 @@ test('v148 reactions stay interactive and separate from pure memoized body',()=>
  assert.ok(!body.includes('reactToDirectMessage('));
 });
 test('v148 edit, long press and search highlight selection stay on the parent bubble',()=>{
- for(const value of ['action.edit(message)','onLongPress={()=>{',
+ for(const value of ['action.edit(message)','onLongPress={event=>{',
    'currentMatch?.id===message.id&&styles.activeMatch',
    'focusedInvitationId77===message.id&&styles.activeInvitation77'])
   assert.ok(rendering.includes(value),value);
