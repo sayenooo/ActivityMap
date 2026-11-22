@@ -7,6 +7,7 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replace(/\r\
 const group=read('../ChatScreen.tsx');
 const dm=read('../DirectChatPanel.tsx');
 const popover=read('../MessageActionPopover180.tsx');
+const placement=read('../messagePopoverPosition180.ts');
 const groupMenu=group.slice(group.indexOf('<MessageActionPopover180'));
 const directMenu=dm.slice(dm.indexOf('<MessageActionPopover180'));
 
@@ -85,7 +86,7 @@ test('v180 anchored overlay is dismissible and stays inside phone bounds',()=>{
  assert.ok(popover.includes('<Modal visible={visible} animationType="fade" transparent'));
  assert.ok(popover.includes('onRequestClose={onClose}'));
  assert.ok(popover.includes('accessibilityLabel="Dismiss message actions"'));
- assert.ok(popover.includes('Math.max(48,h-menuHeight-16)'));
+ assert.ok(placement.includes('Math.max(48,h-menuHeight-16)'));
  assert.ok(popover.includes("position:'absolute'"));
  assert.ok(group.includes('onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}'));
  assert.ok(dm.includes('onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}'));
