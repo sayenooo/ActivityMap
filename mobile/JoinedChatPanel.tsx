@@ -3,6 +3,8 @@ import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import ChatScreen from './ChatScreen';
 import {joinedChatDenied118,nextJoinedChatRefresh118,safeJoinedChat118} from './joinedChatResilience118';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
+import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221} from './groupHistoryClock221';
+import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
@@ -55,6 +57,24 @@ export default function JoinedChatPanel({
     isForeground?'foreground':'background'].join('|');
   const currentOwner204=useRef({scope:currentScope204,revision:0});
   currentOwner204.current=nextGroupSendOwner202(currentOwner204.current,currentScope204);
+  const historyClock221=useRef<GroupHistoryClock221>({
+    scope:currentScope204,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0,
+  });
+  historyClock221.current=nextGroupHistoryScope221(historyClock221.current,currentScope204);
+  function startHistoryRead221():GroupHistoryTicket221{
+    const value=beginGroupHistoryRead221(historyClock221.current);
+    historyClock221.current=value.clock;return value.ticket;
+  }
+  function applyHistoryRead221(ticket:GroupHistoryTicket221,rows:ChatMessage[]):boolean{
+    const before=historyClock221.current;
+    const after=acceptGroupHistory221(before,ticket);
+    if(after===before)return false;
+    historyClock221.current=after;setMessages(rows);return true;
+  }
+  function noteHistoryWrite221(){
+    historyClock221.current=barrierGroupHistoryWrite221(historyClock221.current);
+  }
+
   const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);
   useEffect(()=>{latestReadReported.current='';},[activity.id,userId,token]);
 
@@ -71,6 +91,7 @@ export default function JoinedChatPanel({
     async function refresh() {
       if (!active) return;
       try {
+        const ticket221=startHistoryRead221();
         const [access, rows] = await Promise.all([
           request<ChatAccess>(`/activities/${activity.id}/chat-access`, token),
           request<ChatMessage[]>(`/activities/${activity.id}/messages`, token),
@@ -79,8 +100,7 @@ export default function JoinedChatPanel({
         if (!access || !['ACTIVE', 'READ_ONLY'].includes(access.status) || !Array.isArray(rows)) {
           throw new Error('Invalid verified chat response');
         }
-        setChat(access);
-        setMessages(rows);
+        if(applyHistoryRead221(ticket221,rows))setChat(access);
         setVerifiedRevision204(startedRevision204);
         setError('');
         consecutiveFailures118 = 0;
@@ -137,6 +157,7 @@ export default function JoinedChatPanel({
       replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
     if (!saved?.id) throw new Error('Server did not confirm your message.');
     if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      noteHistoryWrite221();
       setMessages(previous => previous.some(message => message.id === saved.id)
         ? previous : [...previous, saved]);
     // Foreground polling will load the authoritative server snapshot.
@@ -150,6 +171,7 @@ export default function JoinedChatPanel({
       `/activities/${activity.id}/messages/${messageId}`,token,'PATCH',{content});
     if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
     if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      noteHistoryWrite221();
       setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
     return saved;
   }
@@ -160,6 +182,7 @@ export default function JoinedChatPanel({
       `/activities/${activity.id}/messages/${messageId}`,token,'DELETE');
     if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion was not confirmed.');
     if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      noteHistoryWrite221();
       setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
     return saved;
   }
@@ -168,6 +191,7 @@ export default function JoinedChatPanel({
     const startedRevision204=currentOwner204.current.revision;
     const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
     if(currentGroupSend202(startedRevision204,currentOwner204.current))
+      noteHistoryWrite221();
       setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
   }
 
@@ -187,18 +211,25 @@ export default function JoinedChatPanel({
     if (!chat || chat.status!=='ACTIVE' || !!error || loading || !isForeground ||
       !currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)) return false;
     const startedRevision204=currentOwner204.current.revision;
+    const historyRevision221=historyClock221.current.revision;
+    const stillCurrent=()=>currentGroupSend202(startedRevision204,currentOwner204.current)&&
+      historyClock221.current.revision===historyRevision221&&isForeground;
     try {
       return await reactionWriteAndRefresh220(
         () => request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
-          { message_id: messageId, emoji }),
-        () => request<ChatMessage[]>(`/activities/${activity.id}/messages`, token),
-        rows => setMessages(rows),
-        () => currentGroupSend202(startedRevision204,currentOwner204.current) &&
-          isForeground,
+          { message_id: messageId, emoji }).then(result=>{
+            if(stillCurrent())noteHistoryWrite221();
+            return result;
+          }),
+        () => {
+          const ticket=startHistoryRead221();
+          return request<ChatMessage[]>(`/activities/${activity.id}/messages`, token)
+            .then(rows=>({ticket,rows}));
+        },
+        snapshot=>{applyHistoryRead221(snapshot.ticket,snapshot.rows);},
+        stillCurrent,
       );
     } catch {
-      // Only a failed POST merits retry. A GET failure after an acknowledged
-      // toggle leaves the reaction saved and normal polling will catch up.
       if(currentGroupSend202(startedRevision204,currentOwner204.current))
         Alert.alert('ActivityMap', 'Reaction could not be saved. Please retry.');
       return false;

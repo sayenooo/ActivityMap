@@ -89,15 +89,15 @@ test('v220 throwing apply callback never marks a confirmed POST as failed',async
 });
 test('v220 main ActivityMap path uses one acknowledged-write helper',()=>{
  assert.ok(appReaction.includes('saved = await reactionWriteAndRefresh220('));
- assert.ok(appReaction.includes("() => api<Message[]>(`/activities/${eventId}/messages`, token)"));
+ assert.ok(appReaction.includes("return api<Message[]>(`/activities/${eventId}/messages`, token)"));
  assert.ok(appReaction.includes('selectedEventId.current === eventId && isForeground'));
  assert.equal((appReaction.match(/messages\/reactions/g)||[]).length,1);
 });
 test('v220 My Events path uses the same acknowledged-write semantics',()=>{
  assert.ok(joinedReaction.includes('return await reactionWriteAndRefresh220('));
- assert.ok(joinedReaction.includes('rows => setMessages(rows)'));
+ assert.ok(joinedReaction.includes('applyHistoryRead221(snapshot.ticket,snapshot.rows)'));
  assert.ok(joinedReaction.includes('currentGroupSend202(startedRevision204,currentOwner204.current)'));
- assert.ok(joinedReaction.includes('isForeground,'));
+ assert.ok(joinedReaction.includes('historyClock221.current.revision===historyRevision221&&isForeground'));
  assert.ok(joinedReaction.includes("Reaction could not be saved. Please retry."));
 });
 test('v220 group UI continues to lock rapid taps, pending state and stale group menus',()=>{

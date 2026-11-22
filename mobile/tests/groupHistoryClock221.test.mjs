@@ -1,0 +1,27 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import ts from 'typescript';
+import {nextGroupHistoryScope221,beginGroupHistoryRead221,
+ canAcceptGroupHistory221,acceptGroupHistory221,barrierGroupHistoryWrite221} from '../groupHistoryClock221.ts';
+const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+const code=read('../groupHistoryClock221.ts'),app=read('../App.tsx'),joined=read('../JoinedChatPanel.tsx');
+const fresh=(scope='A|u|token|foreground')=>({scope,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0});
+test('v221 first history GET is eligible',()=>{let c=fresh();const r=beginGroupHistoryRead221(c);assert.ok(canAcceptGroupHistory221(r.clock,r.ticket));});
+test('v221 latest accepted snapshot rejects an older completion',()=>{let c=fresh();const a=beginGroupHistoryRead221(c);c=a.clock;const b=beginGroupHistoryRead221(c);c=acceptGroupHistory221(b.clock,b.ticket);assert.strictEqual(acceptGroupHistory221(c,a.ticket),c);});
+test('v221 failed newer GET does not block valid older GET',()=>{const a=beginGroupHistoryRead221(fresh());const b=beginGroupHistoryRead221(a.clock);assert.ok(canAcceptGroupHistory221(b.clock,a.ticket));});
+test('v221 acknowledged reaction blocks a pre-write snapshot',()=>{const a=beginGroupHistoryRead221(fresh());assert.equal(canAcceptGroupHistory221(barrierGroupHistoryWrite221(a.clock),a.ticket),false);});
+test('v221 fresh post-write GET is still eligible',()=>{const a=beginGroupHistoryRead221(fresh());const c=barrierGroupHistoryWrite221(a.clock);const b=beginGroupHistoryRead221(c);assert.ok(canAcceptGroupHistory221(b.clock,b.ticket));});
+test('v221 confirmed Edit and Delete block older GETs',()=>{const a=beginGroupHistoryRead221(fresh());const c=barrierGroupHistoryWrite221(a.clock);assert.strictEqual(acceptGroupHistory221(c,a.ticket),c);});
+test('v221 polling GET that won race blocks older reaction refresh',()=>{let c=fresh();const r=beginGroupHistoryRead221(c);const p=beginGroupHistoryRead221(r.clock);c=acceptGroupHistory221(p.clock,p.ticket);assert.equal(canAcceptGroupHistory221(c,r.ticket),false);});
+test('v221 history from A cannot be applied in B',()=>{const a=beginGroupHistoryRead221(fresh());const b=nextGroupHistoryScope221(a.clock,'B|u|token|foreground');assert.equal(canAcceptGroupHistory221(b,a.ticket),false);});
+test('v221 revisiting A never resurrects a stale A GET',()=>{const a=beginGroupHistoryRead221(fresh());const b=nextGroupHistoryScope221(a.clock,'B');const c=nextGroupHistoryScope221(b,a.clock.scope);assert.equal(c.revision,2);assert.equal(canAcceptGroupHistory221(c,a.ticket),false);});
+test('v221 token/account/foreground changes expire history',()=>{const a=beginGroupHistoryRead221(fresh());for(const scope of ['A|new|token|foreground','A|u|newtoken|foreground','A|u|token|background'])assert.equal(canAcceptGroupHistory221(nextGroupHistoryScope221(a.clock,scope),a.ticket),false);});
+test('v221 invalid ticket revisions and serials fail closed',()=>{const c=beginGroupHistoryRead221(fresh()).clock;for(const revision of [-1,NaN,Infinity,'0',null,undefined])assert.equal(canAcceptGroupHistory221(c,{revision,sequence:1}),false);for(const sequence of [-1,0,NaN,Infinity,1.5,'1',null,undefined])assert.equal(canAcceptGroupHistory221(c,{revision:0,sequence}),false);});
+test('v221 same scope retains clock rather than resetting it',()=>{const c=beginGroupHistoryRead221(fresh()).clock;assert.strictEqual(nextGroupHistoryScope221(c,c.scope),c);});
+test('v221 main polling and reaction share accepted history clock',()=>{assert.ok(app.includes('const ticket221=startHistoryRead221();'));assert.ok(app.includes('applyHistoryRead221(ticket221,rows)'));assert.ok(app.includes('applyHistoryRead221(snapshot.ticket,snapshot.rows)'));});
+test('v221 My Events polling and reaction share accepted history clock',()=>{assert.ok(joined.includes('const ticket221=startHistoryRead221();'));assert.ok(joined.includes('if(applyHistoryRead221(ticket221,rows))setChat(access);'));assert.ok(joined.includes('applyHistoryRead221(snapshot.ticket,snapshot.rows)'));});
+test('v221 Send/Edit/Delete acknowledgements invalidate older GETs',()=>{assert.ok((app.match(/noteHistoryWrite221\(\);/g)||[]).length>=5);assert.ok((joined.match(/noteHistoryWrite221\(\);/g)||[]).length>=5);});
+test('v221 old account state cannot accept a late App Send response',()=>{assert.ok(app.includes('historyClock221.current.revision===historyRevision221'));});
+test('v221 pure clock has no API, credentials or native dependencies',()=>{for(const bad of ['fetch(','api(','SecureStore','AsyncStorage','setTimeout(','authToken'])assert.ok(!code.includes(bad),bad);});
+test('v221 module and both screens retain TS syntax',()=>{for(const [name,body,kind] of [['groupHistoryClock221.ts',code,ts.ScriptKind.TS],['App.tsx',app,ts.ScriptKind.TSX],['JoinedChatPanel.tsx',joined,ts.ScriptKind.TSX]]){const ast=ts.createSourceFile(name,body,ts.ScriptTarget.Latest,true,kind);assert.deepEqual(ast.parseDiagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')),[],name);}});

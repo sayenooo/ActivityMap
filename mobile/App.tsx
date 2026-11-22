@@ -47,6 +47,8 @@ import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
+import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221} from './groupHistoryClock221';
+import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
@@ -725,6 +727,26 @@ export default function App() {
   ].join('|');
   const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
   chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
+  const historyScope221=[selected?.id??'',userId??'',token??'',screen,
+    isForeground?'foreground':'background'].join('|');
+  const historyClock221=useRef<GroupHistoryClock221>({
+    scope:historyScope221,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0,
+  });
+  historyClock221.current=nextGroupHistoryScope221(historyClock221.current,historyScope221);
+  function startHistoryRead221():GroupHistoryTicket221{
+    const value=beginGroupHistoryRead221(historyClock221.current);
+    historyClock221.current=value.clock;return value.ticket;
+  }
+  function applyHistoryRead221(ticket:GroupHistoryTicket221,rows:Message[]):boolean{
+    const before=historyClock221.current;
+    const after=acceptGroupHistory221(before,ticket);
+    if(after===before)return false;
+    historyClock221.current=after;setMessages(rows);return true;
+  }
+  function noteHistoryWrite221(){
+    historyClock221.current=barrierGroupHistoryWrite221(historyClock221.current);
+  }
+
 
   // Reset the one-shot People deep link whenever the chat closes or the
   // selected activity changes. It must never follow another account or event.
@@ -754,8 +776,11 @@ export default function App() {
         setItems(previous => previous.map(item => item.id === details.id ? details : item));
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
+          const ticket221=startHistoryRead221();
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
-          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(access); setMessages(rows); }
+          if (active && sessionEpoch.current.isCurrent(generation)) {
+            setChat(access);applyHistoryRead221(ticket221,rows);
+          }
         } catch {
           if (active && sessionEpoch.current.isCurrent(generation)) { setChat(null); setMessages([]); }
         }
@@ -1078,13 +1103,16 @@ export default function App() {
     }
     const eventId = selected.id;
     const generation = sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     // Each request freezes its own content and reply target. No global
     // actionInFlight lock: typing a second message must never wait for GET.
     // A 422 reply error is reported as failed, never silently sent as a quote.
     const saved = await api<Message>(`/activities/${eventId}/messages`, token, 'POST',
       replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
     if (!saved?.id) throw new Error('Server did not confirm your message.');
-    if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+    if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId &&
+        historyClock221.current.revision===historyRevision221) {
+      noteHistoryWrite221();
       setMessages(previous => previous.some(message => message.id === saved.id)
         ? previous : [...previous, saved]);
     }
@@ -1094,32 +1122,44 @@ export default function App() {
   async function editChatMessage(messageId:string,content:string):Promise<Message>{
     if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
     const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     const saved=await api<Message>(
       `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
       token,'PATCH',{content});
     if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
-    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId&&
+       historyClock221.current.revision===historyRevision221){
+      noteHistoryWrite221();
       setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    }
     return saved;
   }
   async function deleteChatMessage(messageId:string):Promise<Message>{
     if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
     const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     const saved=await api<Message>(
       `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
       token,'DELETE');
     if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion not confirmed.');
-    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId&&
+       historyClock221.current.revision===historyRevision221){
+      noteHistoryWrite221();
       setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    }
     return saved;
   }
   async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
     if(!token||!userId||!selected||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
     const activityId=selected.id;
     const generation=sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     const saved=await uploadGroupMedia<Message>(activityId,token,asset);
-    if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId)
+    if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId&&
+       historyClock221.current.revision===historyRevision221){
+      noteHistoryWrite221();
       setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+    }
   }
 
   async function sendChatMedia(content: string): Promise<boolean> {
@@ -1146,15 +1186,23 @@ export default function App() {
     await action(async () => {
       const eventId = selected.id;
       const generation = sessionEpoch.current.snapshot();
-      // POST acknowledgement is authoritative. A failed history refresh must
-      // never encourage a second toggle that removes the new reaction.
+      const historyRevision221=historyClock221.current.revision;
+      const stillCurrent=()=>sessionEpoch.current.isCurrent(generation)&&
+        selectedEventId.current===eventId&&isForeground&&
+        historyClock221.current.revision===historyRevision221;
       saved = await reactionWriteAndRefresh220(
         () => api(`/activities/${eventId}/messages/reactions`, token, 'POST',
-          { message_id: messageId, emoji }),
-        () => api<Message[]>(`/activities/${eventId}/messages`, token),
-        updated => setMessages(updated),
-        () => sessionEpoch.current.isCurrent(generation) &&
-          selectedEventId.current === eventId && isForeground,
+          { message_id: messageId, emoji }).then(result=>{
+            if(stillCurrent())noteHistoryWrite221();
+            return result;
+          }),
+        () => {
+          const ticket=startHistoryRead221();
+          return api<Message[]>(`/activities/${eventId}/messages`, token)
+            .then(rows=>({ticket,rows}));
+        },
+        snapshot=>{applyHistoryRead221(snapshot.ticket,snapshot.rows);},
+        stillCurrent,
       );
     });
     return saved;

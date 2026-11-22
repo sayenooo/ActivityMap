@@ -396,3 +396,13 @@ Keep draft PR #58 unmerged and do not issue a QR before an integrated verificati
 - **Release gate stays blocked** until the full Expo TypeScript/test suite and physical device journey are executed; GitHub Actions previously failed before running job steps. PR #58 remains draft and no QR is requested yet.
 
 **Actually executed isolated verification (v220):** the new pure `reactionWriteAndRefresh220.ts` helper passed **12/12 Node v22.16.0 runtime tests** using `--experimental-strip-types` with delayed writes, failed writes, failed refresh, A → B → A and no retry. Standalone strict TypeScript compilation with **tsc 5.8.3** also passed. The committed integration/source suite contains 15 additional tests but **has not been executed in full**. For v220 commit `f130006`, GitHub Actions `Mobile checks` and `ActivityMap checks` both failed with **0 steps** in every job; cannot certify full mobile typecheck, backend/database checks, or device acceptance. Keep draft PR #58 unmerged and defer Expo QR.
+
+
+## Ordered history GETs and confirmed writes — v221 (22 November 2026)
+
+Integration bug: a slower GET (reaction refresh or 2-second poll) could overwrite a newer accepted history snapshot, or erase a confirmed Send, Edit, Delete or emoji reaction from local display. Both authenticated group entry points were affected.
+
+- New pure `mobile/groupHistoryClock221.ts` tracks current group/account/foreground epoch, GET start order, last accepted GET, and a barrier for confirmed writes. A stale GET cannot overwrite newer accepted data; after a write, an earlier GET cannot erase that result. Fresh subsequent GETs remain allowed.
+- Wired polling and reaction fetches in both `App.tsx` and `JoinedChatPanel.tsx` through the shared ordered clock. Confirmed Send/Edit/Delete/media/reaction actions invalidate earlier GETs; old App send callbacks also verify the captured history epoch before updating state. Backend authorization and no-retry semantics remain unchanged.
+- Added `mobile/tests/groupHistoryClock221.test.mjs` (18 scenarios) and updated v220 integration source assertions for clock-wrapped GETs.
+- **Release is not verified:** GitHub Actions still fails before job steps and no full Expo mobile tests or device milestone has been completed. PR #58 stays draft/unmerged and Expo QR is deliberately deferred.
