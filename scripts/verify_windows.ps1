@@ -2,7 +2,7 @@
 # From the repository root:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1
 # Requires Node.js 22, npm, Python 3.12 or 3.13, and network access for first install.
-param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender)
+param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -19,10 +19,14 @@ function Invoke-Checked([string]$label, [scriptblock]$command) {
 
 Push-Location $root
 try {
+    if ($MobileOnly -and ($CheckSupabase -or $CheckRender)) {
+        throw "Live backend probes cannot run with -MobileOnly. Omit -MobileOnly for full verification."
+    }
     $nodeVersion = (& node --version).Trim()
     if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v22\.') {
         throw "Node.js 22 is required. Found: $nodeVersion"
     }
+    if (-not $MobileOnly) {
     $python = Join-Path $root 'backend\.venv\Scripts\python.exe'
     if (-not (Test-Path $python)) {
         if ($SkipInstall) {
@@ -79,11 +83,15 @@ try {
         Invoke-Checked 'PostgreSQL / PGlite tests' { & npm test }
     } finally { Pop-Location }
 
+    }
     Push-Location (Join-Path $root 'mobile')
     try {
         $sdkState = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') (Get-Location).Path
         if ($LASTEXITCODE -ne 0) { throw 'Expo SDK inspection failed' }
         if ($sdkState -eq 'UPGRADE') {
+            if ($MobileOnly) {
+                throw "Mobile-only verification will not mutate Expo SDK packages or the lockfile. Review git status and run a clean npm ci after restoring compatible tracked dependencies."
+            }
             if ($SkipInstall) {
                 throw 'SDK 58 dependencies not installed yet. Run scripts\start_mobile_demo_windows.ps1 once to upgrade.'
             }
@@ -94,13 +102,20 @@ try {
         } else {
             throw "Unexpected Expo SDK inspection: $sdkState"
         }
+        Invoke-Checked 'Committed Expo lockfile integrity (strict)' {
+            & node (Join-Path $root 'scripts\verify_mobile_lockfile_v120.cjs') --strict
+        }
         Invoke-Checked 'Mobile TypeScript check' { & npm run typecheck }
         Invoke-Checked 'Mobile unit tests' { & npm test }
         Invoke-Checked 'Expo dependency validation' { & npx expo install --check }
     } finally { Pop-Location }
 
     Write-Host ""
-    Write-Host 'Checks passed. Live probes run only with -CheckSupabase/-CheckRender. Android and RFID need separate tests.' -ForegroundColor Green
+    if ($MobileOnly) {
+        Write-Host 'PASS: local mobile lockfile, TypeScript, unit tests and Expo dependency alignment. Native iPhone acceptance and remote CI remain separate.' -ForegroundColor Green
+    } else {
+        Write-Host 'Checks passed. Live probes run only with -CheckSupabase/-CheckRender. Android and RFID need separate tests.' -ForegroundColor Green
+    }
 } finally {
     Pop-Location
 }
