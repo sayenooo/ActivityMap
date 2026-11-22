@@ -29,6 +29,7 @@ import {gallerySelection184,GALLERY_BATCH_LIMIT184,removeStagedGallery184} from 
 import {isActiveGroupGalleryScope185} from './groupGalleryLifetime185';
 import type {GalleryItem184} from './gallerySelection184';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
+import {photoFilmstrip187} from './photoFilmstrip187';
 import {photoSwipeTarget125} from './photoSwipe125';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import {photoZoomScale126,photoTouchDistance126,photoPinchZoom126,photoClampPan126,photoIsDoubleTap126} from './photoZoom126';
@@ -555,6 +556,8 @@ export default function ChatScreen({
   const photoPositionCurrent124=photoPosition124(photoIds124,photoSelection124?.id);
   const activePhotoId124=photoSelection124?.scope===photoScope124&&photoPositionCurrent124
     ?photoSelection124.id:null;
+  const photoStrip187=useMemo(()=>photoFilmstrip187(photoIds124,activePhotoId124),
+    [photoIds124,activePhotoId124]);
   const photoSource124=activePhotoId124&&activityId&&authToken
     ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
   function applyPhotoZoom126(scale:number,pan:PhotoPan126=photoPanRef126.current){
@@ -2140,6 +2143,31 @@ export default function ChatScreen({
             Could not load the private photo. Close the viewer and try again.
           </Text>}
         </View>
+        {!!photoSource124&&photoStrip187.length>1&&
+          <View style={styles.photoStripWrap187}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}
+              style={styles.photoStripScroll187}
+              contentContainerStyle={styles.photoStripContent187}
+              accessibilityLabel="Nearby group photos">
+              {photoStrip187.map(thumb=>{
+                const thumbSource=activityId&&authToken
+                  ?privateGroupPhotoSource124(BASE_URL,activityId,thumb.id,authToken):null;
+                if(!thumbSource)return null;
+                return <Pressable key={thumb.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View photo ${thumb.index+1} of ${thumb.total}`}
+                  accessibilityState={{selected:thumb.selected}}
+                  disabled={thumb.selected}
+                  onPress={()=>movePhoto124(thumb.id)}
+                  style={[styles.photoStripThumb187,
+                    thumb.selected&&styles.photoStripSelected187]}>
+                  <Image source={thumbSource} style={styles.photoStripImage187}
+                    resizeMode="cover"
+                    accessibilityLabel={`Group photo thumbnail ${thumb.index+1}`}/>
+                </Pressable>;
+              })}
+            </ScrollView>
+          </View>}
         <View style={styles.photoViewerActions124}>
           <Pressable accessibilityRole="button" accessibilityLabel="Previous photo"
             disabled={!photoPositionCurrent124?.previousId}
@@ -2339,6 +2367,16 @@ const styles = StyleSheet.create({
   photoSpinner124:{position:'absolute',alignSelf:'center'},
   photoError124:{position:'absolute',textAlign:'center',color:'#fff',fontSize:13,
     paddingHorizontal:22,lineHeight:20,backgroundColor:'#0B0C0F'},
+  photoStripWrap187:{maxHeight:78,paddingTop:7,paddingBottom:4,
+    borderTopWidth:1,borderColor:'#29272F'},
+  photoStripScroll187:{flexGrow:0},
+  photoStripContent187:{flexDirection:'row',gap:9,alignItems:'center',
+    justifyContent:'center',flexGrow:1,paddingHorizontal:16},
+  photoStripThumb187:{width:56,height:60,borderRadius:11,
+    backgroundColor:'#28262D',borderWidth:2,borderColor:'transparent',
+    overflow:'hidden',alignItems:'center',justifyContent:'center'},
+  photoStripSelected187:{borderColor:'#D9B9FF'},
+  photoStripImage187:{width:'100%',height:'100%'},
   photoViewerActions124:{flexDirection:'row',paddingHorizontal:16,paddingTop:10,
     paddingBottom:6,gap:12},
   photoNav124:{minHeight:48,flex:1,alignItems:'center',justifyContent:'center',
