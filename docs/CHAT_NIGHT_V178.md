@@ -12,6 +12,28 @@ This is ActivityMap's own interface and interaction model; it does not reproduce
 - **Direct chat:** matching night bubbles, dates, reaction chips, reply preview, dark input, and circular send action.
 - **No transport or authorization changes:** same authenticated API, verified membership, 20-hour read-only window, send locks, draft vault, privacy defaults, unread counts, and attachment restrictions.
 
+## v180 — Messenger interactions (22 November 2026)
+
+**User feedback:** A separate "Message options" section is not acceptable. Use Telegram-style contextual actions anchored near the message. Reference: the user's dark Telegram iPhone screenshots.
+
+- Long-press a real, loaded group or DM message to open a **transparent, dimmed contextual overlay** near the tapped location. Tapping the backdrop or pressing Android Back closes it. The overlay is clamped to narrow screen edges and scrolls when actions exceed available space.
+- Horizontal reaction choices stay inside the popup; Reply, Copy, Forward and Edit appear as vertical 44pt rows. Save, Pin, Delete and moderation remain behind explicit More, with existing server authorization and destructive confirmations.
+- The old inline group menu and the old direct-chat bottom `Message options` panel no longer render. Neither message list grows when choosing actions.
+- Ordinary text taps **do not open Edit**. Group photo taps still open the authenticated private photo viewer; swipe-right Reply and swipe-left quick-heart retain existing logic.
+- Selecting **Edit** now uses the normal message composer with a context banner and Cancel control. The saved unsent draft stays separate from the edit buffer and is restored after edit/cancel. No extra outbound message is sent.
+- Added pure `messagePopoverPosition180.ts` and focused menu-position / inline-composer regression tests, while revising historical tests that had hard-coded the old bottom menu.
+- **Not device accepted:** iOS popup alignment, accessibility focus, native keyboard transitions, and all message-action paths still require real iPhone walkthrough and green tests.
+
+### Must verify before merge
+
+From the feature branch run `npm run typecheck` and `npm test`. On iPhone:
+1. Hold a received message near top and bottom; popup stays visible beside the bubble and the chat does not jump
+2. Hold your own message; Copy/Reply/Edit, reactions, More and Delete all act on **that** message only
+3. Tap outside and use iOS swipe back; overlay dismisses, no ghost actions
+4. Edit existing text, cancel, and verify a previously unsent draft is still exactly intact
+5. Check small screen, keyboard shown, long content, photo/media restrictions, and read-only expired group
+6. Switch accounts and groups; no previous account's selected message or edit buffer survives
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
