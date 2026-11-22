@@ -103,6 +103,8 @@ test('v211 Explore sender ignores success/error from closed/reopened identical a
     'if(isCurrent211())',
   ])assert.ok(action.includes(marker),marker);
   assert.ok(app.includes('chatMediaOwner211.current=nextGroupSendOwner202('));
+  assert.ok(app.includes("isForeground?'foreground':'background',chat?.status??'',"),
+    'read-only transitions must invalidate Explore media callbacks');
 });
 
 test('v211 My Events sender keeps prior session ownership for media errors',()=>{
