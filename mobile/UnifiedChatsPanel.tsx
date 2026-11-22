@@ -5,6 +5,7 @@ import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,V
 import {displayEventTime} from './timeUI';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
+import {unreadQuickTarget168} from './chatUnreadShortcut168';
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
 import {chatDraftVault106} from './chatDraftVault106';
 import {scanDraftIndicators106} from './draftInbox106';
@@ -210,6 +211,7 @@ export default function UnifiedChatsPanel({
   const pinnedCount101=activeRows.filter(row=>row.pinned).length;
   const draftCount106=activeRows.filter(row=>draftSet106.has(row.key)).length;
   const activeUnread=activeRows.filter(row=>row.unread>0).length;
+  const unreadQuickTarget=unreadQuickTarget168(folder,activeUnread);
   const groupCount=activeRows.filter(row=>row.kind==='group').length;
   const privateCount=activeRows.length-groupCount;
   const archivedCount=rows.length-activeRows.length;
@@ -291,6 +293,23 @@ export default function UnifiedChatsPanel({
         <Text style={styles.refreshText}>{loading?'Loading…':'↻ Refresh'}</Text>
       </Pressable>
     </View>
+    {unreadQuickTarget!==null&&<Pressable accessibilityRole="button"
+      accessibilityLabel={unreadQuickTarget==='unread'
+        ?`Show ${activeUnread} unread conversation${activeUnread===1?'':'s'}`
+        :'Show all conversations'}
+      accessibilityHint="Filters existing chats without changing unread counts"
+      onPress={()=>{
+        setSearch('');setFolder(unreadQuickTarget);
+      }}
+      style={[styles.unreadQuick168,folder==='unread'&&styles.unreadQuickActive168]}>
+      <Text style={styles.unreadQuickTitle168}>
+        {folder==='unread'?'‹ All conversations':
+          `● ${activeUnread} unread conversation${activeUnread===1?'':'s'}`}
+      </Text>
+      <Text style={styles.unreadQuickAction168}>
+        {folder==='unread'?'Show all':'Review unread ›'}
+      </Text>
+    </Pressable>}
     <View style={styles.searchWrap}>
       <Text style={styles.searchIcon}>⌕</Text>
       <TextInput value={search} onChangeText={setSearch} style={styles.search}
@@ -471,6 +490,13 @@ const styles=StyleSheet.create({
   savedShortcutText:{fontSize:12,fontWeight:'800',color:'#186abd'},
   refresh:{padding:9,borderRadius:11,backgroundColor:'#eaf3ff'},
   refreshText:{fontSize:12,fontWeight:'700',color:'#1c70c8'},
+  unreadQuick168:{minHeight:48,flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',gap:10,paddingHorizontal:14,
+    paddingVertical:9,borderRadius:14,backgroundColor:'#eaf3ff',
+    borderWidth:1,borderColor:'#cfe3fc'},
+  unreadQuickActive168:{backgroundColor:'#f2f6fc'},
+  unreadQuickTitle168:{fontSize:13,fontWeight:'800',color:'#1769b8',flexShrink:1},
+  unreadQuickAction168:{fontSize:12,fontWeight:'700',color:'#477598'},
   searchWrap:{flexDirection:'row',alignItems:'center',borderRadius:18,
     paddingHorizontal:12,backgroundColor:AM108.surface,minHeight:52,
     borderWidth:1,borderColor:AM108.border},
