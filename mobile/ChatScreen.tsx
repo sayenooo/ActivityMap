@@ -558,6 +558,7 @@ export default function ChatScreen({
   const [editingMessage,setEditingMessage]=useState<ChatMessage|null>(null);
   const [editingText,setEditingText]=useState('');
   const [editBusy,setEditBusy]=useState(false);
+  const editComposerRef181=useRef<TextInput>(null);
   useEffect(()=>{setEditingMessage(null);setEditingText('');},[activityId,userId,authToken]);
   const canEditOwnText=(message:ChatMessage)=>
     message.sender_id===userId&&!message.deleted_at&&!message.media&&
@@ -1516,7 +1517,8 @@ export default function ChatScreen({
     <MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}
       anchor={messageAnchor180}
       accessibilityLabel="Group message context menu"
-      onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}}>
+      onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}}
+      onDismiss={()=>{if(editingMessage)editComposerRef181.current?.focus();}}>
       {!!actionMessage&&messageScope180===photoScope124&&<>
         <Text style={styles.actionMenuPreview129} numberOfLines={2}>
           {actionMessage.deleted_at?'Deleted message':actionMessage.content||'Attachment'}
@@ -1740,7 +1742,7 @@ export default function ChatScreen({
               <Text style={styles.mediaToggleLabel121}>{mediaToolsOpen121?'×':'＋'}</Text>
             </Pressable>}
           {editingMessage
-            ? <TextInput
+            ? <TextInput ref={editComposerRef181}
                 style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
                 value={editingText} onChangeText={setEditingText}
                 onFocus={()=>setInputFocused135(true)}
