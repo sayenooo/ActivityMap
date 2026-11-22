@@ -150,8 +150,11 @@ export default function ChatScreen({
   });
   settingsIO210.current=nextSettingsIO210(settingsIO210.current,settingsIOscope210);
   const [settingsLoadedRevision209,setSettingsLoadedRevision209]=useState(-1);
+  const [settingsLoadedIO210,setSettingsLoadedIO210]=useState<SettingsIO210|null>(null);
   const [groupSettingsValue209,setGroupSettings]=useState<GroupSettings|null>(null);
-  const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision;
+  // Returning from background requires a fresh authorized settings snapshot.
+  const settingsCurrent209=settingsLoadedRevision209===settingsOwner209.current.revision&&
+    settingsLoadedIO210===settingsIO210.current;
   const groupSettings=settingsCurrent209?groupSettingsValue209:null;
   const [settingsOpenValue209,setSettingsOpen]=useState(false);
   const settingsOpen=settingsCurrent209&&settingsOpenValue209;
@@ -215,6 +218,7 @@ export default function ChatScreen({
             canApplySettingsRead210(settingsIO210.current,requestOwner210,requestSerial210)){
           setGroupSettings(value);
           setSettingsLoadedRevision209(startedRevision209);
+          setSettingsLoadedIO210(requestOwner210);
           setEditingSettings(current=>current===null?value:current);
         }
       }catch{/* Preserve existing settings if network briefly fails. */}
