@@ -1,5 +1,12 @@
 # ActivityMap Chats v178 — Night Messenger UI
 
+> **Direction changed on 22 November 2026:** Telegram is no longer the primary
+> design reference. The new product plan is **ActivityMap Direct**, inspired by
+> Instagram Direct. See [CHATS_INSTAGRAM_DIRECT_ROADMAP.md](./CHATS_INSTAGRAM_DIRECT_ROADMAP.md).
+> This file preserves earlier implementation and QA history; its Telegram-based
+> UI aspirations are historical, not the active design plan.
+
+
 **Status:** GitHub feature-branch preview, **not merged**, **not device-accepted**.
 **Reference:** user-provided iPhone Telegram dark-mode screenshots (conversation list, pinned group messages, keyboard/composer, attachment sheet).
 This is ActivityMap's own interface and interaction model; it does not reproduce Telegram branding or claim Telegram-level feature parity.
