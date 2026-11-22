@@ -65,7 +65,7 @@ test('v207 delete completion cannot close the new group action menu or edit comp
 
 test('v207 delete failure and busy cleanup ignore stale promises',()=>{
   const n=(deleteBody.match(/currentGroupSend202\(startedRevision207,mutationOwner207.current\)/g)||[]).length;
-  assert.equal(n,4,'one confirmation gate + success + failure + finally');
+  assert.equal(n,3,'one confirmation gate + success + failure; cleanup uses an owned lock');
   assert.ok(deleteBody.includes("Alert.alert('Delete message'"));
   assert.ok(deleteBody.includes("finishGroupMutation216(startedRevision207,'delete',message.id);"));
   assert.ok(!deleteBody.includes('.catch(reason=>Alert.alert('));
