@@ -90,7 +90,9 @@ test('v220 throwing apply callback never marks a confirmed POST as failed',async
 test('v220 main ActivityMap path uses one acknowledged-write helper',()=>{
  assert.ok(appReaction.includes('saved = await reactionWriteAndRefresh220('));
  assert.ok(appReaction.includes("return api<Message[]>(`/activities/${eventId}/messages`, token)"));
- assert.ok(appReaction.includes('selectedEventId.current === eventId && isForeground'));
+ assert.ok(appReaction.includes('selectedEventId.current===eventId&&isForeground&&'));
+ assert.ok(appReaction.includes('historyClock221.current.revision===historyRevision221'));
+ assert.ok(appReaction.includes('if(stillCurrent())noteHistoryWrite221();'));
  assert.equal((appReaction.match(/messages\/reactions/g)||[]).length,1);
 });
 test('v220 My Events path uses the same acknowledged-write semantics',()=>{
