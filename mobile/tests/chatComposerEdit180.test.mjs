@@ -11,7 +11,8 @@ test('v180 held group bubble opens actions, ordinary tap does not edit text',()=
   assert.ok(group.includes('onLongPress={event => {'));
   assert.ok(group.includes('setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})'));
   assert.ok(group.includes('onPress={()=>{'));
-  assert.ok(group.includes('if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id);'));
+  assert.ok(group.includes('if(photoIds124.includes(item.id)&&activityId&&authToken){'));
+  assert.ok(group.includes('lastGroupTextTap199.current=null;openPhoto124(item.id);return;'));
   assert.ok(!group.includes('else if(mine&&canEditOwnText(item))beginGroupEdit(item)'));
   assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
 });
