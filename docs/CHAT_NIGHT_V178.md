@@ -112,6 +112,26 @@ On a physical iPhone, use a non-private set of up to four local photos: verify s
 
 Open a four-file selection from a test group. Send, then leave the chat mid-upload; return and inspect the group to confirm **no additional** uploads started after leaving (the in-flight request may complete). Repeat by switching accounts, sending the app to the background, disabling uploads or expiring the group. Confirm no cross-account content disclosure or stale success banner. Run the unit test suite and typecheck before merging.
 
+## v186 — Telegram-style inline group media (22 November 2026)
+
+**User-facing goal:** photos should look like attachments in a messenger, not a plain browser image; videos should be recognizable and easy to open. This iteration updates **display**, not upload transport or group-media authorization.
+
+- Replaced the raw photo `<Image>` and short video button inside the group chat message renderer with `GroupMediaBubble186.tsx`. The component renders an edge-to-edge, rounded photo tile (loading indicator, offline/error text, subtle "View photo" label) or a dark video card with an obvious Play action.
+- Added `groupMediaPresentation186.ts`, a pure, fail-closed presentation policy. **Only server-visible and undeleted media** can request a private photo or activate video playback. Pending photos/videos show "awaiting organizer review"; removed ones and deleted messages show status placeholders. This also prevents accidentally displaying media bytes from a deleted chat message.
+- Private group photos still use `privateGroupPhotoSource124` with bearer credentials **only in request headers**, not in the URL. A photo tap uses the existing, server-visible, bounded fullscreen gallery. Video opens through the existing short-lived authenticated link endpoint.
+- The fullscreen photo viewer now shares the night palette with the conversation. Authenticated media, moderator controls, reply threading, message reactions, and group read-only policy remain unchanged.
+- New `groupMediaBubble186.test.mjs` protects visible-only media, URL/header privacy, pending/deleted states, fullscreen navigation and video signed-link wiring. Historical media presentation tests were updated without deleting access-control assertions.
+
+### v186 device acceptance
+
+1. Open group chats on iPhone with confirmed visible photo and video messages. Photo should show a compact preview and open the existing private fullscreen viewer; video card should open only a server-authorized video link.
+2. Test pending group media with a sender, organizer and ordinary recipient; status labels must appear, and no hidden files should render. Then approve/remove as organizer and verify the next refreshed message state.
+3. Test invalid/expired login, media request failure, deletion and switching to another account: no private URL/token appears in the UI or a new unauthenticated request.
+4. Verify tap, long-press, swipe Reply, keyboard and reactions still function when the selected bubble is a photo or video.
+5. Run local `npm run typecheck` and `npm test`, then test on physical iPhone. Do not merge this draft PR before full acceptance.
+
+**Limitations:** No automatic Telegram album grouping, inline video playback, or DM photo/video upload was added. Backend access policies and media transport are unchanged.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
