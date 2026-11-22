@@ -77,6 +77,7 @@ test('v189 the existing modal presents a two-column grid without a second nested
  assert.ok(group.includes('initialNumToRender={8}'));
  assert.ok(group.includes('maxToRenderPerBatch={8}'));
  assert.ok(group.includes('windowSize={5}'));
+ assert.ok(group.includes('shared photos · loaded history'));
  assert.ok(group.includes('accessibilityLabel="Shared group photo grid"'));
  assert.ok(group.includes('onPress={()=>{movePhoto124(item.id);setPhotoGridOpen189(false);}}'));
 });
