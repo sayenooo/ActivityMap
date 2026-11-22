@@ -85,8 +85,8 @@ test('v189 the existing modal presents a two-column grid without a second nested
 test('v189 grid is opened and closed explicitly, with account scope reset',()=>{
  assert.ok(group.includes("accessibilityLabel={photoGridOpen189?'Back to selected photo':'Show shared photo grid'}"));
  assert.ok(group.includes('onPress={()=>{resetPhotoZoom126();setPhotoGridOpen189(open=>!open);}}'));
- assert.ok(group.includes('setPhotoSelection124(null);setPhotoGridOpen189(false)'));
- assert.ok(group.includes('setPhotoGridOpen189(false);setPhotoSelection124(null);'));
+ assert.ok(group.includes('onRequestClose={closePhotoViewer191}'));
+ assert.ok(group.includes('resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);'));
  assert.ok(group.includes("groupPhotoGrid189(photoIds124,BASE_URL,activityId,authToken)"));
  assert.ok(group.includes('const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages])'));
  assert.ok(group.includes('accessibilityState={{selected:item.id===activePhotoId124}}'));
