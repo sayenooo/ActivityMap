@@ -120,3 +120,16 @@ A real Instagram-Direct-quality chat must let someone recover from a failed send
 - New pure `failedGroupAction201.ts` and 6 targeted tests in `mobile/tests/failedGroupAction201.test.mjs`; old outbox test updated to the new accessible action. **14 isolated runtime decision checks passed**. Full native TypeScript/tests and physical iPhone acceptance remain outstanding due to unavailable CI runners.
 
 **Milestone gate:** still in progress. Do not ask for Expo QR on every commit; continue with user-visible interaction and reliability polish until a meaningful complete review candidate is ready.
+
+
+## Group asynchronous send ownership — v202 (22 November 2026)
+
+**Issue:** a pending group POST can resolve after the user changes chats, accounts or auth session. A simple `setOutbox([])` on a React effect is insufficient to guarantee no transient cross-scope rendering, especially during A → B → A navigation.
+
+- Each send captures a **monotonically increasing render-session revision**; an A → B → A cycle gives the new A a distinct revision, even though its visible scope string matches the earlier A.
+- Optimistic messages hold a small numeric `ownerRevision202`, **not an auth token**. The UI immediately filters out every pending row whose revision differs from the active group.
+- Before a queued `onSend` dispatch and after both successful or failed responses, the callback checks the original revision. Late responses are ignored in the new session; already-dispatched POSTs are **not retried or falsely cancelled**.
+- Existing server-ID reconciliation, explicit failed-send recovery, reply handling, permissions and keyboard behavior stay in place.
+- New pure `groupSendOwner202.ts` and 8 test scenarios in `mobile/tests/groupSendOwner202.test.mjs`. **18/18 isolated helper and code-wiring checks passed**. Full mobile compilation, node tests and native iPhone walkthrough remain unverified.
+
+This is a reliability increment, **not** a native/Expo milestone. Continue in draft PR #58; do not request a new QR until the milestone gate.
