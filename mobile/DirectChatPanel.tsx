@@ -3,6 +3,7 @@ import {AM108} from './activityMapTheme108';
 import MessageActionPopover180 from './MessageActionPopover180';
 import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
+import {confirmedDirectRead194} from './directReadReceipt194';
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
 import {directVisibleIndex156,directJumpRetry156} from './privateVirtualJump156';
 import {privateVirtualReplayIndex159} from './privateJumpGuard159';
@@ -105,7 +106,13 @@ type DirectMessageTime148Props={
 const DirectMessageTime148=React.memo(function DirectMessageTime148({
   mine,timeLabel,read,edited,deleted,
 }:DirectMessageTime148Props){
-  return <Text style={mine?styles.myTime:styles.theirTime}>
+  const announcement=[
+    timeLabel,
+    mine?(read?'Read by recipient':'Sent'):null,
+    edited&&!deleted?'edited':null,
+    deleted?'deleted':null,
+  ].filter(Boolean).join(', ');
+  return <Text accessibilityLabel={announcement} style={mine?styles.myTime:styles.theirTime}>
     {timeLabel}
     {mine&&read?' · ✓✓ Read':''}
     {mine&&!read?' · ✓ Sent':''}
@@ -773,7 +780,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </Pressable>}
           <DirectMessageTime148
             mine={mine} timeLabel={rowChrome132?.timeLabel??''}
-            read={!!message.read_at} edited={!!message.edited_at}
+            read={confirmedDirectRead194(message.read_at)} edited={!!message.edited_at}
             deleted={!!message.deleted_at}/>
         </Pressable>
         <DirectReactionBadges150
@@ -1608,18 +1615,18 @@ const styles=StyleSheet.create({
     borderLeftWidth:2,borderLeftColor:'#DFE9FF',paddingLeft:7,marginBottom:4},
   failedBubbleActions131:{alignSelf:'flex-end',maxWidth:'96%',flexDirection:'row',
     flexWrap:'wrap',gap:6,alignItems:'center',paddingHorizontal:10,paddingVertical:6,
-    backgroundColor:'#FFF1F0',borderRadius:11,marginBottom:7},
-  failedBubbleText131:{flexGrow:1,flexBasis:'100%',fontSize:11,color:'#9F3936'},
+    backgroundColor:'#392A2F',borderRadius:11,marginBottom:7},
+  failedBubbleText131:{flexGrow:1,flexBasis:'100%',fontSize:11,color:'#FFB4BA'},
   failedBubbleButton131:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
-    borderRadius:9,backgroundColor:'#FFE1DC'},
-  failedBubbleButtonText131:{fontSize:11,fontWeight:'800',color:'#9F3936'},
+    borderRadius:9,backgroundColor:'#543740'},
+  failedBubbleButtonText131:{fontSize:11,fontWeight:'800',color:'#FFE2E4'},
   emptyChat85:{alignSelf:'center',maxWidth:290,alignItems:'center',
     gap:6,paddingHorizontal:16,paddingVertical:22},
   emptyChatTitle85:{fontSize:17,fontWeight:'800',color:'#F5F5F7'},
   emptyChatHint85:{fontSize:12,color:'#A5A5AF',textAlign:'center'},
   refresh:{minHeight:44,minWidth:44,borderRadius:22,backgroundColor:'#303136',alignItems:'center',justifyContent:'center'},
   refreshText:{fontSize:23,color:'#E0C6FF',fontWeight:'700'},
-  error:{color:'#a23c45',paddingHorizontal:14,fontSize:12},
+  error:{color:'#FFACB4',paddingHorizontal:14,fontSize:12},
   jumpInvitation77:{marginHorizontal:12,marginTop:7,marginBottom:3,
     borderWidth:1,borderColor:'#b8d7f4',borderRadius:12,
     backgroundColor:'#eaf4ff',paddingVertical:9,paddingHorizontal:13,minHeight:54,gap:3},
@@ -1802,13 +1809,13 @@ const styles=StyleSheet.create({
   inputFocused135:{borderColor:'#7E82F1',backgroundColor:'#30313B'},
   composerLimitHint130:{fontSize:11,color:'#A5A6B1',textAlign:'right',paddingHorizontal:14,paddingBottom:5},
   failedSendNotice130:{paddingHorizontal:12,paddingVertical:8,flexDirection:'row',
-    alignItems:'center',gap:8,backgroundColor:'#FFF0ED'},
-  failedSendHint130:{flex:1,color:'#934442',fontSize:11},
+    alignItems:'center',gap:8,backgroundColor:'#392A2F'},
+  failedSendHint130:{flex:1,color:'#FFB4BA',fontSize:11},
   failedSendCopy130:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
-    backgroundColor:'#FFE0D8',borderRadius:9},
-  failedSendCopyText130:{fontSize:11,fontWeight:'800',color:'#9F3936'},
+    backgroundColor:'#543740',borderRadius:9},
+  failedSendCopyText130:{fontSize:11,fontWeight:'800',color:'#FFE2E4'},
   failedSendDismiss130:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
-  failedSendDismissText130:{fontSize:16,color:'#934442'},
+  failedSendDismissText130:{fontSize:16,color:'#FFE2E4'},
   send:{minHeight:48,minWidth:48,backgroundColor:'#777BFF',borderRadius:24,paddingHorizontal:10,paddingVertical:8,justifyContent:'center',alignItems:'center'},
   sendText:{color:'#FFFFFF',fontWeight:'900',fontSize:21},
   disabled:{opacity:0.5},
