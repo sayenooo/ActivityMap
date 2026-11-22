@@ -602,7 +602,8 @@ const styles=StyleSheet.create({
     justifyContent:'space-between',gap:9,paddingHorizontal:14,
     paddingVertical:11,borderRadius:14,backgroundColor:'#eaf3ff',
     borderWidth:1,borderColor:'#c8def7'},
-  showMoreTitle169:{fontSize:13,fontWeight:'800',color:'#1769b8'},
-  showMoreDetail169:{fontSize:11,fontWeight:'600',color:'#597992'},
+  showMoreTitle169:{fontSize:13,fontWeight:'800',color:'#1769b8',flexShrink:1},
+  showMoreDetail169:{fontSize:11,fontWeight:'600',color:'#597992',
+    flexShrink:1,textAlign:'right'},
   foot:{fontSize:11,color:'#708499',lineHeight:17,paddingHorizontal:6},
 });
