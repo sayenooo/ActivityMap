@@ -67,6 +67,17 @@ test('v203 current group gives visible reaction pending and dismissible failure 
   ])assert.ok(screen.includes(snippet),snippet);
 });
 
+test('v203 a failed reaction in the long-press popover remains visibly retryable',()=>{
+  const menu=screen.slice(screen.indexOf('<MessageActionPopover180'),
+    screen.indexOf('</MessageActionPopover180>'));
+  assert.ok(menu.includes('reactionError203?.id===actionMessage.id'));
+  assert.ok(menu.includes('reactionError203.revision===sendOwner202.current.revision'));
+  assert.ok(menu.includes('Reaction not saved. Tap a reaction to try again.'));
+  assert.ok(menu.includes('accessibilityLiveRegion="polite"'));
+  assert.ok(menu.includes('REACTION_EMOJIS.map(emoji =>'));
+  assert.ok(screen.includes('reactionMenuError203:{fontSize:12'));
+});
+
 test('v203 A-B-A late reactions cannot clear a different session lock or show failure',()=>{
   const start=screen.indexOf('async function reactToMessage(messageId: string, emoji: string)');
   const end=screen.indexOf('async function sendMedia(content: string)',start);
