@@ -64,7 +64,7 @@ test('v200 send is guarded, reply warning is explicit and typed text remains int
 });
 
 test('v200 account/group switch resets outbox and Reply without destroying caller draft',()=>{
- assert.ok(group.includes("useEffect(()=>{\n    setReplyTo(null);\n    setOutbox([]);\n  },[activityId,userId,authToken]);"));
+ assert.ok(group.includes("useEffect(()=>{\n    submitGuard.current=null;\n    setReplyTo(null);\n    setOutbox([]);\n  },[activityId,userId,authToken]);"));
  assert.ok(!source.includes('api('));
  assert.ok(!source.includes('fetch('));
  assert.ok(!source.includes('AsyncStorage'));
