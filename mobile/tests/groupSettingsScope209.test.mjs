@@ -61,7 +61,8 @@ test('v209 stale group settings fetch cannot update current user privileges',()=
   const end=group.indexOf('void fetchSettings();',start);
   const fetch=group.slice(start,end);
   assert.ok(fetch.includes('const value=await api<GroupSettings>'));
-  assert.ok(fetch.includes('if(active&&currentGroupSend202(startedRevision209,settingsOwner209.current)){'));
+  assert.ok(fetch.includes('if(active&&currentGroupSend202(startedRevision209,settingsOwner209.current)&&'));
+  assert.ok(fetch.includes('canApplySettingsRead210(settingsIO210.current,requestOwner210,requestSerial210)){'));
   assert.ok(fetch.includes('setGroupSettings(value);'));
   assert.ok(fetch.includes('setSettingsLoadedRevision209(startedRevision209);'));
   assert.ok(fetch.indexOf('if(active&&currentGroupSend202')<fetch.indexOf('setGroupSettings(value);'));
@@ -73,7 +74,8 @@ test('v209 periodic fetch remains scoped and group/account changes refetch',()=>
   assert.ok(setup.includes('const startedRevision209=settingsOwner209.current.revision;'));
   assert.ok(setup.includes('const timer=setInterval(()=>{void fetchSettings()},15000);'));
   assert.ok(setup.includes('return()=>{active=false;clearInterval(timer);};'));
-  assert.ok(setup.includes('},[activityId,userId,authToken]);'));
+  assert.ok(setup.includes('},[activityId,userId,authToken,isForeground]);'));
+  assert.ok(setup.includes('if(!activityId||!authToken||!userId||!isForeground)return;'));
 });
 
 test('v209 media permissions and pinned metadata consume only scoped groupSettings',()=>{
