@@ -151,7 +151,7 @@ test('v174 does not touch the app API or backend',()=>{
  assert.ok(!source.includes('onSend('));
  assert.ok(!source.includes('backend/.env'));
 });
-test('v174 never resets or forcibly modifies user's git branch',()=>{
+test("v174 never resets or forcibly modifies user's git branch",()=>{
  for(const bad of ['git reset','git checkout','git clean','git push',
     'git switch','git add','git commit','--force','--hard'])
    assert.ok(!source.includes(bad),bad);
@@ -172,6 +172,6 @@ test('v174 has only one explicit write path and defaults read-only',()=>{
 });
 test('v174 never stages a generated lockfile as a fake success',()=>{
  const r=scenario({args:['--repair'],snapshots:[blocked,ready]});
- assert.match(r.out,/nothing was committed/)==null;
+ assert.doesNotMatch(r.out,/nothing was committed/);
  assert.match(r.out,/Review: git diff -- mobile\/package-lock.json/);
 });
