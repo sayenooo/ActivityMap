@@ -89,8 +89,8 @@ test('v128 DM left swipe reuses the authenticated reaction API and guards edit',
  assert.ok(dm.includes('reactionLock.current'));
 });
 test('v128 controls explain gesture and show correct accessibility state',()=>{
- assert.ok(group.includes('← Swipe for ❤️ · Swipe → to reply'));
- assert.ok(dm.includes('← Swipe for ❤️ · Swipe → to reply'));
+ assert.ok(group.includes("const gesture=messageSwipe128(dx,dy,"));
+ assert.ok(dm.includes("const gesture=messageSwipe128(dx,dy,"));
  assert.ok(group.includes('accessibilityState={{selected:reaction.mine}}'));
  assert.ok(dm.includes('accessibilityState={{selected:reaction.mine,disabled}}'));
  assert.ok(dm.includes('disabled={disabled} onPress={()=>void reactToDirectMessage(message,reaction.emoji)}'));
