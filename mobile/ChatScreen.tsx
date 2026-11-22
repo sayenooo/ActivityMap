@@ -26,6 +26,7 @@ import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
+import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
 import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
 import {scopedMediaValue211} from './scopedMediaComposer211';
 import type {SettingsIO210} from './settingsReadEpoch210';
@@ -733,18 +734,17 @@ export default function ChatScreen({
   };},[]);
   const memberActionLock213=useRef({revision:-1,active:false});
   const memberActionBusy107=memberActionBusyRevision213===mutationOwner207.current.revision||
-    (memberActionLock213.current.active&&
-      memberActionLock213.current.revision===mutationOwner207.current.revision);
+    memberActionLocked213(memberActionLock213.current,mutationOwner207.current.revision);
   function beginMemberAction213():number|null{
     const revision=mutationOwner207.current.revision;
-    if(memberActionLock213.current.active&&memberActionLock213.current.revision===revision)return null;
+    if(memberActionLocked213(memberActionLock213.current,revision))return null;
     memberActionLock213.current={revision,active:true};
     setMemberActionBusyRevision213(revision);
     return revision;
   }
   function finishMemberAction213(startedRevision:number){
-    if(memberActionLock213.current.revision===startedRevision)
-      memberActionLock213.current={revision:startedRevision,active:false};
+    memberActionLock213.current=releaseMemberAction213(
+      memberActionLock213.current,startedRevision);
     if(currentGroupSend202(startedRevision,mutationOwner207.current))
       setMemberActionBusyRevision213(null);
   }
