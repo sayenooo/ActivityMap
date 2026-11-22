@@ -29,7 +29,7 @@ test('real reply targets and network errors are preserved in both chat entry poi
  assert.ok(joined.includes('onDraftChange={setDraft} onSend={send}'));
  assert.ok(chat.includes('replyTo?.id'));
  assert.ok(chat.includes('reply_to_id: replyToId'));
- assert.ok(chat.includes('Restore unsent message'));
+ assert.ok(chat.includes('accessibilityLabel={failedGroupActionLabel201(draft)}'));
  assert.ok(chat.includes('Not confirmed. Check the chat before sending again.'));
 });
 test('chat keeps the measured iPhone keyboard inset and safe chat visibility',()=>{
