@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
-import {ActivityIndicator,Image,Pressable,StyleSheet,Text,View} from 'react-native';
+import {ActivityIndicator,Image,StyleSheet,Text,View} from 'react-native';
 import {privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {groupMediaPresentation186} from './groupMediaPresentation186';
 
@@ -16,12 +16,11 @@ type Props={
   authToken?:string;
   baseUrl:string;
   canOpenPhoto:boolean;
-  onOpenVideo:()=>void;
 };
 
 export default function GroupMediaBubble186({
   messageId,media,deletedAt,activityId,authToken,baseUrl,
-  canOpenPhoto,onOpenVideo,
+  canOpenPhoto,
 }:Props){
   const presentation=groupMediaPresentation186(media,deletedAt);
   const source=useMemo(()=>presentation.display==='photo'&&activityId&&authToken
@@ -41,16 +40,16 @@ export default function GroupMediaBubble186({
     </Text>
   </View>;
 
-  if(presentation.display==='video')return <Pressable
-    accessibilityRole="button" accessibilityLabel="Open shared video"
-    onPress={event=>{event.stopPropagation();onOpenVideo();}}
-    style={styles.videoCard}>
+  // The parent message Pressable owns tap, long-press and swipe gestures.
+  // Avoid nested Pressables which steal a long-press on the video preview.
+  if(presentation.display==='video')return <View style={styles.videoCard}
+    accessibilityElementsHidden>
     <View style={styles.videoPlay}>
       <Text style={styles.videoPlayIcon}>▶</Text>
     </View>
     <Text style={styles.videoTitle}>Video</Text>
     <Text style={styles.videoHint}>Tap to open</Text>
-  </Pressable>;
+  </View>;
 
   if(!source)return <View style={styles.statusCard}>
     <Text style={styles.statusText}>Photo unavailable</Text>
