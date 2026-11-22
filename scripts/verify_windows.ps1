@@ -1,7 +1,10 @@
 # Run the ActivityMap checks on Windows when GitHub Actions runners are unavailable.
 # From the repository root:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1
-# Requires Node.js 22, npm, Python 3.12 or 3.13, and network access for first install.
+# Faster Chats-only preflight (no Python/backend/database):
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1 -MobileOnly -SkipInstall
+# Requires Node.js 22 + npm. Full mode also requires Python 3.12/3.13.
+# First npm ci / pip install needs network access; -SkipInstall uses current dependencies.
 param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly)
 
 $ErrorActionPreference = 'Stop'
@@ -27,61 +30,61 @@ try {
         throw "Node.js 22 is required. Found: $nodeVersion"
     }
     if (-not $MobileOnly) {
-    $python = Join-Path $root 'backend\.venv\Scripts\python.exe'
-    if (-not (Test-Path $python)) {
-        if ($SkipInstall) {
-            throw "No backend virtual environment. Run without -SkipInstall once."
-        }
-        # Prefer the course baseline (3.12), but Python 3.13 is supported by
-        # our dependency ranges. A launcher is not mandatory when python is on PATH.
-        $launcherVersion = $null
-        if (Get-Command py -ErrorAction SilentlyContinue) {
-            foreach ($candidate in @('-3.12', '-3.13')) {
-                & py $candidate --version *> $null
-                if ($LASTEXITCODE -eq 0) { $launcherVersion = $candidate; break }
+        $python = Join-Path $root 'backend\.venv\Scripts\python.exe'
+        if (-not (Test-Path $python)) {
+            if ($SkipInstall) {
+                throw "No backend virtual environment. Run without -SkipInstall once."
+            }
+            # Prefer the course baseline (3.12), but Python 3.13 is supported by
+            # our dependency ranges. A launcher is not mandatory when python is on PATH.
+            $launcherVersion = $null
+            if (Get-Command py -ErrorAction SilentlyContinue) {
+                foreach ($candidate in @('-3.12', '-3.13')) {
+                    & py $candidate --version *> $null
+                    if ($LASTEXITCODE -eq 0) { $launcherVersion = $candidate; break }
+                }
+            }
+            if ($launcherVersion) {
+                Invoke-Checked 'Create Python virtual environment' { & py $launcherVersion -m venv (Join-Path $root 'backend\.venv') }
+            } elseif (Get-Command python -ErrorAction SilentlyContinue) {
+                $versionText = (& python --version) -join ''
+                if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^Python 3\.(12|13)\.') {
+                    throw "Python 3.12 or 3.13 is required. Found: $versionText"
+                }
+                Invoke-Checked 'Create Python virtual environment' { & python -m venv (Join-Path $root 'backend\.venv') }
+            } else {
+                throw "Install Python 3.12 or 3.13 and ensure 'py' or 'python' is on PATH."
             }
         }
-        if ($launcherVersion) {
-            Invoke-Checked 'Create Python virtual environment' { & py $launcherVersion -m venv (Join-Path $root 'backend\.venv') }
-        } elseif (Get-Command python -ErrorAction SilentlyContinue) {
-            $versionText = (& python --version) -join ''
-            if ($LASTEXITCODE -ne 0 -or $versionText -notmatch '^Python 3\.(12|13)\.') {
-                throw "Python 3.12 or 3.13 is required. Found: $versionText"
+
+        if (-not $SkipInstall) {
+            Invoke-Checked 'Install backend dependencies' { & $python -m pip install -r (Join-Path $root 'backend\requirements-dev.txt') }
+        }
+        Push-Location (Join-Path $root 'backend')
+        try { Invoke-Checked 'FastAPI pytest' { & $python -m pytest -q } }
+        finally { Pop-Location }
+
+        Invoke-Checked 'Offline staging and credential-safety tests' {
+            & $python -m unittest discover -s scripts/tests -v
+        }
+
+        if ($CheckSupabase) {
+            Invoke-Checked 'Live Supabase staging Data API (read only)' {
+                & $python (Join-Path $root 'scripts\check_supabase_connection.py')
             }
-            Invoke-Checked 'Create Python virtual environment' { & python -m venv (Join-Path $root 'backend\.venv') }
-        } else {
-            throw "Install Python 3.12 or 3.13 and ensure 'py' or 'python' is on PATH."
         }
-    }
 
-    if (-not $SkipInstall) {
-        Invoke-Checked 'Install backend dependencies' { & $python -m pip install -r (Join-Path $root 'backend\requirements-dev.txt') }
-    }
-    Push-Location (Join-Path $root 'backend')
-    try { Invoke-Checked 'FastAPI pytest' { & $python -m pytest -q } }
-    finally { Pop-Location }
-
-    Invoke-Checked 'Offline staging and credential-safety tests' {
-        & $python -m unittest discover -s scripts/tests -v
-    }
-
-    if ($CheckSupabase) {
-        Invoke-Checked 'Live Supabase staging Data API (read only)' {
-            & $python (Join-Path $root 'scripts\check_supabase_connection.py')
+        if ($CheckRender) {
+            Invoke-Checked 'Live Render FastAPI + Supabase readiness (read only)' {
+                & $python (Join-Path $root 'scripts\check_deployed_api.py')
+            }
         }
-    }
 
-    if ($CheckRender) {
-        Invoke-Checked 'Live Render FastAPI + Supabase readiness (read only)' {
-            & $python (Join-Path $root 'scripts\check_deployed_api.py')
-        }
-    }
-
-    Push-Location (Join-Path $root 'database')
-    try {
-        if (-not $SkipInstall) { Invoke-Checked 'Install database test dependencies' { & npm ci } }
-        Invoke-Checked 'PostgreSQL / PGlite tests' { & npm test }
-    } finally { Pop-Location }
+        Push-Location (Join-Path $root 'database')
+        try {
+            if (-not $SkipInstall) { Invoke-Checked 'Install database test dependencies' { & npm ci } }
+            Invoke-Checked 'PostgreSQL / PGlite tests' { & npm test }
+        } finally { Pop-Location }
 
     }
     Push-Location (Join-Path $root 'mobile')
