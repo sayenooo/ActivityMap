@@ -150,6 +150,26 @@ On a physical iPhone in an authorized group, open a visible photo with at least 
 
 **Not yet accepted:** React Native native layout, real iPhone gestures, `npm run typecheck` and `npm test` have not been run successfully through a CI runner.
 
+## v188 — Compact photo albums in the chat stream (22 November 2026)
+
+**Goal:** make adjacent group photographs feel like one compact Telegram-style collection while retaining separate, addressable server messages.
+
+- `photoAlbum188.ts` analyzes **only currently loaded and authorized photo IDs** from `visibleGroupPhotos124(messages)`, alongside the unchanged `visibleMessages` FlatList rows. A run may contain **2–4 visible photos** by the **same sender** within a two-minute total span and the same device-local day.
+- Any text/video message, sender change, long time gap, date boundary, unconfirmed/optimistic upload, edit, reply, deleted or pending/removed attachment, or message with reactions breaks the run. No hidden media gets a thumbnail merely by being adjacent.
+- Each photo remains its **own keyed FlatList row**, with its own original timestamp, Reply action, long-press menu, reactions, deletion/moderation state and fullscreen opening. **No backend album, single shared message ID, read-receipt change or history rewrite** is implied.
+- The rows align into a compact stack with connected corner radii; each image is reduced to a 136-point-height tile. The first tile labels the total photo count, and sender attribution is not repeated on subsequent tiles.
+- The visual grouping is conservative: longer sequential uploads may remain independent rather than being incorrectly presented as an album. This is not Telegram's genuine 2-column mosaic, because a mosaic would require rendering multiple independent message actions inside a single row and risk breaking existing scroll-to-message/Reply semantics.
+- `photoAlbum188.test.mjs` adds 11 cases for boundaries, privacy, reactions/edits/replies, local date and independent actions. A separate Node.js smoke check verified seven primary pure-helper cases against the exact GitHub blob SHA `8035424289f2c893465f7842698624fae6e54f0d`. This does **not** certify React Native typecheck or physical iPhone behavior.
+
+### v188 device acceptance
+
+1. In a group with 2–4 adjacent confirmed photos from one sender, check the compact connected layout, count pill and sender header.
+2. Tap each photo individually; the fullscreen view should open the exact message with its original index, plus the previously implemented v187 photo filmstrip.
+3. Long-press a middle photo and use Reply/Copy/reactions (and Delete if authorized). Confirm only the chosen message is targeted, and grouping is recalculated safely after a reaction/deletion.
+4. Introduce a text message, different sender, pending media, video, or large time gap. These must break the grouping and preserve each message.
+5. Check read-only groups, account switches, search, narrow iPhone widths, accessibility labels and native keyboard.
+6. Run the complete mobile `npm run typecheck` and `npm test` suite, plus physical iPhone validation, **before merging**.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
