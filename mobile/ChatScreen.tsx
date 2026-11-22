@@ -21,6 +21,7 @@ import {nextGroupSearchRetry145} from './chatSearchJump145';
 import type {PendingGroupSearch145} from './chatSearchJump145';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
+import {showGroupBubbleFooter198} from './groupBubbleFooter198';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
@@ -1604,6 +1605,7 @@ export default function ChatScreen({
           item.media.kind==='video'&&item.media.status==='visible'&&
           !item.deleted_at&&!!activityId&&!!authToken;
         const bubblePosition134=bubblePositions134[index];
+        const showFooter198=showGroupBubbleFooter198(bubblePosition134,item);
         const photoAlbum188=photoAlbums188[index];
         const albumJoinedBefore188=photoAlbum188?.placement==='middle'||
           photoAlbum188?.placement==='last';
@@ -1642,6 +1644,7 @@ export default function ChatScreen({
               if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id);
               else if(canOpenVideo186)void openGroupVideo(item.id);
             }}
+            accessibilityHint={`Message time: ${displayMessageTime(item.sent_at)}`}
             onLongPress={event => {
               longPressHandled.current=true;
               if(!item.id.startsWith('local-')){
@@ -1721,7 +1724,7 @@ export default function ChatScreen({
                     <Text key={partIndex} style={part.match ? styles.searchHighlight : undefined}>{part.text}</Text>)
                   : item.content}
               </Text>}
-            <View style={styles.bubbleFooter}>
+            {showFooter198 && <View style={styles.bubbleFooter}>
               <Text style={[styles.time, mine && styles.ownTime]}>{displayMessageTime(item.sent_at)}</Text>
               {!!item.edited_at&&!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>edited</Text>}
               {!!item.deleted_at&&<Text style={[styles.time,mine&&styles.ownTime]}>deleted</Text>}
@@ -1729,7 +1732,7 @@ export default function ChatScreen({
                 {item.delivery === 'sending' ? 'Sending…' :
                   item.delivery === 'sent' ? '✓' : 'Not confirmed'}
               </Text>}
-            </View>
+            </View>}
           </Pressable>
           {'delivery' in item && item.delivery === 'failed' && <Pressable
             accessibilityRole="button" accessibilityLabel="Restore unsent message"
