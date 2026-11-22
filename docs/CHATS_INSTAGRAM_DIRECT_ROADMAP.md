@@ -289,3 +289,17 @@ Do not merge draft PR #58 or declare the Group Chat Experience milestone complet
 - **Verification:** 16 new regression cases in `mobile/tests/groupGallerySession212.test.mjs`; updated `galleryPilot123`, `galleryPreview182`, `gallerySelection184`, and `groupGalleryLifetime185` assertions to retain the safety checks under the session-owned lock. **24/24 isolated runtime owner and source-wiring assertions passed**. Full mobile TypeScript/test runner and real device acceptance remain unverified until GitHub Actions runners or a local Windows test run are available.
 
 Do not mark this beta feature as generally released or merge draft PR #58. User-facing Expo QR review remains deferred until the larger Group Chat milestone.
+
+
+## Group member moderation session safety — v213 (22 November 2026)
+
+**Finding:** unlike Group Edit/Delete (v207), member actions `Make/Remove admin`, `Remove member`, `Allow rejoin` and `Removed members` had unscoped busy state, unguarded async completion and a native **Remove member?** confirmation that could dispatch after A → B → A or account switch. A former group's response could alter the current member directory, close the wrong profile or unlock another moderation action.
+
+- **Owner-scoped member mutation:** `memberActionLock213.ts` implements a synchronous lock keyed by the existing v207 mutation revision. Same-frame rapid actions are blocked immediately; an old callback never releases the new chat's in-flight action. Visible busy status is also revision scoped, so a former group cannot leave the new group's controls disabled.
+- **Admin role:** require a verified member from the loaded activity directory and `canAssignGroupAdmin107` before the existing authorized PUT. Check ownership before fetching the updated directory and again before applying it; old errors are silent.
+- **Remove member:** capture the revision when the destructive native Alert opens, and verify it **inside the confirmation** before DELETE. Late results change only the originating group, and close the profile only if that same member remains selected. All error and cleanup paths check ownership.
+- **Removed directory:** only the latest request for the active revision can apply rows/errors/spinner completion. Background and account changes invalidate older requests; scope-reset also clears an obsolete loading spinner.
+- **Allow rejoin:** only the organizer and a user from the authenticated removed-members list may invoke the existing POST. A confirmed rejoin increments the removed-list read ticket so a slower GET cannot make the restored member reappear as removed. No automatic retry is introduced.
+- **Coverage:** new `mobile/tests/memberMutationScope213.test.mjs` (**19 cases**) plus pure `mobile/memberActionLock213.ts`; older v107 UI and SQL permission tests remain intact. **26/26 isolated helper/runtime and static integration checks passed**, but this is not a full React Native compilation or successful execution of the committed Node test suite.
+
+**Verification status:** all changes are on draft PR #58, not `main`. Full CI still requires a GitHub-hosted runner or the established Windows verification script; do not mark Group Chat Experience complete or request an Expo QR yet.
