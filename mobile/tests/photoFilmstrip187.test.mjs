@@ -89,6 +89,15 @@ test('v187 accessible thumbnail tap uses existing photo viewer navigation and zo
   assert.ok(screen.includes('photoStripSelected187:{borderColor:'));
 });
 
+test('v187 thumbnail image sources remain stable across pinch and pan updates',()=>{
+  assert.ok(screen.includes('const photoThumbSources187=useMemo(()=>{'));
+  assert.ok(screen.includes('return photoStrip187.flatMap(thumb=>{'));
+  assert.ok(screen.includes('},[photoStrip187,activityId,authToken]);'));
+  assert.ok(screen.includes('photoThumbSources187.map(thumb=>'));
+  assert.ok(screen.includes('source={thumb.source}'));
+  assert.ok(!screen.includes('source={thumbSource}'));
+});
+
 test('v187 helper and group chat TSX parse cleanly',()=>{
   for(const [name,source,kind] of [
     ['photoFilmstrip187.ts',helper,ts.ScriptKind.TS],
