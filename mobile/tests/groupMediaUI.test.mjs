@@ -64,7 +64,7 @@ test('both group routes share real photo/video uploads and actual media renderin
  assert.ok(chat.includes('accessibilityLabel="Attach photo or video"'));
  assert.ok(chat.includes('<GroupMediaBubble186 messageId={item.id}'));
  assert.ok(mediaBubble.includes('accessibilityLabel="Shared group photo"'));
- assert.ok(mediaBubble.includes('accessibilityLabel="Open shared video"'));
+ assert.ok(chat.includes("canOpenVideo186?'Open shared group video'"));
  assert.ok(chat.includes('accessibilityLabel="Remove group media"'));
 });
 test('review toggle does NOT falsely claim automatic visual classification',()=>{
