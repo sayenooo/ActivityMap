@@ -132,6 +132,24 @@ Open a four-file selection from a test group. Send, then leave the chat mid-uplo
 
 **Limitations:** No automatic Telegram album grouping, inline video playback, or DM photo/video upload was added. Backend access policies and media transport are unchanged.
 
+## v187 — Authorized fullscreen photo filmstrip (22 November 2026)
+
+**Goal:** reduce repeated Previous/Next taps while browsing group photos, closer to a Telegram-style media viewer, without reshaping the message timeline.
+
+- Added `photoFilmstrip187.ts`, a pure, deterministic **at-most-five** nearby-image selector centered around the currently open photo when possible.
+- The fullscreen group photo modal renders up to five small thumbnails directly below the main photo; the selected item has a visible border, and tapping another thumbnail uses the existing `movePhoto124` path, resetting pan/zoom safely.
+- Each preview is built only from `visibleGroupPhotos124(messages)`: existing **server-confirmed, visible, undeleted** media rows in the currently loaded, authorized group. No fetch of additional history or inferred IDs.
+- Every thumbnail uses `privateGroupPhotoSource124` with the JWT **only in the Authorization header**, never a public media URL or query string. The photo strip unmounts when the authorized fullscreen source becomes unavailable.
+- Existing swipe left/right, pinch/double-tap zoom, close, Previous/Next and photo counter remain intact. A single-photo conversation has no strip.
+- Added `photoFilmstrip187.test.mjs` with seven focused cases: first/middle/last, bounded windows, invalid selections, moderator-hidden/deleted media, private source, accessibility and navigation wiring.
+- The group chat FlatList, read state, reply anchors, deletion handling, media uploads, DM screens and backend APIs have not been changed in this iteration.
+
+### v187 manual acceptance
+
+On a physical iPhone in an authorized group, open a visible photo with at least three nearby visible images. Verify the selected thumbnail, navigation to another thumbnail, counter change, automatic zoom reset and swipe browsing. Repeat with a single photo; pending/removed/deleted photos; an account switch; and an expired auth token. Ensure private attachments do not show outside the permitted thread. Check landscape and narrow screens so the filmstrip does not obscure the main image.
+
+**Not yet accepted:** React Native native layout, real iPhone gestures, `npm run typecheck` and `npm test` have not been run successfully through a CI runner.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
