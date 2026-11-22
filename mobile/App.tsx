@@ -2232,6 +2232,7 @@ export default function App() {
           onOpenGroup={openChatFromInbox}
           onOpenPrivate={peer => setDirectPeer(peer)}
           onOpenSaved={()=>setSavedOpen(true)}
+          onScrollToTop170={()=>mainScrollRef.current?.scrollTo({y:0,animated:true})}
           mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}
           muteError={muteError} onToggleMute={toggleChatMute} />}
         {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
