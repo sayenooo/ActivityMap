@@ -157,3 +157,16 @@ Continue building toward the full group milestone. **No new Expo QR per iteratio
 - **Regressions:** added `mobile/tests/dispatchGroupSend204.test.mjs` (10 scenarios); updated the v202 Send assertion, v200 scope-reset assertion and v135 scoped-outbox assertion. **7/7 isolated dispatch scenarios passed**. GitHub Actions is still failing with *zero executed steps*, so RN typecheck/full Node suite and device keyboard acceptance are not yet proven.
 
 The **Group Chat Experience** milestone remains open; **do not ask for a per-commit Expo QR**.
+
+
+## Conversation-scoped chat drafts — v205 (22 November 2026)
+
+**Finding:** `useChatDraft` previously kept its previous `draft` React state until the post-navigation `useEffect` cleared it. On first render of a different group or account, this could temporarily display the **previous conversation's unfinished text** in the new composer. A late secure-store read also needed a per-scope typing guard.
+
+- **No old-draft flash:** local text carries its originating `accountId | kind | threadId` scope. The render-time value is immediately empty when that scope is not the one being displayed; it never passes the old group's text as the new chat's draft.
+- **No stale loader state:** `draftReady70` and `draftLoadError70` also belong to the current scope. This matters for Direct's invitation prefill safety as well as group drafts.
+- **No overwrite of active typing:** a delayed `chatDraftVault106.load` only applies to the same still-mounted scope if the user has not already typed. A late callback created for the old chat cannot update a newly selected account/group.
+- **Persistence unchanged:** `chatDraftVault106` and encrypted `ChatDraftStore` remain the sole draft persistence mechanism; still separated by account and group/peer. Never send drafts to the server or introduce an unencrypted cache.
+- Added `mobile/scopedChatDraft205.ts`, hooked it into `mobile/useChatDraft.ts`, and added `mobile/tests/scopedChatDraft205.test.mjs` (9 tests), updating old `chatDrafts.test.mjs` and `chatKeyboard.test.mjs` source checks. **12/12 isolated runtime cases passed**, but full TS compilation, Node test suite and native iPhone keyboard behavior still need a functioning runner.
+
+**Milestone remains open.** No QR review requested for these internal improvements; consolidate a substantial group messaging checkpoint first.
