@@ -27,6 +27,7 @@ import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
+import {groupReactionEnabled206} from './groupReactionEnabled206';
 import {dispatchGroupSend204} from './dispatchGroupSend204';
 import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
@@ -1049,6 +1050,11 @@ export default function ChatScreen({
   const writable = chat.status === 'ACTIVE';
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
+  // Read-only history may show emoji counts but never send a new write.
+  const authenticatedReact206=!!onReact&&!!activityId&&!!authToken&&!!userId;
+  const canReactMenu206=groupReactionEnabled206(
+    chat.status,isForeground,authenticatedReact206,reactionBusyId128!==null,
+    actionMessage?messagesById.get(actionMessage.id):null);
   function sendSelectedReply() {
     const content = draft.trim();
     if (busy || !writable || !userId || replyUnavailable200 ||
@@ -1095,9 +1101,10 @@ export default function ChatScreen({
   async function reactToMessage(messageId: string, emoji: string) {
     // Same backend authorization as before, but never dispatch duplicate taps
     // while the server is confirming an earlier reaction.
-    if (!onReact || reactionLock128.current ||
+    if (!onReact ||
        !REACTION_EMOJIS.some(value=>value===emoji) ||
-       !quickHeartAllowed128(messages.find(item=>item.id===messageId)))return;
+       !groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,
+         reactionLock128.current,messagesById.get(messageId)))return;
     reactionLock128.current=true;
     const scope=photoScope124;
     const revision203=sendOwner202.current.revision;
@@ -1657,6 +1664,8 @@ export default function ChatScreen({
           !item.deleted_at&&!!activityId&&!!authToken;
         const bubblePosition134=bubblePositions134[index];
         const showFooter198=showGroupBubbleFooter198(bubblePosition134,item);
+        const canReactRow206=groupReactionEnabled206(chat.status,isForeground,
+          authenticatedReact206,reactionBusyId128!==null,messagesById.get(item.id));
         const photoAlbum188=photoAlbums188[index];
         const albumJoinedBefore188=photoAlbum188?.placement==='middle'||
           photoAlbum188?.placement==='last';
@@ -1701,7 +1710,7 @@ export default function ChatScreen({
                 lastGroupTextTap199.current=null;void openGroupVideo(item.id);return;
               }
               const mayHeart199=writable&&!!onReact&&!reactionLock128.current&&
-                quickHeartAllowed128(item)&&
+                quickHeartAllowed128(item)&&canReactRow206&&
                 groupQuickHeartAllowed203(item,isSafeGifUrl(item.content));
               const tap199=groupDoubleTap199(lastGroupTextTap199.current,
                 item.id,photoScope124,Date.now(),
@@ -1736,7 +1745,7 @@ export default function ChatScreen({
               const gesture=messageSwipe128(dx,dy,
                 writable&&!item.deleted_at,
                 writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item)&&
-                groupQuickHeartAllowed203(item,isSafeGifUrl(item.content)));
+                canReactRow206&&groupQuickHeartAllowed203(item,isSafeGifUrl(item.content)));
               if(gesture==='reply'){
                 lastGroupTextTap199.current=null;
                 swipeHandled.current=true;
@@ -1846,10 +1855,12 @@ export default function ChatScreen({
             {item.reactions.map(reaction => <Pressable key={reaction.emoji}
               accessibilityRole="button"
               accessibilityLabel={`${reaction.emoji} reaction, ${reaction.count}. ${reaction.mine?'Tap to remove your reaction':'Tap to react'}`}
-              accessibilityState={{selected:reaction.mine}}
+              accessibilityState={{selected:reaction.mine,disabled:!canReactRow206}}
+              accessibilityHint={!writable?'Reactions unavailable in a closed group':undefined}
               onPress={() => void reactToMessage(item.id, reaction.emoji)}
-              disabled={!onReact||reactionBusyId128!==null}
-              style={[styles.reactionBadge, reaction.mine && styles.ownReactionBadge]}>
+              disabled={!canReactRow206}
+              style={[styles.reactionBadge, reaction.mine && styles.ownReactionBadge,
+                !canReactRow206&&styles.reactionInactive206]}>
               <Text style={styles.reactionBadgeText}>{reaction.emoji} {reaction.count}</Text>
             </Pressable>)}
           </View>}
@@ -1879,13 +1890,15 @@ export default function ChatScreen({
                 const option139=reactionChoice139(actionMessage.reactions,emoji,'group');
                 return <Pressable key={emoji}
                   onPress={() => void reactToMessage(actionMessage.id, emoji)}
-                  disabled={!onReact||reactionBusyId128!==null||!!actionMessage.deleted_at}
+                  disabled={!canReactMenu206}
                   accessibilityRole="button" accessibilityLabel={option139.label}
                   accessibilityState={{selected:option139.selected,
-                    disabled:!onReact||reactionBusyId128!==null||!!actionMessage.deleted_at}}
+                    disabled:!canReactMenu206}}
+                  accessibilityHint={!writable?'Reactions unavailable in a closed group':undefined}
                   style={[styles.reactionChoice,
                     option139.selected&&styles.selectedReaction129,
-                    option139.selected&&styles.reactionPicked139]}>
+                    option139.selected&&styles.reactionPicked139,
+                    !canReactMenu206&&styles.reactionInactive206]}>
                   <Text style={styles.reactionChoiceText}>{emoji}</Text>
                   {option139.count>0&&<Text style={styles.reactionMeta139}>
                     {option139.selected?'✓ ':''}{option139.count>99?'99+':option139.count}
@@ -2804,6 +2817,7 @@ const styles = StyleSheet.create({
   reactionBadge:{backgroundColor:'#34343B',paddingHorizontal:10,paddingVertical:6,borderColor:'#45454E',borderWidth:1,borderRadius:99},
   ownReactionBadge:{borderColor:'#7E6A93',backgroundColor:'#493D5A'},
   reactionBadgeText:{fontSize:12,color:'#F2F2F5'},
+  reactionInactive206:{opacity:0.62},
   reactionStatus203:{alignSelf:'flex-start',fontSize:11,fontWeight:'700',
     color:'#B7B0FF',paddingHorizontal:9,paddingVertical:4},
   reactionStatusOwn203:{alignSelf:'flex-end'},
