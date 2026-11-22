@@ -52,6 +52,10 @@ test('v193 never duplicates a peer and limits visible avatar circles to eight',(
   ['Person 12','Person 11']);
  assert.equal(directQuickPeople193([rows[0],rows[0]],new Set()).length,1);
  assert.equal(directQuickPeople193([rows[0]],new Set(),100).length,1);
+ assert.deepEqual(directQuickPeople193(rows,new Set(),0),[]);
+ assert.deepEqual(directQuickPeople193(rows,new Set(),-1),[]);
+ assert.deepEqual(directQuickPeople193(rows,new Set(),Number.NaN),[]);
+ assert.deepEqual(directQuickPeople193(rows,new Set(),1.5),[]);
 });
 
 test('v193 names and unread dots are sourced from real authenticated inbox records',()=>{
