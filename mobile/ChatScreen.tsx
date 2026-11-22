@@ -1920,6 +1920,10 @@ export default function ChatScreen({
           disabled={uploadBusy} style={styles.galleryBackdrop182}
           onPress={cancelStagedGallery182}/>
         <View style={styles.galleryPreviewSheet182}>
+          <ScrollView style={styles.galleryPreviewScroll184}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.galleryPreviewBody184}>
           <View style={styles.galleryPreviewHeader182}>
             <Text style={styles.galleryPreviewTitle182}>Review attachment</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Cancel selected attachment"
@@ -1987,6 +1991,7 @@ export default function ChatScreen({
             Only send to this group. Media may need moderator approval.
             Native gallery uploads are still beta.
           </Text>
+          </ScrollView>
           <View style={styles.galleryPreviewActions182}>
             <Pressable accessibilityRole="button" accessibilityLabel="Cancel media sending"
               disabled={uploadBusy}
@@ -2157,6 +2162,8 @@ export default function ChatScreen({
 }
 
 const styles = StyleSheet.create({
+  galleryPreviewScroll184:{flexGrow:0},
+  galleryPreviewBody184:{gap:12,paddingBottom:6},
   gallerySelectedCount184:{fontSize:12,fontWeight:'700',color:'#E9D9F4'},
   galleryThumbnailsScroll184:{flexGrow:0,maxHeight:100},
   galleryThumbnails184:{flexDirection:'row',gap:8,paddingVertical:3,paddingHorizontal:1},
