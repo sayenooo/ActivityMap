@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
 import MessageActionPopover180 from './MessageActionPopover180';
-import {chatAvatarInitials121} from './chatChrome121';
+import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
 import {directVisibleIndex156,directJumpRetry156} from './privateVirtualJump156';
@@ -1305,7 +1305,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       onDismiss={()=>{if(editingMessage)editComposerRef181.current?.focus();}}>
       {!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156&&<>
         <Text style={styles.actionPreview129} numberOfLines={2}>
-          {selectedMessage.content||'Message'}
+          {pinnedMessagePreview121(selectedMessage)}
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
