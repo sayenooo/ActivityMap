@@ -98,6 +98,7 @@ test('v210 GET only commits settings after owner AND read-epoch checks',()=>{
   const commit=fetch.indexOf('setGroupSettings(value);');
   assert.ok(ownerCheck>=0&&ioCheck>ownerCheck&&commit>ioCheck);
   assert.ok(fetch.includes('setSettingsLoadedRevision209(startedRevision209);'));
+  assert.ok(fetch.includes('setSettingsLoadedIO210(requestOwner210);'));
 });
 
 test('v210 Settings and Pin both invalidate outstanding reads before POST',()=>{
