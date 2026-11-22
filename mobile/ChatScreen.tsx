@@ -22,6 +22,8 @@ import type {PendingGroupSearch145} from './chatSearchJump145';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {showGroupBubbleFooter198} from './groupBubbleFooter198';
+import {groupDoubleTap199} from './groupDoubleTap199';
+import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
 import {galleryPilotPreflight123} from './galleryPilot123';
@@ -802,6 +804,8 @@ export default function ChatScreen({
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const swipeHandled = useRef(false);
   const longPressHandled=useRef(false);
+  const lastGroupTextTap199=useRef<GroupTextTap199|null>(null);
+  useEffect(()=>{lastGroupTextTap199.current=null;},[photoScope124]);
   const [currentNames, setCurrentNames] = useState<Record<string, string>>({});
   const memberLoader = useRef(onLoadMembers);
   memberLoader.current = onLoadMembers;
@@ -1636,16 +1640,32 @@ export default function ChatScreen({
               : mine
               ? 'Your group message. Hold for actions, swipe right to reply'
               : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
-            onPress={()=>{
+            onPress={event=>{
               if(swipeHandled.current||longPressHandled.current){
-                swipeHandled.current=false;longPressHandled.current=false;return;
+                swipeHandled.current=false;longPressHandled.current=false;
+                lastGroupTextTap199.current=null;return;
               }
-              // Telegram-like behavior: ordinary text taps never open Edit.
-              if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id);
-              else if(canOpenVideo186)void openGroupVideo(item.id);
+              // Single tap on authorized media opens the viewer. Only real
+              // text messages can accept a two-tap heart (never auto-edit).
+              if(photoIds124.includes(item.id)&&activityId&&authToken){
+                lastGroupTextTap199.current=null;openPhoto124(item.id);return;
+              }
+              if(canOpenVideo186){
+                lastGroupTextTap199.current=null;void openGroupVideo(item.id);return;
+              }
+              const mayHeart199=writable&&!!onReact&&!reactionLock128.current&&
+                !item.media&&!item.deleted_at&&!isSafeGifUrl(item.content)&&
+                quickHeartAllowed128(item)&&
+                !item.reactions?.some(reaction=>reaction.emoji==='❤️'&&reaction.mine);
+              const tap199=groupDoubleTap199(lastGroupTextTap199.current,
+                item.id,photoScope124,Date.now(),
+                event.nativeEvent.pageX,event.nativeEvent.pageY,mayHeart199);
+              lastGroupTextTap199.current=tap199.next;
+              if(tap199.heart)void reactToMessage(item.id,'❤️');
             }}
             accessibilityHint={`Message time: ${displayMessageTime(item.sent_at)}`}
             onLongPress={event => {
+              lastGroupTextTap199.current=null;
               longPressHandled.current=true;
               if(!item.id.startsWith('local-')){
                 Keyboard.dismiss();
@@ -1671,10 +1691,12 @@ export default function ChatScreen({
                 writable&&!item.deleted_at,
                 writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item));
               if(gesture==='reply'){
+                lastGroupTextTap199.current=null;
                 swipeHandled.current=true;
                 setReplyTo(item); setActionMessage(null);
                 replyComposerRef183.current?.focus();
               }else if(gesture==='heart'){
+                lastGroupTextTap199.current=null;
                 swipeHandled.current=true;setActionMessage(null);
                 void reactToMessage(item.id,'❤️');
               }
