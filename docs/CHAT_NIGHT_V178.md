@@ -95,6 +95,23 @@ From `mobile`, run `npm run typecheck` and `npm test`; from root run `node scrip
 
 On a physical iPhone, use a non-private set of up to four local photos: verify selection order, thumbnail switching and removal, cancel with no outgoing network request, single Send creating exactly N confirmed messages, and readable partial-failure warnings. Check mixed image/MP4, HEIC, disabled-media groups, group closure during an upload, and account switching. Do **not** merge or mark production-ready before the device and CI acceptance.
 
+## v185 — Authenticated media batch lifecycle safety (22 November 2026)
+
+**Fix:** v184 could keep executing a pending four-file upload queue after the user left the group screen. A stale asynchronous callback could still start subsequent requests using captured credentials. v185 stops this behavior.
+
+- `ChatScreen` receives the real `isForeground` state from both Explore and My Events chat entry points.
+- On unmount or app background, the current picker/preview is abandoned and additional batch requests are prevented. Account/token/group changes invalidate the same queue.
+- After the native Photos picker returns, the latest group status and photo/video permissions are checked again rather than using old settings captured before the picker opened.
+- Before **each next file**, `isActiveGroupGalleryScope185` checks mounted state, foreground state, account token and activity. Current group write access and media permissions are revalidated.
+- UI state cleanup after the asynchronous request is guarded against unmounted components.
+- Added pure `groupGalleryLifetime185.ts` and `groupGalleryLifetime185.test.mjs`, retaining old v123/v182 gallery tests with updated current-scope expectations.
+
+**Caveat:** an HTTP request that was already started cannot be assumed to have been cancelled, nor can already confirmed files be undone. A partially uploaded batch still requires checking the group chat; no automatic retry occurs.
+
+### Acceptance tests (v185)
+
+Open a four-file selection from a test group. Send, then leave the chat mid-upload; return and inspect the group to confirm **no additional** uploads started after leaving (the in-flight request may complete). Repeat by switching accounts, sending the app to the background, disabling uploads or expiring the group. Confirm no cross-account content disclosure or stale success banner. Run the unit test suite and typecheck before merging.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
