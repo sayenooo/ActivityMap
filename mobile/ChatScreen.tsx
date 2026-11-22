@@ -218,6 +218,7 @@ export default function ChatScreen({
   async function changePin(messageId:string|null){
     if(!activityId||!authToken||!groupSettings?.can_manage||groupBusy||!isForeground)return;
     const revision208=mutationOwner207.current.revision;
+    const selectedMenuId208=actionMessage?.id;
     setGroupBusy(true);
     try{
       const result=await api<{message_id:string|null}>(
@@ -225,9 +226,7 @@ export default function ChatScreen({
       if(!currentGroupSend202(revision208,mutationOwner207.current))return;
       setGroupSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
       setEditingSettings(previous=>previous?{...previous,pinned_message_id:result.message_id}:previous);
-      if(messageId!==null)
-        setActionMessage(current=>current?.id===messageId?null:current);
-      else setActionMessage(null);
+      setActionMessage(current=>current?.id===selectedMenuId208?null:current);
     }catch(error){
       if(currentGroupSend202(revision208,mutationOwner207.current))
         Alert.alert('Pin message',error instanceof Error?error.message:'Pin failed.');
@@ -428,14 +427,19 @@ export default function ChatScreen({
          void chooseGroupUpload();}}]);
   }
   async function openGroupVideo(messageId:string){
-    if(!activityId||!authToken)return;
+    if(!activityId||!authToken||!isForeground)return;
+    const revision208=mutationOwner207.current.revision;
     try{
       const result=await api<{url:string}>(
         `/activities/${activityId}/media/${messageId}/video-link`,authToken,'POST');
+      if(!currentGroupSend202(revision208,mutationOwner207.current))return;
       if(!result.url.startsWith('https://'))throw Error('Invalid video link.');
       await Linking.openURL(result.url);
-    }catch(error){Alert.alert('Open video',
-      error instanceof Error?error.message:'Video unavailable.');}
+    }catch(error){
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        Alert.alert('Open video',
+          error instanceof Error?error.message:'Video unavailable.');
+    }
   }
   async function moderateMedia(messageId:string,action:'approve'|'remove'){
     if(!activityId||!authToken||groupBusy||!isForeground||
@@ -844,11 +848,16 @@ export default function ChatScreen({
     Number.isFinite(Date.parse(message.sent_at))&&
     Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
   async function copyGroupMessage(message:ChatMessage){
-    if(!copyableMessage(message))return;
+    if(!copyableMessage(message)||!isForeground)return;
+    const revision208=mutationOwner207.current.revision;
     try{
       await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
-      setActionMessage(null);
-    }catch{Alert.alert('Copy message','Unable to copy the message.');}
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        setActionMessage(current=>current?.id===message.id?null:current);
+    }catch{
+      if(currentGroupSend202(revision208,mutationOwner207.current))
+        Alert.alert('Copy message','Unable to copy the message.');
+    }
   }
   function beginGroupEdit(message:ChatMessage){
     if(!onEditMessage||!canEditOwnText(message)||editBusy)return;
