@@ -167,7 +167,7 @@ test('v134 group bubbles keep their exact independent Reply, reaction, media and
  assert.ok(group.includes('onLongPress={event => {'));
 });
 test('v134 groups do not alter DM edit, send, selection, timestamps or read receipts',()=>{
- assert.ok(direct.includes('action.edit(message)'));
+ assert.ok(direct.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(direct.includes('action.reply(message)'));
  assert.ok(direct.includes("mine&&read?' · ✓✓ Read'"));
  assert.ok(direct.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
