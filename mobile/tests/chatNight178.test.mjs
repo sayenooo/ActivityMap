@@ -48,7 +48,7 @@ test('v178 group chat remains a real read-only-safe messenger with one guarded s
   assert.ok(group.includes("otherBubble:{backgroundColor:'#262830'"));
   assert.ok(group.includes('pin122=pinnedStrip122('));
   assert.ok(group.includes('onPress={sendSelectedReply}'));
-  assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}'));
+  assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
   assert.ok(group.includes('submitBehavior="newline"'));
   assert.ok(group.includes('!membersOpen && (writable'));
   assert.ok(group.includes('const MEDIA_UPLOADS_PAUSED = true;'));
