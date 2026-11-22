@@ -1162,8 +1162,6 @@ export default function ChatScreen({
   });
   const currentNames=visibleMemberView214(
     currentNamesState214,memberOwner214.current.revision,{} as Record<string,string>);
-  const setCurrentNames=(names:Record<string,string>)=>
-    setCurrentNamesState214({revision:memberOwner214.current.revision,value:names});
   const memberLoader = useRef(onLoadMembers);
   memberLoader.current = onLoadMembers;
   // Refresh public nicknames independently from historical message snapshots.
