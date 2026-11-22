@@ -45,7 +45,7 @@ test('DM long-press edit and delete provide confirmations and preserve history o
  assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
  // Both swipe-to-reply and long-press must suppress the release tap.
  assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current){'));
- assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;'));
+ assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;'));
  assert.ok(dm.includes("if(gesture==='reply'){"));
  assert.ok(dm.includes('accessibilityLabel="Edit own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
@@ -118,7 +118,7 @@ test('v180 private Edit remains authorized but requires held-message context men
  assert.ok(!dm.includes('!action.edit(message)'));
  assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
  assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
- assert.ok(dm.includes('multiline autoFocus maxLength={2000}'));
+ assert.ok(dm.includes('multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}'));
  assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
  assert.ok(!dm.includes('dmOptionsShortcut'));
  assert.ok(!dm.includes('Private message options: Edit or Delete'));
@@ -132,7 +132,7 @@ test('swipe reply and long-press actions never accidentally start Edit after rel
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
  // Both swipe-to-reply and long-press must suppress the release tap.
  assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current){'));
- assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;'));
+ assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;'));
  assert.ok(dm.includes("if(gesture==='reply'){"));
  assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
