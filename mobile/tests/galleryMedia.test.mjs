@@ -50,8 +50,8 @@ test('group picker supports HEIC compatible export and iPhone medium-quality vid
  assert.ok(chat.includes("mediaTypes:['images','videos']"));
  assert.ok(chat.includes('UIImagePickerPreferredAssetRepresentationMode.Compatible'));
  assert.ok(chat.includes('VideoExportPreset.MediumQuality'));
- assert.ok(chat.includes('setStagedGallery182({...owner123,asset,kind:preflight123.kind})'));
- assert.ok(chat.includes('await onUploadMedia(selection.asset)'));
+ assert.ok(chat.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
+ assert.ok(chat.includes('await onUploadMedia(item.asset)'));
  assert.ok(chat.includes('accessibilityLabel="Send selected attachment"'));
 });
 
