@@ -280,8 +280,11 @@ export default function ChatScreen({
          galleryOwner123.current.activityId!==owner123.activityId||
          galleryOwner123.current.authToken!==owner123.authToken)
         throw Error('The chat changed while choosing media. Choose the file again.');
+      if(galleryRuntime184.current.status!=='ACTIVE')
+        throw Error('This group became read-only while choosing files.');
+      // Moderator permissions may change while the native picker is open.
       const preflight184=gallerySelection184(picked.assets,
-        groupSettings.allow_photos,groupSettings.allow_videos);
+        galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos);
       if(!preflight184.ok)throw Error(preflight184.reason);
       const first=preflight184.items[0];
       setGalleryNotice182('');setGalleryImageFailed182(false);
