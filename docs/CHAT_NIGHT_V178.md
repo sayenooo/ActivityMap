@@ -68,6 +68,16 @@ From the feature branch run `npm run typecheck` and `npm test`. On iPhone:
 5. Verify oversized files are rejected, no file path is shown in the sheet, and a failed network request never silently retries.
 6. Run `npm run typecheck` and `npm test` from `mobile` before merging this draft PR.
 
+## v183 — Reply keyboard flow and media-test correction (22 November 2026)
+
+- **Long-press → Reply:** after the contextual menu is dismissed, the existing message composer takes focus on iPhone. The reply target is preserved; the message is **not** sent by focusing.
+- **Swipe right → Reply:** group and direct chats now focus the same composer immediately, without a second tap. Private chats avoid focusing behind a still-visible native popup.
+- Focus-after-menu is held in a local transient ref and cleared when a user, token, activity or peer changes. Reply uses its own input ref, independent of the Edit text input.
+- Updated the v123-era `galleryMedia.test.mjs` assertion to match the v182 opt-in flow: choosing media stages a preview, and **Send** invokes `onUploadMedia(selection.asset)`.
+- Added `chatReplyFocus183.test.mjs` covering Reply/menu dismissal, swipe Reply, account reset and unchanged one-Send semantics.
+
+**Status:** code and source-level regression tests were updated in the feature branch. Real iPhone keyboard interaction, full `npm test` and `npm run typecheck` still need local verification; CI has repeatedly failed before runner steps begin.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
