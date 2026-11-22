@@ -1313,7 +1313,7 @@ export default function App() {
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
         : chatOpen && selected && chat && token
-        ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
+        ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={chat} messages={messages}
             activity99={selected}
             onOpenActivityDetails99={()=>{
               if(!token||!userId||!selected||!chat||!chatOpen)return;
