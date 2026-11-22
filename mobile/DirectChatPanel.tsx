@@ -199,6 +199,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [sending,setSending]=useState(false);
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
+  const [messageScope180,setMessageScope180]=useState('');
   const [morePrivateActions129,setMorePrivateActions129]=useState(false);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const latestReplyId130=useRef<string|null>(null);
@@ -713,6 +714,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             if(!message.deleted_at){
               Keyboard.dismiss();
               setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
+              setMessageScope180(directScope156);
               setSelectedMessage(message);
             }
           }}
@@ -1297,11 +1299,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         })}
       </>}
     />
-    <MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at}
+    <MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156}
       anchor={messageAnchor180}
       accessibilityLabel="Private message context menu"
       onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}}>
-      {!!selectedMessage&&!selectedMessage.deleted_at&&<>
+      {!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156&&<>
         <Text style={styles.actionPreview129} numberOfLines={2}>
           {selectedMessage.content||'Message'}
         </Text>
