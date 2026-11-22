@@ -188,6 +188,20 @@ Open an authorized group with at least three visible photos, tap one, then tap *
 
 **Validation outstanding:** local mobile `npm run typecheck`, `npm test`, GitHub Actions runner availability, and physical-device gesture checks.
 
+## v190 — Shared photos shortcut and foreground-safe private viewer (22 November 2026)
+
+- The group header now offers an accessible **Browse shared group photos** shortcut (a compact grid glyph) as soon as **at least one** already-loaded, server-visible photo exists. The shortcut opens the existing private viewer directly in its two-column Grid mode, starting at a confirmed loaded photo. It is hidden in the member directory, in background screens, or when no authorized photos exist.
+- The viewer's private fullsize image, grid data and filmstrip thumbnails become unavailable **synchronously on foreground loss**. Photo open/next/previous functions now also reject non-foreground use.
+- When the currently selected photo disappears from visible authorized history (e.g., deletion, moderation removal, switching activity/account, or token invalidation), the photo modal and grid state are cleared, zoom reset and loading/error flags discarded. The previous selection cannot silently become an accessible new image.
+- No additional media endpoint is used: the shortcut and grid only use `visibleGroupPhotos124(messages)`, `groupPhotoGrid189` and the existing bearer-header-only `privateGroupPhotoSource124`.
+- Added `photoViewerScope190.test.mjs` with seven security/navigation checks; updated the v187 thumbnail test to expect foreground scoping. The group chat messages, uploader and backend remain unchanged.
+
+### v190 verification
+
+Open a group with a visible photo and use the header grid icon to browse without searching the chat for a photo first. Check empty/read-only group, long event title, small iPhone, the Members view, selection of photo 1/2/3, switching back to Photo, and fullscreen gestures. In another account or after the selected image is removed by moderation, the prior viewer should close and private photo content should not remain on-screen. Run the full `npm run typecheck` / `npm test` suite and a physical iPhone walkthrough before merging.
+
+**Unverified in this environment:** full mobile test run, iPhone layout and native photo request cancellation (a previously started network request may still finish). This change hides and invalidates stale viewer UI; it does not claim to cancel already-started HTTP requests.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
