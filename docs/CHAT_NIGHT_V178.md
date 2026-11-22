@@ -202,6 +202,21 @@ Open a group with a visible photo and use the header grid icon to browse without
 
 **Unverified in this environment:** full mobile test run, iPhone layout and native photo request cancellation (a previously started network request may still finish). This change hides and invalidates stale viewer UI; it does not claim to cancel already-started HTTP requests.
 
+## v191 — Reject late private photo load callbacks (22 November 2026)
+
+**Stabilization fix:** switching between private photos quickly could allow a delayed `onLoadStart`, `onLoadEnd` or `onError` callback from photo A to alter the loading/error UI for photo B.
+
+- Added `photoLoadSession191.ts`, a small **pure guard** requiring the same selected photo ID, authorized activity/account scope, and viewer generation. A different photo, account, group, session, or closed viewer always rejects an old callback.
+- The fullsize `Image` captures the load identity at render time and validates it before changing spinner/error state. Opening another photo, selecting a thumbnail, reopening the same photo, or closing with X / system Back invalidates prior native callbacks.
+- Viewer exit and account/group reset now share one `closePhotoViewer191` path. Backgrounding or moderation deletion already removes the private source; the new guard also prevents late callbacks from altering the cleared UI.
+- The Image React key includes the photo ID and local generation, **not the bearer token**. Existing private media URLs continue carrying credentials only in HTTP Authorization headers.
+- Added eight `photoLoadSession191.test.mjs` cases (photo/account/generation mismatch, late error, reopen, malformed inputs, event wiring, reset paths and TSX parse). Updated older v124, v126, v189 and v190 viewer expectations.
+- A standalone Node.js check against the **exact Git blob** SHA `95deefee8a0616e25909cff1c4042a4b4170ab4a` passed eight core identity assertions. This is not the full React Native test suite.
+
+### v191 manual acceptance
+
+In an authorized group, switch rapidly between photos A and B while photo A is still loading. If A fails or finishes later, **B** should keep its own spinner/error state. Repeat with the same photo reopened, Grid/Photo switching, thumbnail navigation, system Back, account change, app background, and moderator removal. No old image loading callback should revive a closed private viewer or show an error for another photo. Full `npm run typecheck`, `npm test` and physical iPhone validation remain required before merging.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
