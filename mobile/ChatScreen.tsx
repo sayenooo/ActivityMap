@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108} from './activityMapTheme108';
 import MessageActionPopover180 from './MessageActionPopover180';
 import {
-  ActivityIndicator, Alert, FlatList, Image, Keyboard, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Alert, FlatList, Image, Keyboard, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions,
 } from 'react-native';
 import type { ViewInstance } from 'react-native';
 import { displayEventTime, displayMessageTime } from './timeUI';
@@ -111,6 +111,7 @@ export default function ChatScreen({
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
   activityId, authToken, activity99, onOpenActivityDetails99,
 }: Props) {
+  const {height:galleryWindowHeight182}=useWindowDimensions();
 
   const [groupSettings,setGroupSettings]=useState<GroupSettings|null>(null);
   const [settingsOpen,setSettingsOpen]=useState(false);
@@ -1867,9 +1868,11 @@ export default function ChatScreen({
           {stagedGallery182?.kind==='photo'&&!galleryImageFailed182
             ? <Image source={{uri:stagedGallery182.asset.uri}}
                 resizeMode="contain" accessibilityLabel="Selected photo preview"
-                style={styles.galleryPreviewImage182}
+                style={[styles.galleryPreviewImage182,
+                  {height:Math.min(260,Math.max(130,galleryWindowHeight182*0.32))}]}
                 onError={()=>setGalleryImageFailed182(true)}/>
-            : <View style={styles.galleryPreviewPlaceholder182}>
+            : <View style={[styles.galleryPreviewPlaceholder182,
+                {height:Math.min(170,Math.max(110,galleryWindowHeight182*0.23))}]}>
                 <Text style={styles.galleryPreviewPlaceholderIcon182}>
                   {stagedGallery182?.kind==='video'?'▶':'▣'}
                 </Text>
@@ -2059,7 +2062,7 @@ const styles = StyleSheet.create({
   galleryOverlay182:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(0,0,0,0.58)'},
   galleryBackdrop182:{position:'absolute',left:0,right:0,top:0,bottom:0},
   galleryPreviewSheet182:{backgroundColor:'#222127',padding:18,paddingBottom:24,
-    borderTopLeftRadius:26,borderTopRightRadius:26,gap:12,borderTopWidth:1,borderColor:'#4A414F'},
+    borderTopLeftRadius:26,borderTopRightRadius:26,gap:12,borderTopWidth:1,borderColor:'#4A414F',maxHeight:'90%'},
   galleryPreviewHeader182:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
   galleryPreviewTitle182:{fontSize:18,color:'#F7F3FA',fontWeight:'800'},
   galleryPreviewClose182:{minHeight:44,minWidth:44,borderRadius:22,
