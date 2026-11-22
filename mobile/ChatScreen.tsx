@@ -174,8 +174,9 @@ export default function ChatScreen({
   const uploadInFlight123=useRef<{revision:number;active:boolean}>({
     revision:-1,active:false,
   });
-  const galleryUploadLocked212=uploadInFlight123.current.active&&
+  const uploadLockedNow212=()=>uploadInFlight123.current.active&&
     uploadInFlight123.current.revision===gallerySession212.current.revision;
+  const galleryUploadLocked212=uploadLockedNow212();
   const [uploadBusyRevision212,setUploadBusyRevision212]=useState<number|null>(null);
   const uploadBusy=uploadBusyRevision212===gallerySession212.current.revision;
   const galleryMounted185=useRef(false);
@@ -368,7 +369,7 @@ export default function ChatScreen({
     if(!onUploadMedia||!activityId||!authToken||!userId||
        gallerySession212.current.scope!==gallerySessionScope212||
        chat.status!=='ACTIVE'||!isForeground||
-       galleryUploadLocked212||uploadBusy||busy||
+       uploadLockedNow212()||uploadBusy||busy||
        (stagedGallery182&&stagedGallery182.sessionRevision212===
          gallerySession212.current.revision))return;
     const startedRevision212=gallerySession212.current.revision;
@@ -427,12 +428,12 @@ export default function ChatScreen({
   const stagedGalleryInfo182=selectedGalleryItem184
     ?galleryPreviewDetails182(selectedGalleryItem184.asset,selectedGalleryItem184.kind):null;
   function selectStagedGallery184(index:number){
-    if(uploadBusy||galleryUploadLocked212||!stagedGalleryVisible182||
+    if(uploadBusy||uploadLockedNow212()||!stagedGalleryVisible182||
        !stagedGallery182?.items[index])return;
     setGalleryActiveIndex184(index);setGalleryImageFailed182(false);
   }
   function removeSelectedGallery184(index:number){
-    if(uploadBusy||galleryUploadLocked212||!stagedGalleryVisible182||!stagedGallery182)return;
+    if(uploadBusy||uploadLockedNow212()||!stagedGalleryVisible182||!stagedGallery182)return;
     const items=removeStagedGallery184(stagedGallery182.items,index);
     if(items.length===0){setStagedGallery182(null);return;}
     const first=items[0];
@@ -442,13 +443,13 @@ export default function ChatScreen({
     setGalleryImageFailed182(false);
   }
   function cancelStagedGallery182(){
-    if(uploadBusy||galleryUploadLocked212||!stagedGalleryVisible182)return;
+    if(uploadBusy||uploadLockedNow212()||!stagedGalleryVisible182)return;
     setStagedGallery182(null);
   }
   async function sendStagedGallery182(){
     const selection=stagedGallery182;
     if(!selection||!onUploadMedia||!activityId||!authToken||
-       galleryUploadLocked212||uploadBusy||busy||chat.status!=='ACTIVE'||!isForeground||
+       uploadLockedNow212()||uploadBusy||busy||chat.status!=='ACTIVE'||!isForeground||
        selection.sessionRevision212!==gallerySession212.current.revision)return;
     if(selection.activityId!==activityId||selection.authToken!==authToken){
       setStagedGallery182(null);return;
