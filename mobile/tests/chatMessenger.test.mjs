@@ -16,9 +16,9 @@ test('swipe right and long press are offered without a permanent reply per bubbl
   assert.ok(chat.includes('onLongPress={event => {'));
   assert.ok(chat.includes("if(!item.id.startsWith('local-')){"));
   assert.ok(chat.includes('longPressHandled.current=true;'), 'long press must not immediately trigger edit on release');
-  assert.ok(chat.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
+  assert.ok(chat.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}'));
   // v129 keeps Reply inside the contextual action grid, not permanently under bubbles.
-  assert.ok(chat.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
+  assert.ok(chat.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}'));
   assert.ok(chat.includes('style={[styles.actionReply,styles.actionQuick129]}'));
   assert.ok(chat.includes('actionQuickGrid129:{flexDirection:'));
 });
