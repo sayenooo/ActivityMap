@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
+import MessageActionPopover180 from './MessageActionPopover180';
 import {chatAvatarInitials121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
@@ -15,7 +16,7 @@ import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {reconcileDirectPoll133} from './directPoll133';
-import {ActivityIndicator,Alert,FlatList,KeyboardAvoidingView,Platform,Pressable,
+import {ActivityIndicator,Alert,FlatList,Keyboard,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
 import * as Clipboard from 'expo-clipboard';
@@ -197,6 +198,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
   const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
   const [morePrivateActions129,setMorePrivateActions129]=useState(false);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const latestReplyId130=useRef<string|null>(null);
@@ -298,6 +300,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     if(incoming>0)setNewIncoming137(count=>Math.min(100,count+incoming));
   },[messages,directScope137,userId]);
   useEffect(()=>{setMorePrivateActions129(false);},[selectedMessage?.id,peerId,userId]);
+  useEffect(()=>{setSelectedMessage(null);setMessageAnchor180(null);},[directScope156]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
   // v163: only loaded, undeleted originals can be revisited from the composer.
@@ -699,19 +702,26 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               if(action?.scope===directScope156)void action.react(message,'❤️');
             }
           }}
-          onPress={()=>{
+          onPress={event=>{
             if(dmSwipeHandled.current||dmLongPressHandled.current){
               dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;
             }
             if(mine&&!message.deleted_at){
               const action=directRowActions161.current;
-              if(action?.scope===directScope156&&!action.edit(message))
+              if(action?.scope===directScope156&&!action.edit(message)){
+                Keyboard.dismiss();
+                setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
                 setSelectedMessage(message);
+              }
             }
           }}
-          onLongPress={()=>{
+          onLongPress={event=>{
             dmLongPressHandled.current=true;
-            if(!message.deleted_at)setSelectedMessage(message);
+            if(!message.deleted_at){
+              Keyboard.dismiss();
+              setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
+              setSelectedMessage(message);
+            }
           }}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
             bubblePosition134?.joinedBefore&&styles.bubbleFollowing134,
@@ -1294,22 +1304,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         })}
       </>}
     />
-    {!!selectedMessage&&!selectedMessage.deleted_at&&
-      <View style={styles.messageActions}>
-        {/* v129: compact, sender-scoped actions; no server mutation until user taps. */}
-        <View style={styles.actionHeader129}>
-          <View style={styles.actionHeading129}>
-            <Text style={styles.actionTitle}>Message options</Text>
-            <Text numberOfLines={1} style={styles.actionPreview129}>
-              {selectedMessage.content}
-            </Text>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message actions"
-            onPress={()=>setSelectedMessage(null)} style={styles.actionDismiss129}>
-            <Text style={styles.actionDismissLabel129}>✕</Text>
-          </Pressable>
-        </View>
-        {/* v140: scroll the six emojis sideways rather than wrapping on small phones. */}
+    <MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at}
+      anchor={messageAnchor180}
+      accessibilityLabel="Private message context menu"
+      onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}}>
+      {!!selectedMessage&&!selectedMessage.deleted_at&&<>
+        <Text style={styles.actionPreview129} numberOfLines={2}>
+          {selectedMessage.content||'Message'}
+        </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           accessibilityLabel="Private message reaction choices"
@@ -1382,8 +1384,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             <Text style={styles.actionDanger129}>Delete for everyone</Text>
           </Pressable>}
         </View>}
-        <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
-      </View>}
+      </>}
+    </MessageActionPopover180>
     {!!editingMessage&&<View style={styles.editBox}>
       <Text style={styles.actionTitle}>Edit message</Text>
       <TextInput accessibilityLabel="Edit private message text"
@@ -1542,35 +1544,26 @@ const styles=StyleSheet.create({
     borderRadius:9,alignItems:'center',justifyContent:'center',
     backgroundColor:'#dfedff'},
   eventReturnAction88:{fontSize:12,fontWeight:'800',color:'#1769c2'},
-  messageActions:{paddingHorizontal:12,paddingTop:8,paddingBottom:6,
-    backgroundColor:AM108.surface,borderTopWidth:1,borderColor:AM108.border,
-    borderTopLeftRadius:18,borderTopRightRadius:18,gap:6,
-    maxHeight:420,shadowColor:'#132744',shadowOpacity:0.1,
-    shadowOffset:{width:0,height:-3},shadowRadius:8,elevation:4},
+  messageActions:{paddingHorizontal:10,paddingTop:8,paddingBottom:8,backgroundColor:'#29282F',gap:6},
   actionHeader129:{flexDirection:'row',alignItems:'center',gap:8},
   actionHeading129:{flex:1,minWidth:0,gap:3},
-  actionPreview129:{fontSize:11,color:AM108.muted},
+  actionPreview129:{fontSize:12,color:'#DFD6E7',paddingHorizontal:12,paddingVertical:5,fontWeight:'600'},
   actionDismiss129:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
   actionDismissLabel129:{fontSize:18,color:AM108.muted},
-  actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
-  actionQuick129:{width:'48%',minHeight:44,alignItems:'center',
-    justifyContent:'center',backgroundColor:AM108.primarySoft,borderRadius:14},
-  actionExtras129:{gap:5},
-  actionExtra129:{minHeight:44,justifyContent:'center',
-    paddingHorizontal:13,backgroundColor:'#F1F5FA',borderRadius:11},
-  actionMoreToggle129:{minHeight:44,alignItems:'center',justifyContent:'center',
-    borderRadius:11,borderWidth:1,borderColor:AM108.border},
-  actionMoreLabel129:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
-  actionDanger129:{fontSize:12,fontWeight:'800',color:'#B13844'},
-  reactionStrip140:{flexGrow:0,alignSelf:'stretch'},
-  reactionChoices:{flexDirection:'row',alignItems:'center',gap:6,
-    paddingVertical:2,paddingRight:14},
+  actionQuickGrid129:{flexDirection:'column',gap:1},
+  actionQuick129:{width:'100%',minHeight:44,justifyContent:'center',alignItems:'flex-start',backgroundColor:'transparent',borderRadius:10,paddingHorizontal:12},
+  actionExtras129:{gap:1},
+  actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:12,backgroundColor:'transparent',borderRadius:10},
+  actionMoreToggle129:{minHeight:44,justifyContent:'center',alignItems:'flex-start',paddingHorizontal:12,borderRadius:10},
+  actionMoreLabel129:{fontSize:13,fontWeight:'700',color:'#D8C2F1'},
+  actionDanger129:{fontSize:14,fontWeight:'800',color:'#FF929F'},
+  reactionStrip140:{flexGrow:0,alignSelf:'stretch',backgroundColor:'#36313C',borderRadius:19},
+  reactionChoices:{flexDirection:'row',alignItems:'center',gap:3,paddingVertical:2,paddingRight:14},
   gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,textAlign:'center'},
-  reactionChoice:{minHeight:44,minWidth:44,paddingHorizontal:5,
-    justifyContent:'center',alignItems:'center',borderRadius:14},
-  selectedReaction129:{backgroundColor:AM108.primarySoft},
-  reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
-  reactionMeta139:{fontSize:10,fontWeight:'800',color:AM108.primaryDark,lineHeight:12},
+  reactionChoice:{minHeight:44,minWidth:44,paddingHorizontal:5,justifyContent:'center',alignItems:'center',borderRadius:14},
+  selectedReaction129:{backgroundColor:'#544563'},
+  reactionPicked139:{borderWidth:1.5,borderColor:'#D5B2FF',backgroundColor:'#544563'},
+  reactionMeta139:{fontSize:10,fontWeight:'800',color:'#E5D3F9',lineHeight:12},
   reactionChoiceText:{fontSize:22},
   reactionBadges:{flexDirection:'row',flexWrap:'wrap',alignSelf:'flex-start',
     paddingHorizontal:10,marginTop:-5,marginBottom:3,gap:5},
@@ -1580,7 +1573,7 @@ const styles=StyleSheet.create({
   reactionBadgeText:{fontSize:12,color:'#F2F2F5'},
   actionTitle:{fontWeight:'800',color:'#1c3f64',fontSize:13},
   actionButton:{paddingVertical:8,paddingHorizontal:10},
-  actionLabel:{fontSize:13,color:'#1769c2',fontWeight:'700'},
+  actionLabel:{fontSize:14,color:'#F5F1F8',fontWeight:'700'},
   editBox:{backgroundColor:'#f8fbff',padding:12,gap:9},
   editInput:{borderWidth:1,borderColor:'#c8d9eb',borderRadius:10,
     padding:10,fontSize:14,color:'#1a3654',maxHeight:140},
