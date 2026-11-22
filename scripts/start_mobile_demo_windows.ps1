@@ -233,7 +233,17 @@ if (-not $nextUpRules.Contains($expectedNextUpMarker) -or
     -not $myEventsSource.Contains('saved={calendarSaved} now={now}')) {
     throw "STALE ACTIVITYMAP NEXT UP: v49.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
-if (-not $inboxSource.Contains($expectedInboxMarker)) {
+# v196: the unmerged ActivityMap Direct preview intentionally replaced the old
+# v15.0 inbox release label. Verify concrete v193 + v195 UI capabilities instead
+# of failing a valid feature checkout on a historical string.
+if ($actualBranchName175 -eq $chatFeatureBranch192) {
+    if (-not $inboxSource.Contains('style={styles.title}>Messages</Text>') -or
+        -not $inboxSource.Contains('directQuickPeople193(rows,archivedSet)') -or
+        -not $groupSource.Contains('groupOptionsOpen195&&(onLoadMembers||!!activityId)') -or
+        -not $groupSource.Contains("ownBubble:{backgroundColor:'#5754D9'")) {
+        throw "STALE ACTIVITYMAP DIRECT PREVIEW: missing v193 inbox or v195 group UI. Check current Git branch and fetch the latest feature head before Expo."
+    }
+} elseif (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
 # $expectedDmMarker is a release label, not a string rendered in the chat header.
