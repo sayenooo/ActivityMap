@@ -144,3 +144,16 @@ This is a reliability increment, **not** a native/Expo milestone. Continue in dr
 - New `groupQuickHeart203.ts`, 9 added tests in `mobile/tests/groupQuickHeart203.test.mjs`, and updated the v199 source assertions to recognize the shared add-only guard. **16/16 isolated runtime gesture and helper scenarios passed.** All RN TypeScript/mobile tests and native iPhone acceptance remain unverified; GitHub Actions currently fails before running any test steps.
 
 Continue building toward the full group milestone. **No new Expo QR per iteration.**
+
+
+## Immediate Send and verified group navigation — v204 (22 November 2026)
+
+**Finding:** v202 queued the `onSend` POST in a microtask after clearing the composer. A rapid activity/account switch could cause that microtask to return without sending, silently discarding the already-cleared draft. **v204 fixes the dispatch lifecycle**, without weakening v202 ownership.
+
+- **Send happens on press:** `dispatchGroupSend204(()=>onSend(content,replyToId))` calls the sender immediately and converts a synchronous throw into a rejected promise. It never retries. Once the user taps Send, moving to another group does not cancel that initiated POST.
+- **Late result isolation preserved:** the original send-owner revision still guards both successful and failed optimistic bubble updates. A → B → A callbacks cannot change the new A's outbox.
+- **Rapid multi-send:** existing optimistic, per-message local IDs, draft updates, reply targeting and no-keyboard-dismiss behavior remain. The same-frame duplicate-send guard now also resets when the activity or account scope changes.
+- **My Events chat entry:** the standalone `JoinedChatPanel` now binds fetched history, verified member access, incoming read tracking and late results of send/edit/delete/reaction/upload to the actual account/group session. Previous private history is not rendered while the new session is being authorized. The app's existing authenticated API is still the only permission authority.
+- **Regressions:** added `mobile/tests/dispatchGroupSend204.test.mjs` (9 scenarios); updated the v202 Send assertion, v200 scope-reset assertion and v135 scoped-outbox assertion. **7/7 isolated dispatch scenarios passed**. GitHub Actions is still failing with *zero executed steps*, so RN typecheck/full Node suite and device keyboard acceptance are not yet proven.
+
+The **Group Chat Experience** milestone remains open; **do not ask for a per-commit Expo QR**.
