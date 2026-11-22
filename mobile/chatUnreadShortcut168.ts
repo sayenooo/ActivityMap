@@ -9,7 +9,7 @@ export function unreadQuickTarget168(
   folder:ChatFolder, activeUnread:unknown,
 ):'all'|'unread'|null{
   if(folder==='unread')return 'all';
-  if(!Number.isSafeInteger(activeUnread)||
-     typeof activeUnread!=='number'||activeUnread<=0)return null;
+  if(typeof activeUnread!=='number'||!Number.isSafeInteger(activeUnread)||
+     activeUnread<=0)return null;
   return 'unread';
 }
