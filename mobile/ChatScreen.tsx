@@ -128,6 +128,7 @@ export default function ChatScreen({
   const [galleryNotice182,setGalleryNotice182]=useState('');
   const [galleryImageFailed182,setGalleryImageFailed182]=useState(false);
   useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken]);
+  useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status]);
   const galleryOwner123=useRef({activityId,authToken});
   galleryOwner123.current={activityId,authToken};
   const [memberActionBusy107,setMemberActionBusy107]=useState(false);
