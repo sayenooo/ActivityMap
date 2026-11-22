@@ -170,6 +170,24 @@ On a physical iPhone in an authorized group, open a visible photo with at least 
 5. Check read-only groups, account switches, search, narrow iPhone widths, accessibility labels and native keyboard.
 6. Run the complete mobile `npm run typecheck` and `npm test` suite, plus physical iPhone validation, **before merging**.
 
+## v189 — Two-column shared-photo grid inside the private viewer (22 November 2026)
+
+**Goal:** browse individual images quickly as a true, two-column **thumbnail grid**, without merging message records or introducing another iOS modal.
+
+- The existing authorized group-photo fullscreen modal has a **Grid / Photo** control. Grid shows a virtualized 2-column mosaic of the currently loaded, server-visible, undeleted group photos (up to 100). Selecting an image goes back to the same fullscreen viewer with its existing photo counter, pinch/double-tap/swipe and five-photo filmstrip.
+- The grid renders only inside the already-active private photo modal; no second modal is stacked on top. Close / Android Back and account changes dismiss both modes. The grid is hidden for a one-photo thread.
+- `groupPhotoGrid189.ts` creates rows only from `visibleGroupPhotos124(messages)` and existing authenticated `privateGroupPhotoSource124` URLs with bearer credentials exclusively in headers. Malformed/duplicate IDs, invalid authentication, insecure URLs, and missing scopes fail **completely closed** rather than displaying a partial subset.
+- A virtualized `FlatList numColumns={2}`, limited initial and batch rendering, distinct accessibility names and selection markers keep photos easy to find while avoiding mounting 100 remote images at once.
+- The header is explicit about the grid showing **loaded history only**. There is no claim that the user is seeing every past group photo or a server-wide media library.
+- No group-message row, per-photo long-press, Reply, reaction, moderation or deletion is changed. The v188 compact visual photo stacks remain independent messages; this grid is a **separate browsing mode**, not true server-side Telegram albums.
+- New `groupPhotoGrid189.test.mjs` adds nine focused tests: private image headers, visibility exclusions, fail-closed inputs, 100-photo bound, two-column UI/virtualization, account-scoped reset and unchanged chat gestures. Updated the legacy fullscreen viewer tests to reflect closing the grid.
+
+### v189 iPhone acceptance
+
+Open an authorized group with at least three visible photos, tap one, then tap **Grid**. Verify a two-column grid, correct original ordering, selected highlight and count. Tap another image and verify its fullscreen photo and counter. Switch Grid / Photo repeatedly, zoom and swipe, close using both X and iPhone/Android system navigation. Repeat after switching accounts, while a photo is deleted or pending moderation, and when the session expires. No token may appear in a URL or visible UI.
+
+**Validation outstanding:** local mobile `npm run typecheck`, `npm test`, GitHub Actions runner availability, and physical-device gesture checks.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
