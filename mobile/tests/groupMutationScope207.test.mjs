@@ -100,6 +100,14 @@ test('v207 unmount cleanup expires the native alert even without a new render',(
   assert.equal(currentGroupSend202(started.revision,unmounted),false);
 });
 
+test('v207 a backgrounded edit unlocks Save without erasing typed edit text',()=>{
+  const setup=screen.slice(screen.indexOf('const [editingMessage,setEditingMessage]'),
+    screen.indexOf('const canEditOwnText='));
+  assert.ok(setup.includes('useEffect(()=>{setEditBusy(false);},[isForeground]);'));
+  assert.ok(setup.includes('setEditingMessage(null);setEditingText(\'\');'));
+  assert.ok(!setup.includes('setEditingText(\'\');},[isForeground]'));
+});
+
 test('v207 no new authorization bypass or duplicate mutation dispatch introduced',()=>{
   assert.ok(editBody.includes('canEditOwnText(editingMessage)'));
   assert.ok(deleteBody.includes('canDeleteOwnText(message)'));
