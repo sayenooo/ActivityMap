@@ -88,8 +88,13 @@ test('v122 one-handed attachment and GIF panels close on explicit taps',()=>{
  assert.ok(group.includes('if(shouldFollowComposer135(searchOpen,nearBottom.current))'));
 });
 test('v122 successful GIF or sticker shares close panels; failed sends do not claim success',()=>{
- assert.ok(group.includes("if (success) { setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl(''); }"));
- assert.ok(group.includes('finally { setMediaBusy(false); }'));
+ const action=group.slice(group.indexOf('async function sendMedia(content: string)'),
+   group.indexOf('return <View ref={chatRootRef}',group.indexOf('async function sendMedia(content: string)')));
+ assert.ok(action.includes('if(!currentGroupSend202(startedRevision211,mediaOwner211.current))return;'));
+ assert.ok(action.includes("if(success){\n        setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl('');"));
+ assert.ok(action.includes('If not confirmed, keep the user'));
+ assert.ok(action.includes('setMediaBusyRevision211(null);'));
+ assert.ok(!action.includes('void onSendMedia(content);'),'do not duplicate a media request');
  assert.ok(group.includes('disabled={!isSafeGifUrl(gifUrl) || mediaBusy || busy}'));
 });
 test('v122 chat submission and failure safety stay unchanged',()=>{
