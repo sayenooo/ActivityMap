@@ -623,12 +623,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       setSelectedMessage(null);
     }catch{Alert.alert('Copy message','Unable to copy the message.');}
   }
-  function beginDirectReply(message:DirectMessage){
+  function beginDirectReply(message:DirectMessage,fromContextMenu=false){
     if(message.deleted_at||sending)return;
+    // Only schedule post-modal focus if the Reply action was actually accepted.
+    if(fromContextMenu)focusReplyAfterMenu183.current=true;
     setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
     setError('');
     // Swipe-to-Reply focuses immediately; a modal-menu Reply waits for onDismiss.
-    if(!focusReplyAfterMenu183.current)replyComposerRef183.current?.focus();
+    if(!fromContextMenu)replyComposerRef183.current?.focus();
   }
   function beginDirectEdit(message:DirectMessage):boolean{
     if(message.sender_id!==userId||message.deleted_at||mutating||
@@ -1343,7 +1345,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </ScrollView>
         <View style={styles.actionQuickGrid129}>
           <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
-            onPress={()=>{focusReplyAfterMenu183.current=true;beginDirectReply(selectedMessage);}}
+            onPress={()=>beginDirectReply(selectedMessage,true)}
             style={[styles.actionButton,styles.actionQuick129]}>
             <Text style={styles.actionLabel}>↩ Reply</Text>
           </Pressable>
