@@ -604,7 +604,12 @@ export default function ChatScreen({
   const [editingText,setEditingText]=useState('');
   const [editBusy,setEditBusy]=useState(false);
   const editComposerRef181=useRef<TextInput>(null);
-  useEffect(()=>{setEditingMessage(null);setEditingText('');},[activityId,userId,authToken]);
+  const replyComposerRef183=useRef<TextInput>(null);
+  const focusReplyAfterMenu183=useRef(false);
+  useEffect(()=>{
+    setEditingMessage(null);setEditingText('');
+    focusReplyAfterMenu183.current=false;
+  },[activityId,userId,authToken]);
   const canEditOwnText=(message:ChatMessage)=>
     message.sender_id===userId&&!message.deleted_at&&!message.media&&
     chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
@@ -1563,7 +1568,12 @@ export default function ChatScreen({
       anchor={messageAnchor180}
       accessibilityLabel="Group message context menu"
       onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}}
-      onDismiss={()=>{if(editingMessage)editComposerRef181.current?.focus();}}>
+      onDismiss={()=>{
+        if(editingMessage)editComposerRef181.current?.focus();
+        else if(focusReplyAfterMenu183.current&&replyTo&&chat.status==='ACTIVE')
+          replyComposerRef183.current?.focus();
+        focusReplyAfterMenu183.current=false;
+      }}>
       {!!actionMessage&&messageScope180===photoScope124&&<>
         <Text style={styles.actionMenuPreview129} numberOfLines={2}>
           {pinnedMessagePreview121(actionMessage)}
@@ -1593,7 +1603,7 @@ export default function ChatScreen({
             </ScrollView>
             <View style={styles.actionQuickGrid129}>
               {writable&&!actionMessage.deleted_at&&<Pressable
-                onPress={()=>{setReplyTo(actionMessage);setActionMessage(null);}}
+                onPress={()=>{focusReplyAfterMenu183.current=true;setReplyTo(actionMessage);setActionMessage(null);}}
                 accessibilityRole="button" accessibilityLabel="Reply to selected message"
                 style={[styles.actionReply,styles.actionQuick129]}>
                 <Text style={styles.actionReplyText}>↩ Reply</Text>
@@ -1806,7 +1816,7 @@ export default function ChatScreen({
                 placeholder="Edit message" placeholderTextColor="#8E909C"
                 accessibilityLabel="Edit group message text" textAlignVertical="center"
               />
-            : <TextInput
+            : <TextInput ref={replyComposerRef183}
             style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
             value={draft}
             onChangeText={onDraftChange}
