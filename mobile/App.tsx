@@ -46,6 +46,7 @@ import { incomingFriendRequestCount } from './friendRequests38';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
+import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
@@ -715,6 +716,14 @@ export default function App() {
   }, [selected?.id]);
 
   selectedEventId.current = selected?.id ?? null;
+  // Group sticker/GIF sends can resolve after closing and reopening the
+  // same activity. The session revision distinguishes even A -> closed -> A.
+  const chatMediaScope211=[
+    selected?.id??'',userId??'',token??'',chatOpen?'open':'closed',
+    isForeground?'foreground':'background',
+  ].join('|');
+  const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
+  chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
 
   // Reset the one-shot People deep link whenever the chat closes or the
   // selected activity changes. It must never follow another account or event.
@@ -1113,11 +1122,19 @@ export default function App() {
   }
 
   async function sendChatMedia(content: string): Promise<boolean> {
-    try {
+    if(!selected||!chatOpen||!isForeground)return false;
+    const eventId211=selected.id;
+    const revision211=chatMediaOwner211.current.revision;
+    const accountEpoch211=sessionEpoch.current.snapshot();
+    const isCurrent211=()=>currentGroupSend202(revision211,chatMediaOwner211.current)&&
+      sessionEpoch.current.isCurrent(accountEpoch211)&&
+      selectedEventId.current===eventId211;
+    try{
       await sendChatMessage(content);
-      return true;
-    } catch (reason) {
-      Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
+      return isCurrent211();
+    }catch(reason){
+      if(isCurrent211())
+        Alert.alert('ActivityMap',reason instanceof Error?reason.message:'Unable to send media.');
       return false;
     }
   }
