@@ -79,7 +79,8 @@ test('v204 group Send keeps optimistic UI and session-guarded response',()=>{
 test('v204 My Events group history and pending actions are scoped to the verified session',()=>{
   for(const required of [
     "import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';",
-    'const currentScope204=[activity.id,userId,token].join(\'|\');',
+    'const currentScope204=[activity.id,userId,token,',
+    "isForeground?'foreground':'background'].join('|');",
     'currentOwner204.current=nextGroupSendOwner202(currentOwner204.current,currentScope204);',
     'const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);',
     'if (!active || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;',
@@ -90,6 +91,19 @@ test('v204 My Events group history and pending actions are scoped to the verifie
   ])assert.ok(joined.includes(required),required);
   assert.ok(joined.includes('setMessages(rows);'));
   assert.ok(joined.includes('return saved;'));
+});
+
+test('v204 background-to-foreground must require a new verified group session',()=>{
+  const before={scope:'A|user1|token|foreground',revision:5};
+  const hidden=nextGroupSendOwner202(before,'A|user1|token|background');
+  const resumed=nextGroupSendOwner202(hidden,'A|user1|token|foreground');
+  assert.equal(currentGroupSend202(before.revision,resumed),false);
+  assert.equal(currentGroupSend202(hidden.revision,resumed),false);
+  assert.equal(currentGroupSend202(resumed.revision,resumed),true);
+  assert.ok(joined.includes("isForeground?'foreground':'background'].join('|')"));
+  assert.ok(joined.includes(
+    'currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)'));
+  assert.ok(joined.includes('setVerifiedRevision204(startedRevision204)'));
 });
 
 test('v204 stale A -> B -> A reaction response cannot overwrite the new group',()=>{
