@@ -27,6 +27,7 @@ import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
+import {visibleMemberView214} from './memberViewScope214';
 import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210';
 import {scopedMediaValue211} from './scopedMediaComposer211';
 import type {SettingsIO210} from './settingsReadEpoch210';
@@ -689,7 +690,24 @@ export default function ChatScreen({
     if(incoming>0)setNewIncoming137(count=>Math.min(100,count+incoming));
   },[messages,groupScope137,userId]);
   const [inputFocused135,setInputFocused135]=useState(false);
-  const [membersOpen, setMembersOpen] = useState(false);
+  const memberScope214=[
+    activityId??'',userId??'',authToken??'',
+    isForeground?'foreground':'background',
+  ].join('|');
+  const memberOwner214=useRef({scope:memberScope214,revision:0});
+  memberOwner214.current=nextGroupSendOwner202(memberOwner214.current,memberScope214);
+  useEffect(()=>()=>{memberOwner214.current={
+    scope:memberOwner214.current.scope,
+    revision:memberOwner214.current.revision+1,
+  };},[]);
+  const [membersOpenState214,setMembersOpenState214]=useState({
+    revision:memberOwner214.current.revision,value:false,
+  });
+  const membersOpen=visibleMemberView214(
+    membersOpenState214,memberOwner214.current.revision,false);
+  const setMembersOpen=(value:boolean)=>setMembersOpenState214({
+    revision:memberOwner214.current.revision,value,
+  });
   // v195: extra group tools are available without occupying the chat header.
   const [groupOptionsOpen195,setGroupOptionsOpen195]=useState(false);
   useEffect(()=>{setGroupOptionsOpen195(false);},[activityId,userId,authToken]);
@@ -699,19 +717,45 @@ export default function ChatScreen({
   useEffect(()=>{setEventCardOpen99(false);},[activityId]);
   const [membersLoading, setMembersLoading] = useState(false);
   const [membersError, setMembersError] = useState('');
-  const [members, setMembers] = useState<ChatMember[]>([]);
+  const [membersState214,setMembersState214]=useState({
+    revision:memberOwner214.current.revision, value:[] as ChatMember[],
+  });
+  const members=visibleMemberView214(
+    membersState214,memberOwner214.current.revision,[] as ChatMember[]);
+  function setMembers(value:ChatMember[]|((previous:ChatMember[])=>ChatMember[])){
+    const revision=memberOwner214.current.revision;
+    setMembersState214(previous=>({
+      revision,
+      value:typeof value==='function'
+        ?value(visibleMemberView214(previous,revision,[] as ChatMember[])):value,
+    }));
+  }
   const [memberQuery68,setMemberQuery68]=useState('');
   const [memberRole68,setMemberRole68]=useState<PeopleRole68>('all');
   const filteredMembers68=useMemo(()=>
     filterActivityPeople68(members,memberQuery68,memberRole68),
     [members,memberQuery68,memberRole68]);
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [selectedMemberState214,setSelectedMemberState214]=useState({
+    revision:memberOwner214.current.revision,value:null as string|null,
+  });
+  const selectedMemberId=visibleMemberView214(
+    selectedMemberState214,memberOwner214.current.revision,null);
+  const setSelectedMemberId=(value:string|null)=>setSelectedMemberState214({
+    revision:memberOwner214.current.revision,value,
+  });
   const selectedMemberRef213=useRef(selectedMemberId);
   selectedMemberRef213.current=selectedMemberId;
   const groupHeader98 = groupChatHeader98(chat.status,membersOpen,membersLoading,
     membersError,members.length,selectedMemberId!==null);
   const [profileFromMessage, setProfileFromMessage] = useState(false);
   const membersRequest = useRef(0);
+  useEffect(()=>{
+    ++membersRequest.current;
+    setMembersOpen(false);setMembers([]);
+    setSelectedMemberId(null);setProfileFromMessage(false);
+    setMembersLoading(false);setMembersError('');
+    setMemberQuery68('');setMemberRole68('all');
+  },[activityId,userId,authToken,isForeground]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -1112,7 +1156,14 @@ export default function ChatScreen({
   const longPressHandled=useRef(false);
   const lastGroupTextTap199=useRef<GroupTextTap199|null>(null);
   useEffect(()=>{lastGroupTextTap199.current=null;},[photoScope124]);
-  const [currentNames, setCurrentNames] = useState<Record<string, string>>({});
+  const [currentNamesState214,setCurrentNamesState214]=useState({
+    revision:memberOwner214.current.revision,
+    value:{} as Record<string,string>,
+  });
+  const currentNames=visibleMemberView214(
+    currentNamesState214,memberOwner214.current.revision,{} as Record<string,string>);
+  const setCurrentNames=(names:Record<string,string>)=>
+    setCurrentNamesState214({revision:memberOwner214.current.revision,value:names});
   const memberLoader = useRef(onLoadMembers);
   memberLoader.current = onLoadMembers;
   // Refresh public nicknames independently from historical message snapshots.
@@ -1120,23 +1171,27 @@ export default function ChatScreen({
   useEffect(() => {
     let active = true;
     let loading = false;
+    const startedRevision214=memberOwner214.current.revision;
     async function refreshNames() {
+      if(!active||!isForeground||
+        !currentGroupSend202(startedRevision214,memberOwner214.current))return;
       const loadMembers = memberLoader.current;
       if (!loadMembers || loading) return;
       loading = true;
       try {
         const rows = await loadMembers();
-        if (!active) return;
+        if (!active||
+          !currentGroupSend202(startedRevision214,memberOwner214.current))return;
         const names: Record<string, string> = {};
         rows.forEach(row => { if (row.user_id && row.display_name) names[row.user_id] = row.display_name; });
-        setCurrentNames(names);
+        setCurrentNamesState214({revision:startedRevision214,value:names});
       } catch { /* Keep the message snapshot if the member directory is temporarily unavailable. */ }
       finally { loading = false; }
     }
     void refreshNames();
     const timer = setInterval(() => { void refreshNames(); }, 20_000);
     return () => { active = false; clearInterval(timer); };
-  }, [userId, chat.closes_at]);
+  }, [activityId,userId,authToken,isForeground,chat.closes_at]);
   const getSenderName = (message: ChatMessage) =>
     currentNames[message.sender_id] || message.sender_name?.trim() || 'Participant';
   const matches = useMemo(() => findMessageMatches(messages, searchQuery), [messages, searchQuery]);
@@ -1187,7 +1242,9 @@ export default function ChatScreen({
     list.current?.scrollToEnd({ animated: true });
   }
   async function openMembers(memberId: string | null = null, fromMessage = false) {
-    if (!onLoadMembers) return;
+    if (!onLoadMembers||!isForeground||
+      memberOwner214.current.scope!==memberScope214)return;
+    const startedRevision214=memberOwner214.current.revision;
     const generation = ++membersRequest.current;
     Keyboard.dismiss();
     setMembersOpen(true);
@@ -1200,14 +1257,19 @@ export default function ChatScreen({
       // A tapped sender is NOT proof of current membership. Revalidate with
       // the caller's authorized directory before rendering a profile.
       const result = await onLoadMembers();
-      if (membersRequest.current === generation) setMembers(result);
+      if (membersRequest.current === generation&&
+        currentGroupSend202(startedRevision214,memberOwner214.current))
+        setMembers(result);
     } catch {
-      if (membersRequest.current === generation) {
+      if (membersRequest.current === generation&&
+          currentGroupSend202(startedRevision214,memberOwner214.current)) {
         setMembers([]);
         setMembersError('Unable to load members. Try again later.');
       }
     } finally {
-      if (membersRequest.current === generation) setMembersLoading(false);
+      if (membersRequest.current === generation&&
+          currentGroupSend202(startedRevision214,memberOwner214.current))
+        setMembersLoading(false);
     }
   }
   // v67: open the same verified Members directory when navigating from
