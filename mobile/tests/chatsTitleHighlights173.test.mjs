@@ -106,8 +106,8 @@ test('v173 nonmatching text does not get highlight style',()=>{
  assert.ok(title.includes('part.match?styles.chatTitleMatch173:undefined'));
  assert.ok(title.includes('{part.text}'));
 });
-test('v173 search highlight uses original accessible blue and lime design tokens',()=>{
- assert.ok(panel.includes("chatTitleMatch173:{backgroundColor:AM108.lime,color:AM108.ink,fontWeight:'900'}"));
+test('v178 search highlight uses contrast-safe night accent while retaining Unicode matching',()=>{
+ assert.ok(panel.includes("chatTitleMatch173:{backgroundColor:'#C4A4FF',color:'#17121E',fontWeight:'900'}"));
 });
 test('v173 displayed title retains single-line truncation and compact/unread styles',()=>{
  assert.ok(title.includes('<Text numberOfLines={1} style={[styles.name,compact104&&styles.compactName104,'));
