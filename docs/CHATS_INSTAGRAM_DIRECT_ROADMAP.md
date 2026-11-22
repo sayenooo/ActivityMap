@@ -185,3 +185,16 @@ The **Group Chat Experience** milestone remains open; **do not ask for a per-com
 - **Still blocked:** GitHub Actions jobs fail before assigning a runner (all jobs expose zero executed steps). The full mobile TypeScript suite, all 236+ Node test files and native Expo acceptance have not passed.
 
 Do **not** claim the group milestone is fully verified or ask for an Expo QR yet. Keep draft PR #58 separate from `main`.
+
+
+## Editing and deletion across group navigation — v207 (22 November 2026)
+
+**Finding:** `ChatScreen.saveGroupEdit` and `confirmGroupDelete` could close the new chat's action menu/edit composer after an old group mutation resolved. A native Delete confirmation could also remain visible after navigation and dispatch the request to the **former** group if tapped later.
+
+- **Session-safe Edit:** capture the original mutation revision and message ID before submitting. Success only dismisses the original message's editor/menu when still in the correct chat; errors and busy cleanup also ignore responses from a former session.
+- **Session-safe Delete:** capture a revision *when the confirmation opens*, re-check it **before** the user-triggered delete POST, then re-check on success/failure/finally. Only dismiss the matching message's action UI; never close another message's menu.
+- **Unmount and foreground protection:** the separate mutation owner includes group+account+auth+foreground, and its revision is invalidated on component unmount. Native alerts left over after leaving a chat, as well as late A → B → A callbacks, cannot launch a stale mutation. This is separate from the v202 send owner so outgoing sends retain their existing behavior.
+- **No stuck Save state:** reset the local mutation busy flag after chat/account changes and foreground transitions, preserving unsubmitted `editingText` when backgrounding. The backend remains authoritative for already-dispatched writes.
+- **Tests:** new `mobile/tests/groupMutationScope207.test.mjs` with 13 cases, plus an update to one stale v180 photo-tap assertion. **19/19 isolated session logic and source-integration checks passed.** Native TypeScript compilation, the complete mobile Node test suite and on-device acceptance remain outstanding because GitHub Actions jobs currently fail before executing steps.
+
+Milestone gate remains open. Keep **draft PR #58** unmerged and do not request an Expo QR for this incremental change.
