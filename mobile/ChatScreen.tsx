@@ -2136,8 +2136,6 @@ const styles = StyleSheet.create({
   actionExtraGrid129:{gap:1,borderTopWidth:1,borderTopColor:'#49434F',paddingTop:6},
   actionQuick129:{width:'100%',minHeight:44,justifyContent:'center',alignItems:'flex-start',paddingHorizontal:12,borderRadius:10,backgroundColor:'transparent'},
   actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:12,backgroundColor:'transparent',borderRadius:10},
-  actionMoreToggle129:{minHeight:44,alignItems:'flex-start',justifyContent:'center',paddingHorizontal:12,borderRadius:10},
-  actionMoreText129:{color:'#D8C2F1',fontSize:13,fontWeight:'700'},
   actionDanger129:{fontSize:14,color:'#FF929F',fontWeight:'800'},
   actionReply:{paddingVertical:8,paddingHorizontal:10},
   actionReplyText:{color:'#F5F1F8',fontWeight:'700',fontSize:14},
