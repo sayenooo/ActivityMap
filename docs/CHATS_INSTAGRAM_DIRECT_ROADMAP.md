@@ -353,3 +353,5 @@ Work continues on draft PR #58, not `main`. Expo QR waits until a substantial ve
 - Added `mobile/tests/groupReplyScope217.test.mjs` with **14 scenarios**. Full React Native compilation, all committed tests and iPhone UX remain pending a local Windows/device verification or working CI runners.
 
 Draft PR #58 remains unmerged. QR stays deferred to a substantial verified milestone.
+
+**Executed isolated verification (v217):** a local copy of the committed pure helper passed **14/14 Node 22.16 strip-types runtime checks**; standalone `tsc --noEmit --strict` passed with TypeScript 5.8.3. These are **not** the committed 14 integration test scenarios, nor proof that the full React Native project compiles. Both GitHub Actions workflows for commit `d589705` failed with **zero job steps**, so an actual integrated CI result and iPhone review remain outstanding.
