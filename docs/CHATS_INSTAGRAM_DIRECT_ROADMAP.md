@@ -56,3 +56,13 @@ These are **implementation building blocks**, not claims of complete iPhone acce
 - Tests: `directQuickPeople193.test.mjs` and updated old night palette checks.
 
 **Next:** D2 private chat screen polish and actual Windows + iPhone acceptance for the D1 changes.
+
+## D2 progress — v194 read-state integrity and dark failure feedback (22 November 2026)
+
+- Private **Read** checks use `confirmedDirectRead194`: only a valid, ISO-formatted `read_at` supplied with an authenticated server message can show a read receipt. A truthy malformed value no longer becomes “Read.”
+- The message timestamp has a concise, accessible announcement of its time, sent/read state, and edit/deletion information. Neither online presence nor delivery receipts are inferred from a local draft.
+- Private chat load errors and ambiguous send-failure copy controls now use a readable dark palette rather than low-contrast red or bright warning strips. The existing safe failed-send handling is unchanged.
+- Added `directReadReceipt194.test.mjs` for valid/invalid timestamps, accessibility wiring, dark warnings and TSX parse; updated legacy memo tests for the new guard.
+
+**Acceptance still open:** GitHub Actions jobs have been failing without executed steps or downloadable logs; no claim of a green TypeScript build, green full mobile tests, or physical iPhone verification. Do not merge the draft PR into `main` solely on source-level checks. Validate locally using `cd mobile && npm run typecheck && npm test`, then test Read/Sent, airplane mode/failed send, copy unsent text, and screen-reader announcements on a real iPhone.
+
