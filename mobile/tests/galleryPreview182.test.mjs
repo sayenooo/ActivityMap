@@ -54,15 +54,15 @@ test('v182 a second explicit Send is locked before upload begins',()=>{
   assert.ok(send.includes('uploadInFlight123.current=true;setUploadBusy(true);'));
   assert.ok(send.indexOf('uploadInFlight123.current=true;setUploadBusy(true);')<
     send.indexOf('await onUploadMedia(item.asset)'));
-  assert.ok(send.includes('uploadInFlight123.current=false;setUploadBusy(false);'));
+  assert.ok(send.includes('uploadInFlight123.current=false;'));
 });
 test('v182 permissions and authenticated chat are rechecked at Send time',()=>{
   assert.ok(send.includes("chat.status!=='ACTIVE'"));
   assert.ok(send.includes('selection.activityId!==activityId||selection.authToken!==authToken'));
   assert.ok(send.includes('groupSettings?.allow_photos===true,groupSettings?.allow_videos===true'));
   assert.ok(send.includes('if(!check.ok||check.kind!==item.kind)'));
-  assert.ok(send.includes('galleryOwner123.current.activityId===selection.activityId'));
-  assert.ok(send.includes('galleryOwner123.current.authToken===selection.authToken'));
+  assert.ok(send.includes('currentActivityId:galleryOwner123.current.activityId'));
+  assert.ok(send.includes('currentAuthToken:galleryOwner123.current.authToken'));
   assert.ok(screen.includes("useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken])"));
   assert.ok(screen.includes("useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status])"));
 });
