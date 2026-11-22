@@ -1384,20 +1384,15 @@ export default function ChatScreen({
           <Pressable accessibilityRole="button"
             accessibilityLabel={photoIds124.includes(item.id)&&activityId&&authToken
               ? 'Open shared group photo fullscreen'
-              : mine && canEditOwnText(item)
-              ? 'Your group message. Tap to edit. Hold for more options'
+              : mine
+              ? 'Your group message. Hold for actions, swipe right to reply'
               : `Message from ${getSenderName(item)}. Hold for actions, swipe right to reply`}
-            onPress={event=>{
+            onPress={()=>{
               if(swipeHandled.current||longPressHandled.current){
                 swipeHandled.current=false;longPressHandled.current=false;return;
               }
+              // Telegram-like behavior: ordinary text taps never open Edit.
               if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id);
-              else if(mine&&canEditOwnText(item))beginGroupEdit(item);
-              else if(mine&&canDeleteOwnText(item)){
-                Keyboard.dismiss();
-                setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
-                setActionMessage(item);
-              }
             }}
             onLongPress={event => {
               longPressHandled.current=true;
