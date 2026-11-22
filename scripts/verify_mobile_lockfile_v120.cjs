@@ -57,6 +57,7 @@ if (require.main === module) {
   for (const issue of result.issues) process.stdout.write(' - ' + issue + '\n');
   if (!result.ready) {
     process.stdout.write('Fix locally from mobile/: npm install --no-audit --no-fund\n');
+    process.stdout.write('Safe read-only diagnosis from repo root: node scripts/repair_mobile_lockfile_v174.cjs\n');
     process.stdout.write('Then: npx expo install --fix --npm; npm ci; npm run typecheck; npm test\n');
     process.stdout.write('Commit the generated mobile/package-lock.json (and package.json if changed).\n');
   }
