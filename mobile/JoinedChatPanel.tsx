@@ -48,7 +48,10 @@ export default function JoinedChatPanel({
   const latestReadReported = useRef('');
   // Reusing the standalone screen for A -> B -> A must never show previous
   // group's history or apply a late fetch/POST to the new instance.
-  const currentScope204=[activity.id,userId,token].join('|');
+  // A return from the background is a new authorization session. Avoid
+  // displaying cached private history even for one frame before revalidation.
+  const currentScope204=[activity.id,userId,token,
+    isForeground?'foreground':'background'].join('|');
   const currentOwner204=useRef({scope:currentScope204,revision:0});
   currentOwner204.current=nextGroupSendOwner202(currentOwner204.current,currentScope204);
   const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);
