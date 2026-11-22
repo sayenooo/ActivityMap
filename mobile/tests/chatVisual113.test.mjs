@@ -61,7 +61,7 @@ test('v113 messages keep actual sender names, times, delivery status and failure
 test('v113 group swipe-to-reply and edit/long-press actions are still wired',()=>{
  assert.ok(group.includes("const gesture=messageSwipe128(dx,dy,"));
  assert.ok(group.includes('setReplyTo(item); setActionMessage(null)'));
- assert.ok(group.includes('onLongPress={() => {'));
+ assert.ok(group.includes('onLongPress={event => {'));
  assert.ok(group.includes('beginGroupEdit(item)'));
  assert.ok(group.includes('onPress={()=>void saveGroupEdit()}'));
 });
