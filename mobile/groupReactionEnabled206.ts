@@ -1,4 +1,4 @@
-import {quickHeartAllowed128} from './messageGestures128';
+import {quickHeartAllowed128} from './messageGestures128.ts';
 
 /**
  * v206 — closed/read-only ActivityMap group chats can display historical
