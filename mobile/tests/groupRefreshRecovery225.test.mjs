@@ -32,8 +32,8 @@ test('v225 degrade is idempotent',()=>{const a=readOnlyAfterGroupRefreshFailure2
 test('v225 malformed status not denial',()=>{for(const e of ['403',null,NaN])assert.equal(groupRefreshDenied225({status:e}),false);});
 
 test('v225 both polling failures use one safe auth/error discriminator',()=>{
- assert.ok(refresh.includes('function handleChatRefreshFailure225(reason:unknown)'));
- assert.equal(refresh.split('handleChatRefreshFailure225(reason);').length-1,2);
+ assert.ok(refresh.includes('function handleChatRefreshFailure225(reason:unknown,historyRevision226:number)'));
+ assert.equal(refresh.split('handleChatRefreshFailure225(reason,historyRevision226);').length-1,2);
  assert.ok(refresh.includes('if(groupRefreshDenied225(reason))'));
 });
 test('v225 denied access revokes history and hides prior messages',()=>{
@@ -48,10 +48,11 @@ test('v225 temporary failures never wipe previously verified messages',()=>{
  const temporary=handler.slice(handler.indexOf('}else{'));
  assert.ok(temporary.includes('readOnlyAfterGroupRefreshFailure225(previous)'));
  assert.ok(!temporary.includes('setMessages('));
- assert.ok(temporary.includes('historyClock221.current.revision===revision225'));
+ assert.ok(temporary.includes('historyClock221.current.revision===historyRevision226'));
 });
 test('v225 success still restores authoritative chat access and fresh history',()=>{
- assert.ok(refresh.includes('setChat(access);applyHistoryRead221(ticket221,rows);'));
+ assert.ok(refresh.includes('setChat(previous=>historyClock221.current.revision===historyRevision226'));
+ assert.ok(refresh.includes('applyHistoryRead221(ticket221,rows);'));
  assert.ok(refresh.includes('selectedEventId.current===id'));
  assert.ok(refresh.includes('selectedEventId.current!==id'));
 });

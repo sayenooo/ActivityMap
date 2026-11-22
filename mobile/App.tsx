@@ -767,53 +767,67 @@ export default function App() {
     let inFlight = false;
     const generation = sessionEpoch.current.snapshot();
     const id = selected.id;
-    function handleChatRefreshFailure225(reason:unknown) {
+    function handleChatRefreshFailure225(reason:unknown,historyRevision226:number) {
+      // Even if the activity ID is unchanged, closing/reopening this chat,
+      // leaving the event or revoking access starts a different auth epoch.
+      if(historyClock221.current.revision!==historyRevision226)return;
       // Known permission denial is authoritative. A timeout/503 is not.
       // Only previously authorized messages may remain, and sending is paused.
       if(groupRefreshDenied225(reason)){
         revokeHistory223();
         setChat(null);setMessages([]);
       }else{
-        const revision225=historyClock221.current.revision;
         setChat(previous=>
-          historyClock221.current.revision===revision225
+          historyClock221.current.revision===historyRevision226
             ?readOnlyAfterGroupRefreshFailure225(previous):previous);
       }
     }
     async function refresh() {
       if (inFlight) return;
       inFlight = true;
+      const historyRevision226=historyClock221.current.revision;
       try {
         const [p, details] = await Promise.all([
           api<Participation | null>(`/activities/${id}/participation`, token),
           api<Activity>(`/activities/${id}`, token),
         ]);
         if (!active || !sessionEpoch.current.isCurrent(generation) ||
-            selectedEventId.current!==id) return;
+            selectedEventId.current!==id ||
+            historyClock221.current.revision!==historyRevision226) return;
         setMembership(p); setMembershipReady(true); setSelected(details); setConnection('');
         // Keep the Explore list in sync with changes observed in a selected event.
         setItems(previous => previous.map(item => item.id === details.id ? details : item));
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
+          if (!active || !sessionEpoch.current.isCurrent(generation) ||
+              selectedEventId.current!==id ||
+              historyClock221.current.revision!==historyRevision226) return;
           const ticket221=startHistoryRead221();
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
           if (active && sessionEpoch.current.isCurrent(generation) &&
-              selectedEventId.current===id) {
-            setChat(access);applyHistoryRead221(ticket221,rows);
+              selectedEventId.current===id &&
+              historyClock221.current.revision===historyRevision226) {
+            // Permission checks are independent from history GET ordering,
+            // but must never jump across a revoked/new same-event session.
+            setChat(previous=>historyClock221.current.revision===historyRevision226
+              ?access:previous);
+            applyHistoryRead221(ticket221,rows);
           }
         } catch (reason) {
           if (active && sessionEpoch.current.isCurrent(generation) &&
-              selectedEventId.current===id) {
-            handleChatRefreshFailure225(reason);
+              selectedEventId.current===id &&
+              historyClock221.current.revision===historyRevision226) {
+            handleChatRefreshFailure225(reason,historyRevision226);
           }
         }
       } catch (reason) {
         if (active && sessionEpoch.current.isCurrent(generation) &&
-            selectedEventId.current===id) {
+            selectedEventId.current===id &&
+            historyClock221.current.revision===historyRevision226) {
           setConnection(groupRefreshDenied225(reason)
             ? 'Activity access is unavailable.'
             : 'Connection unavailable. Status may be out of date.');
-          handleChatRefreshFailure225(reason);
+          handleChatRefreshFailure225(reason,historyRevision226);
         }
       }
       finally { inFlight = false; }

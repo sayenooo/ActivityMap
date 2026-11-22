@@ -68,7 +68,8 @@ test('v222 stale history rejection does not imply writable chat',()=>{
  assert.ok(joined.includes('safeJoinedChat118(chat, !error && !loading && isForeground)'));
 });
 test('v222 main Explore entry point also keeps permission update separate',()=>{
- assert.ok(app.includes('setChat(access);applyHistoryRead221(ticket221,rows);'));
+ assert.ok(app.includes('setChat(previous=>historyClock221.current.revision===historyRevision226'));
+ assert.ok(app.includes('applyHistoryRead221(ticket221,rows);'));
 });
 test('v222 previously confirmed history remains protected from slow polling GET',()=>{
  const earlier=beginGroupHistoryRead221(initial);
