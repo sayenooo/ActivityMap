@@ -14,7 +14,7 @@ const directMenu=dm.slice(dm.indexOf('<MessageActionPopover180'));
 test('v180 group actions live next to a long-pressed bubble, not inline in the FlatList',()=>{
  assert.ok(group.includes('onLongPress={event => {'));
  assert.ok(group.includes('setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})'));
- assert.ok(group.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
+ assert.ok(group.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}'));
  assert.ok(!group.includes('actionMessage?.id === item.id && <View'));
  assert.ok(group.includes('accessibilityLabel="Group message context menu"'));
  assert.ok(groupMenu.includes('actionMenuPreview129'));
@@ -56,7 +56,7 @@ test('v180 destructive group actions remain behind user-selected More and confir
 test('v180 private long press opens the same anchored component, not a bottom sheet',()=>{
  assert.ok(dm.includes('onLongPress={event=>{'));
  assert.ok(dm.includes('setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})'));
- assert.ok(dm.includes('<MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at}'));
+ assert.ok(dm.includes('<MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156}'));
  assert.ok(!dm.includes('<View style={styles.messageActions}>'));
  assert.ok(dm.includes('accessibilityLabel="Private message context menu"'));
  assert.ok(!directMenu.includes('Message options'));
