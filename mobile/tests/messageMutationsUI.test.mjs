@@ -21,7 +21,7 @@ test('group edits can only target the author text and never failed or uploaded m
  assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
  assert.ok(group.includes('accessibilityLabel="Save group message edit"'));
  assert.ok(group.includes("style={styles.editInput} multiline autoFocus maxLength={2000}"));
- assert.ok(group.includes('if(mine&&canEditOwnText(item))beginGroupEdit(item)'));
+ assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
 });
 
 test('group mutation actions are wired from both independent entry routes',()=>{
@@ -101,21 +101,21 @@ test('v122 suspended photo/video upload is not advertised as available',()=>{
 
 
 
-test('tapping your own group text starts editing immediately with a focused input',()=>{
+test('v180 ordinary text taps do not edit; group Edit is available in held-message menu',()=>{
  assert.ok(group.includes('function beginGroupEdit(message:ChatMessage)'));
- assert.ok(group.includes('if(mine&&canEditOwnText(item))beginGroupEdit(item)'));
- assert.ok(group.includes('onPress={()=>beginGroupEdit(item)}'));
+ assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
+ assert.ok(group.includes('onLongPress={event => {'));
  assert.ok(group.includes('style={styles.editInput} multiline autoFocus'));
- assert.ok(group.includes('Your group message. Tap to edit. Hold for more options'));
+ assert.ok(group.includes('Your group message. Hold for actions, swipe right to reply'));
  assert.ok(group.includes('{groupHeader98.subtitle}'),
     'the group header displays live chat status instead of an obsolete version label');
  assert.ok(!group.includes('ownEditShortcut'));
  assert.ok(!group.includes('Message options: Edit or Delete'));
 });
 
-test('single-tap edits private text directly while long-press offers deletion',()=>{
+test('v180 private Edit remains authorized but requires held-message context menu',()=>{
  assert.ok(dm.includes('function beginDirectEdit(message:DirectMessage):boolean'));
- assert.ok(dm.includes('!action.edit(message)'));
+ assert.ok(!dm.includes('!action.edit(message)'));
  assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
  assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(dm.includes('multiline autoFocus maxLength={2000}'));
