@@ -37,10 +37,13 @@ test('v185 both group entry points supply the real foreground state',()=>{
 test('v185 unmount cleanup halts the rest of the queue and suppresses stale UI updates',()=>{
  assert.ok(group.includes('const galleryMounted185=useRef(false)'));
  assert.ok(group.includes('galleryMounted185.current=true;'));
- assert.ok(group.includes('return ()=>{galleryMounted185.current=false;}'));
+ assert.ok(group.includes('galleryMounted185.current=false;'));
+ assert.ok(group.includes('revision:gallerySession212.current.revision+1'));
  assert.ok(queue.includes('mounted:galleryMounted185.current'));
  assert.ok(queue.includes('if(!isCurrent184())return;'));
- assert.ok(queue.includes('if(galleryMounted185.current){setUploadBusy(false);setGalleryProgress184(0);}'));
+ assert.ok(queue.includes('if(galleryMounted185.current&&'));
+ assert.ok(queue.includes('currentGroupSend202(startedRevision212,gallerySession212.current)'));
+ assert.ok(queue.includes('setUploadBusyRevision212(null);setGalleryProgress184(0);'));
  assert.ok(queue.includes('if(isCurrent184())setGalleryProgress184(confirmed184);'));
  assert.ok(!queue.includes('Promise.all('));
 });
@@ -48,7 +51,8 @@ test('v185 unmount cleanup halts the rest of the queue and suppresses stale UI u
 test('v185 leaving foreground prevents opening and continuing photo selection',()=>{
  assert.ok(group.includes("useEffect(()=>{if(!isForeground)setStagedGallery182(null);},[isForeground])"));
  assert.ok(picker.includes("chat.status!=='ACTIVE'||!isForeground||"));
- assert.ok(picker.includes('!galleryMounted185.current||!galleryRuntime184.current.foreground'));
+ assert.ok(picker.includes('!galleryMounted185.current||'));
+ assert.ok(picker.includes('!currentGroupSend202(startedRevision212,gallerySession212.current)'));
  assert.ok(queue.includes("chat.status!=='ACTIVE'||!isForeground)return;"));
  assert.ok(queue.includes('foreground:galleryRuntime184.current.foreground'));
  assert.ok(group.includes('const stagedGalleryVisible182=isForeground&&!!stagedGallery182'));
@@ -66,7 +70,8 @@ test('v185 permissions and group closure are rechecked after the picker and befo
 });
 
 test('v185 user and token switches still fail closed',()=>{
- assert.ok(group.includes("setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken]"));
+ assert.ok(group.includes("setStagedGallery182(null);setGalleryNotice182('');}"));
+ assert.ok(group.includes('[activityId,userId,authToken,isForeground,chat.status]);'));
  assert.ok(queue.includes('expectedActivityId:selection.activityId'));
  assert.ok(queue.includes('expectedAuthToken:selection.authToken'));
  assert.ok(queue.includes('currentActivityId:galleryOwner123.current.activityId'));
