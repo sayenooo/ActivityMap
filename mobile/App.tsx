@@ -720,7 +720,7 @@ export default function App() {
   // same activity. The session revision distinguishes even A -> closed -> A.
   const chatMediaScope211=[
     selected?.id??'',userId??'',token??'',chatOpen?'open':'closed',
-    isForeground?'foreground':'background',
+    isForeground?'foreground':'background',chat?.status??'',
   ].join('|');
   const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
   chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
