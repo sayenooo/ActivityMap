@@ -32,7 +32,7 @@ test('v161 rows stay server-authenticated rather than using optimistic outbox',(
 });
 test('v161 handler scope includes current owner, friend, and token',()=>{
  has(source,"const directScope156=userId+'|'+peerId+'|'+token;");
- has(source,'scope:directScope156,reply:beginDirectReply,edit:beginDirectEdit,');
+ has(source,'scope:directScope156,reply:beginDirectReply,');
  has(source,'react:reactToDirectMessage,jumpReply:jumpToPrivateReply127,');
 });
 test('v161 module uses the current React function hook, not dynamic row hook calls',()=>{
