@@ -110,7 +110,7 @@ test('v124 previous/next nav can only use the currently visible gallery position
 });
 test('v124 account or group switch instantly invalidates private modal source',()=>{
  assert.ok(group.includes("photoSelection124?.scope===photoScope124"));
- assert.ok(group.includes("setPhotoSelection124(null);setPhotoLoading124(false)"));
+ assert.ok(group.includes("setPhotoSelection124(null);setPhotoGridOpen189(false);"));
  assert.ok(group.includes('},[activityId,userId,authToken]'));
  assert.ok(group.includes('privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken)'));
  assert.ok(group.includes('const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages])'));
