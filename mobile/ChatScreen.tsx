@@ -27,6 +27,7 @@ import {groupReplyState200} from './groupReplyState200';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
+import {dispatchGroupSend204} from './dispatchGroupSend204';
 import type {GroupTextTap199} from './groupDoubleTap199';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {attachmentOptions122,pinnedStrip122} from './chatSurface122';
@@ -1069,11 +1070,9 @@ export default function ChatScreen({
     onDraftChange('');
     setReplyTo(null);
     setMediaPanel(null);setMediaToolsOpen121(false);
-    void Promise.resolve().then(() => {
-      // The user may have changed groups before this deferred POST starts.
-      if(!currentGroupSend202(startedRevision202,sendOwner202.current))return null;
-      return onSend(content, replyToId);
-    }).then(saved => {
+    // Start the POST synchronously in the Send event. A later chat switch
+    // must not silently cancel a message whose composer is already cleared.
+    void dispatchGroupSend204(()=>onSend(content, replyToId)).then(saved => {
       if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;
       if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
       setOutbox(previous => previous.map(message =>
