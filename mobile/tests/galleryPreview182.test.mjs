@@ -50,11 +50,11 @@ test('v182 a gallery selection is staged, never silently sent to the group',()=>
   assert.ok(screen.includes('onPress={()=>void sendStagedGallery182()}'));
 });
 test('v182 a second explicit Send is locked before upload begins',()=>{
-  assert.ok(send.includes('uploadInFlight123.current||uploadBusy||busy'));
-  assert.ok(send.includes('uploadInFlight123.current=true;setUploadBusy(true);'));
-  assert.ok(send.indexOf('uploadInFlight123.current=true;setUploadBusy(true);')<
+  assert.ok(send.includes('galleryUploadLocked212||uploadBusy||busy'));
+  assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
+  assert.ok(send.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};')<
     send.indexOf('await onUploadMedia(item.asset)'));
-  assert.ok(send.includes('uploadInFlight123.current=false;'));
+  assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:false};'));
 });
 test('v182 permissions and authenticated chat are rechecked at Send time',()=>{
   assert.ok(send.includes("chat.status!=='ACTIVE'"));
@@ -63,7 +63,8 @@ test('v182 permissions and authenticated chat are rechecked at Send time',()=>{
   assert.ok(send.includes('if(!check.ok||check.kind!==item.kind)'));
   assert.ok(send.includes('currentActivityId:galleryOwner123.current.activityId'));
   assert.ok(send.includes('currentAuthToken:galleryOwner123.current.authToken'));
-  assert.ok(screen.includes("useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken])"));
+  assert.ok(screen.includes("[activityId,userId,authToken,isForeground,chat.status]);"));
+  assert.ok(screen.includes('stagedGallery182.sessionRevision212===gallerySession212.current.revision'));
   assert.ok(screen.includes("useEffect(()=>{if(chat.status!=='ACTIVE')setStagedGallery182(null);},[chat.status])"));
 });
 test('v182 ambiguous failures never auto-retry, preserving old authenticated uploader',()=>{
