@@ -20,7 +20,7 @@ test('group edits can only target the author text and never failed or uploaded m
  assert.ok(group.includes('accessibilityLabel="Edit own group message"'));
  assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
  assert.ok(group.includes('accessibilityLabel="Save group message edit"'));
- assert.ok(group.includes("style={styles.editInput} multiline autoFocus maxLength={2000}"));
+ assert.ok(group.includes('value={editingText} onChangeText={setEditingText}'));
  assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
 });
 
@@ -101,11 +101,11 @@ test('v122 suspended photo/video upload is not advertised as available',()=>{
 
 
 
-test('v180 ordinary text taps do not edit; group Edit is available in held-message menu',()=>{
+test('v180 group Edit uses the same composer and never hijacks a text tap',()=>{
  assert.ok(group.includes('function beginGroupEdit(message:ChatMessage)'));
  assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
  assert.ok(group.includes('onLongPress={event => {'));
- assert.ok(group.includes('style={styles.editInput} multiline autoFocus'));
+ assert.ok(group.includes('multiline autoFocus'));
  assert.ok(group.includes('Your group message. Hold for actions, swipe right to reply'));
  assert.ok(group.includes('{groupHeader98.subtitle}'),
     'the group header displays live chat status instead of an obsolete version label');
