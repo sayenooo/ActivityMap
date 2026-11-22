@@ -1123,7 +1123,7 @@ export default function App() {
   }
 
   async function reactChatMessage(messageId: string, emoji: string): Promise<boolean> {
-    if (!token || !selected || actionInFlight.current) return false;
+    if (!token || !selected || !userId || !isForeground || chat?.status !== 'ACTIVE' || actionInFlight.current) return false;
     let saved = false;
     await action(async () => {
       const eventId = selected.id;
