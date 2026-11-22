@@ -182,7 +182,7 @@ export default function JoinedChatPanel({
           <Text style={styles.retryText118}>{loading ? 'Checking…' : 'Retry now'}</Text>
         </Pressable>
       </View>}
-      <ChatScreen title={activity.title} userId={userId} chat={verifiedChat118}
+      <ChatScreen title={activity.title} userId={userId} isForeground={isForeground} chat={verifiedChat118}
         activity99={activity}
         onOpenActivityDetails99={onOpenActivityDetails99
           ?()=>{if(chat&&isForeground)onOpenActivityDetails99(activity.id);}
