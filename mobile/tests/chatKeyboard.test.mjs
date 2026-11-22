@@ -19,7 +19,7 @@ test('one visible Send control and multiline keyboard Return instead of duplicat
 test('Send keeps focus and clears input optimistically before the network resolves',()=>{
  const send=chat.slice(chat.indexOf('function sendSelectedReply()'),chat.indexOf('async function reactToMessage('));
  assert.ok(send.includes("onDraftChange('')"));
- assert.ok(send.includes('setOutbox(previous => [...previous, localMessage])'));
+ assert.ok(send.includes('setOutbox(previous => [...activeGroupPending202(previous,sendOwner202.current),'));
  assert.ok(send.includes('onSend(content, replyToId)'));
  assert.ok(!send.includes('Keyboard.dismiss()'));
  assert.ok(!send.includes('.blur('));
