@@ -75,6 +75,15 @@ test('v186 existing fullscreen group photo flow is unchanged',()=>{
   assert.ok(component.includes('style={styles.sharedPhoto}'));
 });
 
+test('v186 visible media gets a compact bubble and fullscreen viewer uses night theme',()=>{
+  assert.ok(group.includes("item.media.status==='visible'&&"));
+  assert.ok(group.includes("!item.deleted_at&&!item.reply_to_id&&styles.mediaBubble186"));
+  assert.ok(group.includes("mediaBubble186:{paddingHorizontal:5,paddingTop:5,paddingBottom:7,gap:6}"));
+  assert.ok(group.includes("photoViewer124:{flex:1,backgroundColor:'#0B0C0F'}"));
+  assert.ok(component.includes("photoWrap:{width:226,maxWidth:'100%',height:220"));
+  assert.ok(component.includes("statusCard:{width:226,maxWidth:'100%'"));
+});
+
 test('v186 video remains an explicit signed-link action, no public video URL',()=>{
   assert.ok(group.includes("onOpenVideo={()=>void openGroupVideo(item.id)}"));
   assert.ok(component.includes('onPress={event=>{event.stopPropagation();onOpenVideo();}}'));
