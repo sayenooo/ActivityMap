@@ -38,7 +38,8 @@ test('v113 details of a group conversation are never inferred from message text'
  assert.ok(group.includes('eventCardToggle99'));
  assert.ok(group.includes('onOpenActivityDetails99'));
  assert.ok(group.includes('canShowChat')||group.includes('Messaging is closed. You can still read the conversation.'));
- assert.ok(group.includes('Media awaiting organizer review'));
+ assert.ok(group.includes('GroupMediaBubble186'));
+ assert.ok(read('../groupMediaPresentation186.ts').includes('Photo awaiting organizer review'));
 });
 test('v113 group and direct message bubbles use contrast-safe owned versus received treatment',()=>{
  assert.ok(group.includes("ownBubble:{backgroundColor:'#625179'"));
