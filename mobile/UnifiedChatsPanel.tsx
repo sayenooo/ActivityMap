@@ -6,7 +6,7 @@ import {displayEventTime} from './timeUI';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
-import {CHAT_INBOX_BATCH169,nextChatInboxLimit169,visibleChatPage169} from './chatInboxPage169';
+import {CHAT_INBOX_BATCH169,canCollapseChatPage170,nextChatInboxLimit169,visibleChatPage169} from './chatInboxPage169';
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
 import {chatDraftVault106} from './chatDraftVault106';
 import {scanDraftIndicators106} from './draftInbox106';
@@ -21,6 +21,7 @@ type Props={
   loading:boolean;error:string;isForeground:boolean;
   onRefresh:()=>void;onOpenGroup:(row:InboxRow)=>void;onOpenPrivate:(peer:DirectPeer)=>void;
   onOpenSaved:()=>void;
+  onScrollToTop170:()=>void;
   mutedKeys:string[];mutedLoaded:boolean;muteError:string;onToggleMute:(key:string)=>void;
 };
 const pinStore = new PinnedChatStore(SecureStore);
@@ -41,7 +42,7 @@ const folders: {value:ChatFolder;label:string}[]=[
  */
 export default function UnifiedChatsPanel({
   accountId,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,onOpenSaved,
-  mutedKeys,mutedLoaded,muteError,onToggleMute,
+  onScrollToTop170,mutedKeys,mutedLoaded,muteError,onToggleMute,
 }:Props){
   const [search,setSearch]=useState('');
   const [folder,setFolder]=useState<ChatFolder>('all');
@@ -208,6 +209,7 @@ export default function UnifiedChatsPanel({
   // the first matching rows rather than nesting a competing virtualized list.
   const page169=useMemo(()=>visibleChatPage169(visible,visibleLimit169),
     [visible,visibleLimit169]);
+  const canCollapse170=canCollapseChatPage170(page169.items.length);
   useEffect(()=>{
     setVisibleLimit169(CHAT_INBOX_BATCH169);
   },[accountId,folder,search,sortMode103]);
@@ -486,6 +488,10 @@ export default function UnifiedChatsPanel({
         <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
       </Pressable>
     </View>)}
+    {visible.length>CHAT_INBOX_BATCH169&&<Text accessibilityLiveRegion="polite"
+      style={styles.pageProgress170}>
+      Showing {page169.items.length} of {visible.length} conversations
+    </Text>}
     {page169.remaining>0&&<Pressable accessibilityRole="button"
       accessibilityLabel={`Show ${Math.min(CHAT_INBOX_BATCH169,page169.remaining)} more conversations`}
       accessibilityHint={`${page169.remaining} conversations remain in this filtered list`}
@@ -497,6 +503,17 @@ export default function UnifiedChatsPanel({
       <Text style={styles.showMoreDetail169}>
         {page169.remaining} remaining · No extra loading
       </Text>
+    </Pressable>}
+    {canCollapse170&&<Pressable accessibilityRole="button"
+      accessibilityLabel="Back to Chats top and show first 24 conversations"
+      accessibilityHint="Returns to the first page without changing read status"
+      onPress={()=>{
+        onScrollToTop170();
+        setVisibleLimit169(CHAT_INBOX_BATCH169);
+      }}
+      style={styles.collapseChats170}>
+      <Text style={styles.collapseText170}>↑ Back to Chats top</Text>
+      <Text style={styles.collapseDetail170}>Show first 24</Text>
     </Pressable>}
     <Text style={styles.foot}>Drafts lists unfinished messages in accessible, nonarchived chats and never shows their text; open a draft chat to continue writing. Use the eye icon to hide inbox previews; this does not hide chat names, unread counts, notifications or messages inside a conversation. Use Comfy or Compact in the search bar to choose chat row spacing. Compact keeps unread badges and chat actions; pinned reordering keeps full-height rows. Sort by Recent or Unread first without changing read status; pinned chats always stay on top. Long-press a conversation for Archive, Mute alerts or Unmute. In Pinned, use ↑ ↓ to move a pinned chat; clear search first to reorder. Invitations lists chats with an invite preview or a server-confirmed unread invite. New counts require the v76 database update; previews alone never count as unread. Muting only hides in-app unread banners while this app is open; unread badges still count every message. It does not control phone push notifications. Chats remain protected by server access and the 20-hour group closure.</Text>
   </View>;
@@ -598,6 +615,13 @@ const styles=StyleSheet.create({
   emptyTitle:{color:'#224057',fontWeight:'700',fontSize:15},
   emptyBody:{color:'#6b7e90',fontSize:12,lineHeight:18,textAlign:'center'},
   error:{fontSize:12,color:'#a23838'},
+  pageProgress170:{fontSize:12,color:'#607a92',textAlign:'center',fontWeight:'600'},
+  collapseChats170:{minHeight:48,flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',gap:10,paddingHorizontal:14,
+    paddingVertical:11,borderRadius:14,backgroundColor:AM108.surface,
+    borderWidth:1,borderColor:AM108.border},
+  collapseText170:{fontSize:13,color:'#1769b8',fontWeight:'800',flexShrink:1},
+  collapseDetail170:{fontSize:12,color:'#60788f',fontWeight:'700',flexShrink:1},
   showMore169:{minHeight:48,flexDirection:'row',alignItems:'center',
     justifyContent:'space-between',gap:9,paddingHorizontal:14,
     paddingVertical:11,borderRadius:14,backgroundColor:'#eaf3ff',
