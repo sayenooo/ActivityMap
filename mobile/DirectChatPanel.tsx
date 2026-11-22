@@ -627,6 +627,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     if(message.deleted_at||sending)return;
     setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
     setError('');
+    // Swipe-to-Reply focuses immediately; a modal-menu Reply waits for onDismiss.
+    if(!focusReplyAfterMenu183.current)replyComposerRef183.current?.focus();
   }
   function beginDirectEdit(message:DirectMessage):boolean{
     if(message.sender_id!==userId||message.deleted_at||mutating||
