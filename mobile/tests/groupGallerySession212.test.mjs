@@ -76,6 +76,19 @@ test('v212 user may begin a new upload without waiting for an old group network 
   assert.ok(queue.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
 });
 
+test('v212 rapid same-frame taps read the live lock before React can rerender',()=>{
+  const section=group.slice(group.indexOf('const uploadLockedNow212='),
+    group.indexOf('const galleryMounted185='));
+  assert.ok(section.includes('uploadInFlight123.current.active&&'));
+  assert.ok(section.includes('uploadInFlight123.current.revision===gallerySession212.current.revision'));
+  assert.ok(group.includes('const galleryUploadLocked212=uploadLockedNow212();'));
+  assert.ok(picker.includes('uploadLockedNow212()||uploadBusy||busy||'));
+  assert.ok(queue.includes('uploadLockedNow212()||uploadBusy||busy||'));
+  for(const source of [picker,queue])
+    assert.ok(source.indexOf('uploadLockedNow212()')<
+      source.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};'));
+});
+
 test('v212 multi-file queue checks session between every authorized upload',()=>{
   assert.ok(queue.includes('currentGroupSend202(startedRevision212,gallerySession212.current)&&'));
   assert.ok(queue.includes('if(!isCurrent184())return;'));
