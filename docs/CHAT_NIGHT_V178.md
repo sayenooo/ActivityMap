@@ -78,6 +78,23 @@ From the feature branch run `npm run typecheck` and `npm test`. On iPhone:
 
 **Status:** code and source-level regression tests were updated in the feature branch. Real iPhone keyboard interaction, full `npm test` and `npm run typecheck` still need local verification; CI has repeatedly failed before runner steps begin.
 
+## v184 — Small-batch gallery selection (22 November 2026)
+
+A bounded Telegram-inspired improvement to the optional system Photos picker, without requesting broad library access.
+
+- **System picker:** up to **4 photos/videos** in their chosen order, with iOS ordered selection when available. No custom library permission, no fake Recents access and no new dependency.
+- **Preflight:** all selected files must pass the existing local-file, media-type, group-permission and 40 MB photo / 15 MB video checks. One failure rejects the entire selection; duplicate exported URIs are rejected.
+- **Preview:** horizontal numbered thumbnails (video as an honest placeholder), tap to inspect each selection, remove an individual file, cancel the full batch. On small phones, preview contents scroll while **Cancel** and **Send** stay visible.
+- **Explicit batch Send:** a single tap starts at most 4 authenticated **sequential** uploads, protected by one synchronous lock. Each file must be server-confirmed before the next begins. Runtime checks before every new file stop the batch on account switch, read-only status, or changed media permission.
+- **Partial failures:** after a confirmed prefix followed by an error, show the confirmed count and stop. The preview is closed; no unconfirmed asset is automatically retried, and the user must inspect the chat before another attempt.
+- **No full Telegram feature claim:** beta iPhone media uploads are still not device-accepted; multi-selection does not imply simultaneous media album grouping on the backend. Each confirmed file creates its own message.
+
+### Acceptance (v184)
+
+From `mobile`, run `npm run typecheck` and `npm test`; from root run `node scripts/verify_mobile_lockfile_v120.cjs --strict`.
+
+On a physical iPhone, use a non-private set of up to four local photos: verify selection order, thumbnail switching and removal, cancel with no outgoing network request, single Send creating exactly N confirmed messages, and readable partial-failure warnings. Check mixed image/MP4, HEIC, disabled-media groups, group closure during an upload, and account switching. Do **not** merge or mark production-ready before the device and CI acceptance.
+
 ## Intentionally not claimed
 
 - Photo/video library grid with live thumbnails is **not** implemented. Native gallery sending remains an explicit **beta** with opt-in confirmation; no fake media picker is added.
