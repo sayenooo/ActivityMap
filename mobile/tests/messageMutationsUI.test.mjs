@@ -37,9 +37,9 @@ test('group mutation actions are wired from both independent entry routes',()=>{
 
 test('DM long-press edit and delete provide confirmations and preserve history order',()=>{
  // A long press reveals actions; releasing it must not trigger the tap-to-edit handler.
- assert.ok(dm.includes('onLongPress={()=>{'));
+ assert.ok(dm.includes('onLongPress={event=>{'));
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
- assert.ok(dm.includes('if(!message.deleted_at)setSelectedMessage(message);'));
+ assert.ok(dm.includes('if(!message.deleted_at){'));
  assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
  assert.ok(dm.includes('accessibilityLabel="Forward private message"'));
  assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
@@ -128,7 +128,7 @@ test('swipe reply and long-press actions never accidentally start Edit after rel
  assert.ok(group.includes('longPressHandled.current=true;'));
  assert.ok(group.includes('if(swipeHandled.current||longPressHandled.current)'));
  assert.ok(group.includes('swipeHandled.current=true;'));
- assert.ok(group.includes('onLongPress={() => {'));
+ assert.ok(group.includes('onLongPress={event => {'));
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
  // Both swipe-to-reply and long-press must suppress the release tap.
  assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current){'));
