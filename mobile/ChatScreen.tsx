@@ -31,6 +31,8 @@ import type {GalleryItem184} from './gallerySelection184';
 import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from './groupPhotoViewer124';
 import {photoFilmstrip187} from './photoFilmstrip187';
 import {groupPhotoGrid189} from './groupPhotoGrid189';
+import {photoLoadIsCurrent191} from './photoLoadSession191';
+import type {PhotoLoadSession191} from './photoLoadSession191';
 import {photoSwipeTarget125} from './photoSwipe125';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import {photoZoomScale126,photoTouchDistance126,photoPinchZoom126,photoClampPan126,photoIsDoubleTap126} from './photoZoom126';
@@ -551,6 +553,8 @@ export default function ChatScreen({
   const [photoGridOpen189,setPhotoGridOpen189]=useState(false);
   const [photoLoading124,setPhotoLoading124]=useState(false);
   const [photoFailed124,setPhotoFailed124]=useState(false);
+  const photoLoadGeneration191=useRef(0);
+  const photoLoadOwner191=useRef<PhotoLoadSession191|null>(null);
   const photoTouch125=useRef<{x:number;y:number;id:string;scope:string}|null>(null);
   const [photoZoom126,setPhotoZoom126]=useState(1);
   const [photoPan126,setPhotoPan126]=useState<PhotoPan126>({x:0,y:0});
@@ -568,6 +572,12 @@ export default function ChatScreen({
   // Do not keep a private media image visible behind another app screen.
   const photoSource124=isForeground&&activePhotoId124&&activityId&&authToken
     ?privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken):null;
+  // Capture this render's ID/scope/generation for native Image load events.
+  // Do not let an old request overwrite the newly selected photo's state.
+  const photoLoadEvent191:PhotoLoadSession191|null=photoSource124&&activePhotoId124
+    ?{photoId:activePhotoId124,scope:photoScope124,
+      generation:photoLoadGeneration191.current}:null;
+  photoLoadOwner191.current=photoLoadEvent191;
   // Fail-closed, private image headers; FlatList only decodes visible rows.
   const photoGridData189=useMemo(()=>
     isForeground?groupPhotoGrid189(photoIds124,BASE_URL,activityId,authToken):[],
@@ -600,15 +610,10 @@ export default function ChatScreen({
       applyPhotoZoom126(photoZoomRef126.current>1?1:2,{x:0,y:0});
     }else photoLastTap126.current=tap;
   }
-  useEffect(()=>{setPhotoSelection124(null);setPhotoGridOpen189(false);
-    setPhotoLoading124(false);
-    setPhotoFailed124(false);resetPhotoZoom126();},[activityId,userId,authToken]);
+  useEffect(()=>{closePhotoViewer191();},[activityId,userId,authToken]);
   // Dismiss immediately when the selected photo is no longer authorized.
   useEffect(()=>{
-    if(photoSelection124&&!photoSource124){
-      setPhotoGridOpen189(false);setPhotoSelection124(null);
-      resetPhotoZoom126();setPhotoLoading124(false);setPhotoFailed124(false);
-    }
+    if(photoSelection124&&!photoSource124)closePhotoViewer191();
   },[photoSelection124?.id,photoSelection124?.scope,photoSource124?.uri,isForeground]);
   // v127: quoted replies navigate only within this freshly loaded group history.
   const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
@@ -669,8 +674,19 @@ export default function ChatScreen({
     setReplyHighlightId127(sourceId);
     scrollToReplyRow127(sourceId);
   }
+  function invalidatePhotoLoad191(){
+    photoLoadGeneration191.current+=1;
+    // Reject any callbacks already queued for a previous Image instance.
+    photoLoadOwner191.current=null;
+  }
+  function closePhotoViewer191(){
+    invalidatePhotoLoad191();
+    resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);
+    setPhotoLoading124(false);setPhotoFailed124(false);
+  }
   function openPhoto124(messageId:string){
     if(!isForeground||!activityId||!authToken||!photoIds124.includes(messageId))return;
+    invalidatePhotoLoad191();
     resetPhotoZoom126();
     Keyboard.dismiss();
     setPhotoLoading124(true);setPhotoFailed124(false);
@@ -679,6 +695,7 @@ export default function ChatScreen({
   }
   function movePhoto124(nextId:string|null){
     if(!isForeground||!nextId||!photoIds124.includes(nextId))return;
+    invalidatePhotoLoad191();
     resetPhotoZoom126();
     setPhotoLoading124(true);setPhotoFailed124(false);
     setPhotoSelection124({id:nextId,scope:photoScope124});
@@ -2096,7 +2113,7 @@ export default function ChatScreen({
       </SafeAreaView>
     </Modal>
     <Modal visible={!!photoSource124} animationType="fade"
-      onRequestClose={()=>{resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);}}
+      onRequestClose={closePhotoViewer191}
       accessibilityLabel="Private group photo viewer">
       <SafeAreaView style={styles.photoViewer124}>
         <View style={styles.photoViewerHeader124}>
@@ -2121,7 +2138,7 @@ export default function ChatScreen({
               </Text>
             </Pressable>}
           <Pressable accessibilityRole="button" accessibilityLabel="Close photo viewer"
-            style={styles.photoClose124} onPress={()=>{resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);}}>
+            style={styles.photoClose124} onPress={closePhotoViewer191}>
             <Text style={styles.photoCloseText124}>✕</Text>
           </Pressable>
         </View>
@@ -2223,15 +2240,25 @@ export default function ChatScreen({
             if(Math.hypot(end.pageX-start.x,end.pageY-start.y)<18)
               photoTap126(end.pageX,end.pageY);
           }}>
-          {photoSource124 && <Image key={activePhotoId124}
+          {photoSource124 && <Image
+            key={activePhotoId124+':'+photoScope124+':'+photoLoadEvent191?.generation}
             source={photoSource124}
             style={[styles.photoFullImage124,
               {transform:[{translateX:photoPan126.x},{translateY:photoPan126.y},{scale:photoZoom126}]}]}
             resizeMode="contain"
             accessibilityLabel="Fullscreen group photo"
-            onLoadStart={()=>{setPhotoLoading124(true);setPhotoFailed124(false);}}
-            onLoadEnd={()=>setPhotoLoading124(false)}
-            onError={()=>{setPhotoFailed124(true);setPhotoLoading124(false);}} />}
+            onLoadStart={()=>{
+              if(!photoLoadIsCurrent191(photoLoadEvent191,photoLoadOwner191.current))return;
+              setPhotoLoading124(true);setPhotoFailed124(false);
+            }}
+            onLoadEnd={()=>{
+              if(photoLoadIsCurrent191(photoLoadEvent191,photoLoadOwner191.current))
+                setPhotoLoading124(false);
+            }}
+            onError={()=>{
+              if(!photoLoadIsCurrent191(photoLoadEvent191,photoLoadOwner191.current))return;
+              setPhotoFailed124(true);setPhotoLoading124(false);
+            }} />}
           {photoLoading124&&!photoFailed124 &&
             <ActivityIndicator size="large" color="#d9e7fa"
               style={styles.photoSpinner124}/>}
