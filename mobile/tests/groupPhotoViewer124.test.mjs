@@ -6,6 +6,7 @@ import {visibleGroupPhotos124,photoPosition124,privateGroupPhotoSource124} from 
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const group=read('../ChatScreen.tsx');
+const mediaBubble=read('../GroupMediaBubble186.tsx');
 const helper=read('../groupPhotoViewer124.ts');
 const ids=[
  '11111111-1111-4111-8111-111111111111',
@@ -89,7 +90,7 @@ test('v124 group photo tap opens the viewer but does not add nested Pressables',
  assert.ok(group.includes("if(photoIds124.includes(item.id)&&activityId&&authToken)openPhoto124(item.id)"));
  assert.ok(group.includes("accessibilityLabel={photoIds124.includes(item.id)&&activityId&&authToken"));
  assert.ok(!group.includes('onPress={()=>openPhoto124(item.id)}'));
- assert.ok(group.includes('accessibilityLabel="Shared group photo"'));
+ assert.ok(mediaBubble.includes('accessibilityLabel="Shared group photo"'));
 });
 test('v124 full screen viewer retains native Back and explicit close buttons',()=>{
  assert.ok(group.includes('<Modal visible={!!photoSource124} animationType="fade"'));
@@ -129,8 +130,8 @@ test('v124 photo load errors never falsely claim an accessible image',()=>{
  assert.ok(group.includes('photoLoading124&&!photoFailed124'));
 });
 test('v124 existing photo JWT request and video signed-link flow stay present',()=>{
- assert.ok(group.includes('headers:{Authorization:`Bearer ${authToken}`}'));
- assert.ok(group.includes("onPress={()=>void openGroupVideo(item.id)}"));
+ assert.ok(mediaBubble.includes('privateGroupPhotoSource124(baseUrl,activityId,messageId,authToken)'));
+ assert.ok(group.includes("onOpenVideo={()=>void openGroupVideo(item.id)}"));
  assert.ok(group.includes('/video-link`'));
  assert.ok(group.includes('await Linking.openURL(result.url)'));
 });
