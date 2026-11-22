@@ -62,13 +62,13 @@ test('v113 group swipe-to-reply and edit/long-press actions are still wired',()=
  assert.ok(group.includes("const gesture=messageSwipe128(dx,dy,"));
  assert.ok(group.includes('setReplyTo(item); setActionMessage(null)'));
  assert.ok(group.includes('onLongPress={event => {'));
- assert.ok(group.includes('beginGroupEdit(item)'));
+ assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
  assert.ok(group.includes('onPress={()=>void saveGroupEdit()}'));
 });
 test('v113 private swipe replies and secure edit controls remain wired',()=>{
  assert.ok(dm.includes("const gesture=messageSwipe128(dx,dy,"));
  assert.ok(dm.includes('action.reply(message)'));
- assert.ok(dm.includes('action.edit(message)'));
+ assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(dm.includes('setSelectedMessage(message)'));
  assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
 });
