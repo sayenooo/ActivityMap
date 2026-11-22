@@ -125,6 +125,7 @@ export default function ChatScreen({
     authToken:string;
   }|null>(null);
   const [galleryNotice182,setGalleryNotice182]=useState('');
+  const [galleryImageFailed182,setGalleryImageFailed182]=useState(false);
   useEffect(()=>{setStagedGallery182(null);setGalleryNotice182('');},[activityId,authToken]);
   const galleryOwner123=useRef({activityId,authToken});
   galleryOwner123.current={activityId,authToken};
@@ -259,7 +260,7 @@ export default function ChatScreen({
       const preflight123=galleryPilotPreflight123(asset,
         groupSettings.allow_photos,groupSettings.allow_videos);
       if(!preflight123.ok)throw Error(preflight123.reason);
-      setGalleryNotice182('');
+      setGalleryNotice182('');setGalleryImageFailed182(false);
       // Native picker never sends; this remains a user-confirmed beta flow.
       setStagedGallery182({...owner123,asset,kind:preflight123.kind});
     }catch(error){
@@ -1775,6 +1776,15 @@ export default function ChatScreen({
             </Text>
           </Pressable>}
             </View>}
+          {!!galleryNotice182 && <View style={styles.galleryNotice182}>
+            <Text accessibilityLiveRegion="polite" style={styles.galleryNoticeText182}>
+              {galleryNotice182}
+            </Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Dismiss gallery notice"
+              onPress={()=>setGalleryNotice182('')} style={styles.galleryNoticeClose182}>
+              <Text style={styles.galleryNoticeCloseText182}>×</Text>
+            </Pressable>
+          </View>}
           <View style={styles.composer}>
             {!editingMessage && attachments122.available && <Pressable accessibilityRole="button"
               accessibilityLabel={mediaToolsOpen121 ? 'Hide chat attachments' : 'Show chat attachments'}
@@ -1837,6 +1847,67 @@ export default function ChatScreen({
           </Text>}
         </View>
       : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
+    <Modal visible={stagedGalleryVisible182} transparent animationType="slide"
+      presentationStyle="overFullScreen"
+      onRequestClose={cancelStagedGallery182}
+      accessibilityLabel="Review selected media before sending">
+      <SafeAreaView style={styles.galleryOverlay182}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cancel media preview"
+          disabled={uploadBusy} style={styles.galleryBackdrop182}
+          onPress={cancelStagedGallery182}/>
+        <View style={styles.galleryPreviewSheet182}>
+          <View style={styles.galleryPreviewHeader182}>
+            <Text style={styles.galleryPreviewTitle182}>Review attachment</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel selected attachment"
+              disabled={uploadBusy} onPress={cancelStagedGallery182}
+              style={styles.galleryPreviewClose182}>
+              <Text style={styles.galleryPreviewCloseText182}>×</Text>
+            </Pressable>
+          </View>
+          {stagedGallery182?.kind==='photo'&&!galleryImageFailed182
+            ? <Image source={{uri:stagedGallery182.asset.uri}}
+                resizeMode="contain" accessibilityLabel="Selected photo preview"
+                style={styles.galleryPreviewImage182}
+                onError={()=>setGalleryImageFailed182(true)}/>
+            : <View style={styles.galleryPreviewPlaceholder182}>
+                <Text style={styles.galleryPreviewPlaceholderIcon182}>
+                  {stagedGallery182?.kind==='video'?'▶':'▣'}
+                </Text>
+                <Text style={styles.galleryPreviewPlaceholderText182}>
+                  {stagedGallery182?.kind==='video'
+                    ?'Video selected · Playback preview not available'
+                    :'Photo selected · Preview unavailable'}
+                </Text>
+              </View>}
+          <Text style={styles.galleryPreviewFilename182} numberOfLines={1}>
+            {stagedGalleryInfo182?.title??'Selected attachment'}
+          </Text>
+          <Text style={styles.galleryPreviewDetails182}>
+            {stagedGalleryInfo182?.details??'File selected'}
+          </Text>
+          <Text style={styles.galleryPreviewHint182}>
+            Only send to this group. Media may need moderator approval.
+            Native gallery uploads are still beta.
+          </Text>
+          <View style={styles.galleryPreviewActions182}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Cancel media sending"
+              disabled={uploadBusy}
+              style={[styles.galleryPreviewCancel182,uploadBusy&&styles.galleryPreviewDisabled182]}
+              onPress={cancelStagedGallery182}>
+              <Text style={styles.galleryPreviewCancelLabel182}>Cancel</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Send selected attachment"
+              accessibilityState={{disabled:uploadBusy||busy}}
+              disabled={uploadBusy||busy} onPress={()=>void sendStagedGallery182()}
+              style={[styles.galleryPreviewSend182,(uploadBusy||busy)&&styles.galleryPreviewDisabled182]}>
+              <Text style={styles.galleryPreviewSendLabel182}>
+                {uploadBusy?'Sending…':'Send '+(stagedGalleryInfo182?.mediaLabel??'file')}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </SafeAreaView>
+    </Modal>
     <Modal visible={!!photoSource124} animationType="fade"
       onRequestClose={()=>{resetPhotoZoom126();setPhotoSelection124(null);}}
       accessibilityLabel="Private group photo viewer">
@@ -1985,6 +2056,36 @@ export default function ChatScreen({
 }
 
 const styles = StyleSheet.create({
+  galleryOverlay182:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(0,0,0,0.58)'},
+  galleryBackdrop182:{position:'absolute',left:0,right:0,top:0,bottom:0},
+  galleryPreviewSheet182:{backgroundColor:'#222127',padding:18,paddingBottom:24,
+    borderTopLeftRadius:26,borderTopRightRadius:26,gap:12,borderTopWidth:1,borderColor:'#4A414F'},
+  galleryPreviewHeader182:{flexDirection:'row',alignItems:'center',justifyContent:'space-between'},
+  galleryPreviewTitle182:{fontSize:18,color:'#F7F3FA',fontWeight:'800'},
+  galleryPreviewClose182:{minHeight:44,minWidth:44,borderRadius:22,
+    backgroundColor:'#38353D',justifyContent:'center',alignItems:'center'},
+  galleryPreviewCloseText182:{fontSize:24,color:'#DDCEDF',fontWeight:'600'},
+  galleryPreviewImage182:{width:'100%',height:260,borderRadius:16,backgroundColor:'#121215'},
+  galleryPreviewPlaceholder182:{height:170,borderRadius:16,backgroundColor:'#30303A',
+    justifyContent:'center',alignItems:'center',gap:10,padding:16},
+  galleryPreviewPlaceholderIcon182:{fontSize:48,color:'#DCC1FF'},
+  galleryPreviewPlaceholderText182:{fontSize:12,color:'#D9D3DF',textAlign:'center'},
+  galleryPreviewFilename182:{fontSize:15,fontWeight:'800',color:'#F6F3F8'},
+  galleryPreviewDetails182:{fontSize:12,fontWeight:'600',color:'#B8AFBF'},
+  galleryPreviewHint182:{fontSize:11,lineHeight:16,color:'#9B94A6'},
+  galleryPreviewActions182:{flexDirection:'row',gap:10,marginTop:5},
+  galleryPreviewCancel182:{minHeight:48,borderRadius:16,backgroundColor:'#38353E',
+    justifyContent:'center',alignItems:'center',flex:1},
+  galleryPreviewCancelLabel182:{fontSize:14,color:'#F2E8F5',fontWeight:'800'},
+  galleryPreviewSend182:{minHeight:48,borderRadius:16,backgroundColor:'#CDB0FA',
+    justifyContent:'center',alignItems:'center',flex:1.6},
+  galleryPreviewSendLabel182:{fontSize:14,color:'#201729',fontWeight:'900'},
+  galleryPreviewDisabled182:{opacity:0.45},
+  galleryNotice182:{paddingHorizontal:12,paddingVertical:7,backgroundColor:'#343043',
+    flexDirection:'row',alignItems:'center',gap:9},
+  galleryNoticeText182:{flex:1,fontSize:12,color:'#E5D6F6',fontWeight:'600'},
+  galleryNoticeClose182:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center'},
+  galleryNoticeCloseText182:{fontSize:22,color:'#E7DDF2'},
   root:{flex:1,backgroundColor:'#121315'},
   dayBrowseBar141:{paddingHorizontal:12,paddingVertical:4,
     backgroundColor:AM108.surface,borderBottomWidth:1,borderColor:AM108.border,gap:5},
