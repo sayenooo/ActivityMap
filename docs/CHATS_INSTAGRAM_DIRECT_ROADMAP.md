@@ -89,3 +89,11 @@ The owner explicitly requested **no Expo QR or launcher command after each small
 - **Tests:** `groupOptionsOverlay197.test.mjs` and `groupBubbleFooter198.test.mjs`. Pure group footer + existing grouping logic were exercised on Node 22 with 15 focused cases passing and no TS syntax diagnostics in the two helper modules. Full mobile TypeScript/unit suite and native iPhone acceptance **are not yet confirmed**; GitHub Actions runners still require investigation.
 
 **Next:** focus on message interaction affordances and stable composer/media handling, then one coordinated milestone review. Do not request Expo Go until the user-visible checkpoint is substantial and the applicable test gates have evidence.
+
+
+## Group message interaction — v199 (22 November 2026)
+
+- **Double-tap ❤️ on a group text bubble**: two taps on the **same confirmed message**, inside the **same authorized activity/account scope**, within **40–340 ms** and close in screen location, produce a single existing backend reaction request. The first tap does not open Edit or send anything; the matched pair is consumed.
+- **No accidental reactions**: requires a writable group, authenticated confirmed message, available reaction handler, unlocked reaction request and no existing own ❤️. Disabled for pending, deleted, media, and GIF messages. Swipes and long presses cancel the pending tap pair; photo/video single taps retain their existing viewer.
+- Added `groupDoubleTap199.ts` (pure, no network) and `groupDoubleTap199.test.mjs` (8 unit/source tests, plus **12 focused runtime checks** of the actual helper in isolated JS).
+- This increment is **not** the Expo review milestone. The full Node/TypeScript suite still needs an executable CI or Windows runner; retain PR #58 as draft and do not request a QR now.
