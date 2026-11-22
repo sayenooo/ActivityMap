@@ -1420,9 +1420,13 @@ export default function App() {
               setScreen('chats');
             }} />
         : <>
-        <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>ActivityMap</Text>
-        <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
+        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}
+          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178]}
+          keyboardShouldPersistTaps="handled">
+        {screen!=='chats'&&<>
+          <Text style={styles.heading}>ActivityMap</Text>
+          <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
+        </>}
         {token && userId && newDirectMessage && screen !== 'chats' &&
           <Pressable accessibilityRole="button"
             accessibilityLabel="View new private messages" style={styles.unreadBanner}
@@ -2286,6 +2290,7 @@ export default function App() {
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
       {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}
+        dark178={screen==='chats'}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
         profileRequests={incomingFriendRequests} />}
       </>}
@@ -2301,6 +2306,8 @@ export default function App() {
 
 const styles = StyleSheet.create({
   container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
+  chatsScroll178:{backgroundColor:'#141518'},
+  chatsContent178:{backgroundColor:'#141518',padding:0,gap:0,paddingBottom:14},
   exploreSection: { gap:16,paddingHorizontal:2,paddingVertical:8 },
   favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
   favoriteTab:{backgroundColor:'#EFF2F8',paddingVertical:11,
