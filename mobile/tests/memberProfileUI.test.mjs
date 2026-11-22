@@ -31,8 +31,8 @@ test('member directory and message shortcuts reach the same profile with clear b
 
 test('sender profile access does not hijack message bubble reactions or swipe-to-reply',()=>{
   // Long-press must still reveal reactions, without opening Edit on release.
-  assert.ok(chat.includes('onLongPress={() => {'));
-  assert.ok(chat.includes("if(!item.id.startsWith('local-'))setActionMessage(item);"));
+  assert.ok(chat.includes('onLongPress={event => {'));
+  assert.ok(chat.includes("if(!item.id.startsWith('local-')){"));
   assert.ok(chat.includes('longPressHandled.current=true;'));
   assert.ok(chat.includes('if(swipeHandled.current||longPressHandled.current)'));
   // v128 routes both horizontal gestures through one scroll-safe classifier.
@@ -42,7 +42,7 @@ test('sender profile access does not hijack message bubble reactions or swipe-to
   assert.ok(chat.includes('swipeHandled.current=true;'));
   assert.ok(chat.includes('longPressHandled.current || item.id.startsWith(\'local-\')'));
   assert.ok(chat.includes("}else if(gesture==='heart'){"));
-  assert.ok(chat.includes('actionMessage?.id === item.id'));
+  assert.ok(chat.includes('<MessageActionPopover180 visible={!!actionMessage&&!membersOpen}'));
   assert.ok(chat.includes('onPress={sendSelectedReply}'));
   assert.ok(chat.includes('submitBehavior="newline"'));
   assert.ok(chat.includes('!membersOpen && (writable'));
