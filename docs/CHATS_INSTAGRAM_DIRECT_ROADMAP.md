@@ -97,3 +97,14 @@ The owner explicitly requested **no Expo QR or launcher command after each small
 - **No accidental reactions**: requires a writable group, authenticated confirmed message, available reaction handler, unlocked reaction request and no existing own ❤️. Disabled for pending, deleted, media, and GIF messages. Swipes and long presses cancel the pending tap pair; photo/video single taps retain their existing viewer.
 - Added `groupDoubleTap199.ts` (pure, no network) and `groupDoubleTap199.test.mjs` (8 unit/source tests, plus **12 focused runtime checks** of the actual helper in isolated JS).
 - This increment is **not** the Expo review milestone. The full Node/TypeScript suite still needs an executable CI or Windows runner; retain PR #58 as draft and do not request a QR now.
+
+
+## Group composer & Reply reliability — v200 (22 November 2026)
+
+- **Stale Reply handling:** reconcile the selected reply against **current server-authorized messages**, not a stale client snapshot. A deleted, absent or optimistic/local original cannot be submitted as a reply.
+- **No lost typing:** when the original disappears, the composer keeps the user's typed draft, visibly warns `Reply unavailable`, and disables **Send** until the user cancels that reply. No auto-retry, silent dropping of `reply_to_id`, or accidental reply to another chat.
+- **Account/activity isolation:** reset selected Reply and local optimistic outbox rows on account, activity or authentication-scope changes. Do not overwrite the parent-managed draft.
+- **Keyboard and permissions unchanged:** existing focused Reply flow, Edit, guarded send, read-only chat state and 2000-character limit remain.
+- **Tests:** new `groupReplyState200.test.mjs` (8 source/model tests). Isolated implementation checks passed **9/9**, and five legacy UI tests were updated to assert the new explicit disabled-Send guard rather than the old unsafe condition.
+
+**Still outstanding:** no executed green CI/mobile TypeScript suite or real iPhone acceptance. Do not describe this as a final milestone, merge draft PR #58, or ask the owner for another Expo QR yet.
