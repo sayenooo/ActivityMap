@@ -537,9 +537,6 @@ export default function ChatScreen({
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
   const [messageScope180,setMessageScope180]=useState('');
-  const [moreGroupActions129,setMoreGroupActions129]=useState(false);
-  // Extra actions never stay open when another message or account is selected.
-  useEffect(()=>{setMoreGroupActions129(false);},[actionMessage?.id,photoScope124]);
   // Never carry a selected private group message into another activity/account.
   useEffect(()=>{setActionMessage(null);setMessageAnchor180(null);},[activityId,userId,authToken]);
   useEffect(()=>{if(membersOpen){setActionMessage(null);setMessageAnchor180(null);}},[membersOpen]);
@@ -1578,16 +1575,8 @@ export default function ChatScreen({
               !!groupSettings?.can_manage&&!actionMessage.deleted_at&&!actionMessage.id.startsWith('local-')||
               isValidGroupMedia(actionMessage.media)&&
                 (actionMessage.media.status==='pending'&&!!groupSettings?.can_manage||
-                 actionMessage.media.status!=='removed'&&(mine||!!groupSettings?.can_manage)))&&
-              <Pressable accessibilityRole="button" accessibilityLabel="More group message actions"
-                accessibilityState={{expanded:moreGroupActions129}}
-                onPress={()=>setMoreGroupActions129(value=>!value)}
-                style={styles.actionMoreToggle129}>
-                <Text style={styles.actionMoreText129}>
-                  {moreGroupActions129?'Less options  ⌃':'More options  ⌄'}
-                </Text>
-              </Pressable>}
-            {moreGroupActions129&&<View style={styles.actionExtraGrid129}>
+                 actionMessage.media.status!=='removed'&&(actionMessage.sender_id===userId||!!groupSettings?.can_manage)))&&
+              <View style={styles.actionExtraGrid129}>
               {copyableMessage(actionMessage)&&activityId&&authToken&&<Pressable accessibilityRole="button"
                 accessibilityLabel="Save group message" disabled={savingMessageId===actionMessage.id}
                 onPress={()=>void saveGroupText(actionMessage)} style={[styles.actionReply,styles.actionExtra129]}>
@@ -1611,7 +1600,7 @@ export default function ChatScreen({
                   <Text style={styles.actionReplyText}>✓ Approve media</Text>
                 </Pressable>}
               {isValidGroupMedia(actionMessage.media)&&actionMessage.media.status!=='removed'&&
-                (mine||groupSettings?.can_manage)&&
+                (actionMessage.sender_id===userId||groupSettings?.can_manage)&&
                 <Pressable accessibilityRole="button" accessibilityLabel="Remove group media"
                   onPress={()=>Alert.alert('Remove attachment?','This cannot be undone.',[
                     {text:'Cancel',style:'cancel'},
@@ -2142,7 +2131,7 @@ const styles = StyleSheet.create({
   actionMenuPreview129:{fontSize:12,color:'#DFD6E7',paddingHorizontal:12,paddingVertical:5,fontWeight:'600'},
   actionMenuDismiss129:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
   actionQuickGrid129:{flexDirection:'column',gap:1},
-  actionExtraGrid129:{gap:1},
+  actionExtraGrid129:{gap:1,borderTopWidth:1,borderTopColor:'#49434F',paddingTop:6},
   actionQuick129:{width:'100%',minHeight:44,justifyContent:'center',alignItems:'flex-start',paddingHorizontal:12,borderRadius:10,backgroundColor:'transparent'},
   actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:12,backgroundColor:'transparent',borderRadius:10},
   actionMoreToggle129:{minHeight:44,alignItems:'flex-start',justifyContent:'center',paddingHorizontal:12,borderRadius:10},
