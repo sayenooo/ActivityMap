@@ -44,8 +44,8 @@ test('v178 inbox privacy, drafts, unread and account isolation are unchanged',()
 
 test('v178 group chat remains a real read-only-safe messenger with one guarded send',()=>{
   assert.ok(group.includes("root:{flex:1,backgroundColor:'#121315'}"));
-  assert.ok(group.includes("ownBubble:{backgroundColor:'#625179'"));
-  assert.ok(group.includes("otherBubble:{backgroundColor:'#292A30'"));
+  assert.ok(group.includes("ownBubble:{backgroundColor:'#5754D9'"));
+  assert.ok(group.includes("otherBubble:{backgroundColor:'#262830'"));
   assert.ok(group.includes('pin122=pinnedStrip122('));
   assert.ok(group.includes('onPress={sendSelectedReply}'));
   assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130}'));
