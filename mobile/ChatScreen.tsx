@@ -536,6 +536,7 @@ export default function ChatScreen({
   }, [messages]);
   const [actionMessage, setActionMessage] = useState<ChatMessage | null>(null);
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
+  const [messageScope180,setMessageScope180]=useState('');
   const [moreGroupActions129,setMoreGroupActions129]=useState(false);
   // Extra actions never stay open when another message or account is selected.
   useEffect(()=>{setMoreGroupActions129(false);},[actionMessage?.id,photoScope124]);
@@ -1402,6 +1403,7 @@ export default function ChatScreen({
               if(!item.id.startsWith('local-')){
                 Keyboard.dismiss();
                 setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
+                setMessageScope180(photoScope124);
                 setActionMessage(item);
               }
             }}
@@ -1514,11 +1516,11 @@ export default function ChatScreen({
         </View>;
       }}
     />}
-    <MessageActionPopover180 visible={!!actionMessage&&!membersOpen}
+    <MessageActionPopover180 visible={!!actionMessage&&!membersOpen&&messageScope180===photoScope124}
       anchor={messageAnchor180}
       accessibilityLabel="Group message context menu"
       onClose={()=>{setActionMessage(null);setMessageAnchor180(null);}}>
-      {!!actionMessage&&<>
+      {!!actionMessage&&messageScope180===photoScope124&&<>
         <Text style={styles.actionMenuPreview129} numberOfLines={2}>
           {actionMessage.deleted_at?'Deleted message':actionMessage.content||'Attachment'}
         </Text>
