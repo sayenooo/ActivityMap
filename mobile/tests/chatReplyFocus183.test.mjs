@@ -21,7 +21,7 @@ test('v183 group Reply from context actions focuses the existing composer after 
 test('v183 direct Reply focuses only for its live authorized conversation',()=>{
  assert.ok(dm.includes('const replyComposerRef183=useRef<TextInput>(null)'));
  assert.ok(dm.includes('const focusReplyAfterMenu183=useRef(false)'));
- assert.ok(dm.includes('focusReplyAfterMenu183.current=true;beginDirectReply(selectedMessage);'));
+ assert.ok(dm.includes('onPress={()=>beginDirectReply(selectedMessage,true)}'));
  assert.ok(dm.includes('if(focusReplyAfterMenu183.current&&replyTo&&isForeground)'));
  assert.ok(dm.includes('replyComposerRef183.current?.focus()'));
  assert.ok(dm.includes('ref={replyComposerRef183}'));
@@ -30,7 +30,7 @@ test('v183 direct Reply focuses only for its live authorized conversation',()=>{
 
 test('v183 swipe-to-Reply opens the keyboard without an extra tap or send',()=>{
  assert.ok(group.includes('setReplyTo(item); setActionMessage(null);\n                replyComposerRef183.current?.focus();'));
- assert.ok(dm.includes('if(!focusReplyAfterMenu183.current)replyComposerRef183.current?.focus();'));
+ assert.ok(dm.includes('if(!fromContextMenu)replyComposerRef183.current?.focus();'));
  assert.ok(dm.includes("if(action?.scope===directScope156)action.reply(message);"));
  assert.ok(group.includes("if(gesture==='reply'){"));
  assert.ok(dm.includes("if(gesture==='reply'){"));
