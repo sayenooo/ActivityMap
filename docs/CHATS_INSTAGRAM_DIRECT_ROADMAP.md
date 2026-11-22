@@ -303,3 +303,18 @@ Do not mark this beta feature as generally released or merge draft PR #58. User-
 - **Coverage:** new `mobile/tests/memberMutationScope213.test.mjs` (**19 cases**) plus pure `mobile/memberActionLock213.ts`; older v107 UI and SQL permission tests remain intact. **26/26 isolated helper/runtime and static integration checks passed**. A standalone copy of the committed helper was also executed with **Node 22 `--experimental-strip-types` (4/4 tests PASS)** and compiled using **strict `tsc --noEmit` (PASS)**. These standalone checks are not a full React Native compilation or execution of the 19 committed integration test cases.
 
 **Verification status:** all changes are on draft PR #58, not `main`. Full CI still requires a GitHub-hosted runner or the established Windows verification script; do not mark Group Chat Experience complete or request an Expo QR yet.
+
+
+## Scoped member directory and sender nicknames — v214 (22 November 2026)
+
+**Finding:** `ChatScreen` retained the previous group's `members`, `selectedMemberId`, `membersOpen` and `currentNames` state across initial renders of a different group. Its 20-second nickname refresh listened to `userId` and `chat.closes_at`, but **not `activityId` or `authToken`**, so same-account A → B navigation could keep displaying group A's live nickname mapping and apply A's late directory results in B.
+
+- Added pure `mobile/memberViewScope214.ts` with a generic render-time member state mask. The member-list rows, open/closed state, currently selected profile, and refreshed nickname mapping are now tagged with a monotonically increasing group/account/token/foreground revision.
+- **No first-frame member flash:** new conversation renders its Members panel closed, verified directory empty, and profile selection unset. No old group data is displayed before React's cleanup effect runs, including A → B → A.
+- **Authenticated member directory lifetime:** `openMembers` captures the request owner revision, and checks it as well as the existing generation counter before applying success/error/loading completion. Old results cannot overwrite the current group or dismiss the wrong member profile. Unmount invalidates the member owner.
+- **Sender name refresh:** restarts when activity/account/token/foreground changes, using the existing authorized members API and 20-second cadence. Both pre-request and post-response checks reject a stale owner; the verified sender-name stored on the message remains the existing fallback while the current group's directory loads.
+- **Member management:** v213 admin/remove/rejoin actions continue to consume only the current render-scoped directory and trusted organizer rights; no new API or expanded permissions.
+- **Coverage:** new `mobile/tests/memberViewScope214.test.mjs` (**17 committed scenarios**) and updates to `activityPeople67.test.mjs` to preserve member-fetch and current Members button UX assertions. Scanned **121 direct string expectations** across eight member/name/profile test files against the current group screen: no remaining literal mismatch.
+- **Executed locally:** standalone copy of the exact v214 helper under Node 22 `--experimental-strip-types` passed **8/8 runtime tests**, and its strict `tsc --noEmit` compilation passed. This does **not** verify the full React Native app or execute all 17 repository integration cases; GitHub Actions runners remain the full-suite blocker.
+
+Keep draft PR #58 unmerged and defer the Expo QR until the integrated mobile check and native acceptance gate is actually passed.
