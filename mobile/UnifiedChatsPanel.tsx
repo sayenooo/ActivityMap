@@ -8,6 +8,7 @@ import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
 import {isUnreadChat171,unreadChatLabel171} from './chatUnreadVisual171';
 import {chatSearchPlaceholder172,chatSearchSummary172} from './chatSearchClarity172';
+import {highlightSegments} from './messageSearch';
 import {CHAT_INBOX_BATCH169,canCollapseChatPage170,nextChatInboxLimit169,visibleChatPage169} from './chatInboxPage169';
 import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from './chatPreviewPrivacy105';
 import {chatDraftVault106} from './chatDraftVault106';
@@ -463,7 +464,10 @@ export default function UnifiedChatsPanel({
           <View style={styles.topLine}>
             <Text numberOfLines={1} style={[styles.name,compact104&&styles.compactName104,
               isUnreadChat171(row.unread)&&styles.unreadName171]}>
-              {row.title}</Text>
+              {search.trim()?highlightSegments(row.title,search).map((part,index)=>
+                <Text key={index} style={part.match?styles.chatTitleMatch173:undefined}>
+                  {part.text}
+                </Text>):row.title}</Text>
             {draftSet106.has(row.key)&&<Text accessibilityLabel="Unsent draft" style={styles.draftMark106}>✎</Text>}
             {mutedSet.has(row.key)&&<Text accessibilityLabel="Chat alerts muted" style={styles.muteIcon}>🔕</Text>}
             {!!row.timestamp&&<Text style={styles.time}>{displayEventTime(row.timestamp)}</Text>}
@@ -615,6 +619,7 @@ const styles=StyleSheet.create({
   name:{flex:1,fontSize:15,fontWeight:'900',color:AM108.ink},
   compactName104:{fontSize:14},
   unreadName171:{color:AM108.primaryDark},
+  chatTitleMatch173:{backgroundColor:AM108.lime,color:AM108.ink,fontWeight:'900'},
   draftMark106:{fontSize:14,fontWeight:'800',color:'#bc6727'},
   muteIcon:{fontSize:12,color:'#7e91a5'},
   time:{fontSize:10,color:'#7d8da1',maxWidth:122},
