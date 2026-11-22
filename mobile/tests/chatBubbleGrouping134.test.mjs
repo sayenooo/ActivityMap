@@ -164,22 +164,22 @@ test('v134 group bubbles keep their exact independent Reply, reaction, media and
  assert.ok(group.includes('onPress={() => void reactToMessage(item.id, reaction.emoji)}'));
  assert.ok(group.includes('setActionMessage(item)'));
  assert.ok(group.includes('openPhoto124(item.id)'));
- assert.ok(group.includes('onLongPress={() => {'));
+ assert.ok(group.includes('onLongPress={event => {'));
 });
 test('v134 groups do not alter DM edit, send, selection, timestamps or read receipts',()=>{
  assert.ok(direct.includes('action.edit(message)'));
  assert.ok(direct.includes('action.reply(message)'));
  assert.ok(direct.includes("mine&&read?' · ✓✓ Read'"));
  assert.ok(direct.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
- assert.ok(direct.includes('onLongPress={()=>{'));
+ assert.ok(direct.includes('onLongPress={event=>{'));
  assert.ok(direct.includes('message.reactions.map(reaction=>'));
 });
-test('v134 UI keeps original ActivityMap blue/white identity with rounded corners',()=>{
+test('v180 bubble grouping retains rounded corners within the night palette',()=>{
  for(const value of ['ownTopJoined134','otherTopJoined134',
   'ownTailHidden134','otherTailHidden134','messageFollowing134'])
   assert.ok(group.includes('styles.'+value),value);
- assert.ok(group.includes('ownBubble:{backgroundColor:AM108.primary'));
- assert.ok(direct.includes("backgroundColor:AM108.primary,borderBottomRightRadius:6"));
+ assert.ok(group.includes("ownBubble:{backgroundColor:'#625179'"));
+ assert.ok(direct.includes("backgroundColor:'#625179',borderBottomRightRadius:6"));
 });
 test('v134 contains no network access, authorization shortcuts or automatic messages',()=>{
  for(const forbidden of ['fetch(', 'api(', 'setMessages(', 'setDraft(', 'onSend(',
