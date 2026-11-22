@@ -22,7 +22,7 @@ test('v178 headers retain noninteractive rails with night-safe contrast',()=>{
   assert.ok(source.includes('headerRail113'));
   assert.ok(source.includes('pointerEvents="none" style={styles.headerRail113}'));
   assert.ok(source.includes("backgroundColor:'#3A3543'"));
-  assert.ok(source.includes("backgroundColor:'#202125'"));
+  assert.ok(source.includes(source===group?"backgroundColor:'#17181D'":"backgroundColor:'#202125'"));
  }
 });
 test('v113 group title keeps verified member-directory entry and private subtitle',()=>{
@@ -42,8 +42,8 @@ test('v113 details of a group conversation are never inferred from message text'
  assert.ok(read('../groupMediaPresentation186.ts').includes('Photo awaiting organizer review'));
 });
 test('v113 group and direct message bubbles use contrast-safe owned versus received treatment',()=>{
- assert.ok(group.includes("ownBubble:{backgroundColor:'#625179'"));
- assert.ok(group.includes("otherBubble:{backgroundColor:'#292A30'"));
+ assert.ok(group.includes("ownBubble:{backgroundColor:'#5754D9'"));
+ assert.ok(group.includes("otherBubble:{backgroundColor:'#262830'"));
  assert.ok(group.includes("ownText: { color: 'white' }"));
  assert.ok(dm.includes('mine:{alignSelf:'));
  assert.ok(dm.includes("mine:{alignSelf:'flex-end',backgroundColor:'#525BE7'"));
