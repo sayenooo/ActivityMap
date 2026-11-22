@@ -131,7 +131,7 @@ test('v123 switching group/account in native picker blocks an old upload callbac
  assert.ok(group.includes('gallerySelection184(picked.assets,'));
 });
 test('v123 beta gallery never advertises permissions the server has not granted',()=>{
- assert.ok(group.includes('groupSettings.allow_photos,groupSettings.allow_videos'));
+ assert.ok(group.includes('galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos'));
  assert.ok(group.includes('chat.status!==\'ACTIVE\''));
  assert.ok(group.includes('disabled={uploadBusy||busy||!groupSettings}'));
  assert.ok(group.includes('await onUploadMedia(item.asset)'));
