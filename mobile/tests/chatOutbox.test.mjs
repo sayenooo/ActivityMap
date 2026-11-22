@@ -35,8 +35,9 @@ test('messages sent out of order reconcile using server IDs and never content gu
 test('unconfirmed failures remain visible and require deliberate draft restoration',()=>{
  const pending=[{id:'local-4',content:'unconfirmed',delivery:'failed'}];
  assert.deepEqual(pruneConfirmedOutbox(pending,[]),pending);
- assert.ok(chat.includes('accessibilityLabel="Restore unsent message"'));
+ assert.ok(chat.includes('accessibilityLabel={failedGroupActionLabel201(draft)}'));
  assert.ok(chat.includes("if (!draft.trim())"));
+ assert.ok(chat.includes("Clipboard.setStringAsync(item.content,{android:{isSensitive:true}})"));
  assert.ok(chat.includes('onDraftChange(item.content)'));
  assert.ok(!chat.includes('setTimeout(() => { void onSend'));
 });
