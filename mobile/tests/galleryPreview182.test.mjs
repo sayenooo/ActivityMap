@@ -50,7 +50,7 @@ test('v182 a gallery selection is staged, never silently sent to the group',()=>
   assert.ok(screen.includes('onPress={()=>void sendStagedGallery182()}'));
 });
 test('v182 a second explicit Send is locked before upload begins',()=>{
-  assert.ok(send.includes('galleryUploadLocked212||uploadBusy||busy'));
+  assert.ok(send.includes('uploadLockedNow212()||uploadBusy||busy'));
   assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
   assert.ok(send.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};')<
     send.indexOf('await onUploadMedia(item.asset)'));
