@@ -94,7 +94,7 @@ test('v124 group photo tap opens the viewer but does not add nested Pressables',
 });
 test('v124 full screen viewer retains native Back and explicit close buttons',()=>{
  assert.ok(group.includes('<Modal visible={!!photoSource124} animationType="fade"'));
- assert.ok(group.includes('onRequestClose={()=>{resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);}}'));
+ assert.ok(group.includes('onRequestClose={closePhotoViewer191}'));
  assert.ok(group.includes('accessibilityLabel="Close photo viewer"'));
  assert.ok(group.includes('accessibilityLabel="Fullscreen group photo"'));
  assert.ok(group.includes('resizeMode="contain"'));
@@ -110,7 +110,7 @@ test('v124 previous/next nav can only use the currently visible gallery position
 });
 test('v124 account or group switch instantly invalidates private modal source',()=>{
  assert.ok(group.includes("photoSelection124?.scope===photoScope124"));
- assert.ok(group.includes("setPhotoSelection124(null);setPhotoGridOpen189(false);"));
+ assert.ok(group.includes("resetPhotoZoom126();setPhotoGridOpen189(false);setPhotoSelection124(null);"));
  assert.ok(group.includes('},[activityId,userId,authToken]'));
  assert.ok(group.includes('privateGroupPhotoSource124(BASE_URL,activityId,activePhotoId124,authToken)'));
  assert.ok(group.includes('const photoIds124=useMemo(()=>visibleGroupPhotos124(messages),[messages])'));
@@ -125,7 +125,7 @@ test('v124 private image never uses public URLs or shares JWT in URI',()=>{
  assert.ok(!helper.includes('AsyncStorage'));
 });
 test('v124 photo load errors never falsely claim an accessible image',()=>{
- assert.ok(group.includes('onError={()=>{setPhotoFailed124(true);setPhotoLoading124(false);}}'));
+ assert.ok(group.includes('onError={()=>{\n              if(!photoLoadIsCurrent191(photoLoadEvent191,photoLoadOwner191.current))return;'));
  assert.ok(group.includes('Could not load the private photo.'));
  assert.ok(group.includes('photoLoading124&&!photoFailed124'));
 });
