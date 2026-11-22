@@ -1116,8 +1116,24 @@ export default function ChatScreen({
       </Pressable>}
     </View>
     {groupOptionsOpen195&&(onLoadMembers||!!activityId)&&
-      <View style={styles.groupOptionsTray195}>
-        <Text style={styles.groupOptionsHeading195}>GROUP OPTIONS</Text>
+      <Modal visible transparent animationType="fade"
+        presentationStyle="overFullScreen"
+        onRequestClose={()=>setGroupOptionsOpen195(false)}>
+        <View style={styles.groupOptionsOverlay197}
+          accessibilityViewIsModal onAccessibilityEscape={()=>setGroupOptionsOpen195(false)}>
+          <Pressable style={styles.groupOptionsBackdrop197}
+            accessibilityRole="button" accessibilityLabel="Close group options"
+            onPress={()=>setGroupOptionsOpen195(false)}/>
+          <View style={styles.groupOptionsTray195}>
+            <View style={styles.groupOptionsHandle197}/>
+            <View style={styles.groupOptionsTop197}>
+              <Text style={styles.groupOptionsHeading195}>GROUP OPTIONS</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close group options"
+                style={styles.groupOptionsClose197}
+                onPress={()=>setGroupOptionsOpen195(false)}>
+                <Text style={styles.groupOptionsCloseText197}>×</Text>
+              </Pressable>
+            </View>
         {onLoadMembers && <Pressable accessibilityRole="button"
           accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}
           style={styles.groupOption195}
@@ -1149,9 +1165,11 @@ export default function ChatScreen({
           <Text style={styles.groupOptionText195}>Group settings</Text>
           <Text style={styles.groupOptionChevron195}>›</Text>
         </Pressable>}
-      </View>}
+          </View>
+        </View>
+      </Modal>}
 
-        {/* v99 uses only the currently displayed, server-authorized activity.
+    {/* v99 uses only the currently displayed, server-authorized activity.
         Never derive metadata or permissions from message text or a chat title. */}
     {!membersOpen && eventPreview99 && <View style={styles.eventCard99}>
       <Pressable accessibilityRole="button"
@@ -2557,8 +2575,21 @@ const styles = StyleSheet.create({
   photoZoomValue126:{color:'#f7faff',fontSize:12,fontWeight:'800'},
   photoViewerHint124:{fontSize:11,textAlign:'center',color:'#A99FB6',
     paddingBottom:12,paddingHorizontal:12},
-  groupOptionsTray195:{backgroundColor:'#202129',paddingHorizontal:14,paddingVertical:10,
-    gap:4,borderBottomWidth:1,borderBottomColor:'#373847'},
+  groupOptionsOverlay197:{flex:1,justifyContent:'flex-end'},
+  groupOptionsBackdrop197:{...StyleSheet.absoluteFillObject,
+    backgroundColor:'rgba(0,0,0,0.66)'},
+  groupOptionsHandle197:{width:42,height:4,borderRadius:3,alignSelf:'center',
+    backgroundColor:'#66687B',marginBottom:10},
+  groupOptionsTop197:{flexDirection:'row',alignItems:'center',
+    justifyContent:'space-between',minHeight:46,paddingHorizontal:8},
+  groupOptionsClose197:{minWidth:44,minHeight:44,alignItems:'center',
+    justifyContent:'center',borderRadius:22,backgroundColor:'#353742'},
+  groupOptionsCloseText197:{fontSize:24,color:'#F3F0FF',fontWeight:'600'},
+  groupOptionsTray195:{backgroundColor:'#202129',paddingHorizontal:14,
+    paddingTop:12,paddingBottom:26,gap:8,borderTopLeftRadius:24,
+    borderTopRightRadius:24,borderTopWidth:1,borderColor:'#4C4B62',
+    shadowColor:'#000',shadowOpacity:0.3,shadowRadius:20,
+    shadowOffset:{width:0,height:-8},elevation:16},
   groupOptionsHeading195:{fontSize:10,fontWeight:'800',color:'#9A9EB1',
     letterSpacing:1,paddingHorizontal:10,paddingBottom:3},
   groupOption195:{minHeight:48,flexDirection:'row',alignItems:'center',
