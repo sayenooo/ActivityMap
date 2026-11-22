@@ -238,3 +238,26 @@ The static review revisited dozens of group/chat tests and compared **171 litera
 ### Release gate still open
 - Remote GitHub Actions `Mobile checks` and `ActivityMap checks` fail with **zero job steps and no assigned runner**. Workflow definitions require Node 22 and execute `npm ci`, `npm run typecheck` and `npm test`; there is no evidence of a source-code failure from those runs.
 - Existing `scripts/verify_windows.ps1 -MobileOnly -SkipInstall` is the intended local fallback after dependencies are installed. Do not request an Expo QR or merge draft PR #58 until the comprehensive test run and real device UX acceptance have actually succeeded.
+
+
+## Group settings polling/write race and CI runner triage — v210 (22 November 2026)
+
+### Fixed: late GET reverting a confirmed Settings PUT or Pin POST
+The v209 settings fetch protected **conversation identity**, but not **request ordering within the same conversation**. A slow polling `GET /group-settings` could arrive after a successful `PUT /group-settings` or `POST /pinned`, reintroducing obsolete settings or pinned metadata in the UI.
+
+- Added `mobile/settingsReadEpoch210.ts` with a monotonically increasing per-session read/write epoch. Every GET holds its own request ticket; only the **latest**, current-scope, non-write-blocked GET may apply.
+- Starting Settings PUT or Pin POST invalidates all older GET tickets **synchronously**, before its POST. Polling skips requests while a settings write is pending; an old write may only release its own lock, never the new chat's.
+- Switching group, account, token or foreground state creates a new IO owner. Results from A → B → A or a prior foreground period cannot update the new session.
+- The visual settings permission gate additionally requires a successful read from the **current foreground IO owner**. Organizer/media/pin controls remain masked until that fresh response arrives; previously loaded settings are not displayed on return from background.
+- Added `mobile/tests/settingsReadEpoch210.test.mjs` with **14 scenarios**. Updated v209 regression assertions to require the epoch and foreground revalidation. **27/27 isolated logic and source-integration checks passed** before the foreground gate was added; full test suite and device testing remain unverified.
+
+### CI diagnosis (confirmed GitHub API evidence)
+- Current `Mobile checks` run `45022695414` failed; explicitly retried its failed job, yielding **attempt 2**, which also failed with **zero executable steps / no assigned runner**. `ActivityMap checks` run `45022695421` likewise failed before any job steps.
+- GitHub did not provide a job log for the previous zero-step job (log archive returned `BlobNotFound`). Therefore **do not attribute these runs to failed TypeScript or Node assertions**: none of those commands ran.
+- Workflow definitions already select `ubuntu-latest`, Node 22, strict `npm ci`, `npm run typecheck` and `npm test`. Modifying workflow source cannot by itself prove or resolve an upstream runner-allocation issue.
+- **Repository-owner action:** inspect the failure banner in [Mobile checks run 45022695414](https://github.com/sayenooo/ActivityMap/actions/runs/45022695414), and check repository/org Actions permissions, GitHub-hosted runner availability and Actions billing/usage limits. This is a diagnostic checklist, not a claim that a particular quota is exhausted.
+- While runners remain unavailable, use the existing Windows fallback from the repository root:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\verify_windows.ps1 -MobileOnly -SkipInstall`
+  with the correct feature branch, Node 22 and dependencies installed. This runs lockfile validation, TypeScript, the full mobile Node tests, and Expo dependency validation. **No local invocation was performed in this assistant environment.**
+
+Do not merge draft PR #58 or declare the Group Chat Experience milestone complete until a real runner or local test execution succeeds and iPhone UX acceptance is performed. QR review stays deferred.
