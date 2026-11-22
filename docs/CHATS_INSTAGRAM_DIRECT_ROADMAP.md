@@ -366,3 +366,5 @@ Draft PR #58 remains unmerged. QR stays deferred to a substantial verified miles
 - Added `mobile/tests/groupReactionSession218.test.mjs` (21 focused tests) and adjusted older source assertions to preserve their original behavioral intent. Full React Native app, existing mobile test suite, and iPhone acceptance are **not yet verified**.
 
 Draft PR #58 remains unmerged. QR stays deferred to a substantial verified milestone.
+
+**Executed isolated verification (v218):** a local byte-for-byte copy of the pure `groupReactionSession218.ts` helper passed **14/14 Node 22.16 `--experimental-strip-types` checks**, and standalone `tsc --noEmit --strict` with TypeScript 5.8.3 passed. These are not the 21 committed integration scenarios or a full React Native build. For the current branch head, GitHub Actions `Mobile checks` and `ActivityMap checks` failed with **zero executed steps in every job**, so no claim of CI green or iPhone acceptance is made. Legacy test assertions were updated to current implementation names; all mobile tests still require an actual runner.
