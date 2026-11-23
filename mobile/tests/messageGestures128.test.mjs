@@ -55,7 +55,7 @@ test('v128 group keeps existing reply on right swipe and adds heart on left',()=
  assert.ok(group.includes("if(gesture==='reply'){"));
  assert.ok(group.includes('setReplyTo(item); setActionMessage(null);'));
  assert.ok(group.includes("}else if(gesture==='heart'){"));
- assert.ok(group.includes("void reactToMessage(item.id,'❤️')"));
+ assert.ok(group.includes("void reactToMessage(item.id,'❤️',true)"));
 });
 test('v128 group gestures cannot override a long press or cause edit on release',()=>{
  assert.ok(group.includes('if (!origin || longPressHandled.current || multiTouch239.current ||'));

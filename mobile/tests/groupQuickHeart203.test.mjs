@@ -47,9 +47,9 @@ test('v203 both quick gestures use the same add-only gate',()=>{
   const uses=screen.match(/groupQuickHeartAllowed203\(item,isSafeGifUrl\(item.content\)\)/g)||[];
   assert.equal(uses.length,2,'both double tap and left swipe are guarded');
   assert.ok(screen.includes('const mayHeart199=writable&&!!onReact&&!reactionLocked218&&'));
-  assert.ok(screen.includes("if(tap199.heart)void reactToMessage(item.id,'❤️')"));
+  assert.ok(screen.includes("if(tap199.heart)void reactToMessage(item.id,'❤️',true)"));
   assert.ok(screen.includes("}else if(gesture==='heart'){"));
-  assert.ok(screen.includes("void reactToMessage(item.id,'❤️')"));
+  assert.ok(screen.includes("void reactToMessage(item.id,'❤️',true)"));
   assert.ok(screen.includes('reactionLock128.current={revision:revision203,messageId};'));
 });
 

@@ -77,11 +77,11 @@ test('v239 multi-finger input is not interpreted as a Reply or heart swipe',()=>
 test('v239 preserves deliberate authorized gestures, media and long press',()=>{
  for(const fragment of [
   'groupQuickHeartAllowed203(item,isSafeGifUrl(item.content))',
-  "if(tap199.heart)void reactToMessage(item.id,'❤️')",
+  "if(tap199.heart)void reactToMessage(item.id,'❤️',true)",
   "if(gesture==='reply'){",
   'setReplyTo(item); setActionMessage(null);',
   "}else if(gesture==='heart'){",
-  "void reactToMessage(item.id,'❤️')",
+  "void reactToMessage(item.id,'❤️',true)",
   'if(photoIds124.includes(item.id)&&activityId&&authToken){',
   'if(canOpenVideo186){',
   'onLongPress={event => {',

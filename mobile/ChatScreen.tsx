@@ -41,6 +41,8 @@ import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210'
 import {scopedMediaValue211} from './scopedMediaComposer211';
 import type {SettingsIO210} from './settingsReadEpoch210';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
+import {quickHeartAcknowledged240,acknowledgeQuickHeart240,clearQuickHeartReceipt240} from './groupQuickHeartReceipt240';
+import type {QuickHeartReceipt240} from './groupQuickHeartReceipt240';
 import {groupReactionLocked218,releaseGroupReaction218,visibleReactionBusy218,visibleGroupMenu218} from './groupReactionSession218';
 import type {GroupReactionLock218,GroupMenuState218} from './groupReactionSession218';
 import {groupReactionEnabled206} from './groupReactionEnabled206';
@@ -892,6 +894,8 @@ export default function ChatScreen({
     reactionBusyState218,reactionOwner218.current.revision);
   const reactionLocked218=groupReactionLocked218(
     reactionLock128.current,reactionOwner218.current.revision);
+  // Only acknowledged quick additions; never fabricate reaction counts.
+  const quickHeartReceipts240=useRef<QuickHeartReceipt240>({revision:-1,ids:[]});
   const [reactionError203,setReactionError203]=useState<{
     id:string;revision:number
   }|null>(null);
@@ -1656,7 +1660,15 @@ export default function ChatScreen({
         ? { ...message, delivery: 'failed' as const, deliveryError: explanation } : message));
     });
   }
-  async function reactToMessage(messageId: string, emoji: string) {
+  async function reactToMessage(messageId: string, emoji: string, quickAdd240=false) {
+    // The backend toggles ❤️: a successful POST and stale history must not
+    // let a later quick gesture silently undo an acknowledged quick heart.
+    const confirmedMessage240=messagesById.get(messageId);
+    if(quickAdd240&&(emoji!=='❤️'||
+       !groupQuickHeartAllowed203(confirmedMessage240,
+         isSafeGifUrl(confirmedMessage240?.content??''))||
+       quickHeartAcknowledged240(quickHeartReceipts240.current,
+         reactionOwner218.current.revision,messageId)))return;
     // The lock is checked and acquired synchronously at tap time.
     if(!onReact||reactionOwner218.current.scope!==reactionScope218||
        !REACTION_EMOJIS.some(value=>value===emoji)||
@@ -1670,8 +1682,12 @@ export default function ChatScreen({
     try{
       const success=await onReact(messageId,emoji);
       if(currentGroupSend202(revision203,reactionOwner218.current)){
-        if(success)setActionMessage(current=>current?.id===messageId?null:current);
-        else setReactionError203({id:messageId,revision:revision203});
+        if(success){
+          quickHeartReceipts240.current=quickAdd240
+            ?acknowledgeQuickHeart240(quickHeartReceipts240.current,revision203,messageId)
+            :clearQuickHeartReceipt240(quickHeartReceipts240.current,revision203,messageId);
+          setActionMessage(current=>current?.id===messageId?null:current);
+        }else setReactionError203({id:messageId,revision:revision203});
       }
     }catch{
       if(currentGroupSend202(revision203,reactionOwner218.current))
@@ -2254,6 +2270,8 @@ export default function ChatScreen({
         const showFooter198=showGroupBubbleFooter198(bubblePosition134,item);
         const canReactRow206=groupReactionEnabled206(chat.status,isForeground,
           authenticatedReact206,reactionLocked218,messagesById.get(item.id));
+        const quickHeartReady240=!quickHeartAcknowledged240(
+          quickHeartReceipts240.current,reactionOwner218.current.revision,item.id);
         const photoAlbum188=photoAlbums188[index];
         const albumJoinedBefore188=photoAlbum188?.placement==='middle'||
           photoAlbum188?.placement==='last';
@@ -2303,13 +2321,13 @@ export default function ChatScreen({
                 lastGroupTextTap199.current=null;void openGroupVideo(item.id);return;
               }
               const mayHeart199=writable&&!!onReact&&!reactionLocked218&&
-                quickHeartAllowed128(item)&&canReactRow206&&
+                quickHeartReady240&&quickHeartAllowed128(item)&&canReactRow206&&
                 groupQuickHeartAllowed203(item,isSafeGifUrl(item.content));
               const tap199=groupDoubleTap199(lastGroupTextTap199.current,
                 item.id,photoScope124,Date.now(),
                 event.nativeEvent.pageX,event.nativeEvent.pageY,mayHeart199);
               lastGroupTextTap199.current=tap199.next;
-              if(tap199.heart)void reactToMessage(item.id,'❤️');
+              if(tap199.heart)void reactToMessage(item.id,'❤️',true);
             }}
             accessibilityHint={`Message time: ${displayMessageTime(item.sent_at)}`}
             onLongPress={event => {
@@ -2367,8 +2385,9 @@ export default function ChatScreen({
               if(groupTapInterrupted239(dx,dy))interruptTextTap239();
               const gesture=messageSwipe128(dx,dy,
                 writable&&!item.deleted_at,
-                writable&&!!onReact&&!reactionLocked218&&quickHeartAllowed128(item)&&
-                canReactRow206&&groupQuickHeartAllowed203(item,isSafeGifUrl(item.content)));
+                writable&&!!onReact&&!reactionLocked218&&quickHeartReady240&&
+                quickHeartAllowed128(item)&&canReactRow206&&
+                groupQuickHeartAllowed203(item,isSafeGifUrl(item.content)));
               if(gesture==='reply'){
                 lastGroupTextTap199.current=null;
                 swipeHandled.current=true;
@@ -2377,7 +2396,7 @@ export default function ChatScreen({
               }else if(gesture==='heart'){
                 lastGroupTextTap199.current=null;
                 swipeHandled.current=true;setActionMessage(null);
-                void reactToMessage(item.id,'❤️');
+                void reactToMessage(item.id,'❤️',true);
               }
             }}
             style={[styles.bubble, mine ? styles.ownBubble : styles.otherBubble,

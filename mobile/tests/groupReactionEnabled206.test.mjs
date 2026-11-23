@@ -85,8 +85,8 @@ test('v206 double tap and left swipe cannot bypass the read-only gate',()=>{
     group.indexOf('</MessageActionPopover180>'));
   assert.ok(rows.includes('quickHeartAllowed128(item)&&canReactRow206&&'));
   assert.ok(rows.includes('canReactRow206&&groupQuickHeartAllowed203(item,isSafeGifUrl(item.content))'));
-  assert.ok(rows.includes("if(tap199.heart)void reactToMessage(item.id,'❤️')"));
-  assert.ok(rows.includes("void reactToMessage(item.id,'❤️')"));
+  assert.ok(rows.includes("if(tap199.heart)void reactToMessage(item.id,'❤️',true)"));
+  assert.ok(rows.includes("void reactToMessage(item.id,'❤️',true)"));
 });
 
 test('v206 reaction permissions stay independent of the visual gate',()=>{

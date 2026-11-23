@@ -69,7 +69,7 @@ test('v199 group UI restricts double tap to text, unlocked and authorized messag
     'lastGroupTextTap199.current=null;',
     'groupDoubleTap199(lastGroupTextTap199.current,',
     'event.nativeEvent.pageX,event.nativeEvent.pageY,mayHeart199',
-    'if(tap199.heart)void reactToMessage(item.id,\'❤️\')',
+    'if(tap199.heart)void reactToMessage(item.id,\'❤️\',true)',
     'quickHeartAllowed128(item)',
     'groupQuickHeartAllowed203(item,isSafeGifUrl(item.content))',
     'if(photoIds124.includes(item.id)&&activityId&&authToken){',

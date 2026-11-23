@@ -587,3 +587,11 @@ Extended the existing v201 action helper with an optional fail-closed reply avai
 **Fix:** `mobile/groupTapInterruption239.ts` supplies a pure 14px stationary-finger threshold that fails closed for malformed coordinates and multi-touch. The actual group bubble now clears any prior double-tap candidate on meaningful touch movement, long press, touch cancellation or multi-finger contact. Its Pressable `onPress` ignores the canceled tap rather than arming/reacting. The existing swipe recognizer still governs intentional horizontal Reply/❤️, preserves the validated message/permission checks, and never calls a reaction after an invalid multi-finger touch. Native media-opening actions remain independent.
 
 **Verification:** Isolated Node 22 runtime test of the exact gesture threshold and TypeScript strict check passed in a small standalone harness; added `mobile/tests/groupTapInterruption239.test.mjs` (13 source/runtime/parse checks). These new repository tests have not been executed in the full Expo suite. GitHub Actions still fail before running steps, and real iPhone touch acceptance remains open. Keep PR #58 Draft; no QR for this iteration.
+
+## Confirmed quick-heart toggle safety — v240 (23 November 2026)
+
+The group reaction POST toggles ❤️. A server-acknowledged write followed by a failed history GET previously left the old bubble visible, so a second quick gesture could accidentally remove the saved heart.
+
+v240 keeps a bounded (100 IDs), owner-revision-scoped receipt list for **confirmed quick heart writes**, not synthetic counts. Double-tap, quick left-swipe, and the actual handler all reject repeated quick-adds for a message with an acknowledged heart. Deliberate emoji-menu or chip changes still work; a successful explicit write clears the guard. Failed/unconfirmed writes never record success. Switching event/account/token/foreground/status changes revision, so A-B-A cannot inherit old receipts.
+
+Added `groupQuickHeartReceipt240.ts` and 14 focused regression tests; migrated six older source assertions to the explicit quick-add gesture. Seven isolated Node 22 runtime checks and strict standalone TypeScript validation passed; complete mobile suite, device acceptance and hosted CI remain unverified. PR #58 stays Draft. No per-iteration QR.
