@@ -81,11 +81,15 @@ test('v223 My Events permission denial invalidates clock before clearing history
  assert.ok(denial.indexOf('setChat(null);')<denial.indexOf('setMessages([]);'));
  assert.ok(denial.includes('setVerifiedRevision204(null);'));
 });
-test('v223 Explore authorization failure invalidates clock before clearing rows',()=>{
- const refresh=app.slice(app.indexOf('async function refresh()'),app.indexOf('const timer = setInterval(() => { void refresh(); }, 2000)'));
- assert.equal(refresh.split('revokeHistory223();').length-1,1);
- assert.ok(refresh.includes('if(groupRefreshDenied225(reason))'));
- assert.ok(refresh.includes('handleChatRefreshFailure225(reason);'));
+test('v223 Explore permission loss revokes private history, unlike a transient outage',()=>{
+ const refresh=app.slice(app.indexOf('function handleChatRefreshFailure225('),
+   app.indexOf('const timer = setInterval(() => { void refresh(); }, 2000)'));
+ const denied=refresh.slice(refresh.indexOf('if(groupRefreshDenied225(reason))'),
+   refresh.indexOf('}else{'));
+ assert.equal(denied.split('revokeHistory223();').length-1,1);
+ assert.ok(denied.includes('setChat(null);setMessages([]);'));
+ assert.ok(refresh.includes('handleChatRefreshFailure225(reason,historyRevision226);'));
+ assert.ok(refresh.includes('historyClock221.current.revision!==historyRevision226'));
  assert.ok(refresh.includes('selectedEventId.current===id'));
  assert.ok(refresh.includes('selectedEventId.current!==id'));
 });

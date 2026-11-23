@@ -23,3 +23,16 @@ export function readOnlyAfterGroupRefreshFailure225<T extends GroupAccess225>(
   if(!previous||previous.status==='READ_ONLY')return previous;
   return {...previous,status:'READ_ONLY',notice:OFFLINE_CHAT_NOTICE225} as T;
 }
+
+/** v227: a previously verified group's history may stay readable while
+ * opening it again, but its old ACTIVE access may not authorize a new send
+ * until a fresh authenticated access + messages refresh succeeds.
+ */
+export const RECHECK_CHAT_NOTICE227 =
+  'Checking group access… Sending is paused until verification finishes.';
+export function pauseGroupChatUntilVerified227<T extends GroupAccess225>(
+  previous:T|null,
+):T|null{
+  if(!previous || previous.status==='READ_ONLY')return previous;
+  return {...previous,status:'READ_ONLY',notice:RECHECK_CHAT_NOTICE227} as T;
+}

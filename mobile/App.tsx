@@ -50,7 +50,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
-import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225} from './groupRefreshRecovery225';
+import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChatUntilVerified227} from './groupRefreshRecovery225';
 import {mayApplyGroupForward224} from './groupForwardSurface224';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
@@ -729,8 +729,10 @@ export default function App() {
   ].join('|');
   const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
   chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
+  // Closing and reopening the SAME activity is a new chat authorization
+  // session, not a continuation of the previous history GET.
   const historyScope221=[selected?.id??'',userId??'',token??'',screen,
-    isForeground?'foreground':'background'].join('|');
+    chatOpen?'open':'closed',isForeground?'foreground':'background'].join('|');
   const historyClock221=useRef<GroupHistoryClock221>({
     scope:historyScope221,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0,
   });
@@ -751,7 +753,15 @@ export default function App() {
   function revokeHistory223(){
     historyClock221.current=revokeGroupHistory223(historyClock221.current);
   }
-
+  function openExploreChat227(){
+    if(!selected||!token||!userId||!chat||!isForeground)return;
+    // A previous ACTIVE status is never authority to SEND after reopening.
+    // Preserve previously verified bubbles as read-only while a fresh
+    // authenticated access check is dispatched immediately.
+    revokeHistory223();
+    setChat(previous=>pauseGroupChatUntilVerified227(previous));
+    setChatOpen(true);
+  }
 
   // Reset the one-shot People deep link whenever the chat closes or the
   // selected activity changes. It must never follow another account or event.
@@ -762,7 +772,7 @@ export default function App() {
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
-    if (!token || !selected || screen !== 'explore' || !isForeground) return;
+    if (!token || !selected || (screen !== 'explore' && !chatOpen) || !isForeground) return;
     let active = true;
     let inFlight = false;
     const generation = sessionEpoch.current.snapshot();
@@ -835,7 +845,7 @@ export default function App() {
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 2000);
     return () => { active = false; clearInterval(timer); };
-  }, [token, selected?.id, screen, isForeground]);
+  }, [token, selected?.id, screen, chatOpen, isForeground]);
 
   function clearLiveAccount() {
     sessionEpoch.current.invalidate();
@@ -1487,7 +1497,7 @@ export default function App() {
               setGroupChatReturn99(null);
               if(returning99?.source==='details'&&token&&chat){
                 setScreen(returning99.origin);
-                setChatOpen(true);
+                openExploreChat227();
                 return;
               }
               if(returning99?.source==='standalone'&&token){
@@ -1511,7 +1521,7 @@ export default function App() {
             isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
             favoriteBusy={favoriteBusy||!favoriteReady}
             onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
-            onOpenChat={() => setChatOpen(true)}
+            onOpenChat={openExploreChat227}
             onOpenMyEvents97={() => {
               // v97: only the currently authenticated, verified member can
               // navigate to their own private My Events account section.
@@ -1529,7 +1539,7 @@ export default function App() {
               const isOrganizer=selected.organizer_id===userId;
               if(!isMember&&!isOrganizer)return;
               setChatMembersIntent67(true);
-              setChatOpen(true);
+              openExploreChat227();
             }}
             onInviteFriend70={peer=>{
               if(!selected||!token||!userId||!canShareActivity(selected,Date.now()))
