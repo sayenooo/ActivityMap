@@ -101,9 +101,9 @@ test('v270 group only hands focus off on success, not failed Save or manual Canc
  const focus=groupSave.indexOf('if(returnFocus270)cancelEditFocus268.current=');
  const catchAt=groupSave.indexOf('}catch(reason){');
  assert.ok(success>=0&&focus>success&&catchAt>focus);
- assert.ok(groupSave.indexOf('setEditingText(\\'\\');')<catchAt);
+ assert.ok(groupSave.indexOf("setEditingText('');")<catchAt);
  assert.ok(!groupSave.slice(catchAt).includes('cancelEditFocus268.current='));
- assert.ok(group.includes('editIntentRevision270.current+=1;\\n                cancelEditFocus268.current='));
+ assert.ok(group.includes('editIntentRevision270.current+=1;\n                cancelEditFocus268.current='));
 });
 test('v270 private Save validates matching server ID before merging',()=>{
  assert.ok(privateSave.includes("if(!validDirectMessage(saved)||saved.id!==editTarget270)"));
