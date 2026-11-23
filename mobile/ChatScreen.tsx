@@ -1750,6 +1750,14 @@ export default function ChatScreen({
       ownerRevision202:startedRevision202,delivery: 'sending',
       draftIntentEpoch244:submittedDraftEpoch244,
     };
+    // v267: Once Send is accepted, outgoing content belongs at Latest,
+    // even when a message search or an old quote jump was active.
+    // Do NOT dismiss the keyboard; leave the composing TextInput mounted.
+    cancelGroupSearchJump145();
+    cancelGroupReplyJump266();
+    closeSearch();
+    setReplyJourney127(null);
+    setDayBrowseOpen141(false);
     nearBottom.current = true;
     setNewIncoming137(0);
     setOutbox(previous => [...activeGroupPending202(previous,sendOwner202.current),
