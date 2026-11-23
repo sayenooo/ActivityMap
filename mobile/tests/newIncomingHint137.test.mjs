@@ -160,7 +160,7 @@ test('v137 unread counts reset on chat and user switches, without persisted data
  assert.ok(group.includes('setNewIncoming137(0);return;'));
  assert.ok(direct.includes('if(previous.scope!==directScope137){'));
  assert.ok(direct.includes('setNewIncoming137(0);return;'));
- assert.ok(direct.includes('},[peerId,userId]);'));
+ assert.ok(direct.includes('},[peerId,userId,token]);'));
 });
 test('v137 existing manual search, reply, gestures and permission gates remain intact',()=>{
  assert.ok(group.includes('const link=replyJump127(visibleMessages,sourceId)'));
