@@ -17,7 +17,7 @@ export function chatEditConflict287(
      typeof original.sender_id!=='string'||!original.sender_id||
      current.sender_id!==original.sender_id||
      typeof original.sent_at!=='string'||!original.sent_at||
-     current.sent_at!==original.sent_at||!!current.deleted_at||
+     current.sent_at!==original.sent_at||!!original.deleted_at||!!current.deleted_at||
      typeof current.content!=='string'||
      typeof original.content!=='string')return 'missing';
   if(current.content!==original.content||
