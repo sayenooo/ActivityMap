@@ -11,6 +11,8 @@ import {isActiveDirectSend167} from './privateSendScope167';
 import type {DirectSendOwner167} from './privateSendScope167';
 import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
+import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
+import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {privateViewportUpdate152} from './privateViewport152';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
@@ -221,9 +223,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [editingText,setEditingText]=useState('');
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
+  const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
   const focusReplyAfterMenu183=useRef(false);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
+    cancelEditFocus268.current=null;
     focusReplyAfterMenu183.current=false;
   },[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
@@ -276,6 +280,18 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
   const directScope156=userId+'|'+peerId+'|'+token;
+  // A Cancel Edit gesture can restore focus only after React has mounted
+  // the regular composer, never for an old peer/account/session.
+  useEffect(()=>{
+    if(editingMessage)return;
+    const ticket=cancelEditFocus268.current;
+    if(!ticket)return;
+    cancelEditFocus268.current=null;
+    if(shouldRestoreCancelEditFocus268(
+      ticket,directScope156,0,isForeground,draftReady70,
+      !!draftLoadError70,false))
+      replyComposerRef183.current?.focus();
+  },[editingMessage,directScope156,isForeground,draftReady70,draftLoadError70]);
   useEffect(()=>{draftEditEpoch251.current+=1;},[directScope156]);
   // Track only committed screens (not abandoned concurrent renders), before
   // passive cleanup effects can release the previous conversation's Send lock.
@@ -1476,7 +1492,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text numberOfLines={1} style={styles.replyComposerBody}>{editingMessage.content}</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
-        onPress={()=>{setEditingMessage(null);setEditingText('');}} style={styles.replyCancel}>
+        onPress={()=>{
+          cancelEditFocus268.current={
+            scope:directScope156,revision:0,
+            wasFocused:editComposerRef181.current?.isFocused()===true,
+          };
+          setEditingMessage(null);setEditingText('');
+        }} style={styles.replyCancel}>
         <Text style={styles.replyCancelText}>×</Text>
       </Pressable>
     </View>}
