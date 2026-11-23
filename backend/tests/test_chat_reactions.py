@@ -90,3 +90,53 @@ def test_messages_aggregate_reactions_without_exposing_other_user_ids(monkeypatc
         assert '00000000-0000-0000-0000-000000000004' not in response.text
     finally:
         app.dependency_overrides.clear()
+
+def test_quick_heart_requires_auth():
+    app.dependency_overrides.clear()
+    assert client.post(f'/api/v1/activities/{EVENT}/messages/reactions/quick-heart',
+                       json={'message_id': MESSAGE}).status_code == 401
+
+
+def test_quick_heart_uses_authenticated_idempotent_rpc(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller')
+    calls = []
+    def fake_rpc(name, params, jwt):
+        calls.append((name, params, jwt))
+        return {'message_id': MESSAGE, 'emoji': '❤️'}
+    monkeypatch.setattr(main, 'rpc', fake_rpc)
+    try:
+        for _ in range(2):
+            response = client.post(f'/api/v1/activities/{EVENT}/messages/reactions/quick-heart',
+                                   json={'message_id': MESSAGE})
+            assert response.status_code == 200
+            assert response.json() == {'message_id': MESSAGE, 'emoji': '❤️'}
+        assert calls == [('ensure_message_heart', {
+            'p_activity_id': EVENT, 'p_message_id': MESSAGE,
+        }, 'caller')] * 2
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_quick_heart_requires_uuid_before_database_access(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller')
+    monkeypatch.setattr(main, 'rpc', lambda *args: (_ for _ in ()).throw(AssertionError('No RPC')))
+    try:
+        response = client.post(f'/api/v1/activities/{EVENT}/messages/reactions/quick-heart',
+                               json={'message_id': 'not-a-uuid'})
+        assert response.status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_quick_heart_rejects_bad_rpc_confirmations(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='caller')
+    try:
+        for value in [None, [], {}, {'message_id': MESSAGE, 'emoji': None},
+                      {'message_id': MESSAGE, 'emoji': '👍'},
+                      {'message_id': USER, 'emoji': '❤️'}]:
+            monkeypatch.setattr(main, 'rpc', lambda *args, value=value: value)
+            response = client.post(f'/api/v1/activities/{EVENT}/messages/reactions/quick-heart',
+                                   json={'message_id': MESSAGE})
+            assert response.status_code == 503
+    finally:
+        app.dependency_overrides.clear()

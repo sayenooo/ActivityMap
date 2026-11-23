@@ -20,7 +20,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
 from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
-                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
+                      CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, QuickHeartInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
 
@@ -1259,6 +1259,21 @@ def toggle_reaction(activity_id: UUID, payload: ReactionInput,
         'p_message_id': str(payload.message_id),
         'p_emoji': payload.emoji,
     }, user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/messages/reactions/quick-heart', status_code=200)
+def ensure_quick_heart(activity_id: UUID, payload: QuickHeartInput,
+                       user: Identity = Depends(authenticated_user)):
+    """Idempotent quick gesture. Deliberate emoji taps use the original toggle."""
+    result = rpc('ensure_message_heart', {
+        'p_activity_id': str(activity_id),
+        'p_message_id': str(payload.message_id),
+    }, user.token)
+    if (not isinstance(result, dict) or
+        str(result.get('message_id')) != str(payload.message_id) or
+        result.get('emoji') != '❤️'):
+        raise HTTPException(503, 'Quick heart was not confirmed')
+    return {'message_id': str(payload.message_id), 'emoji': '❤️'}
 
 
 @app.post('/api/v1/activities/{activity_id}/messages', status_code=201)
