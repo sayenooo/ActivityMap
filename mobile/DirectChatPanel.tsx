@@ -738,7 +738,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         row.id===target282.id&&row.sender_id===target282.sender_id&&
         row.sent_at===target282.sent_at&&!row.deleted_at
         ?{...row,reactions:verified}:row));
-      setSelectedMessage(null);
+      setSelectedMessage(selected=>selected?.id===target282.id?null:selected);
     }catch(reason){
       if(current===instance.current)
         Alert.alert('React to message',reason instanceof Error?reason.message:'Unable to react.');
