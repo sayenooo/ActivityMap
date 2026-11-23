@@ -26,6 +26,8 @@ import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupTapInterrupted239} from './groupTapInterruption239';
 import {groupReplyState200} from './groupReplyState200';
 import {groupComposerOriginal264} from './groupComposerOriginal264';
+import {canReturnToGroupComposer265} from './groupComposerReturn265';
+import type {GroupComposerReturn265} from './groupComposerReturn265';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {groupVisibleDraft243,groupRecoverableDraft243} from './groupDraftEscrow243';
@@ -862,6 +864,10 @@ export default function ChatScreen({
     revision:number;message:ChatMessage|null;
   }>({revision:replyRevision217,message:null});
   const replyTo=visibleGroupReply217(replySelection217,replyRevision217);
+  const [composerReturn265,setComposerReturn265]=useState<GroupComposerReturn265|null>(null);
+  // Never store the bearer token in navigation state. The token-sensitive
+  // replyRevision217 distinguishes a later session, even A -> B -> A.
+  const composerReturnScope265=(activityId??'')+'|'+(userId??'');
   // The old render may still have a queued gesture or context-menu callback.
   // Check both the current conversation and the foreground mutation lifetime.
   const replyMutationRevision217=mutationOwner207.current.revision;
@@ -869,6 +875,7 @@ export default function ChatScreen({
     if(!currentGroupSend202(replyRevision217,sendOwner202.current)||
        !currentGroupSend202(replyMutationRevision217,mutationOwner207.current)||
        (next!==null&&!isForeground))return;
+    setComposerReturn265(null);
     setReplySelection217({revision:replyRevision217,message:next});
   }
   useEffect(()=>()=>{mutationOwner207.current={
@@ -1026,6 +1033,9 @@ export default function ChatScreen({
   // v127: quoted replies navigate only within this freshly loaded group history.
   const [replyJourney127,setReplyJourney127]=useState<{sourceId:string;targetId:string}|null>(null);
   const [replyHighlightId127,setReplyHighlightId127]=useState<string|null>(null);
+  const canReturnComposer265=canReturnToGroupComposer265(
+    composerReturn265,composerReturnScope265,replyRevision217,
+    composerOriginal264,isForeground,chat.status==='ACTIVE');
   const pendingReplyScroll127=useRef<{id:string;scope:string;retries:number}|null>(null);
   const replyRetryTimer127=useRef<ReturnType<typeof setTimeout>|null>(null);
   const activeReplyLink127=replyJourney127
@@ -1033,6 +1043,7 @@ export default function ChatScreen({
   const canReturnReply127=activeReplyLink127?.targetId===replyJourney127?.targetId&&
     replyReturnIndex127(visibleMessages,activeReplyLink127)!==null;
   useEffect(()=>{
+    setComposerReturn265(null);
     setReplyJourney127(null);setReplyHighlightId127(null);
     pendingReplyScroll127.current=null;
     if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
@@ -1043,6 +1054,9 @@ export default function ChatScreen({
       replyRetryTimer127.current=null;
     };
   },[activityId,userId,authToken]);
+  useEffect(()=>{
+    if(!isForeground)setComposerReturn265(null);
+  },[isForeground]);
   useEffect(()=>{
     if(!replyHighlightId127)return;
     const timeout=setTimeout(()=>setReplyHighlightId127(null),2200);
@@ -1070,8 +1084,24 @@ export default function ChatScreen({
     // quote jump so stale search highlighting cannot compete for the viewport.
     closeSearch();
     Keyboard.dismiss();
+    setReplyJourney127(null);
+    setComposerReturn265({
+      scope:composerReturnScope265,revision:replyRevision217,originalId:original,
+    });
     setReplyHighlightId127(original);
     scrollToReplyRow127(original);
+  }
+  function returnToGroupComposer265(){
+    // Do not revive a draft or navigate an old chat on a stale callback.
+    if(!currentGroupSend202(replyRevision217,sendOwner202.current)||
+       !currentGroupSend202(replyMutationRevision217,mutationOwner207.current)||
+       !canReturnToGroupComposer265(composerReturn265,
+         composerReturnScope265,replyRevision217,
+         groupComposerOriginal264(replyTo,messages,visibleMessages,isForeground),
+         isForeground,chat.status==='ACTIVE'))return;
+    setComposerReturn265(null);
+    jumpToLatest();
+    replyComposerRef183.current?.focus();
   }
   function jumpToGroupDay141(dayId:string){
     const choice=loadedGroupDays141.find(day=>day.id===dayId);
@@ -1079,6 +1109,7 @@ export default function ChatScreen({
     Keyboard.dismiss();
     setDayBrowseOpen141(false);
     setReplyJourney127(null);
+    setComposerReturn265(null);
     setReplyHighlightId127(dayId);
     scrollToReplyRow127(dayId);
   }
@@ -1086,6 +1117,7 @@ export default function ChatScreen({
     const link=replyJump127(visibleMessages,sourceId);
     if(!link)return;
     closeSearch();Keyboard.dismiss();
+    setComposerReturn265(null);
     setReplyJourney127({sourceId:link.sourceId,targetId:link.targetId});
     setReplyHighlightId127(link.targetId);
     scrollToReplyRow127(link.targetId);
@@ -1439,6 +1471,7 @@ export default function ChatScreen({
     setSelectedMatchId(null);
   }
   function jumpToLatest() {
+    setComposerReturn265(null);
     cancelGroupSearchJump145();
     closeSearch();
     nearBottom.current = true;
@@ -2103,6 +2136,21 @@ export default function ChatScreen({
           </View>
         </View>}
       </View>}
+    {!membersOpen&&!canReturnReply127&&canReturnComposer265&&<View
+      style={styles.replyReturnBar127}>
+      <Text style={styles.replyReturnLabel127} numberOfLines={1}>↳ Viewing original</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel="Back to group message draft"
+        accessibilityHint="Returns to your unsent reply without sending it"
+        style={styles.replyReturnButton127} onPress={returnToGroupComposer265}>
+        <Text style={styles.replyReturnButtonText127}>↩ Back to writing</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel="Dismiss group composer navigation"
+        style={styles.replyReturnDismiss127}
+        onPress={()=>setComposerReturn265(null)}>
+        <Text style={styles.replyReturnDismissText127}>×</Text>
+      </Pressable>
+    </View>}
     {!membersOpen&&canReturnReply127&&<View style={styles.replyReturnBar127}>
       <Text style={styles.replyReturnLabel127} numberOfLines={1}>↳ Original message</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Back to replied group message"
