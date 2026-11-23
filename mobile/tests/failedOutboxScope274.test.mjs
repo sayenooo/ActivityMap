@@ -146,6 +146,90 @@ test('v274 no automatic retry, draft rewrite or modal keyboard side effect',()=>
  assert.ok(group.includes('onPress={sendSelectedReply}'));
  assert.ok(direct.includes('onPress={()=>void send()}'));
 });
+// Exercise the actual JSX onPress bodies with controlled committed data.
+// This detects unscoped Copy/Dismiss regressions, not only helper regressions.
+function actualFailedPress274(label,state){
+ const start=direct.indexOf('accessibilityLabel="'+label+'"');
+ const press=direct.indexOf('onPress={()=>{',start);
+ const end=direct.indexOf('}}',press+'onPress={()=>{'.length);
+ assert.ok(start>=0&&press>start&&end>press,'No action for '+label);
+ const body=direct.slice(press+'onPress={()=>{'.length,end);
+ const keys=['isForeground','pending','directScope156','latestDirectScope167',
+   'committedFailedOutbox274','canActOnFailedRow274','canActOnFailedNotice274',
+   'Clipboard','setPendingDirect131','failedPending130','setFailedPending130'];
+ const callback=Function(...keys,'return ()=>{'+body+'};')(
+   ...keys.map(key=>state[key]));
+ callback();
+}
+function createFailedActions274(activeScope='user|peer|session',
+ rows=[{id:'local-direct-12',content:'unsent private text',delivery:'failed'}],
+ notice='earlier text',foreground=true){
+ const state={
+  directScope156:'user|peer|session',isForeground:foreground,
+  pending:{id:'local-direct-12',content:'unsent private text',delivery:'failed'},
+  latestDirectScope167:{current:activeScope},
+  committedFailedOutbox274:{current:{scope:activeScope,rows,notice}},
+  failedPending130:'earlier text',
+  canActOnFailedRow274,canActOnFailedNotice274,
+  copied:[],removed:0,noticeDismissed:0,
+ };
+ state.Clipboard={setStringAsync:value=>{
+  state.copied.push(value);
+  return Promise.resolve();
+ }};
+ state.setPendingDirect131=updater=>{
+  state.removed+=1;
+  state.committedFailedOutbox274.current.rows=
+   updater(state.committedFailedOutbox274.current.rows);
+ };
+ state.setFailedPending130=value=>{
+  state.noticeDismissed+=1;
+  state.committedFailedOutbox274.current.notice=value;
+ };
+ return state;
+}
+test('v274 actual pending Copy and Dismiss work only for committed matching row',()=>{
+ const current=createFailedActions274();
+ actualFailedPress274('Copy failed private message',current);
+ assert.deepEqual(current.copied,['unsent private text']);
+ actualFailedPress274('Dismiss failed private message',current);
+ assert.equal(current.removed,1);
+ assert.equal(current.committedFailedOutbox274.current.rows.length,0);
+ // The row is now gone; a delayed Copy cannot recover the old content.
+ actualFailedPress274('Copy failed private message',current);
+ assert.equal(current.copied.length,1);
+});
+test('v274 actual pending Copy and Dismiss cannot act on switched peer or A-B-A',()=>{
+ const switched=createFailedActions274('user|other|session');
+ actualFailedPress274('Copy failed private message',switched);
+ actualFailedPress274('Dismiss failed private message',switched);
+ assert.deepEqual(switched.copied,[]);
+ assert.equal(switched.removed,0);
+ const reopened=createFailedActions274('user|peer|session',[]);
+ actualFailedPress274('Copy failed private message',reopened);
+ actualFailedPress274('Dismiss failed private message',reopened);
+ assert.deepEqual(reopened.copied,[]);
+ assert.equal(reopened.removed,0);
+});
+test('v274 actual old unsent notice actions respect peer, notice and foreground',()=>{
+ const current=createFailedActions274();
+ actualFailedPress274('Copy earlier unsent private message',current);
+ actualFailedPress274('Dismiss earlier unsent private message',current);
+ assert.deepEqual(current.copied,['earlier text']);
+ assert.equal(current.noticeDismissed,1);
+ const switched=createFailedActions274('user|other|session');
+ actualFailedPress274('Copy earlier unsent private message',switched);
+ actualFailedPress274('Dismiss earlier unsent private message',switched);
+ assert.deepEqual(switched.copied,[]);
+ assert.equal(switched.noticeDismissed,0);
+ const stale=createFailedActions274('user|peer|session',[],null);
+ actualFailedPress274('Copy earlier unsent private message',stale);
+ assert.equal(stale.copied.length,0);
+ const background=createFailedActions274('user|peer|session',undefined,undefined,false);
+ actualFailedPress274('Copy earlier unsent private message',background);
+ assert.equal(background.copied.length,0);
+});
+
 test('v274 source TypeScript and both TSX screens parse cleanly',()=>{
  for(const [name,source,kind] of [
   ['chatFailedActionScope274.ts',helper,ts.ScriptKind.TS],
