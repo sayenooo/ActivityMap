@@ -18,6 +18,8 @@ import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
+import {allowSavedEditReturn270} from './chatSavedEditFocus270';
+import type {SavedEditTicket270} from './chatSavedEditFocus270';
 import {chatMenuFocusTarget269} from './chatMenuFocus269';
 import type {ChatMenuFocusTicket269} from './chatMenuFocus269';
 import {groupFailedScrollOffset266} from './groupFailedScrollOffset266';
@@ -1275,10 +1277,14 @@ export default function ChatScreen({
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
   const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
+  // An explicit new Edit or Cancel owns a fresh epoch: late Save ACKs from
+  // an earlier edit must not close the new edit or steal its keyboard.
+  const editIntentRevision270=useRef(0);
   const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
     cancelEditFocus268.current=null;
+    editIntentRevision270.current+=1;
     menuFocus269.current=null;
   },[activityId,userId,authToken]);
   useEffect(()=>{
@@ -1319,6 +1325,7 @@ export default function ChatScreen({
     menuFocus269.current={
       kind:'edit',scope:photoScope124,revision:menuRevision218,messageId:message.id,
     };
+    editIntentRevision270.current+=1;
     setEditingMessage(message);
     setEditingText(message.content);
     setReplyTo(null);
@@ -1335,13 +1342,29 @@ export default function ChatScreen({
     const startedRevision207=mutationOwner207.current.revision;
     const targetId207=editingMessage.id;
     if(!beginGroupMutation216('edit',targetId207,startedRevision207))return;
+    const savedEditTicket270:SavedEditTicket270={
+      scope:photoScope124,sessionRevision:replyRevision217,
+      editIntent:editIntentRevision270.current,messageId:targetId207,
+      focusedAtSubmit:editComposerRef181.current?.isFocused()===true,
+    };
     try{
       await onEditMessage(targetId207,text);
-      // The request may finish after A -> B -> A. Only its original
-      // conversation may dismiss the edit UI or show a result.
-      if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;
-      setEditingMessage(current=>current?.id===targetId207?null:current);
-      setEditingText('');
+      // Only the original session and still-active Edit intent may close the
+      // composer. A user may have cancelled during the network request.
+      if(!currentGroupSend202(startedRevision207,mutationOwner207.current)||
+         !currentGroupSend202(replyRevision217,sendOwner202.current))return;
+      const sameIntent270=editIntentRevision270.current===savedEditTicket270.editIntent;
+      if(sameIntent270){
+        const returnFocus270=allowSavedEditReturn270(
+          savedEditTicket270,photoScope124,replyRevision217,editIntentRevision270.current,
+          editingMessage?.id,isForeground,chat.status==='ACTIVE',
+          editComposerRef181.current?.isFocused()===true);
+        if(returnFocus270)cancelEditFocus268.current={
+          scope:photoScope124,revision:replyRevision217,wasFocused:true,
+        };
+        setEditingMessage(current=>current?.id===targetId207?null:current);
+        setEditingText('');
+      }
       setActionMessage(current=>current?.id===targetId207?null:current);
     }catch(reason){
       if(currentGroupSend202(startedRevision207,mutationOwner207.current))
@@ -2898,6 +2921,7 @@ export default function ChatScreen({
                 if(!isForeground||
                    !currentGroupSend202(replyRevision217,sendOwner202.current)||
                    !currentGroupSend202(replyMutationRevision217,mutationOwner207.current))return;
+                editIntentRevision270.current+=1;
                 cancelEditFocus268.current={
                   scope:photoScope124,revision:replyRevision217,
                   wasFocused:editComposerRef181.current?.isFocused()===true,
