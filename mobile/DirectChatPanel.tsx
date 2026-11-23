@@ -741,7 +741,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       const saved=await api<DirectMessage>(
         `/me/direct-messages/${encodeURIComponent(peerId)}/${editTarget270}`,
         token,'PATCH',{content:editingText.trim()});
-      if(!validDirectMessage(saved)||saved.id!==editTarget270)
+      if(!validDirectMessage(saved)||saved.id!==editTarget270||
+         saved.sender_id!==editingMessage.sender_id||
+         saved.sent_at!==editingMessage.sent_at||!!saved.deleted_at)
         throw Error('Message edit not confirmed.');
       if(current===instance.current&&latestDirectScope167.current===directScope156){
         // An asynchronous poll may delete or change the original AFTER our
