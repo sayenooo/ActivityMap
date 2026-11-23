@@ -58,7 +58,7 @@ test('v238 failed bubble labels follow current authenticated Reply availability'
  assert.ok(group.includes("item.reply_to_id!=null)"));
  assert.ok(group.includes('groupReplyState200({id:item.reply_to_id},messages).target'));
  assert.ok(group.includes('const failedReplyReady238=item.reply_to_id==null||!!failedReplyTarget238;'));
- assert.ok(group.includes('accessibilityLabel={failedAction272==='copy''));
+ assert.ok(group.includes("accessibilityLabel={failedAction272==='copy'"));
  assert.ok(group.includes('The original reply is unavailable. Copy the text without changing your draft'));
  assert.ok(group.includes('sourceAvailable:failedReplyReady238'));
 });
