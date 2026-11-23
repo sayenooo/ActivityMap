@@ -91,7 +91,7 @@ test('v131 sending immediately creates an accessible pending bubble and locks do
  assert.ok(dm.includes("delivery:'sending'"));
  assert.ok(dm.includes('setPendingDirect131(rows=>[...rows,optimistic131].slice(-20))'));
  assert.ok(dm.includes("pending.delivery==='sent'?'Private message sent':'Private message not confirmed'"));
- assert.ok(dm.includes('disabled={!draft.trim()||sending||'));
+ assert.ok(dm.includes('disabled={!draftReady70||draftLoadError70||!draft.trim()||sending||'));
  assert.ok(dm.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
 });
 test('v131 server result is reconciled by saved.id, never content-matched',()=>{
@@ -105,7 +105,7 @@ test('v131 failures preserve local text without any automatic network retry',()=
  assert.ok(dm.includes("setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'))"));
  assert.ok(dm.includes("pending.delivery==='failed'&&<View"));
  assert.ok(dm.includes('accessibilityLabel="Restore failed private draft"'));
- assert.ok(dm.includes('if(draft.trim()||sending)return;'));
+ assert.ok(dm.includes('if(!draftReady70||draftLoadError70||draft.trim()||sending)return;'));
  assert.ok(dm.includes('accessibilityLabel="Copy failed private message"'));
  assert.ok(dm.includes('accessibilityLabel="Dismiss failed private message"'));
  assert.ok(!source.includes('fetch('));
@@ -140,7 +140,7 @@ test('v131 fresh typing replaces the visible input without appending old sent te
  assert.ok(dm.includes('setHiddenSubmittedDraft131(null);'));
  assert.ok(dm.includes('latestDraft130.current=value;'));
  assert.ok(dm.includes('setDraft(value);'));
- assert.ok(dm.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+ assert.ok(dm.includes('if(directDraftMayClear251(submittedDraft130,latestDraft130.current,'));
 });
 test('v131 a finished request unhides unsent text on errors and clears only confirmed originals',()=>{
  assert.ok(dm.includes('}finally{'));

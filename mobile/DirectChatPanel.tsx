@@ -47,7 +47,8 @@ import {reactionChoice139} from './reactionChoice139';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
 import {visibleDirectMessages131,pruneDirectOutbox131,markDirectOutbox131} from './directOutbox131';
 import type {DirectOutboxMessage131} from './directOutbox131';
-import {CHAT_TEXT_LIMIT130,composerLimitHint130,shouldClearConfirmedDraft130} from './messageComposer130';
+import {CHAT_TEXT_LIMIT130,composerLimitHint130} from './messageComposer130';
+import {directDraftMayClear251} from './directDraftIntent251';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import type {DirectMessage,DirectPeer} from './directMessages';
@@ -195,7 +196,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const composerValue131=hiddenSubmittedDraft131===draft?'':draft;
   const latestDraft130=useRef(draft);
   latestDraft130.current=draft;
+  const draftEditEpoch251=useRef(0);
   function changePrivateDraft130(value:string){
+    // Even typing the exact same text again is a new, protected intent.
+    draftEditEpoch251.current+=1;
     setHiddenSubmittedDraft131(null);
     latestDraft130.current=value;
     setDraft(value);
@@ -271,6 +275,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const peerId=peer.user_id;
   const directScope137=peerId+'|'+userId;
   const directScope156=userId+'|'+peerId+'|'+token;
+  useEffect(()=>{draftEditEpoch251.current+=1;},[directScope156]);
   // Track only committed screens (not abandoned concurrent renders), before
   // passive cleanup effects can release the previous conversation's Send lock.
   const latestDirectScope167=useRef(directScope156);
@@ -482,6 +487,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   async function send(){
     const content=draft.trim();
     const submittedDraft130=draft;
+    const submittedDraftEpoch251=draftEditEpoch251.current;
     if(!draftReady70||draftLoadError70||!content||content.length>CHAT_TEXT_LIMIT130||
        sendLock.current||!isForeground)return;
     const replyId=replyTo?.id;
@@ -521,7 +527,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       setMessages(old=>mergeDirectMessages(old,[saved]));
       setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'sent',saved.id));
       // This network response must not erase a newer draft typed while sending.
-      if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){
+      if(directDraftMayClear251(submittedDraft130,latestDraft130.current,
+          submittedDraftEpoch251,draftEditEpoch251.current)){
+        draftEditEpoch251.current+=1;
         latestDraft130.current='';
         setDraft('');
       }
@@ -1440,7 +1448,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}
           onPress={()=>{
             if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return;
-            setDraft(invitationDraft70);
+            changePrivateDraft130(invitationDraft70);
             setShowInvite70(false);
           }}
           style={[styles.invitePrimary70,
