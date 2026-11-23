@@ -52,6 +52,7 @@ import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClo
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChatUntilVerified227} from './groupRefreshRecovery225';
 import {mayApplyGroupForward224} from './groupForwardSurface224';
+import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
@@ -1265,6 +1266,11 @@ export default function App() {
     if(target.kind==='group'){
       const eligible=inboxRows.some(row=>row.activity.id===target.id&&row.activity.status==='ACTIVE');
       if(!eligible)throw Error('This activity chat is no longer available.');
+      // The ordinary Send composer is disabled during access revalidation.
+      // Forward is a separate write path and must honor the same READ_ONLY
+      // restriction when the destination is the currently selected group.
+      if(!mayForwardToCurrentGroup228(target.id,selectedEventId.current,chat?.status??null))
+        throw Error('This group is read-only until access is verified.');
       // Capture both view and history lifetimes BEFORE the network request.
       // A -> B -> A, closing/reopening a chat, losing access or backgrounding
       // must not re-insert an old response into a newly authorized timeline.

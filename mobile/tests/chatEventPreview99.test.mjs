@@ -151,7 +151,7 @@ test('v99 preserves member directory, chat search, send and old Back route',()=>
   'accessibilityLabel="Send message"','accessibilityLabel="Group settings"',
   "membersOpen ? 'Chat' : 'Members'"])
   assert.ok(screen.includes(v),v);
- assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
+ assert.ok(app.includes('onOpenChat={openExploreChat227}'));
  assert.ok(app.includes('else setScreen(detailsOrigin);'));
 });
 test('v99 Typescript return guards never dereference a nullable route',()=>{

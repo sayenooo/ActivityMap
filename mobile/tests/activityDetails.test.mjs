@@ -88,7 +88,7 @@ test('Join/Leave use the existing authenticated endpoint, and unread chat remain
   assert.ok(app.includes("await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST')"));
   assert.ok(app.includes("if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;"));
   assert.ok(app.includes("onJoinLeave={joinLeaveSelectedActivity}"));
-  assert.ok(app.includes("onOpenChat={() => setChatOpen(true)}"));
+  assert.ok(app.includes("onOpenChat={openExploreChat227}"));
   assert.ok(details.includes("onJoinLeave: () => void"));
   assert.ok(details.includes("onOpenChat: () => void"));
   assert.ok(details.includes("!userId || !membershipReady"));

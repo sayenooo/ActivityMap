@@ -131,7 +131,7 @@ test('v97 existing sticky Chat and Join/Leave remain intact',()=>{
   'accessibilityLabel="Open activity chat"','onPress={onOpenChat} disabled={busy}',
   'onPress={joinOrConfirmLeave}',"Alert.alert('Leave this activity?'"])
   assert.ok(panel.includes(value),value);
- assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
+ assert.ok(app.includes('onOpenChat={openExploreChat227}'));
 });
 test('v97 server remains the chat and membership source of truth',()=>{
  for(const value of ['chat-access','participation','setMembership(updated)',
