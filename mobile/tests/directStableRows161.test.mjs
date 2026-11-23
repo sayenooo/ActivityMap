@@ -85,7 +85,8 @@ test('v180 tapping a private bubble no longer triggers edit after typing',()=>{
 test('v161 other-person tap does not force edit or reveal message actions',()=>{
  has(renderer,'onPress={()=>{');
  has(renderer,'onLongPress={event=>{');
- has(renderer,'if(!message.deleted_at){');
+ has(renderer,'if(!message.deleted_at&&isForeground&&');
+ has(renderer,'latestDirectScope167.current===directScope156');
 });
 test('v161 reply-to-quote routes through current scope checked handler',()=>{
  has(renderer,'action?.scope===directScope156)action.jumpReply(message.id);');
