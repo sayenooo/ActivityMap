@@ -104,7 +104,7 @@ test('v274 private committed outbox is read from layout effects, not discarded r
  assert.ok(direct.includes('const committedFailedOutbox274=useRef({'));
  assert.ok(direct.includes('React.useLayoutEffect(()=>{\n    committedFailedOutbox274.current={'));
  assert.ok(direct.includes("committedFailedOutbox274.current={scope:'',rows:[],notice:null};"));
- assert.ok(direct.includes('},[directScope156,pendingDirect131,failedPending130]);'));
+ assert.ok(direct.includes('},[directScope156,scopedPending275,scopedFailedNotice275]);'));
 });
 test('v274 private Restore also rejects a no-longer-committed failed row',()=>{
  assert.ok(privateFailed.includes('!canActOnFailedRow274({'));
