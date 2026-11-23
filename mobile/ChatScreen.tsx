@@ -25,6 +25,7 @@ import {showGroupBubbleFooter198} from './groupBubbleFooter198';
 import {groupDoubleTap199} from './groupDoubleTap199';
 import {groupTapInterrupted239} from './groupTapInterruption239';
 import {groupReplyState200} from './groupReplyState200';
+import {groupComposerOriginal264} from './groupComposerOriginal264';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {groupVisibleDraft243,groupRecoverableDraft243} from './groupDraftEscrow243';
@@ -908,6 +909,8 @@ export default function ChatScreen({
   const replyUnavailable200=replyState200.status==='unavailable';
   const visibleMessages = useMemo<ChatViewMessage[]>(() =>
     visibleChatMessages<ChatViewMessage>(messages, scopedOutbox202), [messages, scopedOutbox202]);
+  const composerOriginal264=groupComposerOriginal264(
+    replyTo,messages,visibleMessages,isForeground);
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(visibleMessages),[visibleMessages]);
   // v136: date labels and reply navigation plans don't change on scroll,
   // keyboard focus, message search, or any unrelated component state updates.
@@ -1054,6 +1057,18 @@ export default function ChatScreen({
     setShowJumpToLatest(true);
     pendingReplyScroll127.current={id,scope:photoScope124,retries:0};
     list.current?.scrollToIndex({index,animated:true,viewPosition:0.38});
+  }
+  function jumpToComposerOriginal264(){
+    // React callbacks from A -> B -> A or a backgrounded group cannot
+    // replay a previous quote. Resolve again at the moment of the press.
+    if(!currentGroupSend202(replyRevision217,sendOwner202.current)||
+       !currentGroupSend202(replyMutationRevision217,mutationOwner207.current))return;
+    const original=groupComposerOriginal264(
+      replyTo,messages,visibleMessages,isForeground);
+    if(!original)return;
+    Keyboard.dismiss();
+    setReplyHighlightId127(original);
+    scrollToReplyRow127(original);
   }
   function jumpToGroupDay141(dayId:string){
     const choice=loadedGroupDays141.find(day=>day.id===dayId);
@@ -2774,16 +2789,26 @@ export default function ChatScreen({
           </View>}
           {!editingMessage && !!replyTo && <View style={[styles.composerReply,
             replyUnavailable200&&styles.replyUnavailable200]}>
-            <View style={styles.composerReplyText}>
+            <Pressable accessibilityRole="button"
+              accessibilityLabel={composerOriginal264
+                ?'Jump to original group reply message':'Original group reply message unavailable'}
+              accessibilityHint="Shows the current loaded original without sending or clearing your reply"
+              accessibilityState={{disabled:!composerOriginal264}}
+              disabled={!composerOriginal264}
+              onPress={jumpToComposerOriginal264}
+              style={[styles.composerReplyText,styles.composerReplyTap264,
+                !composerOriginal264&&styles.composerReplyDisabled264]}>
               <Text style={styles.composerReplyName} numberOfLines={1}>
-                {replyUnavailable200?'Reply unavailable':`Reply to ${getSenderName(replyState200.target??replyTo)}`}
+                {replyUnavailable200?'Reply unavailable':
+                  `Reply to ${getSenderName(replyState200.target??replyTo)}`}
+                {composerOriginal264?' · View original ›':''}
               </Text>
               <Text style={styles.composerReplyBody} numberOfLines={2}>
                 {replyUnavailable200
                   ?'Original message is no longer available. Cancel this reply to send.'
                   :replyState200.target?.content??replyTo.content}
               </Text>
-            </View>
+            </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Cancel reply"
               style={styles.cancelReply} onPress={() => setReplyTo(null)}>
               <Text style={styles.cancelReplyText}>✕</Text>
@@ -3666,6 +3691,8 @@ const styles = StyleSheet.create({
   composerReply:{flexDirection:'row',alignItems:'center',paddingHorizontal:16,paddingTop:10,paddingBottom:9,gap:12,backgroundColor:'#322B3C'},
   replyUnavailable200:{backgroundColor:'#48323A',borderTopWidth:1,borderTopColor:'#80505B'},
   composerReplyText:{flex:1,borderLeftWidth:3,borderLeftColor:'#C4A4FF',paddingLeft:10},
+  composerReplyTap264:{minHeight:48,justifyContent:'center',paddingVertical:5},
+  composerReplyDisabled264:{opacity:0.8},
   composerReplyName:{fontSize:12,color:'#EDD9FF',fontWeight:'900'},
   composerReplyBody:{fontSize:12,color:'#C2B4C8'},
   cancelReply: { padding: 8 }, cancelReplyText: { fontSize: 16, color: '#687b93' },
