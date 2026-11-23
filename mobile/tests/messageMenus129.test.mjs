@@ -97,7 +97,7 @@ test('v180 anchored overlay is dismissible and stays inside phone bounds',()=>{
 test('v180 authentication, sending, draft and gallery safeguards remain unchanged',()=>{
  assert.ok(group.includes('const MEDIA_UPLOADS_PAUSED = true;'));
  assert.ok(group.includes('onPress={sendSelectedReply}'));
- assert.ok(group.includes('onReact(messageId,emoji)'));
+ assert.ok(group.includes('onReact(messageId,emoji,quickAdd240)'));
  assert.ok(dm.includes('sendLock.current=true'));
  assert.ok(dm.includes('onPress={()=>void send()}'));
  assert.ok(!popover.includes('api('));
