@@ -109,10 +109,11 @@ test('v270 private Save validates matching server ID before merging',()=>{
  assert.ok(privateSave.includes("if(!validDirectMessage(saved)||saved.id!==editTarget270)"));
  assert.ok(privateSave.includes("throw Error('Message edit not confirmed.')"));
  assert.ok(privateSave.includes('latestDirectScope167.current===directScope156'));
- assert.ok(privateSave.includes('setMessages(before=>mergeDirectMessages(before,[saved]))'));
+ assert.ok(privateSave.includes('setMessages(before=>chatEditConflict287(editingMessage,'));
+ assert.ok(privateSave.includes("?mergeDirectMessages(before,[saved]):before"));
 });
 test('v270 private late ACK updates history but cannot close a newer Edit intent',()=>{
- const idx=privateSave.indexOf('setMessages(before=>mergeDirectMessages(before,[saved]));');
+ const idx=privateSave.indexOf('setMessages(before=>chatEditConflict287(editingMessage,');
  const conditional=privateSave.indexOf('if(editIntentRevision270.current===savedEditTicket270.editIntent)');
  const reset=privateSave.indexOf("setEditingMessage(null);setEditingText('');setSelectedMessage(null);");
  assert.ok(idx>=0&&conditional>idx&&reset>conditional);
