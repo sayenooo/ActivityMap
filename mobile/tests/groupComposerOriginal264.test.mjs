@@ -77,8 +77,10 @@ test('v264 actual jump verifies session owner and current reply at tap time',()=
  assert.ok(body.includes('currentGroupSend202(replyRevision217,sendOwner202.current)'));
  assert.ok(body.includes('currentGroupSend202(replyMutationRevision217,mutationOwner207.current)'));
  assert.ok(body.includes('groupComposerOriginal264('));
+ assert.ok(body.includes('closeSearch()'));
  assert.ok(body.includes('Keyboard.dismiss()'));
  assert.ok(body.includes('scrollToReplyRow127(original)'));
+ assert.ok(body.indexOf('closeSearch()')<body.indexOf('scrollToReplyRow127(original)'));
  for(const bad of ['setReplyTo(null)','onSend(', 'onDraftChange(', 'setDraft(', 'fetch('])
   assert.ok(!body.includes(bad),bad);
 });
