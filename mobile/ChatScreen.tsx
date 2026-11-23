@@ -2545,6 +2545,8 @@ export default function ChatScreen({
                 if(!isForeground||
                    !currentGroupSend202(menuRevision218,mutationOwner207.current))return;
                 Keyboard.dismiss();
+                // New actions must not inherit a stale modal focus ticket.
+                menuFocus269.current=null;
                 setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
                 setMessageScope180(photoScope124);
                 setActionMessage(item);
