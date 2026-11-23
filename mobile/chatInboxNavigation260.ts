@@ -15,10 +15,12 @@ export function primaryInboxFolders260<T extends InboxFolder260>(
   const primary=primary260.flatMap(value=>{
     const item=byValue.get(value);return item?[item]:[];
   });
-  // A hidden active folder would break navigation context for screen readers.
+  // On narrow phones a selected advanced chip must appear BEFORE the primary
+  // rail; appending it would leave the selected context off-screen in the
+  // horizontal scroll even though it existed in the React tree.
   if(!expanded&&!primary260.includes(selected)){
     const active=byValue.get(selected);
-    if(active)primary.push(active);
+    if(active)return [active,...primary];
   }
   return primary;
 }
