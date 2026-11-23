@@ -45,12 +45,12 @@ test('destination validation excludes corrupt or spoofed identifiers and de-dupl
 
 test('forward picker requires explicit selection AND Send, prevents repeat taps and duplicate network retries',()=>{
  assert.ok(picker.includes("onPress={()=>setChosen(row)}"));
- assert.ok(picker.includes("disabled={!chosen||busy}"));
+ assert.ok(picker.includes('disabled={!activeChosen232||busy}'));
  assert.ok(picker.includes("onPress={()=>void send()}"));
- assert.ok(picker.includes('if(!chosen||submitting.current)return'));
+ assert.ok(picker.includes('if(!destination232||submitting.current)return'));
  assert.ok(picker.includes('submitting.current=true'));
  assert.ok(picker.includes('submitting.current=false'));
- assert.ok(picker.includes('await onSend(chosen,forwardContent(text))'));
+ assert.ok(picker.includes('await onSend(destination232,forwardContent(text))'));
  assert.ok(picker.includes('Check the destination before trying again to avoid duplicates.'));
  assert.ok(picker.includes('setChosen(null)'));
 });

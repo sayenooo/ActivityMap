@@ -4,6 +4,7 @@ import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow} from './directMessages';
 import {validDirectInbox} from './directMessages';
 import {filterForwardTargets,forwardContent} from './messageForward';
+import {currentForwardSelection232} from './forwardSelection232';
 import type {ForwardTarget} from './messageForward';
 
 type Props={
@@ -27,13 +28,17 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
    return [...validGroups,...friends];
  },[groups,directs]);
  const shown=useMemo(()=>filterForwardTargets(targets,query),[targets,query]);
+ // If membership changes while this modal is open, invalidate the old
+ // selection during render rather than relying on an effect after Send.
+ const activeChosen232=currentForwardSelection232(chosen,shown);
  async function send(){
-   if(!chosen||submitting.current)return;
+   const destination232=activeChosen232;
+   if(!destination232||submitting.current)return;
    submitting.current=true;setBusy(true);
    try{
-     await onSend(chosen,forwardContent(text));
+     await onSend(destination232,forwardContent(text));
      onClose();
-     Alert.alert('Forwarded',`Message sent to ${chosen.title}.`);
+     Alert.alert('Forwarded',`Message sent to ${destination232.title}.`);
    }catch(reason){
      Alert.alert('Could not confirm forwarding',
        (reason instanceof Error?reason.message:'Please check the destination chat.')+
@@ -63,25 +68,31 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
        value={query} onChangeText={value=>{setQuery(value);setChosen(null);}} autoCorrect={false} autoCapitalize="none"
        editable={!busy} style={styles.search}/>
      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
-       {shown.length===0&&<Text style={styles.empty}>No available conversations. Join a group or add a friend.</Text>}
+       {shown.length===0&&<Text style={styles.empty}>
+         {query.trim()?'No matching conversations. Try another search.':
+           'No available conversations. Join a group or add a friend.'}
+       </Text>}
        {shown.map(row=><Pressable key={row.kind+':'+row.id} accessibilityRole="button"
          accessibilityLabel={`Forward to ${row.kind} ${row.title}`}
-         accessibilityState={{selected:chosen?.kind===row.kind&&chosen?.id===row.id}}
+         accessibilityState={{selected:activeChosen232?.kind===row.kind&&activeChosen232?.id===row.id}}
          disabled={busy} onPress={()=>setChosen(row)}
-         style={[styles.destination,chosen?.kind===row.kind&&chosen?.id===row.id&&styles.selected]}>
+         style={[styles.destination,activeChosen232?.kind===row.kind&&activeChosen232?.id===row.id&&styles.selected]}>
          <Text style={styles.destinationIcon}>{row.kind==='group'?'👥':'✉'}</Text>
          <View style={styles.destinationText}>
            <Text numberOfLines={1} style={styles.destinationTitle}>{row.title}</Text>
            <Text style={styles.category}>{row.kind==='group'?'Activity group':'Private friend'}</Text>
          </View>
-         {chosen?.kind===row.kind&&chosen?.id===row.id&&<Text style={styles.check}>✓</Text>}
+         {activeChosen232?.kind===row.kind&&activeChosen232?.id===row.id&&<Text style={styles.check}>✓</Text>}
        </Pressable>)}
      </ScrollView>
      <View style={styles.footer}>
-       {!!chosen&&<Text numberOfLines={1} style={styles.selection}>To: {chosen.title}</Text>}
+       {!!chosen&&!activeChosen232&&<Text style={styles.selection}>
+         That conversation is no longer available. Choose another.
+       </Text>}
+       {!!activeChosen232&&<Text numberOfLines={1} style={styles.selection}>To: {activeChosen232.title}</Text>}
        <Pressable accessibilityRole="button" accessibilityLabel="Confirm forward message"
-         disabled={!chosen||busy} onPress={()=>void send()}
-         style={[styles.send,(!chosen||busy)&&styles.disabled]}>
+         disabled={!activeChosen232||busy} onPress={()=>void send()}
+         style={[styles.send,(!activeChosen232||busy)&&styles.disabled]}>
          {busy?<ActivityIndicator color="#fff"/>:<Text style={styles.sendText}>Send forwarded message</Text>}
        </Pressable>
      </View>
