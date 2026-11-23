@@ -60,7 +60,7 @@ test('v205 hook never exposes stale text or stale ready/error in a new thread',(
    'previous.scope===scope?previous:{scope,value:\'\'}',
    'touched.current.scope===scope&&touched.current.dirty',
    'applyLoadedDraft205(active,scope,scopeOwner205.current,',
-   'if(scopeOwner205.current!==scope)return;',
+   'if(scopeOwner205.current!==scope||!editorCurrent249()||',
  ])assert.ok(hook.includes(token),token);
 });
 

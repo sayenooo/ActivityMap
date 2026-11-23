@@ -15,6 +15,7 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
   const [draftValue205,setLocalDraft]=useState<ScopedDraft205>({scope,value:''});
   const [loadStatus205,setLoadStatus205]=useState<DraftLoadStatus205>(
     {scope,ready:false,error:false});
+  const [retryCount250,setRetryCount250]=useState(0);
   const scopeOwner205=useRef(scope);
   scopeOwner205.current=scope;
   // A -> B -> A reuses the same account/thread key. A scoped closure from
@@ -31,44 +32,54 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     editorOwner249.current,scope,editorRevision249,mounted249.current);
   const touched=useRef<{scope:string;dirty:boolean}>({scope,dirty:false});
   if(touched.current.scope!==scope)touched.current={scope,dirty:false};
-  const draft=visibleScopedDraft205(scope,draftValue205);
+  const draft=visibleScopedDraft205(scope,draftValue205,editorRevision249);
   const {ready:draftReady70,error:draftLoadError70}=
-    scopedDraftStatus205(scope,loadStatus205);
+    scopedDraftStatus205(scope,loadStatus205,editorRevision249);
 
   useEffect(()=>{
     let active=true;
-    setLocalDraft(previous=>previous.scope===scope?previous:{scope,value:''});
-    setLoadStatus205({scope,ready:false,error:false});
+    setLocalDraft(previous=>
+      previous.scope===scope&&previous.revision===editorRevision249
+        ?previous:{scope,revision:editorRevision249,value:''});
+    setLoadStatus205({scope,revision:editorRevision249,ready:false,error:false});
     // Root navigation is mounted even before sign-in or activity selection.
     if(!accountId||!threadId){
-      setLoadStatus205({scope,ready:true,error:false});
+      setLoadStatus205({scope,revision:editorRevision249,ready:true,error:false});
       return ()=>{active=false;};
     }
     void drafts.load(accountId,kind,threadId).then(value=>{
       // A late read never replaces newer typing and is always scope-bound.
       if(editorCurrent249()&&applyLoadedDraft205(active,scope,scopeOwner205.current,
         touched.current.scope===scope&&touched.current.dirty))
-        setLocalDraft({scope,value});
+        setLocalDraft({scope,revision:editorRevision249,value});
       if(active&&editorCurrent249()&&scopeOwner205.current===scope)
-        setLoadStatus205({scope,ready:true,error:false});
+        setLoadStatus205({scope,revision:editorRevision249,ready:true,error:false});
     }).catch(()=>{
       // Secure storage may contain an unreadable existing draft.
       // Fail closed rather than permitting an invitation to overwrite it.
       if(active&&editorCurrent249()&&scopeOwner205.current===scope)
-        setLoadStatus205({scope,ready:false,error:true});
+        setLoadStatus205({scope,revision:editorRevision249,ready:false,error:true});
     });
     return ()=>{active=false;};
-  },[accountId,kind,threadId,scope]);
+  },[accountId,kind,threadId,scope,editorRevision249,retryCount250]);
 
   function setDraft(value:string){
     // A late callback from the previous chat must never edit the new chat.
-    if(scopeOwner205.current!==scope||!editorCurrent249())return;
+    // Do not overwrite a still-loading or unreadable encrypted draft.
+    if(scopeOwner205.current!==scope||!editorCurrent249()||
+       !draftReady70||draftLoadError70)return;
     touched.current={scope,dirty:true};
-    setLocalDraft({scope,value});
+    setLocalDraft({scope,revision:editorRevision249,value});
     if(!accountId||!threadId)return;
     // Every change is queued: leaving the screen cannot lose the last write.
     // A successful send saves an empty value and deletes the stored draft.
     void drafts.save(accountId,kind,threadId,value).catch(()=>{});
   }
-  return [draft,setDraft,draftReady70,draftLoadError70] as const;
+  function retryDraft250(){
+    if(scopeOwner205.current!==scope||!editorCurrent249()||
+       !draftLoadError70||draftReady70)return;
+    setLoadStatus205({scope,revision:editorRevision249,ready:false,error:false});
+    setRetryCount250(value=>value+1);
+  }
+  return [draft,setDraft,draftReady70,draftLoadError70,retryDraft250] as const;
 }
