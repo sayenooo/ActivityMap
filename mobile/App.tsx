@@ -12,6 +12,7 @@ import ChatScreen from './ChatScreen';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
+import {chatDraftVault106} from './chatDraftVault106';
 import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import UnifiedChatsPanel from './UnifiedChatsPanel';
@@ -921,6 +922,10 @@ export default function App() {
   function logout() {
     // Full sign-out is distinct from switching: remove EVERY locally saved
     // login token so the next person with the phone cannot sign in as them.
+    // Clear temporary plaintext failed-draft recovery *synchronously*, before
+    // React schedules the account UI teardown; late device failures cannot
+    // re-create it. Encrypted persisted drafts remain scoped to the account.
+    chatDraftVault106.discardVolatileDrafts259();
     clearLiveAccount();
     setQuickEmails([]);
     setSwitchingAccount(true);
@@ -934,6 +939,8 @@ export default function App() {
   async function expireSession(expiredEmail: string) {
     // A single expired account must not delete other deliberately saved
     // testing accounts. Only explicit full Sign out forgets every account.
+    // Expired credentials also revoke unsaved in-memory plaintext recovery.
+    chatDraftVault106.discardVolatileDrafts259();
     clearLiveAccount();
     setSwitchingAccount(true);
     try {
