@@ -25,7 +25,7 @@ test('v260 default rail prioritizes All, Unread, Private and Groups',()=>{
 });
 test('v260 a selected Drafts folder stays visible even after collapsing More',()=>{
  assert.deepEqual(names(primaryInboxFolders260(folders,'drafts',false)),
-   ['all','unread','private','groups','drafts']);
+   ['drafts','all','unread','private','groups']);
  assert.deepEqual(names(primaryInboxFolders260(folders,'drafts',true)),
    ['all','unread','private','groups']);
  assert.equal(advancedFolderSelected260('drafts'),true);
@@ -34,6 +34,7 @@ test('v260 pinned, invitations and archived folders retain selected context',()=
  for(const selected of ['pinned','invitations','archived']){
   const collapsed=names(primaryInboxFolders260(folders,selected,false));
   assert.equal(collapsed.filter(name=>name===selected).length,1);
+  assert.equal(collapsed[0],selected,'the active advanced chip must be visible without scrolling');
   assert.equal(advancedFolderSelected260(selected),true);
  }
 });
