@@ -56,10 +56,10 @@ test('v276 loads reset scope and server history together in one effect',()=>{
  assert.ok(screen.includes('},[token,userId,peerId,isForeground,refresh]);'));
 });
 test('v276 privacy gate is after hooks and BEFORE rendering messages, editor or reply',()=>{
- const hook=screen.indexOf('const renderItem=useMemo(');
+ const hook=screen.indexOf('const renderDirectMessage161=React.useCallback(');
  const gate=screen.indexOf('if(!canShowPrivateView276(renderScope276,directScope156,');
  const screenRoot=screen.indexOf('return <KeyboardAvoidingView style={styles.root}');
- assert.ok(gate>0&&gate<screenRoot);
+ assert.ok(hook>0&&gate>hook&&gate<screenRoot);
  // No private header, history, editor, Reply or failed outbox renders before gate.
  assert.ok(!screen.slice(gate,screenRoot).includes('peer.display_name'));
  assert.ok(screen.includes('accessibilityLabel="Loading private conversation"'));
