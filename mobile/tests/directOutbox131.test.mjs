@@ -105,7 +105,7 @@ test('v131 failures preserve local text without any automatic network retry',()=
  assert.ok(dm.includes("setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'failed'))"));
  assert.ok(dm.includes("pending.delivery==='failed'&&<View"));
  assert.ok(dm.includes('accessibilityLabel="Restore failed private draft"'));
- assert.ok(dm.includes('if(!draftReady70||draftLoadError70||draft.trim()||sending)return;'));
+ assert.ok(dm.includes('if(!canRestoreFailedDraft272({'));
  assert.ok(dm.includes('accessibilityLabel="Copy failed private message"'));
  assert.ok(dm.includes('accessibilityLabel="Dismiss failed private message"'));
  assert.ok(!source.includes('fetch('));
@@ -113,7 +113,7 @@ test('v131 failures preserve local text without any automatic network retry',()=
 });
 test('v131 sent and read status never fabricate a peer read receipt',()=>{
  assert.ok(dm.includes("mine&&read?' · ✓✓ Read':''"));
- assert.ok(dm.includes('read={!!message.read_at}'));
+ assert.ok(dm.includes('read={confirmedDirectRead194(message.read_at)}'));
  assert.ok(dm.includes("mine&&!read?' · ✓ Sent':''"));
  assert.ok(dm.includes("pending.delivery==='sending'?'◷ Sending…':"));
  assert.ok(dm.includes("pending.delivery==='failed'?'! Not confirmed':'✓ Sent'"));
