@@ -66,8 +66,8 @@ test('v183 account and peer switches clear pending reply focus',()=>{
 
 test('v183 gallery picker no longer uploads on selection (old test regression)',()=>{
  const mediaTest=read('./galleryMedia.test.mjs');
- assert.ok(mediaTest.includes('setStagedGallery182({...owner123,asset,kind:preflight123.kind})'));
- assert.ok(mediaTest.includes('await onUploadMedia(selection.asset)'));
+ assert.ok(mediaTest.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
+ assert.ok(mediaTest.includes('await onUploadMedia(item.asset)'));
  assert.ok(mediaTest.includes('Send selected attachment'));
  assert.ok(!mediaTest.includes("chat.includes('onUploadMedia(asset)')"));
 });
