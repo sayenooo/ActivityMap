@@ -47,6 +47,9 @@ import {groupReadOnlyComposer242} from './groupReadOnlyComposer242';
 import {quickHeartAcknowledged240,acknowledgeQuickHeart240,clearQuickHeartReceipt240} from './groupQuickHeartReceipt240';
 import type {QuickHeartReceipt240} from './groupQuickHeartReceipt240';
 import {showAcknowledgedHeartSync247} from './groupHeartSync247';
+import {rememberHeartReadMark248,clearHeartReadMark248,
+  heartAwaitingFreshHistory248} from './groupHeartReadMark248';
+import type {HeartReadMark248} from './groupHeartReadMark248';
 import {groupReactionLocked218,releaseGroupReaction218,visibleReactionBusy218,visibleGroupMenu218} from './groupReactionSession218';
 import type {GroupReactionLock218,GroupMenuState218} from './groupReactionSession218';
 import {groupReactionEnabled206} from './groupReactionEnabled206';
@@ -124,6 +127,7 @@ type Props = {
   isForeground: boolean;
   chat: ChatAccess;
   messages: ChatMessage[];
+  historyReadSeq248: number; // Advanced ONLY by an accepted server-history GET.
   draft: string;
   busy: boolean;
   onDraftChange: (value: string) => void;
@@ -150,7 +154,7 @@ type Props = {
 };
 
 export default function ChatScreen({
-  title, userId, isForeground, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack, onRetryChat,
+  title, userId, isForeground, chat, messages, historyReadSeq248, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack, onRetryChat,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   initialMembersOpen67 = false,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
@@ -933,6 +937,12 @@ export default function ChatScreen({
   const [heartReceiptView247,setHeartReceiptView247]=useState<QuickHeartReceipt240>({
     revision:-1,ids:[],
   });
+  // Store the accepted history sequence at gesture-start, never after
+  // an awaited network write. Fresh server GETs supersede old sync badges.
+  const heartReadMarks248=useRef<HeartReadMark248>({revision:-1,marks:[]});
+  const heartListExtra248=useMemo(()=>
+    ({receipts:heartReceiptView247,serverRead:historyReadSeq248}),
+    [heartReceiptView247,historyReadSeq248]);
   const [reactionError203,setReactionError203]=useState<{
     id:string;revision:number
   }|null>(null);
@@ -1735,6 +1745,7 @@ export default function ChatScreen({
          groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision),
          messagesById.get(messageId)))return;
     const revision203=reactionOwner218.current.revision;
+    const readAtTap248=historyReadSeq248;
     reactionLock128.current={revision:revision203,messageId};
     setReactionBusyState218(reactionLock128.current);
     setReactionError203(null);
@@ -1745,6 +1756,9 @@ export default function ChatScreen({
           quickHeartReceipts240.current=quickAdd240
             ?acknowledgeQuickHeart240(quickHeartReceipts240.current,revision203,messageId)
             :clearQuickHeartReceipt240(quickHeartReceipts240.current,revision203,messageId);
+          heartReadMarks248.current=quickAdd240
+            ?rememberHeartReadMark248(heartReadMarks248.current,revision203,messageId,readAtTap248)
+            :clearHeartReadMark248(heartReadMarks248.current,revision203,messageId);
           setHeartReceiptView247(quickHeartReceipts240.current);
           setActionMessage(current=>current?.id===messageId?null:current);
         }else setReactionError203({id:messageId,revision:revision203});
@@ -2246,7 +2260,7 @@ export default function ChatScreen({
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={visibleMessages}
-      extraData={heartReceiptView247}
+      extraData={heartListExtra248}
       keyExtractor={item => item.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -2338,7 +2352,9 @@ export default function ChatScreen({
           quickHeartReceipts240.current,reactionOwner218.current.revision,item.id);
         const showHeartSync247=showAcknowledgedHeartSync247(
           heartReceiptView247,reactionOwner218.current.revision,item,
-          isForeground&&chat.status==='ACTIVE');
+          isForeground&&chat.status==='ACTIVE')&&
+          heartAwaitingFreshHistory248(heartReadMarks248.current,
+            reactionOwner218.current.revision,item.id,historyReadSeq248);
         const photoAlbum188=photoAlbums188[index];
         const albumJoinedBefore188=photoAlbum188?.placement==='middle'||
           photoAlbum188?.placement==='last';
