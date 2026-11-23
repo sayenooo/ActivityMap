@@ -61,7 +61,7 @@ test('v247 pending and failed posts show existing statuses, not false success',(
 });
 test('v247 FlatList receives explicit extraData so an ACK rerenders row',()=>{
  assert.ok(group.includes('const [heartReceiptView247,setHeartReceiptView247]=useState<QuickHeartReceipt240>'));
- assert.ok(group.includes('extraData={heartReceiptView247}'));
+ assert.ok(group.includes('extraData={heartListExtra248}'));
 });
 test('v247 receipt scopes to current group session and actual server item',()=>{
  assert.ok(group.includes('heartReceiptView247,reactionOwner218.current.revision,item,'));
