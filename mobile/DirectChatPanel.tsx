@@ -13,6 +13,7 @@ import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
+import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionScope274';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
 import type {SavedEditTicket270} from './chatSavedEditFocus270';
@@ -308,6 +309,20 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   React.useLayoutEffect(()=>{
     latestDirectScope167.current=directScope156;
   },[directScope156]);
+  // v274: old rendered outbox actions must never copy or dismiss a row from
+  // another peer/account/session. Only the last COMMITTED rows are trusted;
+  // discarded concurrent renders and unmounted screens never grant access.
+  const committedFailedOutbox274=useRef({
+    scope:directScope156,rows:pendingDirect131,notice:failedPending130,
+  });
+  React.useLayoutEffect(()=>{
+    committedFailedOutbox274.current={
+      scope:directScope156,rows:pendingDirect131,notice:failedPending130,
+    };
+    return ()=>{
+      committedFailedOutbox274.current={scope:'',rows:[],notice:null};
+    };
+  },[directScope156,pendingDirect131,failedPending130]);
   useEffect(()=>{
     // Switching friend/account/session releases ONLY the previous send's lock.
     // Its eventual response must not clear this thread's draft or outbox.
@@ -1205,11 +1220,23 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Copy earlier unsent private message"
         style={styles.failedSendCopy130}
-        onPress={()=>void Clipboard.setStringAsync(failedPending130)}>
+        onPress={()=>{
+          if(!isForeground||!canActOnFailedNotice274(
+            directScope156,latestDirectScope167.current,
+            committedFailedOutbox274.current.scope,
+            failedPending130,committedFailedOutbox274.current.notice))return;
+          void Clipboard.setStringAsync(failedPending130);
+        }}>
         <Text style={styles.failedSendCopyText130}>Copy unsent text</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss earlier unsent private message"
-        style={styles.failedSendDismiss130} onPress={()=>setFailedPending130(null)}>
+        style={styles.failedSendDismiss130} onPress={()=>{
+          if(!isForeground||!canActOnFailedNotice274(
+            directScope156,latestDirectScope167.current,
+            committedFailedOutbox274.current.scope,
+            failedPending130,committedFailedOutbox274.current.notice))return;
+          setFailedPending130(null);
+        }}>
         <Text style={styles.failedSendDismissText130}>✕</Text>
       </Pressable>
     </View>}
@@ -1387,6 +1414,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                 accessibilityState={{disabled:!canRestore272}}
                 disabled={!canRestore272}
                 onPress={()=>{
+                  // Ignore callbacks for a no-longer-committed failed bubble.
+                  if(!isForeground||!canActOnFailedRow274({
+                    scope:directScope156,id:pending.id,content:pending.content,
+                  },latestDirectScope167.current,
+                    committedFailedOutbox274.current.scope,
+                    committedFailedOutbox274.current.rows))return;
                   // A stale row, an edited draft, or an unavailable Reply must
                   // never destroy current text or silently convert Reply to plain.
                   const currentOriginal272=pending.reply_to_id==null?null:
@@ -1410,12 +1443,26 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               </Pressable>;
             })()}
             <Pressable accessibilityRole="button" accessibilityLabel="Copy failed private message"
-              onPress={()=>void Clipboard.setStringAsync(pending.content)}
+              onPress={()=>{
+                if(!isForeground||!canActOnFailedRow274({
+                  scope:directScope156,id:pending.id,content:pending.content,
+                },latestDirectScope167.current,
+                  committedFailedOutbox274.current.scope,
+                  committedFailedOutbox274.current.rows))return;
+                void Clipboard.setStringAsync(pending.content);
+              }}
               style={styles.failedBubbleButton131}>
               <Text style={styles.failedBubbleButtonText131}>Copy</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Dismiss failed private message"
-              onPress={()=>setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id))}
+              onPress={()=>{
+                if(!isForeground||!canActOnFailedRow274({
+                  scope:directScope156,id:pending.id,content:pending.content,
+                },latestDirectScope167.current,
+                  committedFailedOutbox274.current.scope,
+                  committedFailedOutbox274.current.rows))return;
+                setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
+              }}
               style={styles.failedBubbleButton131}>
               <Text style={styles.failedBubbleButtonText131}>✕</Text>
             </Pressable>
