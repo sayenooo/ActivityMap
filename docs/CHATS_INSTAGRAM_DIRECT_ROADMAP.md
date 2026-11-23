@@ -637,3 +637,13 @@ The mobile quick gesture already checks loaded `mine:true`, and v240 prevents re
 Backend v245 adds `POST /activities/{id}/messages/reactions/quick-heart` with UUID validation and strict RPC acknowledgement. Only double-tap and quick left-swipe pass `quickAdd=true`; both Explore and My Events dispatch to the new endpoint. Manual emoji chips and context menu still intentionally toggle via the original URL. `verifiedQuickHeartAck245` rejects null/mismatched results, never fabricates counts or retries uncertain writes. Tests include 4 backend endpoint cases and 15 mobile tests. Existing source-contract tests were updated for the new optional callback signature.
 
 **Release order required:** apply the SQL update on target Supabase; deploy corresponding backend; only then expose this mobile branch. Until then quick gestures return an error rather than falling back to unsafe toggling. SQL was not applied and backend was not deployed in this iteration. Hosted Actions still fail before steps; no physical Expo acceptance. PR #58 stays Draft, main untouched, no interim QR.
+
+### v245 rollout checkpoint — 23 November 2026
+
+**Supabase: APPLIED / verified.** Migration `activitymap_group_quick_heart_add_only_v245` (version `20261123053320`) is applied to the connected ActivityMap project. Read-only inspection confirmed `ensure_message_heart` checks authentication, membership, same chat and nondeleted messages, shares the toggle advisory lock and performs an add-only upsert. `anon` cannot execute; `authenticated` can. The Supabase Security Advisor warns about authenticated access to a SECURITY DEFINER function (expected for this carefully checked API): https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+
+**Render: NOT DEPLOYED.** `render.yaml` still targets the older `feat/mobile-organizer-workflow-20261116` branch, with `autoDeployTrigger: 'off'`. The Render connector requires explicit user confirmation of a workspace before accessing/changing services. Do not trigger a build of an old branch and claim it contains v245.
+
+The credential-free read-only staging probe now accepts `--require-quick-heart-v245` to verify that the deployed OpenAPI contract publishes BOTH the new quick-heart POST and original toggle POST. Five offline regression tests cover an updated backend, an outdated backend, a wrong method, the missing legacy toggle and unchanged default behavior. This only validates route publication, not authenticated reaction behavior.
+
+**Remaining:** confirm Render workspace/service and version branch, deploy the v245 backend, run the OpenAPI probe, verify full app CI and actual iPhone interactions. Keep PR #58 Draft and avoid an intermediate QR.

@@ -6,7 +6,7 @@ import unittest
 from urllib import error, request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_deployed_api import RefuseRedirect, origin, probe, V107_ROUTES
+from check_deployed_api import RefuseRedirect, origin, probe, V107_ROUTES, V245_REACTION_ROUTES
 
 
 class Reply:
@@ -84,6 +84,48 @@ class DeployedApiProbeTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'missing required v107'):
             probe('https://example.com', opener=FakeOpener(replies),
                   require_group_admin_v107=True)
+
+
+    def test_v245_route_and_legacy_toggle_appear_together(self):
+        import json
+        replies = success()
+        paths = {route: {method: {}} for route, method in V245_REACTION_ROUTES.items()}
+        replies[5] = Reply(json.dumps({'paths': {'/api/v1/activities': {}, **paths}}).encode())
+        mock = FakeOpener(replies)
+        self.assertEqual(len(probe('https://example.com', opener=mock,
+                                   require_quick_heart_v245=True)), 6)
+        self.assertTrue(all(req.get_method() == 'GET' for req, _ in mock.requests))
+        self.assertTrue(all('Authorization' not in req.headers for req, _ in mock.requests))
+
+    def test_v245_old_api_is_explicitly_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, 'missing required v245'):
+            probe('https://example.com', opener=FakeOpener(success()),
+                  require_quick_heart_v245=True)
+
+    def test_v245_wrong_http_method_fails(self):
+        import json
+        replies = success()
+        paths = {route: {method: {}} for route, method in V245_REACTION_ROUTES.items()}
+        path = '/api/v1/activities/{activity_id}/messages/reactions/quick-heart'
+        paths[path] = {'get': {}}
+        replies[5] = Reply(json.dumps({'paths': {'/api/v1/activities': {}, **paths}}).encode())
+        with self.assertRaisesRegex(RuntimeError, 'missing required v245'):
+            probe('https://example.com', opener=FakeOpener(replies),
+                  require_quick_heart_v245=True)
+
+    def test_v245_missing_legacy_toggle_fails(self):
+        import json
+        replies = success()
+        path = '/api/v1/activities/{activity_id}/messages/reactions/quick-heart'
+        replies[5] = Reply(json.dumps({'paths': {'/api/v1/activities': {},
+                                                 path: {'post': {}}}}).encode())
+        with self.assertRaisesRegex(RuntimeError, 'missing required v245'):
+            probe('https://example.com', opener=FakeOpener(replies),
+                  require_quick_heart_v245=True)
+
+    def test_v245_optional_flag_preserves_legacy_probe(self):
+        self.assertEqual(len(probe('https://example.com',
+                                  opener=FakeOpener(success()))), 6)
 
     def test_private_notifications_must_reject_anonymous_caller(self):
         replies = success()
