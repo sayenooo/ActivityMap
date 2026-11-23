@@ -18,6 +18,7 @@ import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionScope274';
 import {scopedPrivatePending275,scopedPrivateNotice275} from './directSessionOutbox275';
 import {canShowPrivateView276} from './directSessionView276';
+import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {directSharedEventsDeck278} from './directSharedEventsDeck278';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
@@ -235,7 +236,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const previewInvite73=invitationDraft70?parseActivityInvitation72(invitationDraft70):null;
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
-  const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [selectedMessageSnapshot281,setSelectedMessage]=useState<DirectMessage|null>(null);
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
   const [messageScope180,setMessageScope180]=useState('');
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
@@ -397,6 +398,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   useEffect(()=>{setSelectedMessage(null);setMessageAnchor180(null);},[directScope156]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
+  // A poll may edit/delete/evict a selected message while its menu is open.
+  // Rebind the old long-press snapshot to the current authenticated row.
+  const selectedMessage=currentLoadedMenu281(
+    selectedMessageSnapshot281,messageById,
+    messageScope180===directScope156&&isForeground);
   // v163: only loaded, undeleted originals can be revisited from the composer.
   const replyPreviewTarget163=useMemo(()=>
     replyTo&&directVisibleIndex156(messages,replyTo.id)>=0?replyTo.id:null,
