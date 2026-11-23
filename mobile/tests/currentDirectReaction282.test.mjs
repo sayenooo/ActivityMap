@@ -36,16 +36,19 @@ test('v282 a different recipient or JWT cannot reuse a previous reaction chip',(
   assert.equal(target(message(),[message()],scope,'account|peer|token2'),null);
 });
 test('v282 only foreground=true can dispatch a reaction',()=>{
-  for(const value of [false,0,1,'true',null,undefined,{},[]])
+  for(const value of [false,0,1,'true',null,{},[]])
     assert.equal(target(message(),[message()],scope,scope,value),null);
+  assert.equal(currentDirectReaction282(message(),[message()],scope,scope,undefined),null);
 });
 test('v282 missing committed scopes fail closed',()=>{
-  for(const value of ['',undefined,null,0,{},[]])
+  for(const value of ['',null,0,{},[]])
     assert.equal(target(message(),[message()],scope,value),null);
+  assert.equal(currentDirectReaction282(message(),[message()],scope,undefined,true),null);
 });
 test('v282 missing rendered scopes fail closed',()=>{
-  for(const value of ['',undefined,null,0,{},[]])
+  for(const value of ['',null,0,{},[]])
     assert.equal(target(message(),[message()],value,scope),null);
+  assert.equal(currentDirectReaction282(message(),[message()],undefined,scope,true),null);
 });
 test('v282 a reused message id with a different author cannot receive stale reaction',()=>{
   assert.equal(target(message(),[message('m1',{sender_id:'impostor'})]),null);
