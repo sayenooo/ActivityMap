@@ -188,7 +188,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     visibleDirectMessages131(messages,pendingDirect131).slice(messages.length),
     [messages,pendingDirect131]);
   useEffect(()=>{setPendingDirect131(rows=>pruneDirectOutbox131(rows,messages));},[messages]);
-  const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
+  const [draft,setDraft,draftReady70,draftLoadError70,retryDraft250]=useChatDraft(userId,'private',peer.user_id);
   const [hiddenSubmittedDraft131,setHiddenSubmittedDraft131]=useState<string|null>(null);
   // Keep the original saved draft until server confirmation, but display an
   // empty input immediately. Fresh typing never includes the submitted text.
@@ -482,7 +482,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   async function send(){
     const content=draft.trim();
     const submittedDraft130=draft;
-    if(!content||content.length>CHAT_TEXT_LIMIT130||sendLock.current||!isForeground)return;
+    if(!draftReady70||draftLoadError70||!content||content.length>CHAT_TEXT_LIMIT130||
+       sendLock.current||!isForeground)return;
     const replyId=replyTo?.id;
     if(replyId&&messageById.get(replyId)?.deleted_at){
       setError('Original message was deleted. Cancel Reply and try again.');
@@ -1490,6 +1491,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.replyCancelText}>×</Text>
       </Pressable>
     </View>}
+    {!editingMessage&&!draftReady70&&<View style={styles.draftStatus250}>
+      <Text accessibilityLiveRegion="polite" style={styles.draftStatusText250}>
+        {draftLoadError70?'Saved draft unavailable. Nothing has been overwritten.':'Loading saved draft…'}
+      </Text>
+      {draftLoadError70&&<Pressable accessibilityRole="button"
+        accessibilityLabel="Retry loading saved private draft"
+        style={styles.draftRetry250} onPress={retryDraft250}>
+        <Text style={styles.draftRetryText250}>Retry</Text>
+      </Pressable>}
+    </View>}
     <View style={styles.composer}>
       {editingMessage
         ? <TextInput ref={editComposerRef181} style={[styles.input,inputFocused135&&styles.inputFocused135]}
@@ -1502,13 +1513,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         : <TextInput ref={replyComposerRef183}
           style={[styles.input,inputFocused135&&styles.inputFocused135]}
         value={composerValue131} onChangeText={changePrivateDraft130}
+        editable={draftReady70&&!draftLoadError70}
         onFocus={()=>{
           setInputFocused135(true);
           if(shouldFollowComposer135(searchOpen,followLatest.current))
             scroll.current?.scrollToEnd({animated:false});
         }}
         onBlur={()=>setInputFocused135(false)}
-        accessibilityLabel="Private message" placeholder="Message" placeholderTextColor="#8E909C"
+        accessibilityLabel="Private message"
+        placeholder={draftLoadError70?'Saved draft unavailable':!draftReady70?'Loading saved draft…':'Message'}
+        placeholderTextColor="#8E909C"
         multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
         textAlignVertical="center" submitBehavior="newline"/>}
       {editingMessage
@@ -1520,12 +1534,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               editingText.trim().length>CHAT_TEXT_LIMIT130)&&styles.disabled]}>
             <Text style={styles.sendText}>{mutating?'…':'✓'}</Text>
           </Pressable>
-        : <Pressable style={[styles.send,(!draft.trim()||sending||
+        : <Pressable style={[styles.send,(!draftReady70||draftLoadError70||!draft.trim()||sending||
           draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
         accessibilityHint={replyUnavailable165
           ?'Cancel Reply to unavailable original before sending':undefined}
-        disabled={!draft.trim()||sending||
+        disabled={!draftReady70||draftLoadError70||!draft.trim()||sending||
           draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}
         onPress={()=>void send()}>
         <Text style={styles.sendText}>{sending?'…':'➤'}</Text>
@@ -1540,6 +1554,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
 
 const styles=StyleSheet.create({
   root:{flex:1,backgroundColor:'#121315'},
+  draftStatus250:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:12,paddingVertical:6,backgroundColor:'#17181C'},
+  draftStatusText250:{color:'#C5C5D5',fontSize:12,flex:1},
+  draftRetry250:{minHeight:36,paddingHorizontal:14,justifyContent:'center',
+    backgroundColor:'#34385B',borderRadius:10},
+  draftRetryText250:{color:'#F1F1FF',fontWeight:'700',fontSize:12},
   dayBrowseBar141:{paddingHorizontal:12,paddingVertical:4,
     backgroundColor:AM108.surface,borderBottomWidth:1,borderColor:AM108.border,gap:5},
   dayBrowseToggle141:{minHeight:44,alignSelf:'flex-start',justifyContent:'center',

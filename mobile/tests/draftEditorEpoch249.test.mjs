@@ -91,7 +91,7 @@ test('v249 Explore, My Events and direct messages use the same scoped hook',()=>
  assert.ok(direct.includes("useChatDraft(userId,'private',peer.user_id)"));
 });
 test('v249 preserves user input after authorized scope transition and does not send network requests',()=>{
- assert.ok(hook.includes("setLocalDraft({scope,value});"));
+ assert.ok(hook.includes("setLocalDraft({scope,revision:editorRevision249,value});"));
  for(const bad of ['fetch(', 'axios(', 'AsyncStorage'])
   assert.ok(!helper.includes(bad)&&!hook.includes(bad));
 });

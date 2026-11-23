@@ -57,7 +57,7 @@ test('v205 hook never exposes stale text or stale ready/error in a new thread',(
    'scopedDraftStatus205(scope,loadStatus205)',
    'scopeOwner205.current=scope;',
    'if(touched.current.scope!==scope)touched.current={scope,dirty:false};',
-   'previous.scope===scope?previous:{scope,value:\'\'}',
+   'previous.scope===scope&&previous.revision===editorRevision249',
    'touched.current.scope===scope&&touched.current.dirty',
    'applyLoadedDraft205(active,scope,scopeOwner205.current,',
    'if(scopeOwner205.current!==scope||!editorCurrent249()||',

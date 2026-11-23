@@ -45,7 +45,8 @@ export default function JoinedChatPanel({
 }: Props) {
   const [chat, setChat] = useState<ChatAccess | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [draft, setDraft] = useChatDraft(userId, 'group', activity.id);
+  const [draft, setDraft, draftReady250, draftError250, retryDraft250] =
+    useChatDraft(userId, 'group', activity.id);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -307,7 +308,10 @@ export default function JoinedChatPanel({
           ?()=>{if(chat&&isForeground)onOpenActivityDetails99(activity.id);}
           :undefined}
         messages={messages} draft={draft} busy={busy}
-        onDraftChange={setDraft} onSend={send} onReact={react}
+        onDraftChange={setDraft}
+        draftReady250={draftReady250} draftError250={draftError250}
+        onRetryDraft250={retryDraft250}
+        onSend={send} onReact={react}
         onEditMessage={editMessage} onDeleteMessage={deleteMessage}
         onForwardText={onForwardText}
         onSendMedia={sendMedia} onUploadMedia={sendUploadedMedia} onBack={onBack}

@@ -130,6 +130,9 @@ type Props = {
   historyReadSeq248: number; // Advanced ONLY by an accepted server-history GET.
   historyWriteBarrier248: () => number; // Sample after confirmed POST.
   draft: string;
+  draftReady250:boolean;
+  draftError250:boolean;
+  onRetryDraft250:()=>void;
   busy: boolean;
   onDraftChange: (value: string) => void;
   onSend: (content: string, replyToId?: string) => Promise<ChatMessage>;
@@ -155,7 +158,8 @@ type Props = {
 };
 
 export default function ChatScreen({
-  title, userId, isForeground, chat, messages, historyReadSeq248, historyWriteBarrier248, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack, onRetryChat,
+  title, userId, isForeground, chat, messages, historyReadSeq248, historyWriteBarrier248, draft,
+  draftReady250,draftError250,onRetryDraft250,busy,onDraftChange,onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack, onRetryChat,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   initialMembersOpen67 = false,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
@@ -1672,7 +1676,7 @@ export default function ChatScreen({
     if (!isForeground||
       !currentGroupSend202(replyRevision217,sendOwner202.current)||
       !currentGroupSend202(replyMutationRevision217,mutationOwner207.current))return;
-    if (busy || !writable || !userId || replyUnavailable200 ||
+    if (!draftReady250||draftError250||busy || !writable || !userId || replyUnavailable200 ||
       !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
     submitGuard.current = content;
     const replyToId = replyTo?.id;
@@ -2863,6 +2867,16 @@ export default function ChatScreen({
               <Text style={styles.galleryNoticeCloseText182}>×</Text>
             </Pressable>
           </View>}
+          {!editingMessage&&!draftReady250&&<View style={styles.draftStatus250}>
+            <Text accessibilityLiveRegion="polite" style={styles.draftStatusText250}>
+              {draftError250?'Saved draft unavailable. Nothing has been overwritten.':'Loading saved draft…'}
+            </Text>
+            {draftError250&&<Pressable accessibilityRole="button"
+              accessibilityLabel="Retry loading saved group draft"
+              style={styles.draftRetry250} onPress={onRetryDraft250}>
+              <Text style={styles.draftRetryText250}>Retry</Text>
+            </Pressable>}
+          </View>}
           <View style={styles.composer}>
             {!editingMessage && attachments122.available && <Pressable accessibilityRole="button"
               accessibilityLabel={mediaToolsOpen121 ? 'Hide chat attachments' : 'Show chat attachments'}
@@ -2885,6 +2899,7 @@ export default function ChatScreen({
             : <TextInput ref={replyComposerRef183}
             style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
             value={composerValue243}
+            editable={draftReady250&&!draftError250}
             onChangeText={changeGroupDraft243}
             onFocus={()=>{
               setMediaToolsOpen121(false);setMediaPanel(null);
@@ -2897,7 +2912,8 @@ export default function ChatScreen({
             returnKeyType="default"
             submitBehavior="newline"
             maxLength={CHAT_TEXT_LIMIT130}
-            placeholder="Message" placeholderTextColor="#8E909C"
+            placeholder={draftError250?'Saved draft unavailable':!draftReady250?'Loading saved draft…':'Message'}
+            placeholderTextColor="#8E909C"
             accessibilityLabel="Message your group"
             textAlignVertical="center"
           />}
@@ -2912,11 +2928,11 @@ export default function ChatScreen({
             : <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
-            disabled={busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}
-            accessibilityState={{disabled:busy || !composerValue243.trim() ||
+            disabled={!draftReady250 || draftError250 || busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}
+            accessibilityState={{disabled:!draftReady250 || draftError250 || busy || !composerValue243.trim() ||
               composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}}
             onPress={sendSelectedReply}
-            style={[styles.send, (busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 ||
+            style={[styles.send, (!draftReady250 || draftError250 || busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 ||
               replyUnavailable200) && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>{busy ? '…' : '➤'}</Text>
@@ -3581,6 +3597,12 @@ const styles = StyleSheet.create({
   reactionStatus203:{alignSelf:'flex-start',fontSize:11,fontWeight:'700',
     color:'#B7B0FF',paddingHorizontal:9,paddingVertical:4},
   reactionStatusOwn203:{alignSelf:'flex-end'},
+  draftStatus250:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:12,paddingVertical:6},
+  draftStatusText250:{color:'#C5C5D5',fontSize:12,flex:1},
+  draftRetry250:{minHeight:36,paddingHorizontal:14,justifyContent:'center',
+    backgroundColor:'#34385B',borderRadius:10},
+  draftRetryText250:{color:'#F1F1FF',fontWeight:'700',fontSize:12},
   heartSync247:{alignSelf:'flex-start',fontSize:11,fontWeight:'700',
     color:'#E5D3F9',backgroundColor:'#34343B',borderRadius:14,
     paddingHorizontal:10,paddingVertical:6,marginTop:4},

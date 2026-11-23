@@ -148,7 +148,8 @@ export default function App() {
   const [membership, setMembership] = useState<Participation | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useChatDraft(userId ?? '', 'group', selected?.id ?? '');
+  const [draft, setDraft, draftReady250, draftError250, retryDraft250] =
+    useChatDraft(userId ?? '', 'group', selected?.id ?? '');
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   // User-initiated retry invalidates any in-flight poll and immediately
@@ -1529,6 +1530,8 @@ export default function App() {
               setScreen('explore');
             }}
             draft={draft} busy={busy} onDraftChange={setDraft}
+            draftReady250={draftReady250} draftError250={draftError250}
+            onRetryDraft250={retryDraft250}
             onSend={sendChatMessage} onReact={reactChatMessage}
             onEditMessage={editChatMessage} onDeleteMessage={deleteChatMessage}
             onForwardText={setForwardText}
