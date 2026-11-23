@@ -58,7 +58,7 @@ test('v238 failed bubble labels follow current authenticated Reply availability'
  assert.ok(group.includes("item.reply_to_id!=null)"));
  assert.ok(group.includes('groupReplyState200({id:item.reply_to_id},messages).target'));
  assert.ok(group.includes('const failedReplyReady238=item.reply_to_id==null||!!failedReplyTarget238;'));
- assert.ok(group.includes('accessibilityLabel={failedGroupActionLabel201(draft,failedReplyReady238)}'));
+ assert.ok(group.includes('accessibilityLabel={failedGroupActionLabel201(recoverDraft243,failedReplyReady238)}'));
  assert.ok(group.includes('The original reply is unavailable. Copy the text without changing your draft'));
 });
 test('v238 press rechecks original immediately before restoring',()=>{
@@ -66,7 +66,7 @@ test('v238 press rechecks original immediately before restoring',()=>{
   group.indexOf('          {!!item.reactions?.length && <View'));
  assert.ok(block.includes('const currentTarget238=item.reply_to_id==null?null:'));
  assert.ok(block.includes('const currentReplyReady238=item.reply_to_id==null||!!currentTarget238;'));
- assert.ok(block.includes("failedGroupAction201(draft,currentReplyReady238)==='restore'"));
+ assert.ok(block.includes("failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore'"));
  assert.ok(block.includes('setReplyTo(currentTarget238)'));
  assert.ok(block.includes('Clipboard.setStringAsync(item.content'));
 });
@@ -82,7 +82,7 @@ test('v238 unavailable Reply only copies; never erases pending bubble or draft',
 });
 test('v238 existing v201 tests use safer current-target restoration',()=>{
  assert.ok(old.includes('setReplyTo(currentTarget238)'));
- assert.ok(old.includes("failedGroupAction201(draft,currentReplyReady238)==='restore'"));
+ assert.ok(old.includes("failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore'"));
 });
 test('v238 pure helper and screen parse as TS/TSX',()=>{
  for(const [name,src,kind] of [

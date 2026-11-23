@@ -47,7 +47,7 @@ test('v183 Reply does not send, erase drafts, or reuse edit composer refs',()=>{
   assert.ok(screen.includes('onDismiss={()=>{')||screen.includes('onDismiss={() => {'));
  }
  assert.ok(group.includes('onPress={sendSelectedReply}'));
- assert.ok(group.includes('value={draft}'));
+ assert.ok(group.includes('value={composerValue243}'));
  assert.ok(dm.includes('onPress={()=>void send()}'));
  assert.ok(dm.includes('value={composerValue131}'));
  assert.ok(!overlay.includes('onSend('));

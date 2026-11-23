@@ -64,7 +64,7 @@ test('v204 group Send keeps optimistic UI and session-guarded response',()=>{
     group.indexOf('async function reactToMessage('));
   for(const expected of [
     'setOutbox(previous => [...activeGroupPending202(previous,sendOwner202.current),',
-    "onDraftChange('')",
+    'setHiddenSubmittedDraft243(submittedDraft243)',
     'dispatchGroupSend204(()=>onSend(content, replyToId))',
     'if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;',
     'message.ownerRevision202 === startedRevision202',

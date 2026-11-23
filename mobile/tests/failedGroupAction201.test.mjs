@@ -35,9 +35,9 @@ test('v201 malformed draft never results in a hidden erase or network call',()=>
 test('v201 failed bubble provides both accessible recover and copy paths',()=>{
   for(const fragment of [
     "import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';",
-    'accessibilityLabel={failedGroupActionLabel201(draft,failedReplyReady238)}',
-    "failedGroupAction201(draft,failedReplyReady238)==='copy'",
-    "failedGroupAction201(draft,currentReplyReady238)==='restore'",
+    'accessibilityLabel={failedGroupActionLabel201(recoverDraft243,failedReplyReady238)}',
+    "failedGroupAction201(recoverDraft243,failedReplyReady238)==='copy'",
+    "failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore'",
     'onDraftChange(item.content)',
     'setReplyTo(currentTarget238)',
     'setOutbox(previous => previous.filter(message => message.id !== item.id))',

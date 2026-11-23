@@ -27,6 +27,7 @@ import {groupTapInterrupted239} from './groupTapInterruption239';
 import {groupReplyState200} from './groupReplyState200';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
+import {groupVisibleDraft243,groupRecoverableDraft243} from './groupDraftEscrow243';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {scopedGroupViewport237} from './groupViewportScope237';
 import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
@@ -802,8 +803,18 @@ export default function ChatScreen({
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const pendingSequence = useRef(0);
   const submitGuard = useRef<string | null>(null);
+  const [hiddenSubmittedDraft243,setHiddenSubmittedDraft243]=useState<string|null>(null);
+  const latestGroupDraft243=useRef(draft);
+  latestGroupDraft243.current=draft;
+  const composerValue243=groupVisibleDraft243(draft,hiddenSubmittedDraft243);
+  function changeGroupDraft243(value:string){
+    setHiddenSubmittedDraft243(null);
+    latestGroupDraft243.current=value;
+    onDraftChange(value);
+  }
   useEffect(() => {
-    // Unlock when React applies the cleared composer or the user types again.
+    // A new deliberate edit (or a confirmed clear) releases the duplicate
+    // guard; an unchanged unconfirmed POST cannot be silently retried.
     submitGuard.current = null;
   }, [draft]);
   const [outbox, setOutbox] = useState<ChatViewMessage[]>([]);
@@ -861,6 +872,7 @@ export default function ChatScreen({
   // and group. A different group cannot inherit them on navigation.
   useEffect(()=>{
     submitGuard.current=null;
+    setHiddenSubmittedDraft243(null);
     setReplyTo(null);
     setOutbox([]);
   },[activityId,userId,authToken]);
@@ -1621,7 +1633,8 @@ export default function ChatScreen({
     chat.status,isForeground,authenticatedReact206,reactionLocked218,
     actionMessage?messagesById.get(actionMessage.id):null);
   function sendSelectedReply() {
-    const content = draft.trim();
+    const submittedDraft243=draft;
+    const content = composerValue243.trim();
     if (!isForeground||
       !currentGroupSend202(replyRevision217,sendOwner202.current)||
       !currentGroupSend202(replyMutationRevision217,mutationOwner207.current))return;
@@ -1642,7 +1655,9 @@ export default function ChatScreen({
     setNewIncoming137(0);
     setOutbox(previous => [...activeGroupPending202(previous,sendOwner202.current),
       localMessage]);
-    onDraftChange('');
+    // The encrypted draft is NOT erased until server confirmation. Only
+    // its visible input is emptied; navigation/offline failure retains text.
+    setHiddenSubmittedDraft243(submittedDraft243);
     setReplyTo(null);
     setMediaPanel(null);setMediaToolsOpen121(false);
     // Start the POST synchronously in the Send event. A later chat switch
@@ -1650,6 +1665,13 @@ export default function ChatScreen({
     void dispatchGroupSend204(()=>onSend(content, replyToId)).then(saved => {
       if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;
       if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
+      // Never erase newer typing or another message's still-pending draft.
+      if(shouldClearConfirmedDraft130(submittedDraft243,latestGroupDraft243.current)){
+        latestGroupDraft243.current='';
+        onDraftChange('');
+      }
+      setHiddenSubmittedDraft243(current=>
+        current===submittedDraft243?null:current);
       setOutbox(previous => previous.map(message =>
         message.id === localId && message.ownerRevision202 === startedRevision202
         ? { ...message, delivery: 'sent' as const, savedId: saved.id } : message));
@@ -2269,6 +2291,8 @@ export default function ChatScreen({
           item.reply_to_id!=null)
           ?groupReplyState200({id:item.reply_to_id},messages).target:null;
         const failedReplyReady238=item.reply_to_id==null||!!failedReplyTarget238;
+        const recoverDraft243=groupRecoverableDraft243(
+          draft,hiddenSubmittedDraft243,item.content);
         const canOpenVideo186=isValidGroupMedia(item.media)&&
           item.media.kind==='video'&&item.media.status==='visible'&&
           !item.deleted_at&&!!activityId&&!!authToken;
@@ -2461,8 +2485,8 @@ export default function ChatScreen({
             </View>}
           </Pressable>
           {'delivery' in item && item.delivery === 'failed' && <Pressable
-            accessibilityRole="button" accessibilityLabel={failedGroupActionLabel201(draft,failedReplyReady238)}
-            accessibilityHint={failedGroupAction201(draft,failedReplyReady238)==='copy'
+            accessibilityRole="button" accessibilityLabel={failedGroupActionLabel201(recoverDraft243,failedReplyReady238)}
+            accessibilityHint={failedGroupAction201(recoverDraft243,failedReplyReady238)==='copy'
               ?(!failedReplyReady238
                 ?'The original reply is unavailable. Copy the text without changing your draft'
                 :'Copies the failed message without changing what you are typing')
@@ -2474,7 +2498,12 @@ export default function ChatScreen({
               const currentTarget238=item.reply_to_id==null?null:
                 groupReplyState200({id:item.reply_to_id},messages).target;
               const currentReplyReady238=item.reply_to_id==null||!!currentTarget238;
-              if (failedGroupAction201(draft,currentReplyReady238)==='restore') {
+              const currentRecoverDraft243=groupRecoverableDraft243(
+                latestGroupDraft243.current,hiddenSubmittedDraft243,item.content);
+              if (failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore') {
+                setHiddenSubmittedDraft243(null);
+                latestGroupDraft243.current=item.content;
+                submitGuard.current=null;
                 onDraftChange(item.content);
                 setReplyTo(currentTarget238);
                 setOutbox(previous => previous.filter(message => message.id !== item.id));
@@ -2487,7 +2516,7 @@ export default function ChatScreen({
               }
             }}>
             <Text style={styles.failedMessageText}>
-              {item.deliveryError} {failedGroupAction201(draft,failedReplyReady238)==='copy'
+              {item.deliveryError} {failedGroupAction201(recoverDraft243,failedReplyReady238)==='copy'
                 ?'Copy unsent text':'Restore unsent draft'}
             </Text>
           </Pressable>}
@@ -2793,8 +2822,8 @@ export default function ChatScreen({
               />
             : <TextInput ref={replyComposerRef183}
             style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
-            value={draft}
-            onChangeText={onDraftChange}
+            value={composerValue243}
+            onChangeText={changeGroupDraft243}
             onFocus={()=>{
               setMediaToolsOpen121(false);setMediaPanel(null);
               setInputFocused135(true);
@@ -2821,19 +2850,19 @@ export default function ChatScreen({
             : <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
-            disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}
-            accessibilityState={{disabled:busy || !draft.trim() ||
-              draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}}
+            disabled={busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}
+            accessibilityState={{disabled:busy || !composerValue243.trim() ||
+              composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}}
             onPress={sendSelectedReply}
-            style={[styles.send, (busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 ||
+            style={[styles.send, (busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 ||
               replyUnavailable200) && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>{busy ? '…' : '➤'}</Text>
           </Pressable>}
           </View>
-          {!!composerLimitHint130(editingMessage?editingText:draft)&&<Text accessibilityLiveRegion="polite"
+          {!!composerLimitHint130(editingMessage?editingText:composerValue243)&&<Text accessibilityLiveRegion="polite"
             style={styles.composerLimitHint130}>
-            {composerLimitHint130(editingMessage?editingText:draft)}
+            {composerLimitHint130(editingMessage?editingText:composerValue243)}
           </Text>}
         </View>
       : <View style={styles.closed}>

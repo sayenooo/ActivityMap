@@ -30,7 +30,7 @@ test('quoted replies have explicit selection, preview, cancel, and source-id dis
   const sendAction = chat.slice(chat.indexOf('function sendSelectedReply()'),
     chat.indexOf('async function reactToMessage('));
   assert.ok(sendAction.includes('setReplyTo(null)'));
-  assert.ok(sendAction.includes("onDraftChange('')"), 'reply selection and composer clear immediately');
+  assert.ok(sendAction.includes('setHiddenSubmittedDraft243(submittedDraft243)'), 'reply composer hides immediately without erasing the encrypted draft');
   assert.ok(sendAction.includes('delivery: \'failed\''), 'failed replies are visible rather than converted');
   assert.ok(chat.includes('Original message unavailable'));
 });

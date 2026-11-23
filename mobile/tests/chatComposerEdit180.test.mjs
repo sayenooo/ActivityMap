@@ -24,8 +24,8 @@ test('v180 held private bubble opens actions while simple text tap cannot edit',
 });
 test('v180 group edit uses same composer and preserves existing independent unsent draft',()=>{
   assert.ok(group.includes('value={editingText} onChangeText={setEditingText}'));
-  assert.ok(group.includes('value={draft}'));
-  assert.ok(group.includes('onChangeText={onDraftChange}'));
+  assert.ok(group.includes('value={composerValue243}'));
+  assert.ok(group.includes('onChangeText={changeGroupDraft243}'));
   assert.ok(group.includes("setEditingMessage(message);"));
   assert.ok(group.includes('setEditingText(message.content);'));
   assert.ok(group.includes('setReplyTo(null);'));
