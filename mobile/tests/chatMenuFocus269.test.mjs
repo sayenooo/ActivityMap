@@ -66,7 +66,7 @@ test('v269 pure helper never edits messages, drafts or network',()=>{
 });
 test('v269 group Reply menu must capture exact scope and current epoch',()=>{
  assert.ok(group.includes("kind:'reply',scope:photoScope124,revision:menuRevision218,"));
- assert.ok(group.includes('messageId:actionMessage.id,'));
+ assert.ok(group.includes('messageId:original286.id,'));
  assert.ok(group.includes('currentGroupSend202(menuRevision218,mutationOwner207.current)'));
  assert.ok(group.includes('messageScope180!==photoScope124'));
 });
@@ -74,10 +74,11 @@ test('v269 group Edit menu captures explicit intent after permissions',()=>{
  const from=group.indexOf('  function beginGroupEdit(');
  const until=group.indexOf('  const canDeleteOwnText=',from);
  const code=group.slice(from,until);
- assert.ok(code.includes('canEditOwnText(message)'));
+ assert.ok(code.includes('canEditOwnText(original286)'));
  assert.ok(code.includes('menuFocus269.current={'));
- assert.ok(code.includes("kind:'edit',scope:photoScope124,revision:menuRevision218,messageId:message.id"));
- assert.ok(code.includes('setEditingMessage(message)'));
+ assert.ok(code.includes("kind:'edit',scope:photoScope124,revision:menuRevision218,"));
+ assert.ok(code.includes('messageId:original286.id,'));
+ assert.ok(code.includes('setEditingMessage(original286)'));
 });
 test('v269 group onDismiss consumes request and focuses only verified target',()=>{
  const from=group.indexOf('accessibilityLabel="Group message context menu"');
@@ -95,7 +96,7 @@ test('v269 DM only schedules post-modal focus for actual menu Reply',()=>{
  const until=direct.indexOf('  function beginDirectEdit(',from);
  const code=direct.slice(from,until);
  assert.ok(code.includes('if(fromContextMenu)menuFocus269.current={'));
- assert.ok(code.includes("kind:'reply',scope:directScope156,revision:0,messageId:message.id"));
+ assert.ok(code.includes("kind:'reply',scope:directScope156,revision:0,messageId:original286.id"));
  assert.ok(code.includes('else menuFocus269.current=null;'));
  assert.ok(code.includes('if(!fromContextMenu)replyComposerRef183.current?.focus();'));
  assert.ok(code.includes('latestDirectScope167.current!==directScope156'));
@@ -104,9 +105,9 @@ test('v269 DM Edit focus request is scoped and requires edit permission',()=>{
  const from=direct.indexOf('  function beginDirectEdit(');
  const until=direct.indexOf('  function deleteOwnMessage(',from);
  const code=direct.slice(from,until);
- assert.ok(code.includes('message.sender_id!==userId||message.deleted_at||mutating'));
+ assert.ok(code.includes('original286.sender_id!==userId||latestMutating283.current'));
  assert.ok(code.includes('latestDirectScope167.current!==directScope156'));
- assert.ok(code.includes("kind:'edit',scope:directScope156,revision:0,messageId:message.id"));
+ assert.ok(code.includes("kind:'edit',scope:directScope156,revision:0,messageId:original286.id"));
 });
 test('v269 DM onDismiss rejects stale scope and consumes focus ticket',()=>{
  const from=direct.indexOf('accessibilityLabel="Private message context menu"');
