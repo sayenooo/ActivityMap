@@ -13,9 +13,12 @@ export function groupVisibleDraft243(draft:unknown,hidden:unknown):string{
  */
 export function groupRecoverableDraft243(
   draft:unknown,hidden:unknown,failedContent:unknown,
+  sameAttempt=true,
 ):string{
   if(typeof draft!=='string')return '';
+  // Two outstanding sends may have exactly the same text. A failed older
+  // attempt must not replace a newer hidden submission's draft.
   if(typeof hidden==='string'&&hidden.length>0&&hidden===draft&&
-     hidden.trim()!==failedContent)return draft;
+     (!sameAttempt||hidden.trim()!==failedContent))return draft;
   return groupVisibleDraft243(draft,hidden);
 }

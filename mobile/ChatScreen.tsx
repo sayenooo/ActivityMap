@@ -28,6 +28,7 @@ import {groupReplyState200} from './groupReplyState200';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {groupVisibleDraft243,groupRecoverableDraft243} from './groupDraftEscrow243';
+import {groupDraftIntentCurrent244} from './groupDraftIntent244';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {scopedGroupViewport237} from './groupViewportScope237';
 import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
@@ -107,6 +108,7 @@ type ChatViewMessage = ChatMessage & {
   delivery?: 'sending' | 'sent' | 'failed';
   savedId?: string;
   deliveryError?: string;
+  draftIntentEpoch244?: number;
 };
 export type ChatAccess = { status: 'ACTIVE' | 'READ_ONLY'; closes_at: string; notice: string | null };
 export type ChatMember = {
@@ -803,11 +805,18 @@ export default function ChatScreen({
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const pendingSequence = useRef(0);
   const submitGuard = useRef<string | null>(null);
+  // A draft edit is a distinct intent even when its raw text is identical.
+  // Late ACKs for attempt A must never erase attempt B's encrypted text.
+  const draftIntentEpoch244=useRef(0);
+  const hiddenDraftIntentEpoch244=useRef<number|null>(null);
   const [hiddenSubmittedDraft243,setHiddenSubmittedDraft243]=useState<string|null>(null);
   const latestGroupDraft243=useRef(draft);
   latestGroupDraft243.current=draft;
   const composerValue243=groupVisibleDraft243(draft,hiddenSubmittedDraft243);
   function changeGroupDraft243(value:string){
+    draftIntentEpoch244.current+=1;
+    hiddenDraftIntentEpoch244.current=null;
+    submitGuard.current=null; // Intentional retyping may repeat an older text.
     setHiddenSubmittedDraft243(null);
     latestGroupDraft243.current=value;
     onDraftChange(value);
@@ -823,6 +832,12 @@ export default function ChatScreen({
   const photoScope124=(activityId||'')+'|'+(userId||'')+'|'+(authToken||'');
   const sendOwner202=useRef({scope:photoScope124,revision:0});
   sendOwner202.current=nextGroupSendOwner202(sendOwner202.current,photoScope124);
+  // POST itself may finish, but an unmounted screen must never clear a newer
+  // draft from a subsequently opened chat with the same account/thread.
+  useEffect(()=>()=>{sendOwner202.current={
+    scope:sendOwner202.current.scope,
+    revision:sendOwner202.current.revision+1,
+  };},[]);
   // A native Delete alert can outlive the screen. A separate mutation epoch
   // additionally expires on app background and component unmount.
   const mutationScope207=photoScope124+'|'+(isForeground?'foreground':'background');
@@ -871,6 +886,8 @@ export default function ChatScreen({
   // A selected reply and optimistic bubbles belong to the current account
   // and group. A different group cannot inherit them on navigation.
   useEffect(()=>{
+    draftIntentEpoch244.current+=1;
+    hiddenDraftIntentEpoch244.current=null;
     submitGuard.current=null;
     setHiddenSubmittedDraft243(null);
     setReplyTo(null);
@@ -1643,6 +1660,7 @@ export default function ChatScreen({
     submitGuard.current = content;
     const replyToId = replyTo?.id;
     const startedRevision202=sendOwner202.current.revision;
+    const submittedDraftEpoch244=draftIntentEpoch244.current;
     const localId = `local-${++pendingSequence.current}`;
     // Optimistic UI: clear the composer and show the outgoing bubble BEFORE
     // the network finishes; each tap carries a frozen text + reply target.
@@ -1650,6 +1668,7 @@ export default function ChatScreen({
       id: localId, sender_id: userId, sender_name: 'You', content,
       sent_at: new Date().toISOString(), reply_to_id: replyToId,
       ownerRevision202:startedRevision202,delivery: 'sending',
+      draftIntentEpoch244:submittedDraftEpoch244,
     };
     nearBottom.current = true;
     setNewIncoming137(0);
@@ -1657,6 +1676,7 @@ export default function ChatScreen({
       localMessage]);
     // The encrypted draft is NOT erased until server confirmation. Only
     // its visible input is emptied; navigation/offline failure retains text.
+    hiddenDraftIntentEpoch244.current=submittedDraftEpoch244;
     setHiddenSubmittedDraft243(submittedDraft243);
     setReplyTo(null);
     setMediaPanel(null);setMediaToolsOpen121(false);
@@ -1666,11 +1686,16 @@ export default function ChatScreen({
       if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;
       if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
       // Never erase newer typing or another message's still-pending draft.
-      if(shouldClearConfirmedDraft130(submittedDraft243,latestGroupDraft243.current)){
+      if(shouldClearConfirmedDraft130(submittedDraft243,latestGroupDraft243.current)&&
+         groupDraftIntentCurrent244(submittedDraftEpoch244,draftIntentEpoch244.current)){
+        draftIntentEpoch244.current+=1;
         latestGroupDraft243.current='';
         onDraftChange('');
       }
+      // State updates can be deferred. Compare attempt identity when applied:
+      // the newer, identically worded send owns its own pending mask.
       setHiddenSubmittedDraft243(current=>
+        hiddenDraftIntentEpoch244.current===submittedDraftEpoch244&&
         current===submittedDraft243?null:current);
       setOutbox(previous => previous.map(message =>
         message.id === localId && message.ownerRevision202 === startedRevision202
@@ -2292,7 +2317,8 @@ export default function ChatScreen({
           ?groupReplyState200({id:item.reply_to_id},messages).target:null;
         const failedReplyReady238=item.reply_to_id==null||!!failedReplyTarget238;
         const recoverDraft243=groupRecoverableDraft243(
-          draft,hiddenSubmittedDraft243,item.content);
+          draft,hiddenSubmittedDraft243,item.content,
+          item.draftIntentEpoch244===hiddenDraftIntentEpoch244.current);
         const canOpenVideo186=isValidGroupMedia(item.media)&&
           item.media.kind==='video'&&item.media.status==='visible'&&
           !item.deleted_at&&!!activityId&&!!authToken;
@@ -2499,8 +2525,11 @@ export default function ChatScreen({
                 groupReplyState200({id:item.reply_to_id},messages).target;
               const currentReplyReady238=item.reply_to_id==null||!!currentTarget238;
               const currentRecoverDraft243=groupRecoverableDraft243(
-                latestGroupDraft243.current,hiddenSubmittedDraft243,item.content);
+                latestGroupDraft243.current,hiddenSubmittedDraft243,item.content,
+                item.draftIntentEpoch244===hiddenDraftIntentEpoch244.current);
               if (failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore') {
+                draftIntentEpoch244.current+=1;
+                hiddenDraftIntentEpoch244.current=null;
                 setHiddenSubmittedDraft243(null);
                 latestGroupDraft243.current=item.content;
                 submitGuard.current=null;
