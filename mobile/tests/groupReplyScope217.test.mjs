@@ -77,7 +77,8 @@ test('v217 ordinary Send, optimistic bubbles and durable drafts keep their previ
 });
 test('v217 swipe and long-press reply still work with the scoped setter',()=>{
  assert.ok(screen.includes('setReplyTo(item); setActionMessage(null);'));
- assert.ok(screen.includes('focusReplyAfterMenu183.current=true;setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(screen.includes("kind:'reply',scope:photoScope124,revision:menuRevision218,"));
+ assert.ok(screen.includes('setReplyTo(actionMessage);setActionMessage(null);'));
  assert.ok(screen.includes('onPress={() => setReplyTo(null)}'));
 });
 test('v217 no API, storage, identifier guessing or mutable global cache introduced',()=>{
