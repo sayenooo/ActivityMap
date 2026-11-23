@@ -7,6 +7,7 @@ import {confirmedDirectRead194} from './directReadReceipt194';
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
 import {directVisibleIndex156,directJumpRetry156} from './privateVirtualJump156';
 import {privateVirtualReplayIndex159} from './privateJumpGuard159';
+import {privateFailedScrollOffset279} from './privateFailedScrollOffset279';
 import {isActiveDirectSend167} from './privateSendScope167';
 import type {DirectSendOwner167} from './privateSendScope167';
 import type {DirectJump156} from './privateVirtualJump156';
@@ -1369,16 +1370,18 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }}
       onScrollToIndexFailed={info=>{
         const committed=committedHistory159.current;
-        if(committed.scope!==directScope156||followLatest.current)return;
+        if(!isForeground||latestDirectScope167.current!==directScope156||
+           committed.scope!==directScope156||followLatest.current)return;
         const retry=directJumpRetry156(
           pendingVirtualJump156.current,committed.scope,committed.rows);
         if(!retry)return;
-        // Variable-height message bubbles require a bounded measured fallback.
+        // A late native failure from a cancelled or superseded jump must not
+        // move the viewport. Never convert an invalid measurement to offset 0.
+        const offset279=privateFailedScrollOffset279(
+          info.index,info.averageItemLength,retry.index,committed.rows.length);
+        if(offset279===null)return;
         pendingVirtualJump156.current=retry.next;
-        const estimated=info.averageItemLength*retry.index;
-        scroll.current?.scrollToOffset({
-          offset:Number.isFinite(estimated)?Math.max(0,estimated):0,animated:false,
-        });
+        scroll.current?.scrollToOffset({offset:offset279,animated:false});
         if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
         const expected=retry.next;
         virtualJumpTimer156.current=setTimeout(()=>{
@@ -1386,9 +1389,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           const fresh=privateVirtualReplayIndex159(
             expected,pendingVirtualJump156.current,
             committedNow.scope,committedNow.rows,followLatest.current);
-          if(fresh!==null)scroll.current?.scrollToIndex({
-            index:fresh,animated:true,viewPosition:expected.viewPosition,
-          });
+          if(fresh!==null&&isForeground&&latestDirectScope167.current===directScope156)
+            scroll.current?.scrollToIndex({
+              index:fresh,animated:true,viewPosition:expected.viewPosition,
+            });
         },120);
       }}
       keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} scrollEventThrottle={80}
