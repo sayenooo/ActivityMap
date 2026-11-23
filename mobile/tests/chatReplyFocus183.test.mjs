@@ -10,22 +10,25 @@ const overlay=read('../MessageActionPopover180.tsx');
 
 test('v183 group Reply from context actions focuses the existing composer after popup closes',()=>{
  assert.ok(group.includes('const replyComposerRef183=useRef<TextInput>(null)'));
- assert.ok(group.includes('const focusReplyAfterMenu183=useRef(false)'));
- assert.ok(group.includes('focusReplyAfterMenu183.current=true;setReplyTo(actionMessage);setActionMessage(null);'));
- assert.ok(group.includes('if(focusReplyAfterMenu183.current&&replyTo&&chat.status===\'ACTIVE\')'));
+ assert.ok(group.includes('const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null)'));
+ assert.ok(group.includes("kind:'reply',scope:photoScope124,revision:menuRevision218,"));
+ assert.ok(group.includes('setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(group.includes('chatMenuFocusTarget269(pending,photoScope124,'));
+ assert.ok(group.includes("else if(target==='reply')replyComposerRef183.current?.focus();"));
  assert.ok(group.includes('replyComposerRef183.current?.focus()'));
  assert.ok(group.includes('ref={replyComposerRef183}'));
- assert.ok(group.includes('focusReplyAfterMenu183.current=false;'));
+ assert.ok(group.includes('menuFocus269.current=null;'));
 });
 
 test('v183 direct Reply focuses only for its live authorized conversation',()=>{
  assert.ok(dm.includes('const replyComposerRef183=useRef<TextInput>(null)'));
- assert.ok(dm.includes('const focusReplyAfterMenu183=useRef(false)'));
+ assert.ok(dm.includes('const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null)'));
  assert.ok(dm.includes('onPress={()=>beginDirectReply(selectedMessage,true)}'));
- assert.ok(dm.includes('if(focusReplyAfterMenu183.current&&replyTo&&isForeground)'));
+ assert.ok(dm.includes('chatMenuFocusTarget269(pending,directScope156,0,'));
+ assert.ok(dm.includes("else if(target==='reply')replyComposerRef183.current?.focus();"));
  assert.ok(dm.includes('replyComposerRef183.current?.focus()'));
  assert.ok(dm.includes('ref={replyComposerRef183}'));
- assert.ok(dm.includes('focusReplyAfterMenu183.current=false;'));
+ assert.ok(dm.includes('menuFocus269.current=null;'));
 });
 
 test('v183 swipe-to-Reply opens the keyboard without an extra tap or send',()=>{
@@ -54,8 +57,8 @@ test('v183 Reply does not send, erase drafts, or reuse edit composer refs',()=>{
 });
 
 test('v183 account and peer switches clear pending reply focus',()=>{
- assert.ok(group.includes('focusReplyAfterMenu183.current=false;\n  },[activityId,userId,authToken]);'));
- assert.ok(dm.includes('focusReplyAfterMenu183.current=false;\n  },[peer.user_id,userId,token]);'));
+ assert.ok(group.includes('menuFocus269.current=null;\n  },[activityId,userId,authToken]);'));
+ assert.ok(dm.includes('menuFocus269.current=null;\n  },[peer.user_id,userId,token]);'));
  assert.ok(group.includes('if(!isForeground||!currentGroupSend202(menuRevision218,mutationOwner207.current))return;'));
  assert.ok(group.includes('setActionMessage(null);setMessageAnchor180(null);'));
  assert.ok(dm.includes('onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}'));
