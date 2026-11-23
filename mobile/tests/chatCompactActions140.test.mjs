@@ -117,8 +117,8 @@ test('v180 both action lists use full-width 44pt rows, not two-column tiles',()=
  }
 });
 test('v140 group quick actions retain their original authorization and handlers',()=>{
- assert.ok(group.includes('writable&&!actionMessage.deleted_at&&<Pressable'));
- assert.ok(group.includes('onPress={()=>{focusReplyAfterMenu183.current=true;setReplyTo(actionMessage);setActionMessage(null);}'));
+ assert.ok(group.includes('writable&&!editingMessage&&!actionMessage.deleted_at&&<Pressable'));
+ assert.ok(group.includes('kind:'reply',scope:photoScope124,revision:menuRevision218,'));
  assert.ok(group.includes('copyableMessage(actionMessage)&&<Pressable'));
  assert.ok(group.includes('forwardableMessage(actionMessage)&&onForwardText'));
  assert.ok(group.includes('canEditOwnText(actionMessage)&&onEditMessage'));
