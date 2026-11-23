@@ -280,6 +280,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // Read the most recent committed mutation state at confirmation tap-time.
   const latestMutating283=useRef(mutating);
   React.useLayoutEffect(()=>{latestMutating283.current=mutating;},[mutating]);
+  // v287: an Edit PATCH can finish after this screen changes account,
+  // peer, token, or background state. Its old finally cannot release the
+  // next session's busy indicator, so revoke old ownership immediately.
+  useEffect(()=>{
+    latestMutating283.current=false;
+    setMutating(false);
+  },[directScope156,isForeground]);
   const [error,setError]=useState('');
   // If a slow send fails after new typing, keep the older unsent text recoverable.
   const [failedPending130,setFailedPending130]=useState<string|null>(null);
