@@ -78,7 +78,8 @@ test('v205 all chat surfaces still use the same scoped draft hook',()=>{
  assert.ok(read('../App.tsx').includes("useChatDraft(userId ?? '', 'group', selected?.id ?? '')"));
  assert.ok(joined.includes("useChatDraft(userId, 'group', activity.id)"));
  assert.ok(direct.includes("useChatDraft(userId,'private',peer.user_id)"));
- assert.ok(group.includes('value={draft}'));
+ assert.ok(group.includes('value={composerValue243}'));
+ assert.ok(hook.includes('if(scopeOwner205.current!==scope||!editorCurrent249())return;'));
 });
 
 test('v205 relevant TypeScript/TSX files retain valid syntax',()=>{

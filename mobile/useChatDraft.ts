@@ -3,6 +3,8 @@ import {chatDraftVault106} from './chatDraftVault106';
 import type {ChatDraftKind} from './chatDrafts';
 import {applyLoadedDraft205,scopedDraftStatus205,visibleScopedDraft205} from './scopedChatDraft205';
 import type {DraftLoadStatus205,ScopedDraft205} from './scopedChatDraft205';
+import {nextDraftEditorEpoch249,currentDraftEditor249} from './draftEditorEpoch249';
+import type {DraftEditorEpoch249} from './draftEditorEpoch249';
 
 const drafts=chatDraftVault106;
 
@@ -15,6 +17,18 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     {scope,ready:false,error:false});
   const scopeOwner205=useRef(scope);
   scopeOwner205.current=scope;
+  // A -> B -> A reuses the same account/thread key. A scoped closure from
+  // the first A must never save text into a newly mounted/revisited A editor.
+  const editorOwner249=useRef<DraftEditorEpoch249>({scope,revision:0});
+  editorOwner249.current=nextDraftEditorEpoch249(editorOwner249.current,scope);
+  const editorRevision249=editorOwner249.current.revision;
+  const mounted249=useRef(true);
+  useEffect(()=>{
+    mounted249.current=true;
+    return ()=>{mounted249.current=false;};
+  },[scope]);
+  const editorCurrent249=()=>currentDraftEditor249(
+    editorOwner249.current,scope,editorRevision249,mounted249.current);
   const touched=useRef<{scope:string;dirty:boolean}>({scope,dirty:false});
   if(touched.current.scope!==scope)touched.current={scope,dirty:false};
   const draft=visibleScopedDraft205(scope,draftValue205);
@@ -32,15 +46,15 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     }
     void drafts.load(accountId,kind,threadId).then(value=>{
       // A late read never replaces newer typing and is always scope-bound.
-      if(applyLoadedDraft205(active,scope,scopeOwner205.current,
+      if(editorCurrent249()&&applyLoadedDraft205(active,scope,scopeOwner205.current,
         touched.current.scope===scope&&touched.current.dirty))
         setLocalDraft({scope,value});
-      if(active&&scopeOwner205.current===scope)
+      if(active&&editorCurrent249()&&scopeOwner205.current===scope)
         setLoadStatus205({scope,ready:true,error:false});
     }).catch(()=>{
       // Secure storage may contain an unreadable existing draft.
       // Fail closed rather than permitting an invitation to overwrite it.
-      if(active&&scopeOwner205.current===scope)
+      if(active&&editorCurrent249()&&scopeOwner205.current===scope)
         setLoadStatus205({scope,ready:false,error:true});
     });
     return ()=>{active=false;};
@@ -48,7 +62,7 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
 
   function setDraft(value:string){
     // A late callback from the previous chat must never edit the new chat.
-    if(scopeOwner205.current!==scope)return;
+    if(scopeOwner205.current!==scope||!editorCurrent249())return;
     touched.current={scope,dirty:true};
     setLocalDraft({scope,value});
     if(!accountId||!threadId)return;

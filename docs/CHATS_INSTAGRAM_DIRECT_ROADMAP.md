@@ -675,3 +675,11 @@ Pure helper: **15/15 local Node.js tests PASS**, strict TypeScript PASS; 23 repo
 ### v248.1 — use the confirmed-write barrier (23 November 2026)
 
 A polling GET may be accepted **after the user taps ❤️ but before its POST is acknowledged**. A read count captured at gesture start therefore could prematurely dismiss the badge even though the server had not loaded any post-write history. The revised implementation samples `historyClock221.current.writeBarrier` after the parent confirms the POST, through a scoped read-only getter. This barrier covers all pre-ACK GETs. Only an accepted read with `lastApplied > writeBarrier` supersedes the acknowledgement, even after arbitrary React render delays. No extra POST, timer or database modification.
+
+## v249 — cross-visit draft editor lifetime (23 November 2026)
+
+**Concrete A→B→A race:** The common `useChatDraft` hook previously guarded stale callbacks by matching the saved `scope` string alone. After switching from group A to group B and back to A, a callback that was created for the FIRST visit to A sees the same scope again and can overwrite the new editor's encrypted text. A callback that outlives an unmounted chat also retained its former scope and could write SecureStore after the editor closed.
+
+**Fix:** `draftEditorEpoch249.ts` adds a monotonically increasing per-hook visit revision and a combined scope/revision/mounted guard. The hook captures its revision during each render, advances it when account/kind/thread changes, and explicitly invalidates the editor after unmount. Both `setDraft` and delayed SecureStore load/error callbacks require current ownership. This preserves current-account typing, per-thread AES-backed SecureStore storage and queued draft writes, while rejecting stale A→B→A writes, late errors and old unmounted setters. All three surfaces — Explore group, My Events group, and DirectChatPanel — share the updated hook.
+
+The pure helper passed **12/12 Node.js 22 tests and strict `tsc --noEmit`** in isolation. Added 18 runtime/source-contract tests and fixed `scopedChatDraft205.test.mjs`'s outdated assertion for `value={draft}` (v243 now uses `value={composerValue243}`). Full Expo test suite/device check remains unverified while GitHub Actions fail before executing steps. PR #58 remains Draft, main untouched, no intermediate QR.
