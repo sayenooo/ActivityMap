@@ -512,7 +512,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       sent_at:new Date().toISOString(),reply_to_id:replyId??null,
       delivery:'sending',
     };
+    // v267: a confirmed Send gesture exits message search and any
+    // old Reply navigation. The new optimistic bubble belongs at Latest.
+    // Never dismiss the keyboard or reset search when Send is rejected.
     cancelPendingVirtualJump159();
+    setSearchOpen(false);setSearchText('');setActiveMatchId(null);
+    setReplyJourney127(null);setDayBrowseOpen141(false);
     followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
     setHiddenSubmittedDraft131(submittedDraft130);
     setPendingDirect131(rows=>[...rows,optimistic131].slice(-20));
