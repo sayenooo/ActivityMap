@@ -64,7 +64,8 @@ test('v229 pending revoked request never becomes valid through write barriers',(
 });
 test('v229 source displays read-only on foreground resume before new GET',()=>{
  assert.ok(app.includes('const verifiedChat229=chat&&isVerifiedChatEpoch229('));
- assert.ok(app.includes('chat={verifiedChat229} messages={messages}'));
+ assert.ok(app.includes('chat={verifiedChat229} messages={verifiedGroupRows277}'));
+ assert.ok(app.includes('const verifiedGroupRows277=verifiedGroupMessages277('));
  assert.ok(app.includes('chatOpen && selected && verifiedChat229 && token'));
 });
 test('v229 each message mutation checks verified write authority',()=>{
