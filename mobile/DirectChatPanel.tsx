@@ -693,7 +693,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     }catch{Alert.alert('Copy message','Unable to copy the message.');}
   }
   function beginDirectReply(message:DirectMessage,fromContextMenu=false){
-    if(message.deleted_at||sending||!isForeground||
+    // v271: Reply must not discard a live Edit, including through an old
+    // memoized swipe row or context menu after editing started.
+    if(editingMessage||message.deleted_at||sending||!isForeground||
        latestDirectScope167.current!==directScope156)return;
     // A context menu action can restore focus only to this exact peer.
     if(fromContextMenu)menuFocus269.current={
@@ -781,6 +783,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             const gesture=messageSwipe128(dx,dy,!message.deleted_at,
               isForeground&&!reactionLock.current&&quickHeartAllowed128(message));
             if(gesture==='reply'){
+              if(editingMessage)return;
               dmSwipeHandled.current=true;
               const action=directRowActions161.current;
               if(action?.scope===directScope156)action.reply(message);
@@ -1429,11 +1432,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           })}
         </ScrollView>
         <View style={styles.actionQuickGrid129}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
+          {!editingMessage&&<Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
             onPress={()=>beginDirectReply(selectedMessage,true)}
             style={[styles.actionButton,styles.actionQuick129]}>
             <Text style={styles.actionLabel}>↩ Reply</Text>
-          </Pressable>
+          </Pressable>}
           {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
             accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
             style={[styles.actionButton,styles.actionQuick129]}>
