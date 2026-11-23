@@ -1493,6 +1493,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
         onPress={()=>{
+          if(!isForeground||latestDirectScope167.current!==directScope156)return;
           cancelEditFocus268.current={
             scope:directScope156,revision:0,
             wasFocused:editComposerRef181.current?.isFocused()===true,
