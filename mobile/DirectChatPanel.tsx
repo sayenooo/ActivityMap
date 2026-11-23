@@ -19,6 +19,7 @@ import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionSc
 import {scopedPrivatePending275,scopedPrivateNotice275} from './directSessionOutbox275';
 import {canShowPrivateView276} from './directSessionView276';
 import {currentLoadedMenu281} from './currentLoadedMenu281';
+import {currentDirectReaction282} from './currentDirectReaction282';
 import {directSharedEventsDeck278} from './directSharedEventsDeck278';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
@@ -371,6 +372,20 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   useEffect(()=>{
     committedHistory159.current={scope:directScope156,rows:messages};
   },[messages,directScope156]);
+  // A native swipe/chip can fire before passive polling effects run.
+  // Reactions must be checked against the latest COMMITTED and visible
+  // server snapshot, not a stale FlatList row closure or render-in-progress.
+  const committedReaction282=useRef<{scope:string;rows:DirectMessage[]}>({
+    scope:'',rows:[],
+  });
+  React.useLayoutEffect(()=>{
+    committedReaction282.current={
+      scope:directScope156,
+      rows:canShowPrivateView276(renderScope276,directScope156,
+        !!token&&!!userId&&!!peerId)?messages:[],
+    };
+    return()=>{committedReaction282.current={scope:'',rows:[]};};
+  },[directScope156,renderScope276,messages,token,userId,peerId]);
   function cancelPendingVirtualJump159(){
     pendingVirtualJump156.current=null;
     if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
@@ -695,20 +710,33 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     finally{if(current===instance.current)setMutating(false);}
   }
   async function reactToDirectMessage(message:DirectMessage,emoji:string){
-    if(!isForeground||message.deleted_at||reactionLock.current||
+    // A stale FlatList chip/swipe or old menu must never send a reaction for
+    // a deleted, evicted, or different-auth-session message.
+    const target282=currentDirectReaction282(
+      message,committedReaction282.current.rows,directScope156,
+      committedReaction282.current.scope,isForeground);
+    if(!target282||reactionLock.current||
+       latestDirectScope167.current!==directScope156||
        !REACTION_EMOJIS.some(value=>value===emoji))return;
     reactionLock.current=true;
     const current=instance.current;
-    setReactionBusyId(message.id);
+    setReactionBusyId(target282.id);
     try{
       const saved=await api<{message_id:string;reactions:unknown}>(
         `/me/direct-messages/${encodeURIComponent(peerId)}/reactions`,
-        token,'POST',{message_id:message.id,emoji});
-      if(saved?.message_id!==message.id||!Array.isArray(saved.reactions))
+        token,'POST',{message_id:target282.id,emoji});
+      if(saved?.message_id!==target282.id||!Array.isArray(saved.reactions))
         throw Error('Reaction not confirmed.');
-      if(current!==instance.current)return;
+      // A later poll may have removed or deleted the row while POST ran.
+      // Ignore old ACKs and never rehydrate reactions on deleted history.
+      if(current!==instance.current||
+         !currentDirectReaction282(
+           target282,committedReaction282.current.rows,directScope156,
+           committedReaction282.current.scope,isForeground))return;
       const verified=safeDirectReactions(saved.reactions);
-      setMessages(rows=>rows.map(row=>row.id===message.id
+      setMessages(rows=>rows.map(row=>
+        row.id===target282.id&&row.sender_id===target282.sender_id&&
+        row.sent_at===target282.sent_at&&!row.deleted_at
         ?{...row,reactions:verified}:row));
       setSelectedMessage(null);
     }catch(reason){
