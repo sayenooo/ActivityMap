@@ -105,7 +105,8 @@ test('v171 unread previews are emphasized but do not bypass privacy',()=>{
   rows.indexOf("previewsHidden105?HIDDEN_PREVIEW105"));
 });
 test('v171 invitation preview retains original priority and tint',()=>{
- assert.ok(rows.includes("&&styles.invitationPreview75]}"));
+ assert.ok(rows.includes("&&styles.invitationPreview75,"));
+ assert.ok(rows.includes("previewTone262(row)==='hidden'&&styles.hiddenPreview262]}"));
  assert.ok(rows.indexOf('styles.unreadPreview171')<rows.indexOf('styles.invitationPreview75'));
 });
 test('v171 accessibility label retains actual server-authorized name and kind',()=>{
