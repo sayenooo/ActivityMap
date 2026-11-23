@@ -40,16 +40,22 @@ test('v283 A to B to A requires same generation, not just identical scope',()=>{
  assert.equal(check(ticket(msg(),7),[msg()],scope,9),null);
 });
 test('v283 missing session generation never authorizes destructive confirmation',()=>{
- for(const generation of [0,-1,1.5,NaN,Infinity,'7',null,undefined])
+ for(const generation of [0,-1,1.5,NaN,Infinity,'7',null])
   assert.equal(check(ticket(msg(),generation),[msg()],scope,7),null);
+ assert.equal(currentDirectDelete283({...ticket(),generation:undefined},
+  {scope,rows:[msg()]},scope,7,true,'account',false),null);
 });
 test('v283 mismatched current generation never authorizes confirmation',()=>{
- for(const generation of [0,8,1.5,NaN,Infinity,'7',null,undefined])
+ for(const generation of [0,8,1.5,NaN,Infinity,'7',null])
   assert.equal(check(ticket(),[msg()],scope,generation),null);
+ assert.equal(currentDirectDelete283(ticket(),{scope,rows:[msg()]},
+  scope,undefined,true,'account',false),null);
 });
 test('v283 backgrounded or malformed foreground cannot delete',()=>{
- for(const foreground of [false,0,1,'true',null,undefined,{},[]])
+ for(const foreground of [false,0,1,'true',null,{},[]])
   assert.equal(check(ticket(),[msg()],scope,7,foreground),null);
+ assert.equal(currentDirectDelete283(ticket(),{scope,rows:[msg()]},
+  scope,7,undefined,'account',false),null);
 });
 test('v283 another account can never delete sender own message via stale popup',()=>{
  assert.equal(check(ticket(),[msg()],scope,7,true,'other'),null);
@@ -59,8 +65,10 @@ test('v283 a peer message is not deletable as your own',()=>{
  assert.equal(check(ticket(peer),[peer]),null);
 });
 test('v283 newer Edit or another delete busy state disables old Alert',()=>{
- for(const busy of [true,1,'false',null,undefined,{},[]])
+ for(const busy of [true,1,'false',null,{},[]])
   assert.equal(check(ticket(),[msg()],scope,7,true,'account',busy),null);
+ assert.equal(currentDirectDelete283(ticket(),{scope,rows:[msg()]},
+  scope,7,true,'account',undefined),null);
 });
 test('v283 deleted message fails even when original Alert kept plaintext',()=>{
  assert.equal(check(ticket(),[msg('m1',{deleted_at:'2026-11-23T11:12:00Z'})]),null);
