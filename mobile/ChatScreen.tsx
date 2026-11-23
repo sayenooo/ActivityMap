@@ -1066,6 +1066,9 @@ export default function ChatScreen({
     const original=groupComposerOriginal264(
       replyTo,messages,visibleMessages,isForeground);
     if(!original)return;
+    // Search owns a separate FlatList jump. Close it before this deliberate
+    // quote jump so stale search highlighting cannot compete for the viewport.
+    closeSearch();
     Keyboard.dismiss();
     setReplyHighlightId127(original);
     scrollToReplyRow127(original);
