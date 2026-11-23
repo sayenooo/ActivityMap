@@ -11,6 +11,6 @@ export function pinnedChatCue263(pinned:unknown,archived:unknown):boolean{
 export function inboxActionLabel263(
   name:unknown,pinned:unknown,archived:unknown,
 ):string{
-  const safeName=compactInboxPreview262(name).slice(0,70)||'conversation';
+  const safeName=Array.from(compactInboxPreview262(name)).slice(0,70).join('')||'conversation';
   return 'Chat actions: '+safeName+(pinnedChatCue263(pinned,archived)?' · Pinned':'');
 }
