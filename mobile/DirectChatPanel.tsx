@@ -20,6 +20,8 @@ import {scopedPrivatePending275,scopedPrivateNotice275} from './directSessionOut
 import {canShowPrivateView276} from './directSessionView276';
 import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {currentDirectReaction282} from './currentDirectReaction282';
+import {currentDirectDelete283} from './currentDirectDelete283';
+import type {DirectDeleteTicket283} from './currentDirectDelete283';
 import {directSharedEventsDeck278} from './directSharedEventsDeck278';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
@@ -304,6 +306,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // v167: a finished POST may only change the conversation which owns it.
   const sendOwner167=useRef<DirectSendOwner167|null>(null);
   const reactionLock=useRef(false);
+  const deleteLock283=useRef<DirectDeleteTicket283<DirectMessage>|null>(null);
   const dmLongPressHandled=useRef(false);
   const dmSwipeHandled=useRef(false);
   const dmTouchStart=useRef<{x:number;y:number}|null>(null);
@@ -820,23 +823,58 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     return true;
   }
   function deleteOwnMessage(message:DirectMessage){
-    if(message.sender_id!==userId||message.deleted_at||mutating)return;
+    // The Alert stays alive in native UI while a user can switch peer,
+    // account, token, foreground, or even return A -> B -> A.
+    const ticket283:DirectDeleteTicket283<DirectMessage>={
+      scope:directScope156,generation:instance.current,message,
+    };
+    if(latestDirectScope167.current!==directScope156||deleteLock283.current||
+       !currentDirectDelete283(ticket283,committedReaction282.current,
+         directScope156,instance.current,isForeground,userId,mutating))return;
     Alert.alert('Delete message?','Remove this message for both people?',[
       {text:'Cancel',style:'cancel'},
       {text:'Delete for everyone',style:'destructive',onPress:()=>{
-        const current=instance.current;setMutating(true);
+        // A confirmation must be validated a second time immediately BEFORE
+        // sending DELETE. Never trust only the old snapshot or Alert closure.
+        if(latestDirectScope167.current!==directScope156||deleteLock283.current)return;
+        const currentRow283=currentDirectDelete283(
+          ticket283,committedReaction282.current,directScope156,
+          instance.current,isForeground,userId,mutating);
+        if(!currentRow283)return;
+        deleteLock283.current=ticket283;
+        const current=ticket283.generation;
+        setMutating(true);
         void api<DirectMessage>(
-          `/me/direct-messages/${encodeURIComponent(peerId)}/${message.id}`,token,'DELETE')
+          `/me/direct-messages/${encodeURIComponent(peerId)}/${currentRow283.id}`,token,'DELETE')
           .then(saved=>{
-            if(!validDirectMessage(saved)||!saved.deleted_at)
+            if(!validDirectMessage(saved)||!saved.deleted_at||
+               saved.id!==currentRow283.id||
+               saved.sender_id!==currentRow283.sender_id||
+               saved.sent_at!==currentRow283.sent_at)
               throw Error('Deletion not confirmed.');
-            if(current===instance.current){
-              setMessages(before=>mergeDirectMessages(before,[saved]));
-              setSelectedMessage(null);setEditingMessage(null);
+            if(current===instance.current&&
+               latestDirectScope167.current===directScope156&&
+               deleteLock283.current===ticket283){
+              // Do not resurrect an evicted message using a late DELETE ACK.
+              setMessages(before=>before.some(row=>
+                row.id===currentRow283.id&&row.sender_id===currentRow283.sender_id&&
+                row.sent_at===currentRow283.sent_at&&!row.deleted_at)
+                  ?mergeDirectMessages(before,[saved]):before);
+              setSelectedMessage(selected=>
+                selected?.id===currentRow283.id?null:selected);
+              setEditingMessage(edit=>
+                edit?.id===currentRow283.id?null:edit);
             }
-          }).catch(reason=>{if(current===instance.current)
-            Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');})
-          .finally(()=>{if(current===instance.current)setMutating(false);});
+          }).catch(reason=>{
+            if(current===instance.current&&
+               latestDirectScope167.current===directScope156&&
+               deleteLock283.current===ticket283)
+              Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');
+          }).finally(()=>{
+            if(deleteLock283.current===ticket283)deleteLock283.current=null;
+            if(current===instance.current&&latestDirectScope167.current===directScope156)
+              setMutating(false);
+          });
       }},
     ]);
   }
