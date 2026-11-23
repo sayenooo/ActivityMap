@@ -2873,6 +2873,9 @@ export default function ChatScreen({
             <Pressable accessibilityRole="button" accessibilityLabel="Cancel group message edit"
               style={styles.cancelReply}
               onPress={()=>{
+                if(!isForeground||
+                   !currentGroupSend202(replyRevision217,sendOwner202.current)||
+                   !currentGroupSend202(replyMutationRevision217,mutationOwner207.current))return;
                 cancelEditFocus268.current={
                   scope:photoScope124,revision:replyRevision217,
                   wasFocused:editComposerRef181.current?.isFocused()===true,
