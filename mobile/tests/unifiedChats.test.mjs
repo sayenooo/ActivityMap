@@ -90,7 +90,8 @@ test('phone-first UI uses one list with all folders, safe pin controls and origi
  assert.ok(panel.includes("value:'archived'"));
  assert.ok(panel.includes('accessibilityLabel="Search all conversations"'));
  assert.ok(panel.includes("onLongPress={()=>showActions(row)}"));
- assert.ok(panel.includes('if(row.pinned&&!archivedSet.has(row.key))pin(row);else showActions(row);'));
+ assert.ok(panel.includes('onPress={()=>showActions(row)}'));
+ assert.ok(panel.includes('inboxActionLabel263(row.title,row.pinned,archivedSet.has(row.key))'));
  assert.ok(panel.includes("isArchived?'Unarchive chat':'Archive chat'"));
  assert.ok(panel.includes('setPinsLoaded(false)'));
  assert.ok(panel.includes('saveQueue.current=saveQueue.current.catch'));
