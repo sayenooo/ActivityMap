@@ -32,6 +32,15 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     editorOwner249.current,scope,editorRevision249,mounted249.current);
   const touched=useRef<{scope:string;dirty:boolean}>({scope,dirty:false});
   if(touched.current.scope!==scope)touched.current={scope,dirty:false};
+  // The visible editor stays intact if an encrypted write fails. A failed
+  // write is never silently considered saved, and Retry re-saves the latest
+  // exact text rather than loading an older SecureStore value over it.
+  const writeState255=useRef<{
+    scope:string;revision:number;serial:number;failedValue:string|null;
+  }>({scope,revision:editorRevision249,serial:0,failedValue:null});
+  if(writeState255.current.scope!==scope||
+     writeState255.current.revision!==editorRevision249)
+    writeState255.current={scope,revision:editorRevision249,serial:0,failedValue:null};
   const draft=visibleScopedDraft205(scope,draftValue205,editorRevision249);
   const {ready:draftReady70,error:draftLoadError70}=
     scopedDraftStatus205(scope,loadStatus205,editorRevision249);
@@ -43,6 +52,8 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     return drafts.subscribeConfirmedClear252(accountId,kind,threadId,()=>{
       if(!editorCurrent249())return;
       touched.current={scope,dirty:true}; // reject any overlapping stale load
+      writeState255.current.serial+=1; // invalidate any old save callback
+      writeState255.current.failedValue=null;
       setLocalDraft({scope,revision:editorRevision249,value:''});
       setLoadStatus205({scope,revision:editorRevision249,ready:true,error:false});
     });
@@ -83,14 +94,38 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     touched.current={scope,dirty:true};
     setLocalDraft({scope,revision:editorRevision249,value});
     if(!accountId||!threadId)return;
-    // Every change is queued: leaving the screen cannot lose the last write.
+    // Every change is queued. A failed device write blocks further sends and
+    // offers Retry while the unsaved text remains visible in this editor.
     // A successful send saves an empty value and deletes the stored draft.
-    void drafts.save(accountId,kind,threadId,value).catch(()=>{});
+    const serial=++writeState255.current.serial;
+    writeState255.current.failedValue=null;
+    void drafts.save(accountId,kind,threadId,value).catch(()=>{
+      if(!editorCurrent249()||scopeOwner205.current!==scope||
+         writeState255.current.serial!==serial)return;
+      writeState255.current.failedValue=value;
+      setLoadStatus205({scope,revision:editorRevision249,ready:false,error:true});
+    });
   }
   function retryDraft250(){
     if(scopeOwner205.current!==scope||!editorCurrent249()||
        !draftLoadError70||draftReady70)return;
     setLoadStatus205({scope,revision:editorRevision249,ready:false,error:false});
+    const failed=writeState255.current.failedValue;
+    if(failed!==null&&accountId&&threadId){
+      const serial=++writeState255.current.serial;
+      writeState255.current.failedValue=null;
+      void drafts.save(accountId,kind,threadId,failed).then(()=>{
+        if(!editorCurrent249()||scopeOwner205.current!==scope||
+           writeState255.current.serial!==serial)return;
+        setLoadStatus205({scope,revision:editorRevision249,ready:true,error:false});
+      }).catch(()=>{
+        if(!editorCurrent249()||scopeOwner205.current!==scope||
+           writeState255.current.serial!==serial)return;
+        writeState255.current.failedValue=failed;
+        setLoadStatus205({scope,revision:editorRevision249,ready:false,error:true});
+      });
+      return;
+    }
     setRetryCount250(value=>value+1);
   }
   return [draft,setDraft,draftReady70,draftLoadError70,retryDraft250] as const;
