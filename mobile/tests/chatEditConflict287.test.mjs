@@ -145,6 +145,15 @@ test('v287 react/reply and the separate message draft are not modified by guard'
   'setMessages(', 'send(', 'onSend(', 'api(', 'fetch(', 'Clipboard.', 'Keyboard.'])
   assert.ok(!helper.includes(banned),banned);
 });
+test('v287 switching Direct peer or auth resets a stale Edit busy indicator',()=>{
+ assert.ok(direct.includes('const latestMutating283=useRef(mutating);'));
+ assert.ok(direct.includes('React.useLayoutEffect(()=>{latestMutating283.current=mutating;},[mutating]);'));
+ assert.ok(direct.includes('latestMutating283.current=false;\n    setMutating(false);\n  },[directScope156,isForeground]);'));
+ const idx=dmEdit.indexOf('finally{if(current===instance.current){');
+ assert.ok(idx>0);
+ assert.ok(dmEdit.includes('latestMutating283.current=false;'));
+});
+
 test('v287 mobile helper and both TSX screens parse successfully',()=>{
  for(const [file,source,kind] of [
   ['chatEditConflict287.ts',helper,ts.ScriptKind.TS],
