@@ -397,10 +397,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     committedReaction282.current={
       scope:directScope156,
       rows:canShowPrivateView276(renderScope276,directScope156,
-        !!token&&!!userId&&!!peerId)?messages:[],
+        !!token&&!!userId&&!!peerId)&&isForeground?messages:[],
     };
     return()=>{committedReaction282.current={scope:'',rows:[]};};
-  },[directScope156,renderScope276,messages,token,userId,peerId]);
+  },[directScope156,renderScope276,messages,token,userId,peerId,isForeground]);
   function cancelPendingVirtualJump159(){
     pendingVirtualJump156.current=null;
     if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
