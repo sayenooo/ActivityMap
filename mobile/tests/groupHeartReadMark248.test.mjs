@@ -69,6 +69,9 @@ test('v248 Explore and My Events pass the same verified read sequence',()=>{
  assert.ok(app.includes(prop));
  assert.ok(joined.includes(prop));
  assert.ok(chat.includes('historyReadSeq248: number;'));
+ assert.ok(chat.includes('historyWriteBarrier248: () => number;'));
+ assert.ok(app.includes('historyWriteBarrier248={()=>historyClock221.current.writeBarrier}'));
+ assert.ok(joined.includes('historyWriteBarrier248={()=>historyClock221.current.writeBarrier}'));
  assert.ok(clock.includes('return canAcceptGroupHistory221(c,t)?{...c,lastApplied:t.sequence}:c;'));
 });
 test('v248 both entrypoints advance sequence only on accepted history GETs',()=>{
@@ -79,13 +82,14 @@ test('v248 both entrypoints advance sequence only on accepted history GETs',()=>
    assert.ok(scope.includes('historyClock221.current=after;setMessages(rows);return true;'));
  }
 });
-test('v248 freezes read watermark before the POST and optional history refresh',()=>{
+test('v248.1 consults the verified write barrier AFTER server reaction completion',()=>{
  const fn=chat.slice(chat.indexOf('async function reactToMessage('),
   chat.indexOf('async function sendMedia('));
- const mark=fn.indexOf('const readAtTap248=historyReadSeq248;');
  const post=fn.indexOf('const success=await onReact(');
- assert.ok(mark>=0&&post>mark);
- assert.ok(fn.includes('rememberHeartReadMark248(heartReadMarks248.current,revision203,messageId,readAtTap248)'));
+ const mark=fn.indexOf('rememberHeartReadMark248(heartReadMarks248.current,revision203,messageId,historyWriteBarrier248())');
+ assert.ok(post>=0&&mark>post);
+ assert.ok(fn.indexOf('if(success){')<mark);
+ assert.ok(!fn.includes('readAtTap248'));
 });
 test('v248 writes mark only following confirmed current reaction callback',()=>{
  const fn=chat.slice(chat.indexOf('async function reactToMessage('),

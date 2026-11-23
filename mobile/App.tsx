@@ -1517,6 +1517,7 @@ export default function App() {
         : chatOpen && selected && verifiedChat229 && token
         ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={verifiedChat229} messages={messages}
             historyReadSeq248={historyClock221.current.lastApplied}
+            historyWriteBarrier248={()=>historyClock221.current.writeBarrier}
             activity99={selected}
             onOpenActivityDetails99={()=>{
               if(!token||!userId||!selected||!chat||!chatOpen)return;

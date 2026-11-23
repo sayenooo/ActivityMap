@@ -128,6 +128,7 @@ type Props = {
   chat: ChatAccess;
   messages: ChatMessage[];
   historyReadSeq248: number; // Advanced ONLY by an accepted server-history GET.
+  historyWriteBarrier248: () => number; // Sample after confirmed POST.
   draft: string;
   busy: boolean;
   onDraftChange: (value: string) => void;
@@ -154,7 +155,7 @@ type Props = {
 };
 
 export default function ChatScreen({
-  title, userId, isForeground, chat, messages, historyReadSeq248, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack, onRetryChat,
+  title, userId, isForeground, chat, messages, historyReadSeq248, historyWriteBarrier248, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack, onRetryChat,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   initialMembersOpen67 = false,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
@@ -937,8 +938,8 @@ export default function ChatScreen({
   const [heartReceiptView247,setHeartReceiptView247]=useState<QuickHeartReceipt240>({
     revision:-1,ids:[],
   });
-  // Store the accepted history sequence at gesture-start, never after
-  // an awaited network write. Fresh server GETs supersede old sync badges.
+  // Use the confirmed write barrier: a pre-POST polling GET may have been
+  // accepted after the tap but before the POST response.
   const heartReadMarks248=useRef<HeartReadMark248>({revision:-1,marks:[]});
   const heartListExtra248=useMemo(()=>
     ({receipts:heartReceiptView247,serverRead:historyReadSeq248}),
@@ -1745,7 +1746,6 @@ export default function ChatScreen({
          groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision),
          messagesById.get(messageId)))return;
     const revision203=reactionOwner218.current.revision;
-    const readAtTap248=historyReadSeq248;
     reactionLock128.current={revision:revision203,messageId};
     setReactionBusyState218(reactionLock128.current);
     setReactionError203(null);
@@ -1757,7 +1757,7 @@ export default function ChatScreen({
             ?acknowledgeQuickHeart240(quickHeartReceipts240.current,revision203,messageId)
             :clearQuickHeartReceipt240(quickHeartReceipts240.current,revision203,messageId);
           heartReadMarks248.current=quickAdd240
-            ?rememberHeartReadMark248(heartReadMarks248.current,revision203,messageId,readAtTap248)
+            ?rememberHeartReadMark248(heartReadMarks248.current,revision203,messageId,historyWriteBarrier248())
             :clearHeartReadMark248(heartReadMarks248.current,revision203,messageId);
           setHeartReceiptView247(quickHeartReceipts240.current);
           setActionMessage(current=>current?.id===messageId?null:current);

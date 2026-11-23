@@ -1,11 +1,11 @@
 /**
  * v248 — A positively acknowledged quick ❤️ can display 'syncing' only until
- * the next accepted, post-write server-history snapshot. Never equate an
+ * an accepted GET started AFTER the confirmed write barrier. Never equate an
  * unrelated optimistic send/edit or React re-render with a verified GET.
  */
 export type HeartReadMark248={
   revision:number;
-  marks:readonly {messageId:string;acceptedSequenceAtTap:number}[];
+  marks:readonly {messageId:string;writeBarrierAtAck:number}[];
 };
 const MAX_MARKS248=100;
 const valid248=(revision:unknown,messageId:unknown,sequence:unknown):messageId is string=>
@@ -14,8 +14,8 @@ const valid248=(revision:unknown,messageId:unknown,sequence:unknown):messageId i
   !messageId.startsWith('local-')&&typeof sequence==='number'&&
   Number.isSafeInteger(sequence)&&sequence>=0;
 
-/** Save the history watermark observed when the gesture STARTED, not when
- * the callback returned — the awaited POST may already have refreshed GET.
+/** Capture the v221 write barrier after a positively acknowledged POST.
+ * Older GETs (even those accepted while POST was in flight) cannot satisfy it.
  */
 export function rememberHeartReadMark248(
   record:HeartReadMark248,revision:number,messageId:unknown,sequence:number,
@@ -23,7 +23,7 @@ export function rememberHeartReadMark248(
   if(!valid248(revision,messageId,sequence))return record;
   const old=record.revision===revision?record.marks:[];
   return {revision,marks:[...old.filter(mark=>mark.messageId!==messageId),
-    {messageId,acceptedSequenceAtTap:sequence}].slice(-MAX_MARKS248)};
+    {messageId,writeBarrierAtAck:sequence}].slice(-MAX_MARKS248)};
 }
 export function clearHeartReadMark248(
   record:HeartReadMark248,revision:number,messageId:unknown,
@@ -40,5 +40,5 @@ export function heartAwaitingFreshHistory248(
 ):boolean{
   if(!valid248(revision,messageId,currentSequence)||record.revision!==revision)return false;
   const mark=record.marks.find(value=>value.messageId===messageId);
-  return !!mark&&currentSequence<=mark.acceptedSequenceAtTap;
+  return !!mark&&currentSequence<=mark.writeBarrierAtAck;
 }
