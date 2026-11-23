@@ -101,7 +101,7 @@ test('v207 unmount cleanup expires the native alert even without a new render',(
   assert.equal(currentGroupSend202(started.revision,unmounted),false);
 });
 
-test('v207 a backgrounded edit expires its lock without erasing the active group's typed text',()=>{
+test("v207 a backgrounded edit expires its lock without erasing the active group's typed text",()=>{
   const setup=screen.slice(screen.indexOf('const editScope216='),
     screen.indexOf('const canEditOwnText='));
   assert.ok(screen.includes("const mutationScope207=photoScope124+'|'+(isForeground?'foreground':'background');"));
