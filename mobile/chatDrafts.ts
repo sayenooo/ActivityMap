@@ -27,6 +27,9 @@ export class ChatDraftStore {
   // keyed by account, kind and conversation. This is NOT persistent storage;
   // it protects a draft when a screen unmounts before the user taps Retry.
   private failedWrites257=new Map<string,{version:number;value:string}>();
+  // A full Sign out revokes the in-memory plaintext recovery generation. Any
+  // older SecureStore write completing afterward must not recreate its escrow.
+  private volatileEpoch259=0;
   private listeners252=new Map<string,Set<()=>void>>();
   private readonly storage:DraftStorage;
   constructor(storage:DraftStorage){this.storage=storage;}
@@ -64,16 +67,19 @@ export class ChatDraftStore {
     const version=(this.versions252.get(key)??0)+1;
     this.versions252.set(key,version);
     const next=cleanDraft(value);
+    const volatileEpochAtSave259=this.volatileEpoch259;
     const previous=this.pending.get(key)??Promise.resolve();
     const operation=previous.catch(()=>{}).then(async()=>{
       try{
         if(next)await this.storage.setItemAsync(key,next);
         else await this.storage.deleteItemAsync(key);
-        if((this.versions252.get(key)??0)===version)
+        if(this.volatileEpoch259===volatileEpochAtSave259&&
+           (this.versions252.get(key)??0)===version)
           this.failedWrites257.delete(key);
       }catch(error){
         // Older failed writes must not eclipse newer typing or Retry attempts.
-        if((this.versions252.get(key)??0)===version)
+        if(this.volatileEpoch259===volatileEpochAtSave259&&
+           (this.versions252.get(key)??0)===version)
           this.failedWrites257.set(key,{version,value:next});
         throw error;
       }
@@ -82,6 +88,16 @@ export class ChatDraftStore {
     return operation.finally(()=>{
       if(this.pending.get(key)===operation)this.pending.delete(key);
     });
+  }
+
+  /** Explicit full Sign out revokes ALL volatile plaintext recovery copies.
+   * Already queued device writes remain serialized and cannot recreate escrow
+   * after this method, even if they fail after their editor has unmounted.
+   * This intentionally does NOT erase successfully saved encrypted drafts.
+   */
+  discardVolatileDrafts259():void{
+    this.volatileEpoch259+=1;
+    this.failedWrites257.clear();
   }
 
   /** Recovery is in-memory only; never read another account's scope. */
