@@ -22,7 +22,7 @@ test('v255 failed encrypted update does not overwrite existing persisted text',a
  let fail=true;
  storage.setItemAsync=async(k,v)=>{if(fail)throw new Error('device locked');await original(k,v);};
  await assert.rejects(vault.save(a,'group',thread,'new unsaved'),/device locked/);
- assert.equal(await vault.load(a,'group',thread),'older saved');
+ await assert.rejects(vault.load(a,'group',thread),/could not be saved/);
  fail=false;
  await vault.save(a,'group',thread,'new unsaved');
  assert.equal(await vault.load(a,'group',thread),'new unsaved');
@@ -33,7 +33,7 @@ test('v255 retry of a failed first draft writes exact text to encrypted storage'
  let fail=true;const original=storage.setItemAsync.bind(storage);
  storage.setItemAsync=async(k,v)=>{if(fail)throw Error('locked');await original(k,v);};
  await assert.rejects(vault.save(a,'private',b,'Emoji 🙂 and newlines\nhello'),/locked/);
- assert.equal(await vault.load(a,'private',b),'');
+ await assert.rejects(vault.load(a,'private',b),/could not be saved/);
  fail=false;
  await vault.save(a,'private',b,'Emoji 🙂 and newlines\nhello');
  assert.equal(await vault.load(a,'private',b),'Emoji 🙂 and newlines\nhello');
@@ -45,7 +45,7 @@ test('v255 failed delete can be explicitly retried without resurrecting sent tex
  let fail=true;const original=storage.deleteItemAsync.bind(storage);
  storage.deleteItemAsync=async k=>{if(fail)throw Error('delete locked');await original(k);};
  await assert.rejects(vault.save(a,'private',b,''),/delete locked/);
- assert.equal(await vault.load(a,'private',b),'sent');
+ await assert.rejects(vault.load(a,'private',b),/could not be saved/);
  fail=false;
  await vault.save(a,'private',b,'');
  assert.equal(await vault.load(a,'private',b),'');
