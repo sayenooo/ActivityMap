@@ -3,6 +3,7 @@ import {AM108} from './activityMapTheme108';
 import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {compactInboxTime261,chatAvatarInitial261} from './chatInboxRow261';
+import {compactInboxPreview262,inboxPreviewTone262} from './chatInboxPreview262';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
@@ -307,6 +308,12 @@ export default function UnifiedChatsPanel({
       {text:'Cancel',style:'cancel' as const},
     ]);
   }
+  function previewTone262(row:UnifiedChat){
+    return inboxPreviewTone262(previewsHidden105,draftSet106.has(row.key),
+      row.kind==='private'&&
+        (row.unreadInvitations>0||isInvitationPreview75(row.preview)),
+      isUnreadChat171(row.unread));
+  }
   function renderFolder260(item:{value:ChatFolder;label:string}){
     return <Pressable key={item.value} accessibilityRole="tab"
       accessibilityState={{selected:folder===item.value}}
@@ -549,13 +556,15 @@ export default function UnifiedChatsPanel({
             <Text numberOfLines={1} style={[styles.preview,compact104&&styles.compactPreview104,
               isUnreadChat171(row.unread)&&styles.unreadPreview171,
               row.kind==='private'&&
-                (row.unreadInvitations>0||isInvitationPreview75(row.preview))&&styles.invitationPreview75]}>
+                (row.unreadInvitations>0||isInvitationPreview75(row.preview))&&styles.invitationPreview75,
+              previewTone262(row)==='draft'&&styles.draftPreview262,
+              previewTone262(row)==='hidden'&&styles.hiddenPreview262]}>
               {previewsHidden105?HIDDEN_PREVIEW105
                 :draftSet106.has(row.key)?'Draft · Continue writing'
                 :row.kind==='private'&&row.unreadInvitations>0
                   ?`✦ ${row.unreadInvitations} new invitation${row.unreadInvitations===1?'':'s'} · Open chat`
                 :row.kind==='private'&&isInvitationPreview75(row.preview)
-                  ?INVITATION_PREVIEW_LABEL75:row.preview}
+                  ?INVITATION_PREVIEW_LABEL75:compactInboxPreview262(row.preview)}
             </Text>
             {row.unread>0&&<View style={styles.badge}><Text style={styles.badgeText}>
               {row.unread>99?'99+':row.unread}</Text></View>}
@@ -724,6 +733,8 @@ const styles=StyleSheet.create({
   compactPreview104:{fontSize:12},
   unreadPreview171:{color:'#D2D2DE',fontWeight:'600'},
   invitationPreview75:{color:'#D8B8FF',fontWeight:'800'},
+  draftPreview262:{color:'#F2B77D',fontWeight:'800'},
+  hiddenPreview262:{color:'#92929F',fontWeight:'500'},
   badge:{minWidth:22,minHeight:22,borderRadius:12,backgroundColor:'#BCA2EF',paddingHorizontal:5,paddingVertical:2,alignItems:'center',justifyContent:'center'},
   badgeText:{color:'#17131E',fontWeight:'900',fontSize:11},
   pin:{paddingHorizontal:7,paddingVertical:12,minWidth:44,minHeight:48,
