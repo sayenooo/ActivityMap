@@ -322,7 +322,7 @@ export default function JoinedChatPanel({
       onPress={onBack} style={styles.back}>
       <Text style={styles.backText}>‹ Back to My Events</Text>
     </Pressable>
-    {loading && <ActivityIndicator />}
+    {loading && <ActivityIndicator color="#AAAFFF" />}
     <Text style={styles.message}>
       {loading ? 'Opening group chat…' : error || 'Chat is unavailable.'}
     </Text>
@@ -337,15 +337,15 @@ export default function JoinedChatPanel({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  fallback: { flex: 1, padding: 22, gap: 18, backgroundColor: '#f7f9fc' },
-  back: { alignSelf: 'flex-start', paddingVertical: 8 },
-  backText: { color: '#1769c2', fontSize: 16, fontWeight: '600' },
-  message: { color: '#536579', fontSize: 14 },
+  fallback: { flex: 1, padding: 22, gap: 18, backgroundColor: '#101116' },
+  back: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: 5 },
+  backText: { color: '#C6C8FF', fontSize: 16, fontWeight: '700' },
+  message: { color: '#D6D8E7', fontSize: 14, lineHeight: 21 },
   retryBar118: { flexDirection: 'row', alignItems: 'center', gap: 8,
-    paddingHorizontal: 10, backgroundColor: '#fff4f1' },
+    paddingHorizontal: 10, backgroundColor: '#34252D' },
   retryButton118: { minHeight: 44, minWidth: 96, alignItems: 'center',
     justifyContent: 'center', paddingHorizontal: 12, borderRadius: 10,
-    backgroundColor: '#e8f1ff' },
-  retryText118: { color: '#1769c2', fontWeight: '700' },
-  notice: { flex: 1, paddingVertical: 8, fontSize: 12, color: '#9f2d2d' },
+    backgroundColor: '#34385B' },
+  retryText118: { color: '#F1F1FF', fontWeight: '700' },
+  notice: { flex: 1, paddingVertical: 8, fontSize: 12, color: '#FFC4C9' },
 });

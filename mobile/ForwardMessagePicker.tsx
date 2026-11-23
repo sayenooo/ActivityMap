@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
-import {ActivityIndicator,Alert,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {ActivityIndicator,Alert,KeyboardAvoidingView,Modal,Platform,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow} from './directMessages';
 import {validDirectInbox} from './directMessages';
@@ -63,7 +63,8 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
  }
  return <Modal visible animationType="slide" presentationStyle="pageSheet"
      onRequestClose={()=>{if(!busy)onClose();}}>
-   <View style={styles.root}>
+   <KeyboardAvoidingView style={styles.root} behavior={Platform.OS==='ios'?'padding':undefined}>
+
      <View style={styles.header}>
        <View style={styles.heading}>
          <Text style={styles.title}>Forward message</Text>
@@ -110,35 +111,35 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
          {busy?<ActivityIndicator color="#fff"/>:<Text style={styles.sendText}>Send forwarded message</Text>}
        </Pressable>
      </View>
-   </View>
+   </KeyboardAvoidingView>
  </Modal>;
 }
 const styles=StyleSheet.create({
- root:{flex:1,backgroundColor:'#fff',paddingTop:18},
+ root:{flex:1,backgroundColor:'#101116',paddingTop:18},
  header:{flexDirection:'row',alignItems:'center',paddingHorizontal:18,marginBottom:12,gap:12},
  heading:{flex:1,gap:4},
- title:{fontWeight:'800',fontSize:22,color:'#203a58'},
- hint:{fontSize:12,color:'#657c94'},
- close:{padding:9},
- closeText:{fontSize:14,color:'#1769c2',fontWeight:'700'},
- preview:{backgroundColor:'#eef5ff',marginHorizontal:16,padding:12,borderRadius:12,gap:5},
- previewTitle:{fontSize:12,fontWeight:'800',color:'#3474b8'},
- previewText:{fontSize:14,color:'#263f5c',lineHeight:20},
- search:{margin:16,borderRadius:13,backgroundColor:'#f1f5f9',padding:13,
-   fontSize:15,color:'#1b3854'},
+ title:{fontWeight:'800',fontSize:22,color:'#F5F5FF'},
+ hint:{fontSize:12,color:'#ADB1C4'},
+ close:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center',paddingHorizontal:9},
+ closeText:{fontSize:14,color:'#C6C8FF',fontWeight:'700'},
+ preview:{backgroundColor:'#20232F',marginHorizontal:16,padding:12,borderRadius:14,gap:5},
+ previewTitle:{fontSize:12,fontWeight:'800',color:'#BABDFF'},
+ previewText:{fontSize:14,color:'#F0F1FA',lineHeight:20},
+ search:{margin:16,borderRadius:13,backgroundColor:'#252831',padding:13,
+   fontSize:15,color:'#F7F7FF'},
  list:{paddingHorizontal:15,paddingBottom:30,gap:8},
- empty:{color:'#6d7e91',padding:12,fontSize:14},
+ empty:{color:'#BBC0D2',padding:12,fontSize:14},
  destination:{flexDirection:'row',alignItems:'center',gap:13,borderRadius:13,
-   padding:12,backgroundColor:'#fff',borderWidth:1,borderColor:'#e2eaf4'},
- selected:{borderColor:'#2784dd',backgroundColor:'#eaf4ff'},
+   minHeight:60,padding:12,backgroundColor:'#202229',borderWidth:1,borderColor:'#393D4D'},
+ selected:{borderColor:'#9294FF',backgroundColor:'#303354'},
  destinationIcon:{fontSize:23},
  destinationText:{flex:1,gap:5},
- destinationTitle:{color:'#1b3d60',fontSize:15,fontWeight:'700'},
- category:{color:'#718298',fontSize:12},
- check:{fontSize:22,color:'#1876cc',fontWeight:'800'},
- footer:{borderTopWidth:1,borderTopColor:'#e4edf6',padding:18,gap:9},
- selection:{color:'#34638f',fontSize:13},
- send:{alignItems:'center',padding:13,borderRadius:13,backgroundColor:'#1874d1'},
- disabled:{backgroundColor:'#9eb6d0'},
- sendText:{color:'#fff',fontWeight:'800',fontSize:15},
+ destinationTitle:{color:'#F4F5FF',fontSize:15,fontWeight:'700'},
+ category:{color:'#BBC0D2',fontSize:12},
+ check:{fontSize:22,color:'#C5C7FF',fontWeight:'800'},
+ footer:{borderTopWidth:1,borderTopColor:'#393D4D',padding:18,gap:9},
+ selection:{color:'#D0D3FF',fontSize:13},
+ send:{alignItems:'center',justifyContent:'center',minHeight:48,padding:13,borderRadius:14,backgroundColor:'#7677FF'},
+ disabled:{backgroundColor:'#505263'},
+ sendText:{color:'#FFFFFF',fontWeight:'800',fontSize:15},
 });
