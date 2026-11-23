@@ -7,7 +7,7 @@
 # legacy reaction routes. Never report success against an older staging backend.
 # Requires Node.js 22 + npm. Full mode also requires Python 3.12/3.13.
 # First npm ci / pip install needs network access; -SkipInstall uses current dependencies.
-param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly, [switch]$RequireQuickHeartV245)
+param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly, [switch]$RequireQuickHeartV245, [switch]$RequireChatBranchV271)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -25,6 +25,20 @@ function Invoke-Checked([string]$label, [scriptblock]$command) {
 
 Push-Location $root
 try {
+    # v271: reproduce the actual Draft chat PR locally, never a successful
+    # but unrelated organizer/main checkout. No fetch, reset, or branch switch.
+    if ($RequireChatBranchV271) {
+        if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+            throw 'Git is required for -RequireChatBranchV271.'
+        }
+        $currentBranch271 = (& git -C $root branch --show-current) -join ''
+        if ($LASTEXITCODE -ne 0 -or $currentBranch271.Trim() -ne $chatFeatureBranch192) {
+            throw "WRONG CHAT BRANCH: expected $chatFeatureBranch192; found '$currentBranch271'. No files changed. Fetch and switch to the Draft PR feature branch safely before running chat acceptance."
+        }
+        $checkedCommit271 = (& git -C $root rev-parse --short=12 HEAD) -join ''
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot read local Git commit for chat milestone.' }
+        Write-Host "ActivityMap chat milestone checkout: $currentBranch271 ($checkedCommit271)"
+    }
     if ($MobileOnly -and ($CheckSupabase -or $CheckRender -or $RequireQuickHeartV245)) {
         throw "Live backend probes cannot run with -MobileOnly. Omit -MobileOnly for full verification."
     }
@@ -121,6 +135,11 @@ try {
     }
     Push-Location (Join-Path $root 'mobile')
     try {
+        # This gate needs no node_modules: catch malformed .mjs before npm
+        # install/typecheck and match the hosted Mobile checks workflow.
+        Invoke-Checked 'Dependency-free syntax check for every mobile test' {
+            & node (Join-Path $root 'scripts\check_mobile_test_syntax.cjs')
+        }
         $sdkState = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') (Get-Location).Path
         if ($LASTEXITCODE -ne 0) { throw 'Expo SDK inspection failed' }
         if ($sdkState -eq 'UPGRADE') {
