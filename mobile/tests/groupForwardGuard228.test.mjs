@@ -34,7 +34,7 @@ test('v228 malformed or spoofed current status cannot authorize same-group Send'
  }
 });
 test('v228 explicit READ_ONLY protection occurs before a Forward POST',()=>{
- const guard=forward.indexOf('mayForwardToCurrentGroup228(target.id,selectedEventId.current,chat?.status??null)');
+ const guard=forward.indexOf('mayForwardToCurrentGroup228(target.id,selectedEventId.current,verifiedChat229?.status??null)');
  const post=forward.indexOf('const saved=await api<Message>(');
  assert.ok(guard>=0&&post>guard);
  assert.ok(forward.includes("throw Error('This group is read-only until access is verified.')"));

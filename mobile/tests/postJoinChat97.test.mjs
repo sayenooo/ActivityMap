@@ -137,7 +137,7 @@ test('v97 server remains the chat and membership source of truth',()=>{
  for(const value of ['chat-access','participation','setMembership(updated)',
   'selectedEventId.current === eventId'])
   assert.ok(app.includes(value),value);
- assert.ok(app.includes(': chatOpen && selected && chat && token'));
+ assert.ok(app.includes(': chatOpen && selected && verifiedChat229 && token'));
 });
 test('v97 accessible 44 point targets fit small iPhone screens',()=>{
  assert.ok(panel.includes('postJoinChatButton97:{flex:1.5,minWidth:138,minHeight:44'));

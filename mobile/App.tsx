@@ -53,6 +53,7 @@ import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChatUntilVerified227} from './groupRefreshRecovery225';
 import {mayApplyGroupForward224} from './groupForwardSurface224';
 import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
+import {isVerifiedChatEpoch229} from './groupChatAuthEpoch229';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
@@ -738,6 +739,18 @@ export default function App() {
     scope:historyScope221,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0,
   });
   historyClock221.current=nextGroupHistoryScope221(historyClock221.current,historyScope221);
+  // Only a fully authenticated chat-access + history response authorizes
+  // writes in this precise foreground/open/account epoch. The revision
+  // changes immediately on background, chat reopen and group switching.
+  const verifiedGroupHistoryRevision229=useRef<number|null>(null);
+  const verifiedChat229=chat&&isVerifiedChatEpoch229(
+    verifiedGroupHistoryRevision229.current,historyClock221.current.revision)
+    ?chat:pauseGroupChatUntilVerified227(chat);
+  function canWriteCurrentGroup229():boolean{
+    return !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&
+      chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
+        verifiedGroupHistoryRevision229.current,historyClock221.current.revision);
+  }
   function startHistoryRead221():GroupHistoryTicket221{
     const value=beginGroupHistoryRead221(historyClock221.current);
     historyClock221.current=value.clock;return value.ticket;
@@ -753,6 +766,7 @@ export default function App() {
   }
   function revokeHistory223(){
     historyClock221.current=revokeGroupHistory223(historyClock221.current);
+    verifiedGroupHistoryRevision229.current=null;
   }
   function openExploreChat227(){
     if(!selected||!token||!userId||!chat||!isForeground)return;
@@ -782,6 +796,9 @@ export default function App() {
       // Even if the activity ID is unchanged, closing/reopening this chat,
       // leaving the event or revoking access starts a different auth epoch.
       if(historyClock221.current.revision!==historyRevision226)return;
+      // A transient outage must immediately expire previous write authority,
+      // even before React commits the downgraded read-only status.
+      verifiedGroupHistoryRevision229.current=null;
       // Known permission denial is authoritative. A timeout/503 is not.
       // Only previously authorized messages may remain, and sending is paused.
       if(groupRefreshDenied225(reason)){
@@ -815,11 +832,15 @@ export default function App() {
               historyClock221.current.revision!==historyRevision226) return;
           const ticket221=startHistoryRead221();
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
+          if(!access||!['ACTIVE','READ_ONLY'].includes(access.status)||!Array.isArray(rows))
+            throw Error('Invalid verified chat response.');
           if (active && sessionEpoch.current.isCurrent(generation) &&
               selectedEventId.current===id &&
               historyClock221.current.revision===historyRevision226) {
-            // Permission checks are independent from history GET ordering,
-            // but must never jump across a revoked/new same-event session.
+            // Mark the verified epoch only after BOTH responses were validated.
+            // Message GET ordering is independent, but permission must belong
+            // to the current open/foreground chat before enabling composer.
+            verifiedGroupHistoryRevision229.current=historyRevision226;
             setChat(previous=>historyClock221.current.revision===historyRevision226
               ?access:previous);
             applyHistoryRead221(ticket221,rows);
@@ -1150,7 +1171,8 @@ export default function App() {
 
   async function sendChatMessage(content: string, replyToId?: string): Promise<Message> {
     const text = content.trim();
-    if (!token || !selected || chat?.status !== 'ACTIVE' || !userId || !text) {
+    if (!token || !selected || chat?.status !== 'ACTIVE' || !userId || !text ||
+        !canWriteCurrentGroup229()) {
       throw new Error('Chat is not currently writable.');
     }
     const eventId = selected.id;
@@ -1172,7 +1194,7 @@ export default function App() {
   }
 
   async function editChatMessage(messageId:string,content:string):Promise<Message>{
-    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
     const historyRevision221=historyClock221.current.revision;
     const saved=await api<Message>(
@@ -1187,7 +1209,7 @@ export default function App() {
     return saved;
   }
   async function deleteChatMessage(messageId:string):Promise<Message>{
-    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
     const historyRevision221=historyClock221.current.revision;
     const saved=await api<Message>(
@@ -1202,7 +1224,7 @@ export default function App() {
     return saved;
   }
   async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
-    if(!token||!userId||!selected||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    if(!token||!userId||!selected||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id;
     const generation=sessionEpoch.current.snapshot();
     const historyRevision221=historyClock221.current.revision;
@@ -1215,7 +1237,7 @@ export default function App() {
   }
 
   async function sendChatMedia(content: string): Promise<boolean> {
-    if(!selected||!chatOpen||!isForeground)return false;
+    if(!selected||!chatOpen||!isForeground||!canWriteCurrentGroup229())return false;
     const eventId211=selected.id;
     const revision211=chatMediaOwner211.current.revision;
     const accountEpoch211=sessionEpoch.current.snapshot();
@@ -1233,7 +1255,8 @@ export default function App() {
   }
 
   async function reactChatMessage(messageId: string, emoji: string): Promise<boolean> {
-    if (!token || !selected || !userId || !isForeground || chat?.status !== 'ACTIVE' || actionInFlight.current) return false;
+    if (!token || !selected || !userId || !isForeground || chat?.status !== 'ACTIVE' ||
+        !canWriteCurrentGroup229() || actionInFlight.current) return false;
     let saved = false;
     await action(async () => {
       const eventId = selected.id;
@@ -1269,7 +1292,7 @@ export default function App() {
       // The ordinary Send composer is disabled during access revalidation.
       // Forward is a separate write path and must honor the same READ_ONLY
       // restriction when the destination is the currently selected group.
-      if(!mayForwardToCurrentGroup228(target.id,selectedEventId.current,chat?.status??null))
+      if(!mayForwardToCurrentGroup228(target.id,selectedEventId.current,verifiedChat229?.status??null))
         throw Error('This group is read-only until access is verified.');
       // Capture both view and history lifetimes BEFORE the network request.
       // A -> B -> A, closing/reopening a chat, losing access or backgrounding
@@ -1454,8 +1477,8 @@ export default function App() {
             onOpenDirectMessage={peer => {
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
-        : chatOpen && selected && chat && token
-        ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={chat} messages={messages}
+        : chatOpen && selected && verifiedChat229 && token
+        ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={verifiedChat229} messages={messages}
             activity99={selected}
             onOpenActivityDetails99={()=>{
               if(!token||!userId||!selected||!chat||!chatOpen)return;
@@ -1487,7 +1510,7 @@ export default function App() {
               `/activities/${selected.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
         : selected && (!token || screen === 'explore')
         ? <ActivityDetailsPanel activity={selected} membership={membership}
-            membershipReady={membershipReady} token={token} userId={userId} chat={chat}
+            membershipReady={membershipReady} token={token} userId={userId} chat={verifiedChat229}
             unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
             connectionError={connection}
             backLabel={groupChatReturn99?.accountId===userId&&
