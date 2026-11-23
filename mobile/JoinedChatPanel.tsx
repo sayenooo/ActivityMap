@@ -6,6 +6,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
+import {canWriteJoinedChat230} from './joinedChatAuthorization230';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
@@ -74,8 +75,19 @@ export default function JoinedChatPanel({
   function noteHistoryWrite221(){
     historyClock221.current=barrierGroupHistoryWrite221(historyClock221.current);
   }
+  const verifiedHistoryRevision230=useRef<number|null>(null);
+  function joinedWritesVerified230():boolean{
+    return canWriteJoinedChat230({
+      status:chat?.status??null,hasError:!!error,loading,isForeground,
+      verifiedOwnerRevision:verifiedRevision204,
+      currentOwnerRevision:currentOwner204.current.revision,
+      verifiedHistoryRevision:verifiedHistoryRevision230.current,
+      currentHistoryRevision:historyClock221.current.revision,
+    });
+  }
   function revokeHistory223(){
     historyClock221.current=revokeGroupHistory223(historyClock221.current);
+    verifiedHistoryRevision230.current=null;
   }
 
   const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);
@@ -88,7 +100,8 @@ export default function JoinedChatPanel({
     let consecutiveFailures118 = 0;
     let accessDenied118 = false;
     let timer118: ReturnType<typeof setTimeout> | undefined;
-    // A resumed/re-authenticated chat must verify access again.
+    // Expire previous write access synchronously before React rerenders.
+    verifiedHistoryRevision230.current=null;
     setLoading(true);
     setError('Verifying chat access…');
     async function refresh() {
@@ -106,6 +119,8 @@ export default function JoinedChatPanel({
         // Authorization is independent from snapshot ordering. A confirmed
         // READ_ONLY transition must apply even if this GET began before a
         // local Send/reaction and its history is rejected by the write barrier.
+        if(historyClock221.current.revision!==ticket221.revision)return;
+        verifiedHistoryRevision230.current=ticket221.revision;
         setChat(access);
         applyHistoryRead221(ticket221,rows);
         setVerifiedRevision204(startedRevision204);
@@ -114,6 +129,8 @@ export default function JoinedChatPanel({
         accessDenied118 = false;
       } catch (reason) {
         if (!active || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;
+        // A timeout does not erase messages but immediately suspends writes.
+        verifiedHistoryRevision230.current=null;
         consecutiveFailures118 = Math.min(4, consecutiveFailures118 + 1);
         accessDenied118 = joinedChatDenied118(reason);
         if (accessDenied118) {
@@ -156,7 +173,7 @@ export default function JoinedChatPanel({
 
   async function send(content: string, replyToId?: string): Promise<ChatMessage> {
     const text = content.trim();
-    if (!chat || chat.status !== 'ACTIVE' || !!error || loading || !text || !isForeground) {
+    if(!text||!joinedWritesVerified230()){
       throw new Error('Chat is not writable.');
     }
     // Do not quote-retry 422: that would silently change the meaning of Reply.
@@ -178,7 +195,7 @@ export default function JoinedChatPanel({
   }
 
   async function editMessage(messageId:string,content:string):Promise<ChatMessage>{
-    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    if(!joinedWritesVerified230())throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
     const startedHistoryRevision223=historyClock221.current.revision;
     const saved=await request<ChatMessage>(
@@ -193,7 +210,7 @@ export default function JoinedChatPanel({
     return saved;
   }
   async function deleteMessage(messageId:string):Promise<ChatMessage>{
-    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    if(!joinedWritesVerified230())throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
     const startedHistoryRevision223=historyClock221.current.revision;
     const saved=await request<ChatMessage>(
@@ -208,7 +225,7 @@ export default function JoinedChatPanel({
     return saved;
   }
   async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
-    if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)throw Error('Chat is not writable.');
+    if(!joinedWritesVerified230())throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
     const startedHistoryRevision223=historyClock221.current.revision;
     const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
@@ -221,6 +238,7 @@ export default function JoinedChatPanel({
   }
 
   async function sendMedia(content: string): Promise<boolean> {
+    if(!joinedWritesVerified230())return false;
     const startedRevision204=currentOwner204.current.revision;
     const startedHistoryRevision223=historyClock221.current.revision;
     try {
@@ -236,8 +254,7 @@ export default function JoinedChatPanel({
   }
 
   async function react(messageId: string, emoji: string): Promise<boolean> {
-    if (!chat || chat.status!=='ACTIVE' || !!error || loading || !isForeground ||
-      !currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)) return false;
+    if(!joinedWritesVerified230())return false;
     const startedRevision204=currentOwner204.current.revision;
     const historyRevision221=historyClock221.current.revision;
     const stillCurrent=()=>currentGroupSend202(startedRevision204,currentOwner204.current)&&

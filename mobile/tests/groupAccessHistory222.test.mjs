@@ -62,8 +62,8 @@ test('v222 loss of member access still clears private history',()=>{
  assert.ok(refresh.includes('setVerifiedRevision204(null);'));
 });
 test('v222 stale history rejection does not imply writable chat',()=>{
- assert.ok(joined.includes("chat.status!=='ACTIVE'"));
- assert.ok(joined.includes("chat.status !== 'ACTIVE'"));
+ assert.ok(joined.includes('status:chat?.status??null,hasError:!!error,loading,isForeground'));
+ assert.ok(joined.includes('joinedWritesVerified230()'));
  assert.ok(joined.includes('const verifiedChat118 ='));
  assert.ok(joined.includes('safeJoinedChat118(chat, !error && !loading && isForeground)'));
 });

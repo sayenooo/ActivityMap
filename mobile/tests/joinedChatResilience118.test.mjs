@@ -74,9 +74,9 @@ test('v118 known unauthorized access removes old private messages, not merely a 
 test('v118 temporary errors preserve previously verified history but disable composer',()=>{
  assert.ok(panel.includes('safeJoinedChat118(chat, !error && !loading && isForeground)'));
  assert.ok(panel.includes('chat={verifiedChat118}'));
- assert.ok(panel.includes("!!error || loading || !text || !isForeground"));
- assert.ok(panel.includes("if(!chat||chat.status!=='ACTIVE'||!!error||loading||!isForeground)"));
- assert.ok(panel.includes('if (!chat || chat.status!=='ACTIVE' || !!error || loading || !isForeground ||'));
+ assert.ok(panel.includes('if(!text||!joinedWritesVerified230())'));
+ assert.ok(panel.includes("if(!joinedWritesVerified230())throw Error('Chat is not writable.');"));
+ assert.ok(panel.includes('canWriteJoinedChat230({'));
  assert.ok(chatScreen.includes("const writable = chat.status === 'ACTIVE';"));
  assert.ok(panel.includes('Messages are temporarily read-only.'));
 });
