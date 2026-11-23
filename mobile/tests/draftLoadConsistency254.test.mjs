@@ -117,7 +117,8 @@ test('v254 after failed in-flight write explicit retry reads persisted truth',as
  const saving=vault.save(a,'private',b,'new').catch(()=>{});
  await assert.rejects(vault.load(a,'private',b),/blocked/);
  await saving;fail=false;
- assert.equal(await vault.load(a,'private',b),'');
+ assert.equal(vault.failedDraft257(a,'private',b),'new');
+ await assert.rejects(vault.load(a,'private',b),/could not be saved/);
  await vault.save(a,'private',b,'new');
  assert.equal(await vault.load(a,'private',b),'new');
 });
