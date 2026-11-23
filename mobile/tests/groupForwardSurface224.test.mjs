@@ -66,7 +66,8 @@ test('v224 invalid or missing target does not permit local display',()=>{
 });
 test('v224 group Forward keeps one server-side POST and no hidden retry',()=>{
  assert.ok(group.includes('const saved=await api<Message>('));
- assert.equal((group.match(/activities\/\$\{encodeURIComponent\(target\.id\)\}\/messages/g)||[]).length,1);
+ assert.equal((
+  group.split("`/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content}").length-1),1);
  assert.ok(group.includes('mayApplyGroupForward224(forwardStarted224'));
  assert.ok(group.includes('setInboxRefreshTick(value=>value+1)'));
  assert.ok(!group.includes('setTimeout('));

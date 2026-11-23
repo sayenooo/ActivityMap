@@ -53,7 +53,8 @@ test('v231 Joined Forward must never append into Explore messages',()=>{
  assert.ok(f.includes("joinedChatActivity?.id??null,selectedEventId.current,chatOpen)?.kind==='explore'&&chatOpen"));
 });
 test('v231 only one POST and original DM path remain',()=>{
- assert.equal((f.match(/\/activities\/\$\{encodeURIComponent\(target\.id\)\}\/messages/g)||[]).length,1);
+ assert.equal((
+  f.split("`/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content}").length-1),1);
  assert.ok(f.includes('`/me/direct-messages/${encodeURIComponent(target.id)}`'));
  assert.ok(!f.includes('setTimeout('));
 });

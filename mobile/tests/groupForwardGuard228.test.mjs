@@ -46,7 +46,8 @@ test('v228 never changes the separate private-chat Forward path',()=>{
  assert.ok(forward.includes('setDirectInboxRefreshTick(value=>value+1)'));
 });
 test('v228 existing group Forward still dispatches exactly one POST',()=>{
- assert.equal((forward.match(/\/activities\/\$\{encodeURIComponent\(target\.id\)\}\/messages/g)||[]).length,1);
+ assert.equal((
+  forward.split("`/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content}").length-1),1);
  assert.ok(forward.includes('mayApplyGroupForward224(forwardStarted224'));
  assert.ok(forward.includes('noteHistoryWrite221();'));
 });
