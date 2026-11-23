@@ -875,31 +875,38 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setSelectedMessage(selected=>selected?.id===currentRow284.id?null:selected);
   }
   function beginDirectReply(message:DirectMessage,fromContextMenu=false){
-    // v271: Reply must not discard a live Edit, including through an old
-    // memoized swipe row or context menu after editing started.
-    if(editingMessage||message.deleted_at||sending||!isForeground||
+    // v286: menu Reply needs the EXACT current long-press; swipe Reply
+    // needs the last committed current-session server row, not its memoized
+    // FlatList item. Both fail closed when the original was deleted/evicted.
+    const original286=fromContextMenu
+      ?resolveDirectMenuAction284(message)
+      :currentDirectReaction282(message,committedReaction282.current.rows,
+        directScope156,committedReaction282.current.scope,isForeground);
+    if(editingMessage||!original286||sending||!isForeground||
        latestDirectScope167.current!==directScope156)return;
-    // A context menu action can restore focus only to this exact peer.
     if(fromContextMenu)menuFocus269.current={
-      kind:'reply',scope:directScope156,revision:0,messageId:message.id,
+      kind:'reply',scope:directScope156,revision:0,messageId:original286.id,
     };
     else menuFocus269.current=null;
     editIntentRevision270.current+=1;
-    setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
+    setReplyTo(original286);setSelectedMessage(null);setEditingMessage(null);
     setError('');
     // Swipe-to-Reply focuses immediately; modal Reply waits for onDismiss.
     if(!fromContextMenu)replyComposerRef183.current?.focus();
   }
   function beginDirectEdit(message:DirectMessage):boolean{
-    if(!isForeground||latestDirectScope167.current!==directScope156||
-       message.sender_id!==userId||message.deleted_at||mutating||
-       !Number.isFinite(Date.parse(message.sent_at))||
-       Date.now()-Date.parse(message.sent_at)>48*60*60*1000)return false;
+    // v286: stale Edit menu callbacks cannot replace the composer with
+    // old plaintext or edit a message that vanished after the last poll.
+    const original286=resolveDirectMenuAction284(message);
+    if(!original286||!isForeground||latestDirectScope167.current!==directScope156||
+       original286.sender_id!==userId||latestMutating283.current||
+       !Number.isFinite(Date.parse(original286.sent_at))||
+       Date.now()-Date.parse(original286.sent_at)>48*60*60*1000)return false;
     menuFocus269.current={
-      kind:'edit',scope:directScope156,revision:0,messageId:message.id,
+      kind:'edit',scope:directScope156,revision:0,messageId:original286.id,
     };
     editIntentRevision270.current+=1;
-    setEditingMessage(message);setEditingText(message.content);
+    setEditingMessage(original286);setEditingText(original286.content);
     setReplyTo(null);setSelectedMessage(null);
     return true;
   }
