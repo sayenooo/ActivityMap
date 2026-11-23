@@ -38,6 +38,7 @@ import type {GroupComposerReturn265} from './groupComposerReturn265';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201} from './failedGroupAction201';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
+import {canActOnFailedRow274} from './chatFailedActionScope274';
 import {groupVisibleDraft243,groupRecoverableDraft243} from './groupDraftEscrow243';
 import {chatDraftVault106} from './chatDraftVault106';
 import {groupDraftIntentCurrent244} from './groupDraftIntent244';
@@ -2714,6 +2715,14 @@ export default function ChatScreen({
               :'Returns the failed message and original Reply target to the composer without sending'}
             style={styles.failedMessageAction}
             onPress={() => {
+              // v274: even Copy must not leak stale failed text after a group
+              // switch, logout, unmount or outbox reconciliation.
+              if(!isForeground||
+                 !currentGroupSend202(replyRevision217,sendOwner202.current)||
+                 !currentGroupSend202(replyMutationRevision217,mutationOwner207.current)||
+                 !canActOnFailedRow274({
+                   scope:photoScope124,id:item.id,content:item.content,
+                 },sendOwner202.current.scope,photoScope124,scopedOutbox202))return;
               // Never send automatically: an ambiguous POST may already exist.
               // Never overwrite an unrelated newer message in the composer.
               const currentTarget238=item.reply_to_id==null?null:
