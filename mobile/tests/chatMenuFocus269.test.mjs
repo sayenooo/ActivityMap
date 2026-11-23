@@ -8,16 +8,18 @@ const helper=read('../chatMenuFocus269.ts');
 const group=read('../ChatScreen.tsx');
 const direct=read('../DirectChatPanel.tsx');
 const ticket=(kind='reply')=>({kind,scope:'event|user|session',revision:4,messageId:'message-1'});
-const check=(req=ticket(),scope='event|user|session',revision=4,foreground=true,
- editId=null,replyId='message-1',writable=true)=>
- chatMenuFocusTarget269(req,scope,revision,foreground,editId,replyId,writable);
+const defaults=[ticket(),'event|user|session',4,true,null,'message-1',true];
+const check=(...args)=>{
+ const values=defaults.map((value,i)=>i<args.length?args[i]:value);
+ return chatMenuFocusTarget269(...values);
+};
 
 test('v269 selected group Reply may focus only its own message',()=>{
  assert.equal(check(),'reply');
- assert.equal(check(ticket('reply'),undefined,4,true,null,'different'),'null'==='reply'?'reply':null);
+ assert.equal(check(ticket('reply'),'event|user|session',4,true,null,'different'),null);
 });
 test('v269 selected Edit focuses the editing composer only',()=>{
- assert.equal(check(ticket('edit'),'edit'==='reply'?'X':'event|user|session',4,true,'message-1',null,true),'edit');
+ assert.equal(check(ticket('edit'),'event|user|session',4,true,'message-1',null,true),'edit');
  assert.equal(check(ticket('edit'),'event|user|session',4,true,null,'message-1',true),null);
 });
 test('v269 dismissing a menu without selecting action never forces keyboard',()=>{
