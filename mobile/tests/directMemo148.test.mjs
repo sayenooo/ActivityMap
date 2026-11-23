@@ -131,7 +131,7 @@ test('v148 edit, long press and search highlight selection stay on the parent bu
 });
 test('v148 sending and optimistic messages keep the original API logic',()=>{
  assert.ok(dm.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
- assert.ok(dm.includes('visibleDirectMessages131(messages,pendingDirect131)'));
+ assert.ok(dm.includes('visibleDirectMessages131(messages,scopedPending275)'));
  assert.ok(dm.includes('onPress={()=>void send()}'));
  assert.ok(poll.includes('return old&&sameDirectRow133(old,row)?old:row;'));
 });
