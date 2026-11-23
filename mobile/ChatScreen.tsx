@@ -127,7 +127,7 @@ type Props = {
   busy: boolean;
   onDraftChange: (value: string) => void;
   onSend: (content: string, replyToId?: string) => Promise<ChatMessage>;
-  onReact?: (messageId: string, emoji: string) => Promise<boolean>;
+  onReact?: (messageId: string, emoji: string, quickAdd?: boolean) => Promise<boolean>;
   onEditMessage?: (messageId:string,content:string)=>Promise<ChatMessage>;
   onDeleteMessage?: (messageId:string)=>Promise<ChatMessage>;
   onForwardText?: (text:string)=>void;
@@ -1733,7 +1733,7 @@ export default function ChatScreen({
     setReactionBusyState218(reactionLock128.current);
     setReactionError203(null);
     try{
-      const success=await onReact(messageId,emoji);
+      const success=await onReact(messageId,emoji,quickAdd240);
       if(currentGroupSend202(revision203,reactionOwner218.current)){
         if(success){
           quickHeartReceipts240.current=quickAdd240

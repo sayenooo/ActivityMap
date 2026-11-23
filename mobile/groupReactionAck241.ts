@@ -5,6 +5,15 @@
  * This validator never infers membership, status, or reaction counts.
  */
 const REACTIONS241=['❤️','😂','👍','🔥','😮','😢'] as const;
+/** v245: unlike a deliberate toggle, a quick heart must positively add ❤️. */
+export function verifiedQuickHeartAck245(value:unknown,messageId:unknown):boolean{
+  return !!value&&typeof value==='object'&&!Array.isArray(value)&&
+    typeof messageId==='string'&&messageId.length>0&&messageId.length<=128&&
+    !messageId.startsWith('local-')&&
+    (value as Record<string,unknown>).message_id===messageId&&
+    (value as Record<string,unknown>).emoji==='❤️';
+}
+
 export function verifiedGroupReactionAck241(
   response:unknown,messageId:unknown,requestedEmoji:unknown,
 ):boolean{

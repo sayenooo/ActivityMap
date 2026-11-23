@@ -6,7 +6,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
-import {verifiedGroupReactionAck241} from './groupReactionAck241';
+import {verifiedGroupReactionAck241,verifiedQuickHeartAck245} from './groupReactionAck241';
 import {canWriteJoinedChat230} from './joinedChatAuthorization230';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
@@ -254,7 +254,8 @@ export default function JoinedChatPanel({
     }
   }
 
-  async function react(messageId: string, emoji: string): Promise<boolean> {
+  async function react(messageId: string, emoji: string, quickAdd245=false): Promise<boolean> {
+    if(quickAdd245&&emoji!=='❤️')return false;
     if(!joinedWritesVerified230())return false;
     const startedRevision204=currentOwner204.current.revision;
     const historyRevision221=historyClock221.current.revision;
@@ -262,9 +263,10 @@ export default function JoinedChatPanel({
       historyClock221.current.revision===historyRevision221&&isForeground;
     try {
       return await reactionWriteAndRefresh220(
-        () => request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
-          { message_id: messageId, emoji }).then(result=>{
-            if(!verifiedGroupReactionAck241(result,messageId,emoji))
+        () => request(`/activities/${activity.id}/messages/reactions${quickAdd245?'/quick-heart':''}`, token, 'POST',
+          quickAdd245?{message_id:messageId}:{message_id:messageId,emoji}).then(result=>{
+            if(!verifiedGroupReactionAck241(result,messageId,emoji)||
+               (quickAdd245&&!verifiedQuickHeartAck245(result,messageId)))
               throw new Error('Reaction was not confirmed by the server.');
             if(stillCurrent())noteHistoryWrite221();
             return result;

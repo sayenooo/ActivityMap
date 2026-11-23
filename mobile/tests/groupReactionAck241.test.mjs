@@ -51,16 +51,16 @@ test('v241 validator never manufactures a reaction count',()=>{
 test('v241 Explore verifies the POST before write barrier or history refresh',()=>{
  const block=app.slice(app.indexOf('async function reactChatMessage('),
   app.indexOf('async function sendForwardText('));
- const check=block.indexOf('if(!verifiedGroupReactionAck241(result,messageId,emoji))');
+ const check=block.indexOf('if(!verifiedGroupReactionAck241(result,messageId,emoji)||');
  const barrier=block.indexOf('if(stillCurrent())noteHistoryWrite221();');
  assert.ok(check>=0&&barrier>check);
  assert.ok(block.includes('saved = await reactionWriteAndRefresh220('));
  assert.ok(block.includes('selectedEventId.current===eventId&&isForeground'));
 });
 test('v241 My Events also verifies the actual server POST result',()=>{
- const block=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string)'),
+ const block=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string, quickAdd245=false)'),
   joined.indexOf('const verifiedChat118 ='));
- const check=block.indexOf('if(!verifiedGroupReactionAck241(result,messageId,emoji))');
+ const check=block.indexOf('if(!verifiedGroupReactionAck241(result,messageId,emoji)||');
  const barrier=block.indexOf('if(stillCurrent())noteHistoryWrite221();');
  assert.ok(check>=0&&barrier>check);
  assert.ok(block.includes('return await reactionWriteAndRefresh220('));

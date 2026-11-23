@@ -52,7 +52,7 @@ test('v206 reaction API callback independently checks status, foreground and rea
     group.indexOf('async function sendMedia('));
   assert.ok(fn.includes("!groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,"));
   assert.ok(fn.includes('groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision),\n         messagesById.get(messageId)'));
-  assert.ok(fn.includes('const success=await onReact(messageId,emoji)'));
+  assert.ok(fn.includes('const success=await onReact(messageId,emoji,quickAdd240)'));
   assert.ok(!fn.includes('setOutbox('),'reactions must not fake a count');
 });
 
@@ -102,7 +102,7 @@ test('v206 both authenticated group entry points reject reactions after closure'
   const joined=read('../JoinedChatPanel.tsx');
   const appHandler=app.slice(app.indexOf('async function reactChatMessage('),
     app.indexOf('async function sendForwardText(',app.indexOf('async function reactChatMessage(')));
-  const joinedHandler=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string)'),
+  const joinedHandler=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string, quickAdd245=false)'),
     joined.indexOf('const verifiedChat118 ='));
   assert.ok(appHandler.includes("chat?.status !== 'ACTIVE'"));
   assert.ok(appHandler.includes('!isForeground'));

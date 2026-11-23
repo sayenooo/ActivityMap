@@ -12,7 +12,7 @@ const joined=read('../JoinedChatPanel.tsx');
 const group=read('../ChatScreen.tsx');
 const appReaction=app.slice(app.indexOf('async function reactChatMessage('),
  app.indexOf('async function sendForwardText(',app.indexOf('async function reactChatMessage(')));
-const joinedReaction=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string)'),
+const joinedReaction=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string, quickAdd245=false)'),
  joined.indexOf('const verifiedChat118 ='));
 
 test('v220 a confirmed reaction is successful even if history refresh fails',async()=>{

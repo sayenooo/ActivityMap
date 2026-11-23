@@ -50,7 +50,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
-import {verifiedGroupReactionAck241} from './groupReactionAck241';
+import {verifiedGroupReactionAck241,verifiedQuickHeartAck245} from './groupReactionAck241';
 import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChatUntilVerified227} from './groupRefreshRecovery225';
 import {mayApplyGroupForward224} from './groupForwardSurface224';
 import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
@@ -1268,7 +1268,8 @@ export default function App() {
     }
   }
 
-  async function reactChatMessage(messageId: string, emoji: string): Promise<boolean> {
+  async function reactChatMessage(messageId: string, emoji: string, quickAdd245=false): Promise<boolean> {
+    if(quickAdd245&&emoji!=='❤️')return false;
     if (!token || !selected || !userId || !isForeground || chat?.status !== 'ACTIVE' ||
         !canWriteCurrentGroup229() || actionInFlight.current) return false;
     let saved = false;
@@ -1280,9 +1281,10 @@ export default function App() {
         selectedEventId.current===eventId&&isForeground&&
         historyClock221.current.revision===historyRevision221;
       saved = await reactionWriteAndRefresh220(
-        () => api(`/activities/${eventId}/messages/reactions`, token, 'POST',
-          { message_id: messageId, emoji }).then(result=>{
-            if(!verifiedGroupReactionAck241(result,messageId,emoji))
+        () => api(`/activities/${eventId}/messages/reactions${quickAdd245?'/quick-heart':''}`, token, 'POST',
+          quickAdd245?{message_id:messageId}:{message_id:messageId,emoji}).then(result=>{
+            if(!verifiedGroupReactionAck241(result,messageId,emoji)||
+               (quickAdd245&&!verifiedQuickHeartAck245(result,messageId)))
               throw new Error('Reaction was not confirmed by the server.');
             if(stillCurrent())noteHistoryWrite221();
             return result;

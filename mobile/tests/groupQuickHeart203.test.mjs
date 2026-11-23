@@ -79,7 +79,7 @@ test('v203 a failed reaction in the long-press popover remains visibly retryable
 });
 
 test('v203 A-B-A late reactions cannot clear a different session lock or show failure',()=>{
-  const start=screen.indexOf('async function reactToMessage(messageId: string, emoji: string)');
+  const start=screen.indexOf('async function reactToMessage(messageId: string, emoji: string, quickAdd240=false)');
   const end=screen.indexOf('async function sendMedia(content: string)',start);
   const fn=screen.slice(start,end);
   assert.ok(fn.includes('const revision203=reactionOwner218.current.revision;'));

@@ -71,7 +71,7 @@ test('v240 explicit emoji chips and menu still use intentional toggle',()=>{
 test('v240 handler rechecks acknowledged receipt before the toggling POST',()=>{
  const handler=group.slice(group.indexOf('async function reactToMessage('),group.indexOf('async function sendMedia('));
  const guard=handler.indexOf('quickHeartAcknowledged240(quickHeartReceipts240.current,');
- const post=handler.indexOf('const success=await onReact(messageId,emoji);');
+ const post=handler.indexOf('const success=await onReact(messageId,emoji,quickAdd240);');
  assert.ok(guard>=0&&post>guard);
  assert.ok(handler.includes('reactionOwner218.current.scope!==reactionScope218'));
  assert.ok(handler.includes('groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,'));

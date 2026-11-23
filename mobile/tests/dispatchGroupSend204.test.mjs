@@ -107,7 +107,7 @@ test('v204 background-to-foreground must require a new verified group session',(
 });
 
 test('v204 stale A -> B -> A reaction response cannot overwrite the new group',()=>{
-  const react=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string)'),
+  const react=joined.slice(joined.indexOf('async function react(messageId: string, emoji: string, quickAdd245=false)'),
     joined.indexOf('const verifiedChat118 ='));
   assert.ok(react.includes('const startedRevision204=currentOwner204.current.revision;'));
   assert.ok(react.includes('return await reactionWriteAndRefresh220('));
