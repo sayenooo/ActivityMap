@@ -183,6 +183,9 @@ export default function UnifiedChatsPanel({
     let active=true;
     setDraftState106({accountId,keys:[],loaded:false});
     setDraftError106('');
+    // Re-scan when returning from a conversation even if inbox row IDs did
+    // not change. An editor may have created or recovered a local draft.
+    if(!isForeground)return ()=>{active=false;};
     // There is no draft directory in SecureStore; inspect only chats that
     // the authenticated API has made available to this inbox.
     void scanDraftIndicators106(accountId,rows,chatDraftVault106).then(keys=>{
@@ -194,7 +197,7 @@ export default function UnifiedChatsPanel({
       }
     });
     return ()=>{active=false;};
-  },[accountId,draftScope106]);
+  },[accountId,draftScope106,isForeground]);
   const draftsReady106=draftState106.loaded&&draftState106.accountId===accountId;
   const draftKeys106=draftsReady106?draftState106.keys:[];
   const draftSet106=useMemo(()=>new Set(draftKeys106),[draftKeys106]);
