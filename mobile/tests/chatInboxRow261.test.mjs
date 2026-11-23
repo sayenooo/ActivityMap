@@ -71,7 +71,7 @@ test('v261 card shows correct group/private badge and actual local time only',()
 test('v261 compact and comfortable layouts still preserve touch targets',()=>{
  assert.ok(panel.includes('minHeight:84'));
  assert.ok(panel.includes('compactConversation104:{minHeight:66}'));
- assert.ok(panel.includes('pin:{paddingHorizontal:7,paddingVertical:12,minWidth:44,minHeight:48'));
+ assert.ok(panel.includes('pin:{paddingHorizontal:6,paddingVertical:9,minWidth:44,minHeight:48'));
  assert.ok(panel.includes('compact104&&styles.compactConversation104'));
  assert.ok(panel.includes('compact104&&styles.compactAvatar104'));
 });
