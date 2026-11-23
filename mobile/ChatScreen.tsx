@@ -1415,7 +1415,7 @@ export default function ChatScreen({
         :'This message was updated elsewhere. Copy your edit and reopen Edit to review the latest text.');
       return;
     }
-    if(!canEditOwnText(latest287!))return;
+    if(!latest287||!canEditOwnText(latest287))return;
     const startedRevision207=mutationOwner207.current.revision;
     const targetId207=editingMessage.id;
     if(!beginGroupMutation216('edit',targetId207,startedRevision207))return;
