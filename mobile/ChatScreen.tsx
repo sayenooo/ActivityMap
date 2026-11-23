@@ -2622,6 +2622,9 @@ export default function ChatScreen({
                 quickHeartAllowed128(item)&&canReactRow206&&
                 groupQuickHeartAllowed203(item,isSafeGifUrl(item.content)));
               if(gesture==='reply'){
+                // v271: an incidental swipe must never change Reply while
+                // a separate message is being edited. Finish/Cancel Edit first.
+                if(editingMessage)return;
                 lastGroupTextTap199.current=null;
                 swipeHandled.current=true;
                 setReplyTo(item); setActionMessage(null);
@@ -2816,8 +2819,9 @@ export default function ChatScreen({
                 Reaction not saved. Tap a reaction to try again.
               </Text>}
             <View style={styles.actionQuickGrid129}>
-              {writable&&!actionMessage.deleted_at&&<Pressable
+              {writable&&!editingMessage&&!actionMessage.deleted_at&&<Pressable
                 onPress={()=>{
+                  if(editingMessage)return;
                   if(!isForeground||
                      !currentGroupSend202(menuRevision218,mutationOwner207.current)||
                      messageScope180!==photoScope124)return;
