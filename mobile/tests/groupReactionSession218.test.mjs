@@ -90,7 +90,7 @@ test('old callback cannot release or show errors in a newer session',()=>{
 });
 test('menu selection is render scoped and stale setters are inert',()=>{
  assert.ok(menu.includes('const actionMessageSnapshot281=visibleGroupMenu218(actionMessageState218,menuRevision218);'));
- assert.ok(menu.includes('const actionMessage=currentLoadedMenu281('));
+ assert.ok(group.includes('const actionMessage=currentLoadedMenu281('));
  assert.ok(menu.includes('currentGroupSend202(menuRevision218,mutationOwner207.current)'));
  assert.ok(menu.includes('setActionMessageState218(previous=>'));
 });
@@ -100,7 +100,7 @@ test('old menu dismiss cannot focus a different chat composer',()=>{
 });
 test('old group Forward and Copy actions are guarded',()=>{
  assert.ok(popover.includes('onPress={()=>forwardGroupMessage285(actionMessage)}'));
- assert.ok(screen.includes('onForwardText(canonical285.content);'));
+ assert.ok(group.includes('onForwardText(canonical285.content);'));
  assert.ok(popover.includes('currentGroupSend202(menuRevision218,mutationOwner207.current)'));
  assert.ok(group.includes('mutationOwner207.current.scope!==mutationScope207)return;'));
 });
