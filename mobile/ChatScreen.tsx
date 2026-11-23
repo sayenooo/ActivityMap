@@ -40,6 +40,7 @@ import {visibleGroupReply217} from './groupReplyScope217';
 import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {currentGroupMenuAction285} from './currentGroupMenuAction285';
 import {currentGroupReply286} from './currentGroupReply286';
+import {chatEditConflict287} from './chatEditConflict287';
 import type {GroupReplyOwner286} from './currentGroupReply286';
 import type {GroupMenuTicket285,CommittedGroupMenu285} from './currentGroupMenuAction285';
 import {failedGroupAction201} from './failedGroupAction201';
@@ -1399,7 +1400,22 @@ export default function ChatScreen({
   async function saveGroupEdit(){
     const text=editingText.trim();
     if(!onEditMessage||!editingMessage||!canEditOwnText(editingMessage)
-       ||text.length===0||text.length>2000||editBusy)return;
+       ||text.length===0||text.length>2000||editBusy||!isForeground||
+       mutationOwner207.current.scope!==mutationScope207||
+       !currentGroupSend202(replyRevision217,sendOwner202.current))return;
+    // The group history can change while an Edit composer stays open.
+    // Do not replace a concurrent edit or send to an evicted/deleted row.
+    const latest287=currentGroupReply286(
+      editingMessage,committedReply286.current,mutationScope207,
+      replyMutationRevision217,isForeground,chat.status==='ACTIVE');
+    const conflict287=chatEditConflict287(editingMessage,latest287);
+    if(conflict287!=='ready'){
+      Alert.alert('Message changed',conflict287==='missing'
+        ?'This message is no longer available. Copy your edit before closing the editor.'
+        :'This message was updated elsewhere. Copy your edit and reopen Edit to review the latest text.');
+      return;
+    }
+    if(!canEditOwnText(latest287!))return;
     const startedRevision207=mutationOwner207.current.revision;
     const targetId207=editingMessage.id;
     if(!beginGroupMutation216('edit',targetId207,startedRevision207))return;
