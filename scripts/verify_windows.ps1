@@ -81,9 +81,19 @@ try {
         }
 
         if ($CheckRender) {
+            # The verify script is independent of the Expo launcher: inspect
+            # the actual local branch here instead of assuming a launcher variable.
+            if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+                throw "Git is required to verify the ActivityMap branch before checking Render."
+            }
+            $branch246 = & git -C $root branch --show-current
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($branch246 -join ''))) {
+                throw "Cannot determine the local ActivityMap branch for the Render verification."
+            }
+            $branchName246 = ($branch246 -join '').Trim()
             # A healthy old API is NOT proof that the group quick-heart feature
             # is deployable. Keep legacy branch/main smoke behavior unchanged.
-            $requireQuickHeart246 = $RequireQuickHeartV245 -or ($actualBranchName175 -eq $chatFeatureBranch192)
+            $requireQuickHeart246 = $RequireQuickHeartV245 -or ($branchName246 -eq $chatFeatureBranch192)
             if ($requireQuickHeart246) {
                 $backendMain246 = [System.IO.File]::ReadAllText((Join-Path $root 'backend\app\main.py'))
                 $sql246 = Join-Path $root 'database\updates\20261123_group_quick_heart_add_only.sql'

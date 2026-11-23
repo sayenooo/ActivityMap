@@ -25,7 +25,10 @@ class WindowsRenderGateV246Tests(unittest.TestCase):
     def test_v245_automatically_required_for_chat_feature_branch(self):
         self.assertIn("$chatFeatureBranch192 = 'feat/telegram-inspired-chat-v178-20261122'", SOURCE)
         self.assertIn('$requireQuickHeart246 = $RequireQuickHeartV245 -or', SOURCE)
-        self.assertIn('($actualBranchName175 -eq $chatFeatureBranch192)', SOURCE)
+        self.assertIn('($branchName246 -eq $chatFeatureBranch192)', SOURCE)
+        self.assertIn('git -C $root branch --show-current', SOURCE)
+        self.assertIn("$branchName246 = ($branch246 -join '').Trim()", SOURCE)
+        self.assertNotIn('$actualBranchName175', SOURCE)
 
     def test_release_check_verifies_local_rpc_and_migration_exist(self):
         self.assertIn('20261123_group_quick_heart_add_only.sql', SOURCE)
