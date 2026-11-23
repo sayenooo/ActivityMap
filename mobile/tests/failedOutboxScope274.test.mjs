@@ -11,8 +11,12 @@ const direct=read('../DirectChatPanel.tsx');
 const scope='user|peer|session';
 const row={id:'local-direct-12',content:'unsent private text',delivery:'failed'};
 const ticket={scope,id:row.id,content:row.content};
-const allowed=(t=ticket,active=scope,committed=scope,rows=[row])=>
-  canActOnFailedRow274(t,active,committed,rows);
+const defaults=[ticket,scope,scope,[row]];
+const allowed=(...args)=>{
+  // Preserve explicit undefined/null: default JS parameters would hide them.
+  const values=defaults.map((value,i)=>i<args.length?args[i]:value);
+  return canActOnFailedRow274(...values);
+};
 const segment=(source,a,b)=>{
   const start=source.indexOf(a),end=source.indexOf(b,start+a.length);
   assert.ok(start>=0&&end>start,'Cannot find segment '+a);
