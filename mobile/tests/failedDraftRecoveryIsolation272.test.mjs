@@ -12,7 +12,7 @@ const direct=read('../DirectChatPanel.tsx');
 const valid={
  draft:'',draftReady:true,draftError:false,editing:false,
  sending:false,foreground:true,writable:true,scopeCurrent:true,
- sourceAvailable:true,
+ sourceAvailable:true,replyComposerFree:true,
 };
 const yes=override=>canRestoreFailedDraft272({...valid,...override});
 const segment=(s,a,b)=>s.slice(s.indexOf(a),s.indexOf(b,s.indexOf(a)));
