@@ -15,6 +15,7 @@ import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionScope274';
 import {scopedPrivatePending275,scopedPrivateNotice275} from './directSessionOutbox275';
+import {canShowPrivateView276} from './directSessionView276';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
 import type {SavedEditTicket270} from './chatSavedEditFocus270';
@@ -169,6 +170,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const directScope137=peerId+'|'+userId;
   const directScope156=userId+'|'+peerId+'|'+token;
   const [messages,setMessages]=useState<DirectMessage[]>([]);
+  // Screen-level privacy gate: prevent old history, Reply and Edit plaintext
+  // from flashing after a token/account/peer change but before effects reset.
+  const [renderScope276,setRenderScope276]=useState(directScope156);
   // Cache immutable presentation hints until authenticated history or local day changes.
   const localDay132=new Date().toDateString();
   // v154: v147 preserves unaffected message objects, but React still creates a
@@ -505,7 +509,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   },[peerId,userId,token]);
   useEffect(()=>{
     const current=++instance.current;
-    setMessages([]);setError('');setLoading(true);
+    // Scope and history reset in the SAME effect so the view never unmasks
+    // previous-session plaintext between separate state updates.
+    setRenderScope276(directScope156);setMessages([]);setError('');setLoading(true);
     if(!isForeground) {setLoading(false);return ()=>{instance.current++};}
     let busy=false;
     async function load(){
@@ -901,6 +907,15 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       onOpenActivity74,directScope156,
     ],
   );
+  // All hooks above always execute. Until the current committed auth scope
+  // has reset history/edit/reply state, render no private text or actions.
+  if(!canShowPrivateView276(renderScope276,directScope156,
+    !!token&&!!userId&&!!peerId)){
+    return <View style={[styles.root,styles.sessionTransition276]}
+      accessibilityLabel="Loading private conversation">
+      <ActivityIndicator color="#8F95FF"/>
+    </View>;
+  }
   return <KeyboardAvoidingView style={styles.root}
     behavior={Platform.OS==='ios'?'padding':undefined} keyboardVerticalOffset={0}>
     <View style={styles.header}>
@@ -1733,6 +1748,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
 
 const styles=StyleSheet.create({
   root:{flex:1,backgroundColor:'#121315'},
+  sessionTransition276:{justifyContent:'center',alignItems:'center'},
   draftStatus250:{flexDirection:'row',alignItems:'center',gap:8,
     paddingHorizontal:12,paddingVertical:6,backgroundColor:'#17181C'},
   draftStatusText250:{color:'#C5C5D5',fontSize:12,flex:1},
