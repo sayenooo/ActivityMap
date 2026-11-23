@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
 import {failedGroupAction201,failedGroupActionLabel201} from '../failedGroupAction201.ts';
+import {canRestoreFailedDraft272} from '../failedDraftRestore272.ts';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const helper=read('../failedGroupAction201.ts');
@@ -34,10 +35,11 @@ test('v201 malformed draft never results in a hidden erase or network call',()=>
 
 test('v201 failed bubble provides both accessible recover and copy paths',()=>{
   for(const fragment of [
-    "import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';",
-    'accessibilityLabel={failedGroupActionLabel201(recoverDraft243,failedReplyReady238)}',
-    "failedGroupAction201(recoverDraft243,failedReplyReady238)==='copy'",
+    "import {failedGroupAction201} from './failedGroupAction201';",
+    'accessibilityLabel={failedAction272==='copy'',
+    "const failedAction272=failedGroupAction201(recoverDraft243,failedReplyReady238)==='restore'&&",
     "failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore'",
+    'canRestoreFailedDraft272({',
     'onDraftChange(item.content)',
     'setReplyTo(currentTarget238)',
     'setOutbox(previous => previous.filter(message => message.id !== item.id))',
