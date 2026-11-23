@@ -107,8 +107,8 @@ test('v268 private effect restores focus only into verified ready private draft'
  assert.ok(part.includes('replyComposerRef183.current?.focus();'));
 });
 test('v268 session resets clear pending focus and existing composer text is preserved',()=>{
- assert.ok(group.includes("cancelEditFocus268.current=null;\n    focusReplyAfterMenu183.current=false;"));
- assert.ok(direct.includes("cancelEditFocus268.current=null;\n    focusReplyAfterMenu183.current=false;"));
+ assert.ok(group.includes("cancelEditFocus268.current=null;\n    menuFocus269.current=null;"));
+ assert.ok(direct.includes("cancelEditFocus268.current=null;\n    menuFocus269.current=null;"));
  assert.ok(group.includes('value={composerValue243}'));
  assert.ok(direct.includes('value={composerValue131} onChangeText={changePrivateDraft130}'));
 });
