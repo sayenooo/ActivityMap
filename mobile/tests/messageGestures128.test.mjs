@@ -58,18 +58,21 @@ test('v128 group keeps existing reply on right swipe and adds heart on left',()=
  assert.ok(group.includes("void reactToMessage(item.id,'❤️')"));
 });
 test('v128 group gestures cannot override a long press or cause edit on release',()=>{
- assert.ok(group.includes("if (!origin || longPressHandled.current || item.id.startsWith('local-')) return"));
+ assert.ok(group.includes('if (!origin || longPressHandled.current || multiTouch239.current ||'));
+ assert.ok(group.includes("item.id.startsWith('local-')){"));
+ assert.ok(group.includes('interruptTextTap239();'));
  assert.ok(group.includes('swipeHandled.current=true;'));
  assert.ok(group.includes('if(swipeHandled.current||longPressHandled.current)'));
  assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
 });
 test('v128 group quick heart is only possible through writable, verified server messages',()=>{
- assert.ok(group.includes('writable&&!!onReact&&!reactionLock128.current&&quickHeartAllowed128(item)'));
+ assert.ok(group.includes('writable&&!!onReact&&!reactionLocked218&&quickHeartAllowed128(item)'));
  assert.ok(group.includes('messagesById.get(messageId)'));
  assert.ok(group.includes('groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,'));
- assert.ok(group.includes('reactionLock128.current=true;'));
- assert.ok(group.includes('reactionLock128.current=false;setReactionBusyId128(null);'));
- assert.ok(group.includes('reactionOwner128.current===scope'));
+ assert.ok(group.includes('reactionLock128.current={revision:revision203,messageId};'));
+ assert.ok(group.includes('reactionLock128.current=releaseGroupReaction218('));
+ assert.ok(group.includes('currentGroupSend202(revision203,reactionOwner218.current)'));
+ assert.ok(group.includes('reactionOwner218.current.scope!==reactionScope218'));
 });
 test('v128 reaction failure never creates a fake optimistic count',()=>{
  assert.ok(!helper.includes('fetch('));
