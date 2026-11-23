@@ -21,6 +21,8 @@ import {canShowPrivateView276} from './directSessionView276';
 import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {currentDirectReaction282} from './currentDirectReaction282';
 import {currentDirectDelete283} from './currentDirectDelete283';
+import {currentDirectMenuAction284} from './currentDirectMenuAction284';
+import type {DirectMenuTicket284} from './currentDirectMenuAction284';
 import type {DirectDeleteTicket283} from './currentDirectDelete283';
 import {directSharedEventsDeck278} from './directSharedEventsDeck278';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
@@ -242,6 +244,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [selectedMessageSnapshot281,setSelectedMessage]=useState<DirectMessage|null>(null);
   const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
   const [messageScope180,setMessageScope180]=useState('');
+  const [menuTicket284,setMenuTicket284]=useState<DirectMenuTicket284|null>(null);
+  const committedMenuTicket284=useRef<DirectMenuTicket284|null>(null);
+  React.useLayoutEffect(()=>{
+    committedMenuTicket284.current=
+      selectedMessageSnapshot281&&messageScope180===directScope156&&
+      renderScope276===directScope156&&isForeground
+        ?menuTicket284:null;
+    return()=>{committedMenuTicket284.current=null;};
+  },[selectedMessageSnapshot281,messageScope180,directScope156,
+     renderScope276,isForeground,menuTicket284]);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const latestReplyId130=useRef<string|null>(null);
   latestReplyId130.current=replyTo?.id??null;
@@ -310,6 +322,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // v167: a finished POST may only change the conversation which owns it.
   const sendOwner167=useRef<DirectSendOwner167|null>(null);
   const reactionLock=useRef(false);
+  const saveLock284=useRef<{
+    scope:string;generation:number;menu:DirectMenuTicket284;messageId:string;
+  }|null>(null);
   const deleteLock283=useRef<DirectDeleteTicket283<DirectMessage>|null>(null);
   useEffect(()=>{
     if(deleteLock283.current&&
@@ -426,6 +441,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     if(incoming>0)setNewIncoming137(count=>Math.min(100,count+incoming));
   },[messages,directScope137,userId]);
   useEffect(()=>{setSelectedMessage(null);setMessageAnchor180(null);},[directScope156]);
+  // A previous Save must not leave the next peer with a busy Save button.
+  useEffect(()=>{
+    saveLock284.current=null;
+    setSavingMessageId(null);
+  },[directScope156]);
+  useEffect(()=>{
+    if(!isForeground){saveLock284.current=null;setSavingMessageId(null);}
+  },[isForeground]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
   // A poll may edit/delete/evict a selected message while its menu is open.
@@ -780,30 +803,76 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       void action.handler(message,emoji);
     };
   },[userId,peerId,token]);
+  function resolveDirectMenuAction284(message:DirectMessage):DirectMessage|null{
+    // A stale RN handler may execute after unmount, another menu opening,
+    // or A -> B -> A. Match the exact committed selection and canonical row.
+    if(latestDirectScope167.current!==directScope156)return null;
+    return currentDirectMenuAction284(
+      message,committedReaction282.current,directScope156,
+      menuTicket284,committedMenuTicket284.current,
+      instance.current,isForeground);
+  }
   async function saveDirectText(message:DirectMessage){
-    if(!copyableMessage(message)||savingMessageId)return;
-    setSavingMessageId(message.id);
+    const currentRow284=resolveDirectMenuAction284(message);
+    const selectedTicket284=menuTicket284;
+    if(!currentRow284||!copyableMessage(currentRow284)||
+       !selectedTicket284||saveLock284.current)return;
     const current=instance.current;
+    const saving284={
+      scope:directScope156,generation:current,
+      menu:selectedTicket284,messageId:currentRow284.id,
+    };
+    saveLock284.current=saving284;
+    setSavingMessageId(currentRow284.id);
     try{
       const result=await api<{id:string;already_saved:boolean}>(
         '/me/saved-messages/direct',token,'POST',
-        {peer_id:peerId,message_id:message.id});
+        {peer_id:peerId,message_id:currentRow284.id});
       if(!result?.id)throw Error('Save was not confirmed.');
-      if(current!==instance.current)return;
-      setSelectedMessage(null);
+      if(current!==instance.current||latestDirectScope167.current!==directScope156||
+         saveLock284.current!==saving284||
+         committedMenuTicket284.current!==selectedTicket284)return;
+      setSelectedMessage(selected=>
+        selected?.id===currentRow284.id?null:selected);
       Alert.alert(result.already_saved?'Already saved':'Saved',
         result.already_saved?'This message is already saved.':'Open Chats → Saved to find it.');
     }catch(reason){
-      if(current===instance.current)
+      if(current===instance.current&&latestDirectScope167.current===directScope156&&
+         saveLock284.current===saving284&&
+         committedMenuTicket284.current===selectedTicket284)
         Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
-    }finally{if(current===instance.current)setSavingMessageId(null);}
+    }finally{
+      if(saveLock284.current===saving284){
+        saveLock284.current=null;
+        if(current===instance.current&&latestDirectScope167.current===directScope156)
+          setSavingMessageId(null);
+      }
+    }
   }
   async function copyDirectMessage(message:DirectMessage){
-    if(!copyableMessage(message))return;
+    const currentRow284=resolveDirectMenuAction284(message);
+    if(!currentRow284||!copyableMessage(currentRow284))return;
+    const current=instance.current;
+    const selectedTicket284=menuTicket284;
     try{
-      await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
-      setSelectedMessage(null);
-    }catch{Alert.alert('Copy message','Unable to copy the message.');}
+      await Clipboard.setStringAsync(currentRow284.content,{android:{isSensitive:true}});
+      if(current===instance.current&&latestDirectScope167.current===directScope156&&
+         committedMenuTicket284.current===selectedTicket284)
+        setSelectedMessage(selected=>
+          selected?.id===currentRow284.id?null:selected);
+    }catch{
+      if(current===instance.current&&latestDirectScope167.current===directScope156&&
+         committedMenuTicket284.current===selectedTicket284)
+        Alert.alert('Copy message','Unable to copy the message.');
+    }
+  }
+  function forwardDirectMessage284(message:DirectMessage){
+    const currentRow284=resolveDirectMenuAction284(message);
+    if(!currentRow284||!forwardableMessage(currentRow284)||!onForwardText)return;
+    // Forward only the currently loaded canonical text, never the old menu
+    // closure's captured plaintext. The origin menu is dismissed by identity.
+    onForwardText(currentRow284.content);
+    setSelectedMessage(selected=>selected?.id===currentRow284.id?null:selected);
   }
   function beginDirectReply(message:DirectMessage,fromContextMenu=false){
     // v271: Reply must not discard a live Edit, including through an old
@@ -960,6 +1029,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               menuFocus269.current=null;
               setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
               setMessageScope180(directScope156);
+              setMenuTicket284({
+                scope:directScope156,generation:instance.current,messageId:message.id,
+              });
               setSelectedMessage(message);
             }
           }}
@@ -1694,7 +1766,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </Pressable>}
           {forwardableMessage(selectedMessage)&&onForwardText&&<Pressable accessibilityRole="button"
             accessibilityLabel="Forward private message"
-            onPress={()=>{onForwardText(selectedMessage.content);setSelectedMessage(null);}}
+            onPress={()=>forwardDirectMessage284(selectedMessage)}
             style={[styles.actionButton,styles.actionQuick129]}>
             <Text style={styles.actionLabel}>↗ Forward</Text>
           </Pressable>}
