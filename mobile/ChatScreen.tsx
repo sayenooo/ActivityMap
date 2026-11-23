@@ -39,6 +39,8 @@ import type {GroupComposerReturn265} from './groupComposerReturn265';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {currentGroupMenuAction285} from './currentGroupMenuAction285';
+import {currentGroupReply286} from './currentGroupReply286';
+import type {GroupReplyOwner286} from './currentGroupReply286';
 import type {GroupMenuTicket285,CommittedGroupMenu285} from './currentGroupMenuAction285';
 import {failedGroupAction201} from './failedGroupAction201';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
@@ -889,12 +891,32 @@ export default function ChatScreen({
   // The old render may still have a queued gesture or context-menu callback.
   // Check both the current conversation and the foreground mutation lifetime.
   const replyMutationRevision217=mutationOwner207.current.revision;
+  // A memoized swipe or failed-draft recovery can fire after a new poll.
+  // Use the layout-committed loaded history, never a render-in-progress row.
+  const committedReply286=useRef<GroupReplyOwner286<ChatMessage>>({
+    scope:'',revision:-1,rows:new Map(),
+  });
+  React.useLayoutEffect(()=>{
+    committedReply286.current={
+      scope:mutationScope207,revision:replyMutationRevision217,
+      rows:isForeground
+        ?new Map<string,ChatMessage>(messages.map(row=>[row.id,row]))
+        :new Map<string,ChatMessage>(),
+    };
+    return()=>{committedReply286.current={
+      scope:'',revision:-1,rows:new Map<string,ChatMessage>(),
+    };};
+  },[mutationScope207,replyMutationRevision217,isForeground,messages]);
   function setReplyTo(next:ChatMessage|null){
     if(!currentGroupSend202(replyRevision217,sendOwner202.current)||
        !currentGroupSend202(replyMutationRevision217,mutationOwner207.current)||
        (next!==null&&!isForeground))return;
+    const original286=next===null?null:currentGroupReply286(
+      next,committedReply286.current,mutationScope207,
+      replyMutationRevision217,isForeground,chat.status==='ACTIVE');
+    if(next!==null&&!original286)return;
     setComposerReturn265(null);
-    setReplySelection217({revision:replyRevision217,message:next});
+    setReplySelection217({revision:replyRevision217,message:original286});
   }
   useEffect(()=>()=>{mutationOwner207.current={
     scope:mutationOwner207.current.scope,
@@ -1353,17 +1375,20 @@ export default function ChatScreen({
     onForwardText(canonical285.content);
   }
   function beginGroupEdit(message:ChatMessage){
-    if(!onEditMessage||!canEditOwnText(message)||editBusy||!isForeground||
+    const original286=resolveGroupMenuAction285(message);
+    if(!original286||!onEditMessage||!canEditOwnText(original286)||
+       editBusy||!isForeground||
        mutationStatus216.current!=='ACTIVE'||
        mutationOwner207.current.scope!==mutationScope207)return;
     if(!currentGroupSend202(menuRevision218,mutationOwner207.current)||
        messageScope180!==photoScope124)return;
     menuFocus269.current={
-      kind:'edit',scope:photoScope124,revision:menuRevision218,messageId:message.id,
+      kind:'edit',scope:photoScope124,revision:menuRevision218,
+      messageId:original286.id,
     };
     editIntentRevision270.current+=1;
-    setEditingMessage(message);
-    setEditingText(message.content);
+    setEditingMessage(original286);
+    setEditingText(original286.content);
     setReplyTo(null);
     setMediaToolsOpen121(false);setMediaPanel(null);
     setActionMessage(null);
@@ -2932,14 +2957,15 @@ export default function ChatScreen({
               {writable&&!editingMessage&&!actionMessage.deleted_at&&<Pressable
                 onPress={()=>{
                   if(editingMessage)return;
-                  if(!isForeground||
+                  const original286=resolveGroupMenuAction285(actionMessage);
+                  if(!original286||mutationStatus216.current!=='ACTIVE'||
                      !currentGroupSend202(menuRevision218,mutationOwner207.current)||
                      messageScope180!==photoScope124)return;
                   menuFocus269.current={
                     kind:'reply',scope:photoScope124,revision:menuRevision218,
-                    messageId:actionMessage.id,
+                    messageId:original286.id,
                   };
-                  setReplyTo(actionMessage);setActionMessage(null);
+                  setReplyTo(original286);setActionMessage(null);
                 }}
                 accessibilityRole="button" accessibilityLabel="Reply to selected message"
                 style={[styles.actionReply,styles.actionQuick129]}>
