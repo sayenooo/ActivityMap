@@ -16,6 +16,7 @@ import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionScope274';
 import {scopedPrivatePending275,scopedPrivateNotice275} from './directSessionOutbox275';
 import {canShowPrivateView276} from './directSessionView276';
+import {directSharedEventsDeck278} from './directSharedEventsDeck278';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
 import type {SavedEditTicket270} from './chatSavedEditFocus270';
@@ -228,6 +229,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setDraft(value);
   }
   const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
+  const [sharedEventsExpanded278,setSharedEventsExpanded278]=useState(false);
   const previewInvite73=invitationDraft70?parseActivityInvitation72(invitationDraft70):null;
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
@@ -363,6 +365,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     lastPrivateViewport152.current=null;
   },[peerId,userId,token]);
   useEffect(()=>{setDayBrowseOpen141(false);setDayPage141(0);},[peerId,userId,token]);
+  useEffect(()=>{setSharedEventsExpanded278(false);},[peerId,userId,token]);
   useEffect(()=>{
     const previous=seenDirect137.current;
     seenDirect137.current={scope:directScope137,rows:messages};
@@ -467,14 +470,22 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     // The selected card must come from the latest validated local DM list.
     if(!invitationCards78.some(card=>card.id===next.id))return;
     setFocusedInvitationId77(next.id);
+    setSharedEventsExpanded278(false);
     jumpToVerifiedDirect156(next.id,0.3);
   }
   const inviteTarget77=unreadInvitationId77?messageById.get(unreadInvitationId77):undefined;
   const canJumpInvitation77=!!inviteTarget77&&!inviteTarget77.deleted_at&&
     !!parseActivityInvitation72(inviteTarget77.content);
+  const sharedEventsDeck278=directSharedEventsDeck278(
+    invitationCards78.length,!!eventShortcut88&&!!onOpenActivity74,
+    canJumpInvitation77,sharedEventsExpanded278,searchOpen);
+  useEffect(()=>{
+    if(!sharedEventsDeck278.available)setSharedEventsExpanded278(false);
+  },[sharedEventsDeck278.available]);
   function jumpToInvitation77(){
     if(!canJumpInvitation77||!unreadInvitationId77)return;
     setFocusedInvitationId77(unreadInvitationId77);
+    setSharedEventsExpanded278(false);
     jumpToVerifiedDirect156(unreadInvitationId77,0.3);
   }
   const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
@@ -969,6 +980,28 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Pressable>
       </View>
     </View>}
+    {!searchOpen&&sharedEventsDeck278.available&&
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={sharedEventsDeck278.expanded
+          ?'Hide shared activity invitations':'Show shared activity invitations'}
+        accessibilityHint="Expands shortcuts to activity invitations in this conversation"
+        accessibilityState={{expanded:sharedEventsDeck278.expanded}}
+        onPress={()=>{
+          if(!sharedEventsDeck278.available)return;
+          setSharedEventsExpanded278(expanded=>!expanded);
+          if(sharedEventsDeck278.expanded){
+            setInvitationListOpen79(false);setInvitationAdvanced84(false);
+          }
+        }}
+        style={styles.sharedEventsToggle278}>
+        <Text style={styles.sharedEventsLabel278} numberOfLines={1}>
+          ✦ Shared events · {sharedEventsDeck278.count}
+        </Text>
+        <Text style={styles.sharedEventsChevron278}>
+          {sharedEventsDeck278.expanded?'Hide ⌃':'Open ⌄'}
+        </Text>
+      </Pressable>}
+    {sharedEventsDeck278.expanded&&<>
     {!searchOpen&&eventShortcut88&&onOpenActivity74&&<View style={styles.eventReturn88}>
       <View style={styles.eventReturnText88}>
         <Text style={styles.eventReturnTitle88} numberOfLines={1}>
@@ -1240,6 +1273,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </Pressable>
         </View>}
       </View>}
+    </>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {!!scopedFailedNotice275&&!scopedPending275.some(row=>row.delivery==='failed')&&<View style={styles.failedSendNotice130}>
       <Text style={styles.failedSendHint130}>
@@ -1771,6 +1805,13 @@ const styles=StyleSheet.create({
   dayBrowsePageText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
   dayBrowsePageCount141:{fontSize:11,color:AM108.muted,fontWeight:'800'},
   dayBrowseDisabled141:{opacity:0.4},
+  sharedEventsToggle278:{minHeight:44,marginHorizontal:12,marginTop:7,
+    marginBottom:4,paddingHorizontal:13,paddingVertical:7,
+    flexDirection:'row',alignItems:'center',gap:8,borderRadius:14,
+    borderWidth:1,borderColor:'#383B50',backgroundColor:'#23252F'},
+  sharedEventsLabel278:{flex:1,minWidth:0,fontSize:12,fontWeight:'800',
+    color:'#E8E7FF'},
+  sharedEventsChevron278:{fontSize:12,fontWeight:'800',color:'#AEB0FD'},
   eventReturn88:{marginHorizontal:12,marginTop:7,marginBottom:3,
     paddingVertical:10,paddingHorizontal:11,borderRadius:16,
     borderWidth:1,borderColor:'#CEDBFF',backgroundColor:AM108.primarySoft,
