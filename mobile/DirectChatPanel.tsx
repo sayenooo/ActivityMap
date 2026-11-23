@@ -13,6 +13,8 @@ import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
+import {allowSavedEditReturn270} from './chatSavedEditFocus270';
+import type {SavedEditTicket270} from './chatSavedEditFocus270';
 import {chatMenuFocusTarget269} from './chatMenuFocus269';
 import type {ChatMenuFocusTicket269} from './chatMenuFocus269';
 import {contentHeightChanged138} from './chatScrollStability138';
@@ -226,10 +228,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
   const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
+  // A delayed Edit ACK must not close a newer Edit or reopen another peer's
+  // keyboard after Cancel Edit/Reply or account switching.
+  const editIntentRevision270=useRef(0);
   const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
     cancelEditFocus268.current=null;
+    editIntentRevision270.current+=1;
     menuFocus269.current=null;
   },[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
@@ -584,17 +590,35 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   }
   async function editOwnMessage(){
     if(!editingMessage||editingMessage.sender_id!==userId||
-       !editingText.trim()||editingText.trim().length>2000||mutating)return;
+       !editingText.trim()||editingText.trim().length>2000||mutating||
+       !isForeground||latestDirectScope167.current!==directScope156)return;
     setMutating(true);setError('');
     const current=instance.current;
+    const editTarget270=editingMessage.id;
+    const savedEditTicket270:SavedEditTicket270={
+      scope:directScope156,sessionRevision:0,
+      editIntent:editIntentRevision270.current,messageId:editTarget270,
+      focusedAtSubmit:editComposerRef181.current?.isFocused()===true,
+    };
     try{
       const saved=await api<DirectMessage>(
-        `/me/direct-messages/${encodeURIComponent(peerId)}/${editingMessage.id}`,
+        `/me/direct-messages/${encodeURIComponent(peerId)}/${editTarget270}`,
         token,'PATCH',{content:editingText.trim()});
-      if(!validDirectMessage(saved))throw Error('Message edit not confirmed.');
-      if(current===instance.current){
+      if(!validDirectMessage(saved)||saved.id!==editTarget270)
+        throw Error('Message edit not confirmed.');
+      if(current===instance.current&&latestDirectScope167.current===directScope156){
         setMessages(before=>mergeDirectMessages(before,[saved]));
-        setEditingMessage(null);setEditingText('');setSelectedMessage(null);
+        // A Cancel or a new Reply/Edit can happen before this server ACK.
+        if(editIntentRevision270.current===savedEditTicket270.editIntent){
+          const returnFocus270=allowSavedEditReturn270(
+            savedEditTicket270,directScope156,0,editIntentRevision270.current,
+            editingMessage?.id,isForeground,true,
+            editComposerRef181.current?.isFocused()===true);
+          if(returnFocus270)cancelEditFocus268.current={
+            scope:directScope156,revision:0,wasFocused:true,
+          };
+          setEditingMessage(null);setEditingText('');setSelectedMessage(null);
+        }
       }
     }catch(reason){if(current===instance.current)
       Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
@@ -676,6 +700,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       kind:'reply',scope:directScope156,revision:0,messageId:message.id,
     };
     else menuFocus269.current=null;
+    editIntentRevision270.current+=1;
     setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
     setError('');
     // Swipe-to-Reply focuses immediately; modal Reply waits for onDismiss.
@@ -689,6 +714,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     menuFocus269.current={
       kind:'edit',scope:directScope156,revision:0,messageId:message.id,
     };
+    editIntentRevision270.current+=1;
     setEditingMessage(message);setEditingText(message.content);
     setReplyTo(null);setSelectedMessage(null);
     return true;
@@ -1510,6 +1536,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
         onPress={()=>{
           if(!isForeground||latestDirectScope167.current!==directScope156)return;
+          editIntentRevision270.current+=1;
           cancelEditFocus268.current={
             scope:directScope156,revision:0,
             wasFocused:editComposerRef181.current?.isFocused()===true,
