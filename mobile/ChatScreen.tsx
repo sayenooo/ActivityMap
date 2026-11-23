@@ -46,6 +46,7 @@ import {groupQuickHeartAllowed203} from './groupQuickHeart203';
 import {groupReadOnlyComposer242} from './groupReadOnlyComposer242';
 import {quickHeartAcknowledged240,acknowledgeQuickHeart240,clearQuickHeartReceipt240} from './groupQuickHeartReceipt240';
 import type {QuickHeartReceipt240} from './groupQuickHeartReceipt240';
+import {showAcknowledgedHeartSync247} from './groupHeartSync247';
 import {groupReactionLocked218,releaseGroupReaction218,visibleReactionBusy218,visibleGroupMenu218} from './groupReactionSession218';
 import type {GroupReactionLock218,GroupMenuState218} from './groupReactionSession218';
 import {groupReactionEnabled206} from './groupReactionEnabled206';
@@ -927,6 +928,11 @@ export default function ChatScreen({
     reactionLock128.current,reactionOwner218.current.revision);
   // Only acknowledged quick additions; never fabricate reaction counts.
   const quickHeartReceipts240=useRef<QuickHeartReceipt240>({revision:-1,ids:[]});
+  // The cache is an immediate gesture guard; a state snapshot also ensures
+  // FlatList updates when the server ACK wins but the follow-up GET fails.
+  const [heartReceiptView247,setHeartReceiptView247]=useState<QuickHeartReceipt240>({
+    revision:-1,ids:[],
+  });
   const [reactionError203,setReactionError203]=useState<{
     id:string;revision:number
   }|null>(null);
@@ -1739,6 +1745,7 @@ export default function ChatScreen({
           quickHeartReceipts240.current=quickAdd240
             ?acknowledgeQuickHeart240(quickHeartReceipts240.current,revision203,messageId)
             :clearQuickHeartReceipt240(quickHeartReceipts240.current,revision203,messageId);
+          setHeartReceiptView247(quickHeartReceipts240.current);
           setActionMessage(current=>current?.id===messageId?null:current);
         }else setReactionError203({id:messageId,revision:revision203});
       }
@@ -2239,6 +2246,7 @@ export default function ChatScreen({
       style={styles.list}
       contentContainerStyle={styles.listContent}
       data={visibleMessages}
+      extraData={heartReceiptView247}
       keyExtractor={item => item.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
@@ -2328,6 +2336,9 @@ export default function ChatScreen({
           authenticatedReact206,reactionLocked218,messagesById.get(item.id));
         const quickHeartReady240=!quickHeartAcknowledged240(
           quickHeartReceipts240.current,reactionOwner218.current.revision,item.id);
+        const showHeartSync247=showAcknowledgedHeartSync247(
+          heartReceiptView247,reactionOwner218.current.revision,item,
+          isForeground&&chat.status==='ACTIVE');
         const photoAlbum188=photoAlbums188[index];
         const albumJoinedBefore188=photoAlbum188?.placement==='middle'||
           photoAlbum188?.placement==='last';
@@ -2562,6 +2573,12 @@ export default function ChatScreen({
                 Reaction not saved · Dismiss
               </Text>
             </Pressable>}
+          {showHeartSync247&&reactionBusyId128!==item.id&&
+            <Text accessibilityLiveRegion="polite"
+              accessibilityLabel="Heart added. Synchronizing reactions"
+              style={[styles.heartSync247,mine&&styles.reactionStatusOwn203]}>
+              ❤️ Added · syncing
+            </Text>}
           {!!item.reactions?.length && <View style={[styles.reactionBadges, mine && styles.reactionBadgesMine]}>
             {item.reactions.map(reaction => <Pressable key={reaction.emoji}
               accessibilityRole="button"
@@ -3548,6 +3565,9 @@ const styles = StyleSheet.create({
   reactionStatus203:{alignSelf:'flex-start',fontSize:11,fontWeight:'700',
     color:'#B7B0FF',paddingHorizontal:9,paddingVertical:4},
   reactionStatusOwn203:{alignSelf:'flex-end'},
+  heartSync247:{alignSelf:'flex-start',fontSize:11,fontWeight:'700',
+    color:'#E5D3F9',backgroundColor:'#34343B',borderRadius:14,
+    paddingHorizontal:10,paddingVertical:6,marginTop:4},
   reactionFailure203:{alignSelf:'flex-start',minHeight:44,
     justifyContent:'center',paddingHorizontal:11,
     borderRadius:12,backgroundColor:'#41303C'},
