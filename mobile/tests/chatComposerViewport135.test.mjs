@@ -164,7 +164,7 @@ test('v135 group 20h closure and access permissions are unchanged',()=>{
  assert.ok(group.includes('onDeleteMessage'));
 });
 test('v135 preserves v131-v134 visual message behavior and no phantom sends',()=>{
- assert.ok(direct.includes('visibleDirectMessages131(messages,pendingDirect131)'));
+ assert.ok(direct.includes('visibleDirectMessages131(messages,scopedPending275)'));
  assert.ok(direct.includes('chatBubbleGrouping134(messages)'));
  assert.ok(group.includes('chatBubbleGrouping134(visibleMessages)'));
  assert.ok(direct.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
