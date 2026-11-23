@@ -16,6 +16,8 @@ import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
+import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
+import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {groupFailedScrollOffset266} from './groupFailedScrollOffset266';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {nextGroupSearchRetry145} from './chatSearchJump145';
@@ -1270,11 +1272,24 @@ export default function ChatScreen({
   }
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
+  const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
   const focusReplyAfterMenu183=useRef(false);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
+    cancelEditFocus268.current=null;
     focusReplyAfterMenu183.current=false;
   },[activityId,userId,authToken]);
+  useEffect(()=>{
+    if(editingMessage)return;
+    const ticket=cancelEditFocus268.current;
+    if(!ticket)return;
+    cancelEditFocus268.current=null;
+    if(shouldRestoreCancelEditFocus268(
+      ticket,photoScope124,replyRevision217,isForeground,draftReady250,
+      !!draftError250,false)&&chat.status==='ACTIVE')
+      replyComposerRef183.current?.focus();
+  },[editingMessage,photoScope124,replyRevision217,isForeground,
+     draftReady250,draftError250,chat.status]);
   const canEditOwnText=(message:ChatMessage)=>
     message.sender_id===userId&&!message.deleted_at&&!message.media&&
     chat.status==='ACTIVE'&&!message.id.startsWith('local-')&&
@@ -2857,7 +2872,13 @@ export default function ChatScreen({
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Cancel group message edit"
               style={styles.cancelReply}
-              onPress={()=>{setEditingMessage(null);setEditingText('');}}>
+              onPress={()=>{
+                cancelEditFocus268.current={
+                  scope:photoScope124,revision:replyRevision217,
+                  wasFocused:editComposerRef181.current?.isFocused()===true,
+                };
+                setEditingMessage(null);setEditingText('');
+              }}>
               <Text style={styles.cancelReplyText}>✕</Text>
             </Pressable>
           </View>}
