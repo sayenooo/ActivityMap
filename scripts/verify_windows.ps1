@@ -3,9 +3,11 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1
 # Faster Chats-only preflight (no Python/backend/database):
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify_windows.ps1 -MobileOnly -SkipInstall
+# For the v245 feature branch, -CheckRender REQUIRES the current quick-heart and
+# legacy reaction routes. Never report success against an older staging backend.
 # Requires Node.js 22 + npm. Full mode also requires Python 3.12/3.13.
 # First npm ci / pip install needs network access; -SkipInstall uses current dependencies.
-param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly)
+param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly, [switch]$RequireQuickHeartV245)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -22,8 +24,11 @@ function Invoke-Checked([string]$label, [scriptblock]$command) {
 
 Push-Location $root
 try {
-    if ($MobileOnly -and ($CheckSupabase -or $CheckRender)) {
+    if ($MobileOnly -and ($CheckSupabase -or $CheckRender -or $RequireQuickHeartV245)) {
         throw "Live backend probes cannot run with -MobileOnly. Omit -MobileOnly for full verification."
+    }
+    if ($RequireQuickHeartV245 -and -not $CheckRender) {
+        throw "-RequireQuickHeartV245 requires -CheckRender to verify the deployed backend."
     }
     $nodeVersion = (& node --version).Trim()
     if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v22\.') {
@@ -75,8 +80,25 @@ try {
         }
 
         if ($CheckRender) {
-            Invoke-Checked 'Live Render FastAPI + Supabase readiness (read only)' {
-                & $python (Join-Path $root 'scripts\check_deployed_api.py')
+            # A healthy old API is NOT proof that the group quick-heart feature
+            # is deployable. Keep legacy branch/main smoke behavior unchanged.
+            $requireQuickHeart246 = $RequireQuickHeartV245 -or
+                ($actualBranchName175 -eq $chatFeatureBranch192)
+            if ($requireQuickHeart246) {
+                $backendMain246 = [System.IO.File]::ReadAllText((Join-Path $root 'backend\app\main.py'))
+                $sql246 = Join-Path $root 'database\updates\20261123_group_quick_heart_add_only.sql'
+                if (-not (Test-Path $sql246) -or
+                    -not $backendMain246.Contains("rpc('ensure_message_heart'")) -or
+                    -not $backendMain246.Contains("/messages/reactions/quick-heart")) {
+                    throw "STALE v245 BACKEND: missing add-only RPC/route/SQL in local checkout. Pull the feature branch before release verification."
+                }
+                Invoke-Checked 'Live Render v245 quick heart AND legacy toggle contract (GET only)' {
+                    & $python (Join-Path $root 'scripts\check_deployed_api.py') --require-quick-heart-v245 --require-group-admin-v107
+                }
+            } else {
+                Invoke-Checked 'Live Render FastAPI + Supabase readiness (read only)' {
+                    & $python (Join-Path $root 'scripts\check_deployed_api.py')
+                }
             }
         }
 

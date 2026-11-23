@@ -647,3 +647,11 @@ Backend v245 adds `POST /activities/{id}/messages/reactions/quick-heart` with UU
 The credential-free read-only staging probe now accepts `--require-quick-heart-v245` to verify that the deployed OpenAPI contract publishes BOTH the new quick-heart POST and original toggle POST. Five offline regression tests cover an updated backend, an outdated backend, a wrong method, the missing legacy toggle and unchanged default behavior. This only validates route publication, not authenticated reaction behavior.
 
 **Remaining:** confirm Render workspace/service and version branch, deploy the v245 backend, run the OpenAPI probe, verify full app CI and actual iPhone interactions. Keep PR #58 Draft and avoid an intermediate QR.
+
+## v246 — prevent false-green Windows releases (23 November 2026)
+
+Verified Render still serves the November 19 backend `151945a` on the old `feat/mobile-organizer-workflow-20261116` branch, with auto-deploy disabled. GitHub Actions failed **before any test steps** and attached job logs were unavailable. Neither proves mobile tests passed or failed.
+
+The existing `scripts/verify_windows.ps1 -CheckRender` only checked general API liveness, so it could misleadingly pass even when the old server lacked v245 `quick-heart`. On `feat/telegram-inspired-chat-v178-20261122`, **`-CheckRender` now automatically enables the read-only v245 OpenAPI gate** and retains the v107 moderation gate; an optional `-RequireQuickHeartV245` applies the same stricter checks to another branch. Local backend SQL/route presence is verified first. `-MobileOnly` stays independent and makes no network calls. The existing main/legacy branch default is unchanged.
+
+Seven source-contract regression tests in `scripts/tests/test_verify_windows_render_v246.py` protect the command wiring; the original fake-HTTP probe tests remain the behavior tests. PowerShell on physical Windows and authenticated mobile tests remain pending; no Render deploy was performed. PR #58 Draft; no intermediate Expo QR.
