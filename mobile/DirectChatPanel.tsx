@@ -772,8 +772,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           }}
           onLongPress={event=>{
             dmLongPressHandled.current=true;
-            if(!message.deleted_at){
+            if(!message.deleted_at&&isForeground&&
+               latestDirectScope167.current===directScope156){
               Keyboard.dismiss();
+              // New actions must not inherit a stale modal focus ticket.
+              menuFocus269.current=null;
               setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
               setMessageScope180(directScope156);
               setSelectedMessage(message);
