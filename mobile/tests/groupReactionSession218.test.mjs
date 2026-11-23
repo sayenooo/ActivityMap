@@ -89,7 +89,8 @@ test('old callback cannot release or show errors in a newer session',()=>{
  assert.ok(!reaction.includes('setOutbox('));
 });
 test('menu selection is render scoped and stale setters are inert',()=>{
- assert.ok(menu.includes('const actionMessage=visibleGroupMenu218(actionMessageState218,menuRevision218);'));
+ assert.ok(menu.includes('const actionMessageSnapshot281=visibleGroupMenu218(actionMessageState218,menuRevision218);'));
+ assert.ok(menu.includes('const actionMessage=currentLoadedMenu281('));
  assert.ok(menu.includes('currentGroupSend202(menuRevision218,mutationOwner207.current)'));
  assert.ok(menu.includes('setActionMessageState218(previous=>'));
 });
