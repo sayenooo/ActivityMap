@@ -31,6 +31,13 @@ test('v263 long names cannot cause unbounded screen reader labels',()=>{
  assert.ok(label.length<100);
  assert.ok(label.endsWith(' · Pinned'));
 });
+test('v263 long emoji names stay valid Unicode in screen reader labels',()=>{
+ const label=inboxActionLabel263('🫶'.repeat(90),true,false);
+ const visible=label.slice('Chat actions: '.length,-' · Pinned'.length);
+ assert.equal(Array.from(visible).length,70);
+ assert.equal(visible,'🫶'.repeat(70));
+ assert.ok(!visible.includes('\uFFFD'));
+});
 test('v263 no display name produces neutral action label',()=>{
  assert.equal(inboxActionLabel263('',false,false),'Chat actions: conversation');
  assert.equal(inboxActionLabel263(null,false,false),'Chat actions: conversation');
