@@ -80,8 +80,19 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
     }).catch(()=>{
       // Secure storage may contain an unreadable existing draft.
       // Fail closed rather than permitting an invitation to overwrite it.
-      if(active&&editorCurrent249()&&scopeOwner205.current===scope)
+      if(active&&editorCurrent249()&&scopeOwner205.current===scope){
+        // A prior editor may have unmounted after its encrypted save failed.
+        // Show only this account/thread's recoverable text; keep Send locked
+        // until Retry successfully persists it to SecureStore.
+        const recover257=accountId&&threadId
+          ?drafts.failedDraft257(accountId,kind,threadId):null;
+        if(recover257!==null&&
+           !(touched.current.scope===scope&&touched.current.dirty)){
+          writeState255.current.failedValue=recover257;
+          setLocalDraft({scope,revision:editorRevision249,value:recover257});
+        }
         setLoadStatus205({scope,revision:editorRevision249,ready:false,error:true});
+      }
     });
     return ()=>{active=false;};
   },[accountId,kind,threadId,scope,editorRevision249,retryCount250]);
