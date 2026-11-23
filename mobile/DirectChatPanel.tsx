@@ -14,6 +14,7 @@ import {shouldFollowComposer135} from './chatComposerViewport135';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionScope274';
+import {scopedPrivatePending275,scopedPrivateNotice275} from './directSessionOutbox275';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
 import type {SavedEditTicket270} from './chatSavedEditFocus270';
@@ -161,6 +162,12 @@ const DirectReactionBadges150=React.memo(function DirectReactionBadges150({
 
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
   invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
+  // The same peer/account with a NEW auth token is a different UI session.
+  // Define identity before optimistic state so render can hide old rows
+  // even before useEffect cleanup runs.
+  const peerId=peer.user_id;
+  const directScope137=peerId+'|'+userId;
+  const directScope156=userId+'|'+peerId+'|'+token;
   const [messages,setMessages]=useState<DirectMessage[]>([]);
   // Cache immutable presentation hints until authenticated history or local day changes.
   const localDay132=new Date().toDateString();
@@ -193,10 +200,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(messages),[messages]);
   // Provisional bubbles are never used as authenticated, searchable messages.
   const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([]);
+  const [pendingScope275,setPendingScope275]=useState(directScope156);
+  const scopedPending275=scopedPrivatePending275(
+    pendingDirect131,pendingScope275,directScope156);
   const pendingSequence131=useRef(0);
   const optimisticVisible131=useMemo(()=>
-    visibleDirectMessages131(messages,pendingDirect131).slice(messages.length),
-    [messages,pendingDirect131]);
+    visibleDirectMessages131(messages,scopedPending275).slice(messages.length),
+    [messages,scopedPending275]);
   useEffect(()=>{setPendingDirect131(rows=>pruneDirectOutbox131(rows,messages));},[messages]);
   const [draft,setDraft,draftReady70,draftLoadError70,retryDraft250]=useChatDraft(userId,'private',peer.user_id);
   const [hiddenSubmittedDraft131,setHiddenSubmittedDraft131]=useState<string|null>(null);
@@ -244,6 +254,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [error,setError]=useState('');
   // If a slow send fails after new typing, keep the older unsent text recoverable.
   const [failedPending130,setFailedPending130]=useState<string|null>(null);
+  const scopedFailedNotice275=scopedPrivateNotice275(
+    failedPending130,pendingScope275,directScope156);
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
   const [dayBrowseOpen141,setDayBrowseOpen141]=useState(false);
@@ -287,9 +299,6 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const dmTouchStart=useRef<{x:number;y:number}|null>(null);
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
-  const peerId=peer.user_id;
-  const directScope137=peerId+'|'+userId;
-  const directScope156=userId+'|'+peerId+'|'+token;
   // A Cancel Edit gesture can restore focus only after React has mounted
   // the regular composer, never for an old peer/account/session.
   useEffect(()=>{
@@ -313,16 +322,16 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // another peer/account/session. Only the last COMMITTED rows are trusted;
   // discarded concurrent renders and unmounted screens never grant access.
   const committedFailedOutbox274=useRef({
-    scope:directScope156,rows:pendingDirect131,notice:failedPending130,
+    scope:directScope156,rows:scopedPending275,notice:scopedFailedNotice275,
   });
   React.useLayoutEffect(()=>{
     committedFailedOutbox274.current={
-      scope:directScope156,rows:pendingDirect131,notice:failedPending130,
+      scope:directScope156,rows:scopedPending275,notice:scopedFailedNotice275,
     };
     return ()=>{
       committedFailedOutbox274.current={scope:'',rows:[],notice:null};
     };
-  },[directScope156,pendingDirect131,failedPending130]);
+  },[directScope156,scopedPending275,scopedFailedNotice275]);
   useEffect(()=>{
     // Switching friend/account/session releases ONLY the previous send's lock.
     // Its eventual response must not clear this thread's draft or outbox.
@@ -488,9 +497,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
-    setFailedPending130(null);setPendingDirect131([]);setHiddenSubmittedDraft131(null);
+    // v275: clear token-only session changes too, not just peer/user changes.
+    // Render-time masking prevents old outbox rows flashing before this effect.
+    setFailedPending130(null);setPendingDirect131([]);setPendingScope275(directScope156);
+    setHiddenSubmittedDraft131(null);
     reactionLock.current=false;setReactionBusyId(null);
-  },[peerId,userId]);
+  },[peerId,userId,token]);
   useEffect(()=>{
     const current=++instance.current;
     setMessages([]);setError('');setLoading(true);
@@ -1214,7 +1226,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </View>}
       </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
-    {!!failedPending130&&!pendingDirect131.some(row=>row.delivery==='failed')&&<View style={styles.failedSendNotice130}>
+    {!!scopedFailedNotice275&&!scopedPending275.some(row=>row.delivery==='failed')&&<View style={styles.failedSendNotice130}>
       <Text style={styles.failedSendHint130}>
         An earlier message was not confirmed. Your newer draft is safe.
       </Text>
@@ -1359,7 +1371,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         if(update152.record)lastPrivateViewport152.current=height;
         if(update152.reanchor)scroll.current?.scrollToEnd({animated:false});
       }}
-      ListEmptyComponent={messages.length===0&&!loading&&pendingDirect131.length===0?<View style={styles.emptyChat85}>
+      ListEmptyComponent={messages.length===0&&!loading&&scopedPending275.length===0?<View style={styles.emptyChat85}>
         <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
         <Text style={styles.empty}>
           Say hello! Only you and your friend can read this conversation.
@@ -1370,7 +1382,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       ListFooterComponent={<>
         {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
         {optimisticVisible131.map(message=>{
-        const pending=pendingDirect131.find(row=>row.id===message.id);
+        const pending=scopedPending275.find(row=>row.id===message.id);
         if(!pending)return null;
         return <React.Fragment key={pending.id}>
           <View style={[styles.bubble,styles.mine,styles.optimisticBubble131]}
