@@ -10,7 +10,8 @@ export type DraftCandidate106=Pick<UnifiedChat,'key'|'kind'>;
 
 /** Concurrency limit prevents one SecureStore lookup per chat at once. */
 export async function scanDraftIndicators106(
- accountId:string,rows:DraftCandidate106[],vault:Pick<ChatDraftStore,'load'>,
+ accountId:string,rows:DraftCandidate106[],
+ vault:Pick<ChatDraftStore,'load'> & Partial<Pick<ChatDraftStore,'failedDraft257'>>,
 ):Promise<string[]>{
  if(!uuid106.test(accountId))throw new Error('Invalid account');
  const unique=new Set<string>();
@@ -27,7 +28,17 @@ export async function scanDraftIndicators106(
    while(cursor<candidate.length){
      const row=candidate[cursor++];
      const threadId=row.key.slice(row.kind.length+1);
-     const saved=await vault.load(accountId,row.kind,threadId);
+     let saved:string;
+     try{
+       saved=await vault.load(accountId,row.kind,threadId);
+     }catch(error){
+       // v258: a *known* failed SecureStore write is still a recoverable
+       // unsent draft. Surface only the authorized row's key, never plaintext.
+       // Unknown read failures must still propagate: never fake an empty folder.
+       const recoverable=vault.failedDraft257?.(accountId,row.kind,threadId);
+       if(recoverable===undefined||recoverable===null)throw error;
+       saved=recoverable;
+     }
      if(saved.trim())hasDraft.add(row.key);
    }
  }
