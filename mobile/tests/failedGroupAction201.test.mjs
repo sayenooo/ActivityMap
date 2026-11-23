@@ -12,6 +12,8 @@ test('v201 truly empty composer safely offers to restore a failed send',()=>{
   for(const draft of ['', '   ', '\t\n'])
     assert.equal(failedGroupAction201(draft),'restore');
   assert.equal(failedGroupActionLabel201(''),'Restore unsent message');
+  assert.equal(failedGroupAction201('',false),'copy');
+  assert.equal(failedGroupActionLabel201('',false),'Copy unsent message');
 });
 
 test('v201 a newer current draft offers Copy rather than overwriting',()=>{
@@ -33,11 +35,11 @@ test('v201 malformed draft never results in a hidden erase or network call',()=>
 test('v201 failed bubble provides both accessible recover and copy paths',()=>{
   for(const fragment of [
     "import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';",
-    'accessibilityLabel={failedGroupActionLabel201(draft)}',
-    "failedGroupAction201(draft)==='copy'",
-    "if (!draft.trim()) {",
+    'accessibilityLabel={failedGroupActionLabel201(draft,failedReplyReady238)}',
+    "failedGroupAction201(draft,failedReplyReady238)==='copy'",
+    "failedGroupAction201(draft,currentReplyReady238)==='restore'",
     'onDraftChange(item.content)',
-    "setReplyTo(messagesById.get(item.reply_to_id || '') ?? null)",
+    'setReplyTo(currentTarget238)',
     'setOutbox(previous => previous.filter(message => message.id !== item.id))',
     'replyComposerRef183.current?.focus()',
     'Clipboard.setStringAsync(item.content,{android:{isSensitive:true}})',

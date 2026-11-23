@@ -2231,6 +2231,13 @@ export default function ChatScreen({
       ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
       renderItem={({ item, index }) => {
         const mine = !!userId && item.sender_id === userId;
+        // Failed Replies retain their source identity. If the verified
+        // original disappeared, offer Copy rather than restoring a message
+        // that could then be sent as an unintended plain text.
+        const failedReplyTarget238=('delivery' in item && item.delivery==='failed' &&
+          item.reply_to_id!=null)
+          ?groupReplyState200({id:item.reply_to_id},messages).target:null;
+        const failedReplyReady238=item.reply_to_id==null||!!failedReplyTarget238;
         const canOpenVideo186=isValidGroupMedia(item.media)&&
           item.media.kind==='video'&&item.media.status==='visible'&&
           !item.deleted_at&&!!activityId&&!!authToken;
@@ -2387,17 +2394,22 @@ export default function ChatScreen({
             </View>}
           </Pressable>
           {'delivery' in item && item.delivery === 'failed' && <Pressable
-            accessibilityRole="button" accessibilityLabel={failedGroupActionLabel201(draft)}
-            accessibilityHint={failedGroupAction201(draft)==='copy'
-              ?'Copies the failed message without changing what you are typing'
-              :'Returns the failed message to the composer without sending it'}
+            accessibilityRole="button" accessibilityLabel={failedGroupActionLabel201(draft,failedReplyReady238)}
+            accessibilityHint={failedGroupAction201(draft,failedReplyReady238)==='copy'
+              ?(!failedReplyReady238
+                ?'The original reply is unavailable. Copy the text without changing your draft'
+                :'Copies the failed message without changing what you are typing')
+              :'Returns the failed message and original Reply target to the composer without sending'}
             style={styles.failedMessageAction}
             onPress={() => {
               // Never send automatically: an ambiguous POST may already exist.
               // Never overwrite an unrelated newer message in the composer.
-              if (!draft.trim()) {
+              const currentTarget238=item.reply_to_id==null?null:
+                groupReplyState200({id:item.reply_to_id},messages).target;
+              const currentReplyReady238=item.reply_to_id==null||!!currentTarget238;
+              if (failedGroupAction201(draft,currentReplyReady238)==='restore') {
                 onDraftChange(item.content);
-                setReplyTo(messagesById.get(item.reply_to_id || '') ?? null);
+                setReplyTo(currentTarget238);
                 setOutbox(previous => previous.filter(message => message.id !== item.id));
                 replyComposerRef183.current?.focus();
               } else {
@@ -2408,7 +2420,7 @@ export default function ChatScreen({
               }
             }}>
             <Text style={styles.failedMessageText}>
-              {item.deliveryError} {failedGroupAction201(draft)==='copy'
+              {item.deliveryError} {failedGroupAction201(draft,failedReplyReady238)==='copy'
                 ?'Copy unsent text':'Restore unsent draft'}
             </Text>
           </Pressable>}

@@ -7,10 +7,14 @@
  */
 export type FailedGroupAction201='restore'|'copy';
 
-export function failedGroupAction201(draft:unknown):FailedGroupAction201{
-  return typeof draft==='string'&&draft.trim().length>0?'copy':'restore';
+export function failedGroupAction201(draft:unknown,replyAvailable=true):FailedGroupAction201{
+  // A vanished/deleted Reply target must never be silently converted into
+  // an ordinary message while restoring a failed/ambiguous send.
+  return replyAvailable!==true ||
+    (typeof draft==='string'&&draft.trim().length>0)?'copy':'restore';
 }
 
-export function failedGroupActionLabel201(draft:unknown):string{
-  return failedGroupAction201(draft)==='copy'?'Copy unsent message':'Restore unsent message';
+export function failedGroupActionLabel201(draft:unknown,replyAvailable=true):string{
+  return failedGroupAction201(draft,replyAvailable)==='copy'
+    ?'Copy unsent message':'Restore unsent message';
 }
