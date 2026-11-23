@@ -115,7 +115,7 @@ test('v161 original per-message text content remains memoized',()=>{
 });
 test('v161 message timestamp retains independent read/edit/delete flags',()=>{
  has(renderer,'<DirectMessageTime148');
- has(renderer,'read={!!message.read_at} edited={!!message.edited_at}');
+ has(renderer,'read={confirmedDirectRead194(message.read_at)} edited={!!message.edited_at}');
  has(renderer,'deleted={!!message.deleted_at}');
 });
 test('v161 reactions remain independently memoized but become disabled on busy',()=>{
