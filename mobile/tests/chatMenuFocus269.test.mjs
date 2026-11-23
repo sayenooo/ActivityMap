@@ -129,6 +129,24 @@ test('v269 edit cancel restoration and unchanged send paths remain',()=>{
  assert.ok(direct.includes('onPress={()=>void send()}'));
  assert.ok(group.includes('setReplyTo(item); setActionMessage(null);'));
 });
+test('v269 opening a fresh group menu discards any old focus request',()=>{
+ const start=group.indexOf('onLongPress={event => {',group.indexOf('renderItem='));
+ const end=group.indexOf('onTouchStart={event => {',start);
+ const press=group.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(press.includes('currentGroupSend202(menuRevision218,mutationOwner207.current)'));
+ assert.ok(press.includes('menuFocus269.current=null;'));
+ assert.ok(press.indexOf('menuFocus269.current=null;')<press.indexOf('setActionMessage(item);'));
+});
+test('v269 a stale DM long-press cannot open new menu or inherit old focus',()=>{
+ const start=direct.indexOf('onLongPress={event=>{');
+ const end=direct.indexOf('style={[styles.bubble,',start);
+ const press=direct.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.ok(press.includes('latestDirectScope167.current===directScope156'));
+ assert.ok(press.includes('menuFocus269.current=null;'));
+ assert.ok(press.indexOf('menuFocus269.current=null;')<press.indexOf('setSelectedMessage(message);'));
+});
 test('v269 source and both screens parse as TS/TSX',()=>{
  for(const [path,source,kind] of [
   ['chatMenuFocus269.ts',helper,ts.ScriptKind.TS],
