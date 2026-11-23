@@ -263,6 +263,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     menuFocus269.current=null;
   },[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
+  // A native confirmation closure may capture busy=false before Edit starts.
+  // Read the most recent committed mutation state at confirmation tap-time.
+  const latestMutating283=useRef(mutating);
+  React.useLayoutEffect(()=>{latestMutating283.current=mutating;},[mutating]);
   const [error,setError]=useState('');
   // If a slow send fails after new typing, keep the older unsent text recoverable.
   const [failedPending130,setFailedPending130]=useState<string|null>(null);
@@ -307,6 +311,14 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const sendOwner167=useRef<DirectSendOwner167|null>(null);
   const reactionLock=useRef(false);
   const deleteLock283=useRef<DirectDeleteTicket283<DirectMessage>|null>(null);
+  useEffect(()=>{
+    if(deleteLock283.current&&
+       (deleteLock283.current.scope!==directScope156||!isForeground)){
+      deleteLock283.current=null;
+      latestMutating283.current=false;
+      setMutating(false);
+    }
+  },[directScope156,isForeground]);
   const dmLongPressHandled=useRef(false);
   const dmSwipeHandled=useRef(false);
   const dmTouchStart=useRef<{x:number;y:number}|null>(null);
@@ -830,7 +842,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     };
     if(latestDirectScope167.current!==directScope156||deleteLock283.current||
        !currentDirectDelete283(ticket283,committedReaction282.current,
-         directScope156,instance.current,isForeground,userId,mutating))return;
+         directScope156,instance.current,isForeground,userId,latestMutating283.current))return;
     Alert.alert('Delete message?','Remove this message for both people?',[
       {text:'Cancel',style:'cancel'},
       {text:'Delete for everyone',style:'destructive',onPress:()=>{
@@ -839,9 +851,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         if(latestDirectScope167.current!==directScope156||deleteLock283.current)return;
         const currentRow283=currentDirectDelete283(
           ticket283,committedReaction282.current,directScope156,
-          instance.current,isForeground,userId,mutating);
+          instance.current,isForeground,userId,latestMutating283.current);
         if(!currentRow283)return;
         deleteLock283.current=ticket283;
+        latestMutating283.current=true;
         const current=ticket283.generation;
         setMutating(true);
         void api<DirectMessage>(
@@ -871,9 +884,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                deleteLock283.current===ticket283)
               Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');
           }).finally(()=>{
-            if(deleteLock283.current===ticket283)deleteLock283.current=null;
-            if(current===instance.current&&latestDirectScope167.current===directScope156)
-              setMutating(false);
+            if(deleteLock283.current===ticket283){
+              deleteLock283.current=null;
+              latestMutating283.current=false;
+              if(current===instance.current&&latestDirectScope167.current===directScope156)
+                setMutating(false);
+            }
           });
       }},
     ]);
