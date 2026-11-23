@@ -53,6 +53,7 @@ import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
 import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChatUntilVerified227} from './groupRefreshRecovery225';
 import {mayApplyGroupForward224} from './groupForwardSurface224';
 import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
+import {visibleGroupForward231,needsJoinedForwardPreflight231} from './visibleGroupForward231';
 import {isVerifiedChatEpoch229} from './groupChatAuthEpoch229';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
@@ -731,6 +732,14 @@ export default function App() {
   ].join('|');
   const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
   chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
+  // A standalone My Events group may differ from the Explore selection.
+  // An A-B-A transition or app background invalidates its preflight.
+  const joinedForwardScope231=[
+    joinedChatActivity?.id??'',userId??'',token??'',
+    isForeground?'foreground':'background',
+  ].join('|');
+  const joinedForwardOwner231=useRef({scope:joinedForwardScope231,revision:0});
+  joinedForwardOwner231.current=nextGroupSendOwner202(joinedForwardOwner231.current,joinedForwardScope231);
   // Closing and reopening the SAME activity is a new chat authorization
   // session, not a continuation of the previous history GET.
   const historyScope221=[selected?.id??'',userId??'',token??'',screen,
@@ -1289,16 +1298,30 @@ export default function App() {
     if(target.kind==='group'){
       const eligible=inboxRows.some(row=>row.activity.id===target.id&&row.activity.status==='ACTIVE');
       if(!eligible)throw Error('This activity chat is no longer available.');
-      // The ordinary Send composer is disabled during access revalidation.
-      // Forward is a separate write path and must honor the same READ_ONLY
-      // restriction when the destination is the currently selected group.
-      if(!mayForwardToCurrentGroup228(target.id,selectedEventId.current,verifiedChat229?.status??null))
+      // The visible My Events group takes priority over stale Explore state.
+      const visible231=visibleGroupForward231(
+        joinedChatActivity?.id??null,selectedEventId.current,chatOpen);
+      if(!mayForwardToCurrentGroup228(target.id,
+          visible231?.kind==='explore'?visible231.id:null,verifiedChat229?.status??null))
         throw Error('This group is read-only until access is verified.');
+      if(needsJoinedForwardPreflight231(target.id,visible231)){
+        // JoinedChatPanel alone owns its live access status. Confirm it with
+        // the existing authenticated GET before attempting a Forward POST.
+        const startedJoinedRevision231=joinedForwardOwner231.current.revision;
+        const freshAccess231=await api<Chat>(
+          `/activities/${encodeURIComponent(target.id)}/chat-access`,token);
+        if(!currentGroupSend202(startedJoinedRevision231,joinedForwardOwner231.current)||
+           !sessionEpoch.current.isCurrent(session)||userId!==verified||!isForeground)
+          throw Error('Forward interrupted by a chat switch. Check the destination first.');
+        if(!freshAccess231||freshAccess231.status!=='ACTIVE')
+          throw Error('This group is read-only until access is verified.');
+      }
       // Capture both view and history lifetimes BEFORE the network request.
       // A -> B -> A, closing/reopening a chat, losing access or backgrounding
       // must not re-insert an old response into a newly authorized timeline.
       const forwardStarted224={
-        destinationId:target.id,visibleId:selectedEventId.current,chatOpen,
+        destinationId:target.id,visibleId:selectedEventId.current,
+        chatOpen:visible231?.kind==='explore'&&chatOpen,
         chatRevision:chatMediaOwner211.current.revision,
         historyRevision:historyClock221.current.revision,
       };
@@ -1307,7 +1330,9 @@ export default function App() {
       if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
         throw Error('Forward status is unknown. Check the destination chat first.');
       if(mayApplyGroupForward224(forwardStarted224,{
-        destinationId:target.id,visibleId:selectedEventId.current,chatOpen,
+        destinationId:target.id,visibleId:selectedEventId.current,
+        chatOpen:visibleGroupForward231(
+          joinedChatActivity?.id??null,selectedEventId.current,chatOpen)?.kind==='explore'&&chatOpen,
         chatRevision:chatMediaOwner211.current.revision,
         historyRevision:historyClock221.current.revision,
       })){
