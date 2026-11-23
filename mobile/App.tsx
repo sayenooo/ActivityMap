@@ -58,6 +58,7 @@ import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
 import {visibleGroupForward231,needsJoinedForwardPreflight231} from './visibleGroupForward231';
 import {forwardGroupWritable233} from './forwardGroupWindow233';
 import {isVerifiedChatEpoch229} from './groupChatAuthEpoch229';
+import {verifiedGroupMessages277} from './groupHistoryView277';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
@@ -762,6 +763,13 @@ export default function App() {
   const verifiedChat229=chat&&isVerifiedChatEpoch229(
     verifiedGroupHistoryRevision229.current,historyClock221.current.revision)
     ?chat:pauseGroupChatUntilVerified227(chat);
+  // Auth status and history must share the SAME verified epoch. While a
+  // different account, event, token, or reopened chat awaits new permission,
+  // keep old plaintext out of the rendered group history entirely.
+  const verifiedGroupRows277=verifiedGroupMessages277(
+    messages,verifiedGroupHistoryRevision229.current,
+    historyClock221.current.revision,
+    !!token&&!!userId&&!!selected&&chatOpen&&isForeground);
   function canWriteCurrentGroup229():boolean{
     return !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&
       chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
@@ -856,10 +864,13 @@ export default function App() {
             // Mark the verified epoch only after BOTH responses were validated.
             // Message GET ordering is independent, but permission must belong
             // to the current open/foreground chat before enabling composer.
-            verifiedGroupHistoryRevision229.current=historyRevision226;
-            setChat(previous=>historyClock221.current.revision===historyRevision226
-              ?access:previous);
-            applyHistoryRead221(ticket221,rows);
+            // A GET made obsolete by a newer local write must NOT authorize
+            // presentation of older rows or re-enable an ACTIVE composer.
+            if(applyHistoryRead221(ticket221,rows)){
+              verifiedGroupHistoryRevision229.current=historyRevision226;
+              setChat(previous=>historyClock221.current.revision===historyRevision226
+                ?access:previous);
+            }
           }
         } catch (reason) {
           if (active && sessionEpoch.current.isCurrent(generation) &&
@@ -1523,7 +1534,7 @@ export default function App() {
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
         : chatOpen && selected && verifiedChat229 && token
-        ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={verifiedChat229} messages={messages}
+        ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={verifiedChat229} messages={verifiedGroupRows277}
             historyReadSeq248={historyClock221.current.lastApplied}
             historyWriteBarrier248={()=>historyClock221.current.writeBarrier}
             activity99={selected}
