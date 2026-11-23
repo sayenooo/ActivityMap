@@ -12,6 +12,7 @@ import {isActiveDirectSend167} from './privateSendScope167';
 import type {DirectSendOwner167} from './privateSendScope167';
 import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
+import {composerFocusOwnsJump280} from './chatComposerFocus280';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionScope274';
@@ -325,6 +326,23 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   React.useLayoutEffect(()=>{
     latestDirectScope167.current=directScope156;
   },[directScope156]);
+  // A native focus event from a backgrounded or replaced chat must never
+  // cancel the new conversation's explicit Reply/Search navigation.
+  const committedDirectFocus280=useRef({scope:directScope156,foreground:isForeground});
+  React.useLayoutEffect(()=>{
+    committedDirectFocus280.current={scope:directScope156,foreground:isForeground};
+    return ()=>{committedDirectFocus280.current={scope:'',foreground:false};};
+  },[directScope156,isForeground]);
+  function handleDirectComposerFocus280(follow:boolean){
+    if(!composerFocusOwnsJump280(directScope156,committedDirectFocus280.current.scope,
+      isForeground,committedDirectFocus280.current.foreground))return;
+    // Tapping an editor supersedes old delayed native jumps. Do NOT close
+    // message search, alter selected Reply, or force Latest while reading.
+    cancelPendingVirtualJump159();
+    setInputFocused135(true);
+    if(follow&&shouldFollowComposer135(searchOpen,followLatest.current))
+      scroll.current?.scrollToEnd({animated:false});
+  }
   // v274: old rendered outbox actions must never copy or dismiss a row from
   // another peer/account/session. Only the last COMMITTED rows are trusted;
   // discarded concurrent renders and unmounted screens never grant access.
@@ -1737,7 +1755,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       {editingMessage
         ? <TextInput ref={editComposerRef181} style={[styles.input,inputFocused135&&styles.inputFocused135]}
             value={editingText} onChangeText={setEditingText}
-            onFocus={()=>setInputFocused135(true)} onBlur={()=>setInputFocused135(false)}
+            onFocus={()=>handleDirectComposerFocus280(false)} onBlur={()=>setInputFocused135(false)}
             multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}
             accessibilityLabel="Edit private message text"
             placeholder="Edit message" placeholderTextColor="#8E909C"
@@ -1746,11 +1764,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           style={[styles.input,inputFocused135&&styles.inputFocused135]}
         value={composerValue131} onChangeText={changePrivateDraft130}
         editable={draftReady70&&!draftLoadError70}
-        onFocus={()=>{
-          setInputFocused135(true);
-          if(shouldFollowComposer135(searchOpen,followLatest.current))
-            scroll.current?.scrollToEnd({animated:false});
-        }}
+        onFocus={()=>handleDirectComposerFocus280(true)}
         onBlur={()=>setInputFocused135(false)}
         accessibilityLabel="Private message"
         placeholder={draftLoadError70?'Saved draft unavailable':!draftReady70?'Loading saved draft…':'Message'}
