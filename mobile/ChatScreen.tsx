@@ -2343,7 +2343,8 @@ export default function ChatScreen({
           ?groupReplyState200({id:item.reply_to_id},messages).target:null;
         const failedReplyReady238=item.reply_to_id==null||!!failedReplyTarget238;
         const recoverDraft243=groupRecoverableDraft243(
-          draft,hiddenSubmittedDraft243,item.content,
+          draftReady250&&!draftError250?draft:'Secure draft not loaded',
+          hiddenSubmittedDraft243,item.content,
           item.draftIntentEpoch244===hiddenDraftIntentEpoch244.current);
         const canOpenVideo186=isValidGroupMedia(item.media)&&
           item.media.kind==='video'&&item.media.status==='visible'&&
@@ -2556,7 +2557,9 @@ export default function ChatScreen({
                 groupReplyState200({id:item.reply_to_id},messages).target;
               const currentReplyReady238=item.reply_to_id==null||!!currentTarget238;
               const currentRecoverDraft243=groupRecoverableDraft243(
-                latestGroupDraft243.current,hiddenSubmittedDraft243,item.content,
+                draftReady250&&!draftError250
+                  ?latestGroupDraft243.current:'Secure draft not loaded',
+                hiddenSubmittedDraft243,item.content,
                 item.draftIntentEpoch244===hiddenDraftIntentEpoch244.current);
               if (failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore') {
                 draftIntentEpoch244.current+=1;

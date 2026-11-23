@@ -7,6 +7,7 @@ import {nextDraftEditorEpoch249} from '../draftEditorEpoch249.ts';
 
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const hook=read('../useChatDraft.ts'),source=read('../scopedChatDraft205.ts');
+const chat=read('../ChatScreen.tsx'),direct=read('../DirectChatPanel.tsx');
 const A='account|group|A',B='account|group|B';
 
 test('v250 loading encrypted draft is unready',()=>{
@@ -57,6 +58,15 @@ test('v250 same vault stays encrypted and scoped to account and thread',()=>{
  assert.ok(hook.includes("import {chatDraftVault106} from './chatDraftVault106';"));
  assert.ok(hook.includes('drafts.load(accountId,kind,threadId)'));
  assert.ok(hook.includes('drafts.save(accountId,kind,threadId,value)'));
+});
+
+test('v250 encrypted loading makes failed group bubbles Copy-only until hydrated',()=>{
+ assert.ok(chat.includes("draftReady250&&!draftError250?draft:'Secure draft not loaded'"));
+ assert.ok(chat.includes("?latestGroupDraft243.current:'Secure draft not loaded'"));
+});
+test('v250 private failed message Restore stays disabled until secure hydration',()=>{
+ assert.ok(direct.includes('disabled={!draftReady70||draftLoadError70||!!draft.trim()||sending}'));
+ assert.ok(direct.includes('if(!draftReady70||draftLoadError70||draft.trim()||sending)return;'));
 });
 test('v250 helper and hook retain valid TypeScript syntax',()=>{
  for(const [name,s] of [['scopedChatDraft205.ts',source],['useChatDraft.ts',hook]]){

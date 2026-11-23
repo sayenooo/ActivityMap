@@ -53,8 +53,8 @@ test('v205 delayed loads never overwrite new typing, navigation or unmounted scr
 test('v205 hook never exposes stale text or stale ready/error in a new thread',()=>{
  for(const token of [
    'const scope=[accountId,kind,threadId].join(\'|\');',
-   'const draft=visibleScopedDraft205(scope,draftValue205);',
-   'scopedDraftStatus205(scope,loadStatus205)',
+   'const draft=visibleScopedDraft205(scope,draftValue205,editorRevision249);',
+   'scopedDraftStatus205(scope,loadStatus205,editorRevision249)',
    'scopeOwner205.current=scope;',
    'if(touched.current.scope!==scope)touched.current={scope,dirty:false};',
    'previous.scope===scope&&previous.revision===editorRevision249',
@@ -79,7 +79,7 @@ test('v205 all chat surfaces still use the same scoped draft hook',()=>{
  assert.ok(joined.includes("useChatDraft(userId, 'group', activity.id)"));
  assert.ok(direct.includes("useChatDraft(userId,'private',peer.user_id)"));
  assert.ok(group.includes('value={composerValue243}'));
- assert.ok(hook.includes('if(scopeOwner205.current!==scope||!editorCurrent249())return;'));
+ assert.ok(hook.includes('if(scopeOwner205.current!==scope||!editorCurrent249()||'));
 });
 
 test('v205 relevant TypeScript/TSX files retain valid syntax',()=>{

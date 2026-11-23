@@ -1286,9 +1286,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
               Not confirmed. Check the conversation before resending.
             </Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Restore failed private draft"
-              disabled={!!draft.trim()||sending}
+              disabled={!draftReady70||draftLoadError70||!!draft.trim()||sending}
               onPress={()=>{
-                if(draft.trim()||sending)return;
+                if(!draftReady70||draftLoadError70||draft.trim()||sending)return;
                 changePrivateDraft130(pending.content);
                 if(pending.reply_to_id){
                   const original=messageById.get(pending.reply_to_id);
@@ -1297,7 +1297,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                 setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
                 setFailedPending130(null);
               }}
-              style={[styles.failedBubbleButton131,(!!draft.trim()||sending)&&styles.disabled]}>
+              style={[styles.failedBubbleButton131,(!draftReady70||draftLoadError70||!!draft.trim()||sending)&&styles.disabled]}>
               <Text style={styles.failedBubbleButtonText131}>Restore</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Copy failed private message"

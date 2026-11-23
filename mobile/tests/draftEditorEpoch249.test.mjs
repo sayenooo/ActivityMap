@@ -72,7 +72,7 @@ test('v249 hook rejects late callbacks after a screen unmount',()=>{
  assert.ok(hook.includes('const mounted249=useRef(true);'));
  assert.ok(hook.includes('return ()=>{mounted249.current=false;};'));
  assert.ok(hook.includes('mounted249.current=true;'));
- assert.ok(hook.includes('if(scopeOwner205.current!==scope||!editorCurrent249())return;'));
+ assert.ok(hook.includes('if(scopeOwner205.current!==scope||!editorCurrent249()||'));
 });
 test('v249 late encrypted loading and error states are epoch-bound',()=>{
  assert.ok(hook.includes('if(editorCurrent249()&&applyLoadedDraft205('));
