@@ -56,12 +56,22 @@ test('v284 A→B→A cannot reuse a native menu with an old generation',()=>{
  assert.equal(resolve(msg(),[msg()],old,old,scope,9),null);
 });
 test('v284 missing or malformed generations are refused',()=>{
- for(const value of [0,-1,1.5,NaN,Infinity,'7',null,undefined])
-  assert.equal(resolve(msg(),[msg()],ticket('m1',value),ticket('m1',value)),null);
+ for(const value of [0,-1,1.5,NaN,Infinity,'7',null]){
+  const t=ticket('m1',value);
+  assert.equal(resolve(msg(),[msg()],t,t),null);
+ }
+ const missing={scope,generation:undefined,messageId:'m1'};
+ assert.equal(currentDirectMenuAction284(msg(),{scope,rows:[msg()]},
+  scope,missing,missing,7,true),null);
 });
 test('v284 a false or malformed foreground state cannot forward copied text',()=>{
- for(const flag of [false,0,1,'true',null,undefined,{},[]])
-  assert.equal(resolve(msg(),[msg()],ticket(),ticket(),scope,7,flag),null);
+ for(const flag of [false,0,1,'true',null,{},[]]){
+  const t=ticket();
+  assert.equal(resolve(msg(),[msg()],t,t,scope,7,flag),null);
+ }
+ const t=ticket();
+ assert.equal(currentDirectMenuAction284(msg(),{scope,rows:[msg()]},
+  scope,t,t,7,undefined),null);
 });
 test('v284 sender or send timestamp reused under the same ID fails closed',()=>{
  assert.equal(resolve(msg(),[msg('m1',{sender_id:'intruder'})]),null);
@@ -73,7 +83,8 @@ test('v284 optimistic pending messages cannot be copied via stale menu',()=>{
 });
 test('v284 missing menu tickets never grant actions',()=>{
  assert.equal(resolve(msg(),[msg()],null,null),null);
- assert.equal(resolve(msg(),[msg()],undefined,undefined),null);
+ assert.equal(currentDirectMenuAction284(msg(),{scope,rows:[msg()]},
+  scope,undefined,undefined,7,true),null);
 });
 test('v284 invalid committed history always fails closed',()=>{
  const selected=msg(),old=ticket();
