@@ -36,7 +36,8 @@ import {groupComposerOriginal264} from './groupComposerOriginal264';
 import {canReturnToGroupComposer265} from './groupComposerReturn265';
 import type {GroupComposerReturn265} from './groupComposerReturn265';
 import {visibleGroupReply217} from './groupReplyScope217';
-import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
+import {failedGroupAction201} from './failedGroupAction201';
+import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {groupVisibleDraft243,groupRecoverableDraft243} from './groupDraftEscrow243';
 import {chatDraftVault106} from './chatDraftVault106';
 import {groupDraftIntentCurrent244} from './groupDraftIntent244';
@@ -2489,6 +2490,17 @@ export default function ChatScreen({
           draftReady250&&!draftError250?draft:'Secure draft not loaded',
           hiddenSubmittedDraft243,item.content,
           item.draftIntentEpoch244===hiddenDraftIntentEpoch244.current);
+        // v272: an unsent recovery must never replace or hide an active Edit.
+        // Missing Reply originals, stale sessions and closed groups use Copy.
+        const failedAction272=failedGroupAction201(recoverDraft243,failedReplyReady238)==='restore'&&
+          canRestoreFailedDraft272({
+            draft:recoverDraft243,draftReady:draftReady250,draftError:!!draftError250,
+            editing:!!editingMessage,sending:busy,foreground:isForeground,
+            writable,scopeCurrent:
+              currentGroupSend202(replyRevision217,sendOwner202.current)&&
+              currentGroupSend202(replyMutationRevision217,mutationOwner207.current),
+            sourceAvailable:failedReplyReady238,
+          })?'restore':'copy';
         const canOpenVideo186=isValidGroupMedia(item.media)&&
           item.media.kind==='video'&&item.media.status==='visible'&&
           !item.deleted_at&&!!activityId&&!!authToken;
@@ -2691,8 +2703,9 @@ export default function ChatScreen({
             </View>}
           </Pressable>
           {'delivery' in item && item.delivery === 'failed' && <Pressable
-            accessibilityRole="button" accessibilityLabel={failedGroupActionLabel201(recoverDraft243,failedReplyReady238)}
-            accessibilityHint={failedGroupAction201(recoverDraft243,failedReplyReady238)==='copy'
+            accessibilityRole="button" accessibilityLabel={failedAction272==='copy'
+              ?'Copy unsent message':'Restore unsent message'}
+            accessibilityHint={failedAction272==='copy'
               ?(!failedReplyReady238
                 ?'The original reply is unavailable. Copy the text without changing your draft'
                 :'Copies the failed message without changing what you are typing')
@@ -2709,7 +2722,17 @@ export default function ChatScreen({
                   ?latestGroupDraft243.current:'Secure draft not loaded',
                 hiddenSubmittedDraft243,item.content,
                 item.draftIntentEpoch244===hiddenDraftIntentEpoch244.current);
-              if (failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore') {
+              const validRecovery272=failedGroupAction201(currentRecoverDraft243,currentReplyReady238)==='restore'&&
+                canRestoreFailedDraft272({
+                  draft:currentRecoverDraft243,draftReady:draftReady250,
+                  draftError:!!draftError250,editing:!!editingMessage,
+                  sending:busy,foreground:isForeground,writable,
+                  scopeCurrent:
+                    currentGroupSend202(replyRevision217,sendOwner202.current)&&
+                    currentGroupSend202(replyMutationRevision217,mutationOwner207.current),
+                  sourceAvailable:currentReplyReady238,
+                });
+              if(validRecovery272) {
                 draftIntentEpoch244.current+=1;
                 hiddenDraftIntentEpoch244.current=null;
                 setHiddenSubmittedDraft243(null);
@@ -2727,7 +2750,7 @@ export default function ChatScreen({
               }
             }}>
             <Text style={styles.failedMessageText}>
-              {item.deliveryError} {failedGroupAction201(recoverDraft243,failedReplyReady238)==='copy'
+              {item.deliveryError} {failedAction272==='copy'
                 ?'Copy unsent text':'Restore unsent draft'}
             </Text>
           </Pressable>}
