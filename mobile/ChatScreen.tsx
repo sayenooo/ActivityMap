@@ -16,6 +16,7 @@ import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
+import {groupFailedScrollOffset266} from './groupFailedScrollOffset266';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {nextGroupSearchRetry145} from './chatSearchJump145';
 import type {PendingGroupSearch145} from './chatSearchJump145';
@@ -1038,6 +1039,13 @@ export default function ChatScreen({
     composerOriginal264,isForeground,chat.status==='ACTIVE');
   const pendingReplyScroll127=useRef<{id:string;scope:string;retries:number}|null>(null);
   const replyRetryTimer127=useRef<ReturnType<typeof setTimeout>|null>(null);
+  function cancelGroupReplyJump266(){
+    // Manual gestures and deliberate Latest/Composer navigation override
+    // all queued native retries, including ones awaiting a timer callback.
+    pendingReplyScroll127.current=null;
+    if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
+    replyRetryTimer127.current=null;
+  }
   const activeReplyLink127=replyJourney127
     ?replyJump127(visibleMessages,replyJourney127.sourceId):null;
   const canReturnReply127=activeReplyLink127?.targetId===replyJourney127?.targetId&&
@@ -1045,14 +1053,8 @@ export default function ChatScreen({
   useEffect(()=>{
     setComposerReturn265(null);
     setReplyJourney127(null);setReplyHighlightId127(null);
-    pendingReplyScroll127.current=null;
-    if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
-    replyRetryTimer127.current=null;
-    return()=>{
-      pendingReplyScroll127.current=null;
-      if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
-      replyRetryTimer127.current=null;
-    };
+    cancelGroupReplyJump266();
+    return()=>{cancelGroupReplyJump266();};
   },[activityId,userId,authToken]);
   useEffect(()=>{
     if(!isForeground)setComposerReturn265(null);
@@ -1063,8 +1065,10 @@ export default function ChatScreen({
     return()=>clearTimeout(timeout);
   },[replyHighlightId127]);
   function scrollToReplyRow127(id:string){
-    // An explicit Reply/Day jump replaces any pending search retry.
+    // An explicit Reply/Day jump replaces both pending search and old
+    // reply retry timers before issuing the new requested destination.
     cancelGroupSearchJump145();
+    cancelGroupReplyJump266();
     const index=visibleMessages.findIndex(item=>item.id===id&&!item.deleted_at);
     if(index<0)return;
     nearBottom.current=false;
@@ -1454,9 +1458,7 @@ export default function ChatScreen({
     const index = messages.findIndex(item => item.id === activeMatchId);
     if(index<0)return;
     // A new search supersedes a previous Reply scroll, not vice versa.
-    pendingReplyScroll127.current=null;
-    if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
-    replyRetryTimer127.current=null;
+    cancelGroupReplyJump266();
     pendingSearchScroll145.current={id:activeMatchId,scope:photoScope124,retries:0};
     list.current?.scrollToIndex({index,animated:true,viewPosition:0.45});
   }, [searchOpen, searchQuery, activeMatchId, photoScope124]);
@@ -1473,6 +1475,7 @@ export default function ChatScreen({
   function jumpToLatest() {
     setComposerReturn265(null);
     cancelGroupSearchJump145();
+    cancelGroupReplyJump266();
     closeSearch();
     nearBottom.current = true;
     setShowJumpToLatest(false);
@@ -2343,8 +2346,11 @@ export default function ChatScreen({
       keyExtractor={item => item.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
-      // A real finger drag takes precedence over a queued search retry.
-      onScrollBeginDrag={cancelGroupSearchJump145}
+      // A real finger drag supersedes both search and Reply retries.
+      onScrollBeginDrag={()=>{
+        cancelGroupSearchJump145();
+        cancelGroupReplyJump266();
+      }}
       onScroll={event => {
         if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;
         const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
@@ -2373,16 +2379,17 @@ export default function ChatScreen({
         if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: false });
       }}
       onScrollToIndexFailed={info => {
-        list.current?.scrollToOffset({
-          offset: Math.max(0, info.averageItemLength * info.index),
-          animated: false,
-        });
-        // v145: a search result can also lie outside FlatList's measured
-        // viewport. Retry only the latest in-scope loaded result, twice max.
+        // Native may deliver this failure AFTER a user drag or Latest tap.
+        // Never apply the fallback offset without a matching current ticket.
         const searchRetry=nextGroupSearchRetry145(
           pendingSearchScroll145.current,photoScope124,activeMatchId,
           searchOpen,latestSearchRows145.current);
         if(searchRetry){
+          const offset=groupFailedScrollOffset266(
+            info.index,info.averageItemLength,searchRetry.index,
+            latestSearchRows145.current.length);
+          if(offset===null)return;
+          list.current?.scrollToOffset({offset,animated:false});
           pendingSearchScroll145.current=searchRetry.pending;
           if(searchRetryTimer145.current)clearTimeout(searchRetryTimer145.current);
           const expected=searchRetry.pending;
@@ -2395,16 +2402,24 @@ export default function ChatScreen({
           },120);
           return;
         }
-        // Existing v127 Reply handling remains independent of search.
+        // Reply retries remain independent of search but cannot steal
+        // the viewport from a different or cancelled requested index.
         const pending=pendingReplyScroll127.current;
         if(!pending||pending.scope!==photoScope124||pending.retries>=2)return;
-        if(!visibleMessages.some(item=>item.id===pending.id&&!item.deleted_at))return;
+        const index=visibleMessages.findIndex(
+          item=>item.id===pending.id&&!item.deleted_at);
+        const offset=groupFailedScrollOffset266(
+          info.index,info.averageItemLength,index,visibleMessages.length);
+        if(offset===null)return;
+        list.current?.scrollToOffset({offset,animated:false});
         pending.retries++;
         if(replyRetryTimer127.current)clearTimeout(replyRetryTimer127.current);
         replyRetryTimer127.current=setTimeout(()=>{
           if(pendingReplyScroll127.current!==pending||pending.scope!==photoScope124)return;
-          const index=visibleMessages.findIndex(item=>item.id===pending.id&&!item.deleted_at);
-          if(index>=0)list.current?.scrollToIndex({index,animated:true,viewPosition:0.38});
+          const freshIndex=visibleMessages.findIndex(
+            item=>item.id===pending.id&&!item.deleted_at);
+          if(freshIndex>=0)
+            list.current?.scrollToIndex({index:freshIndex,animated:true,viewPosition:0.38});
         },120);
       }}
       ListEmptyComponent={<Text style={styles.empty}>No messages yet. Say hello to your group!</Text>}
