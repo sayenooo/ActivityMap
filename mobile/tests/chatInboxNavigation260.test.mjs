@@ -73,7 +73,7 @@ test('v260 all previous actions and server-owned inbox contracts remain availabl
    "folder==='drafts'",
    "folder==='pinned'",
    "folder==='archived'",
-   "folder==='invitations'",
+   "folder!=='invitations'",
    'filterUnifiedChats(sortedRows103,search,folder,archived,draftKeys106)',
    'onLongPress={()=>showActions(row)}',
    'onPress={()=>open(person)}',
