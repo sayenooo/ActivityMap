@@ -140,7 +140,7 @@ test('v152 outgoing sends and latest marker retain original behavior',()=>{
  assert.ok(dm.includes('followLatest.current=true;setAtBottom(true);setNewIncoming137(0);'));
  assert.ok(dm.includes('followLatest.current=bottom;setAtBottom(bottom);'));
  assert.ok(dm.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
- assert.ok(dm.includes('visibleDirectMessages131(messages,pendingDirect131)'));
+ assert.ok(dm.includes('visibleDirectMessages131(messages,scopedPending275)'));
 });
 test('v152 both helper and DM screen parse as TS and TSX',()=>{
  for(const [name,source,kind] of [
