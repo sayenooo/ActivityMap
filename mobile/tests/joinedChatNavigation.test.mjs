@@ -47,7 +47,12 @@ test('direct chat fetches the existing server-authorized access and messages', (
   assert.ok(joined.includes('nextJoinedChatRefresh118(consecutiveFailures118, accessDenied118)'));
   assert.ok(joined.includes('return () => { active = false; if (timer118) clearTimeout(timer118); }'));
   assert.ok(!joined.includes('setInterval(() => { void refresh(); }, 2000)'));
-  assert.ok(joined.includes("chat.status !== 'ACTIVE'"), 'do not send to a read-only chat');
+  const send=joined.slice(joined.indexOf('async function send(content:'),
+    joined.indexOf('async function editMessage('));
+  assert.ok(send.includes('if(!text||!joinedWritesVerified230())'),
+    'Send/Reply must use the currently verified owner and history permission');
+  assert.ok(joined.includes('return canWriteJoinedChat230({'),
+    'centralized authorization must include current revisions');
 });
 
 test('directly opened chat preserves unread/read-position behavior', () => {
@@ -56,4 +61,21 @@ test('directly opened chat preserves unread/read-position behavior', () => {
   assert.ok(joined.includes('onIncomingRead(activity.id, latest)'));
   assert.ok(app.includes('readTracker.current.markRead(userId, activityId, newestIncomingAt)'));
   assert.ok(app.includes('sessionEpoch.current.isCurrent(generation)'));
+});
+
+test('My Events write handlers all require the verified chat session', () => {
+  const boundaries=[
+    ['async function send(content:','async function editMessage('],
+    ['async function editMessage(','async function deleteMessage('],
+    ['async function deleteMessage(','async function sendUploadedMedia('],
+    ['async function sendUploadedMedia(','async function sendMedia('],
+    ['async function sendMedia(','async function react('],
+    ['async function react(','const verifiedChat118 ='],
+  ];
+  for(const [from,to] of boundaries){
+    const start=joined.indexOf(from),end=joined.indexOf(to,start);
+    assert.ok(start>=0&&end>start,'missing chat action: '+from);
+    assert.ok(joined.slice(start,end).includes('joinedWritesVerified230()'),
+      'chat mutation must respect verified access: '+from);
+  }
 });

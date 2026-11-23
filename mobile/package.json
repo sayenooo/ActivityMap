@@ -8,6 +8,7 @@
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
     "test:syntax": "node ../scripts/check_mobile_test_syntax.cjs",
+    "test:smoke": "node --test tests/joinedChatNavigation.test.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
