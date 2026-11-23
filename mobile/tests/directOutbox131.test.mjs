@@ -79,7 +79,7 @@ test('v131 unknown local IDs never change a pending message',()=>{
 test('v131 local bubbles never feed search, invitations or server-authorized operations',()=>{
  assert.ok(dm.includes('const [messages,setMessages]=useState<DirectMessage[]>([])'));
  assert.ok(dm.includes('const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([])'));
- assert.ok(dm.includes('visibleDirectMessages131(messages,pendingDirect131).slice(messages.length)'));
+ assert.ok(dm.includes('visibleDirectMessages131(messages,scopedPending275).slice(messages.length)'));
  assert.ok(dm.includes('findMessageMatches(messages,searchText)'));
  assert.ok(dm.includes('listChatInvitations78(messages)'));
  assert.ok(dm.includes('messageById=useMemo(()=>new Map<string,DirectMessage>'));
@@ -120,7 +120,7 @@ test('v131 sent and read status never fabricate a peer read receipt',()=>{
 });
 test('v131 optimistic state is cleared when peer/account changes',()=>{
  assert.ok(dm.includes('setFailedPending130(null);setPendingDirect131([]);'));
- assert.ok(dm.includes('},[peerId,userId]);'));
+ assert.ok(dm.includes('},[peerId,userId,token]);'));
  assert.ok(dm.includes('if(current!==instance.current||'));
  assert.ok(dm.includes('!isActiveDirectSend167(sendOwner167.current,directScope156,localId131)'));
  assert.ok(dm.includes('if(current===instance.current&&'));
