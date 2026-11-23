@@ -2499,7 +2499,7 @@ export default function ChatScreen({
             writable,scopeCurrent:
               currentGroupSend202(replyRevision217,sendOwner202.current)&&
               currentGroupSend202(replyMutationRevision217,mutationOwner207.current),
-            sourceAvailable:failedReplyReady238,
+            sourceAvailable:failedReplyReady238,replyComposerFree:!replyTo,
           })?'restore':'copy';
         const canOpenVideo186=isValidGroupMedia(item.media)&&
           item.media.kind==='video'&&item.media.status==='visible'&&
@@ -2708,7 +2708,9 @@ export default function ChatScreen({
             accessibilityHint={failedAction272==='copy'
               ?(!failedReplyReady238
                 ?'The original reply is unavailable. Copy the text without changing your draft'
-                :'Copies the failed message without changing what you are typing')
+                :replyTo
+                  ?'Cancel your current Reply before restoring an unsent message. Copy keeps it safe.'
+                  :'Copies the failed message without changing what you are typing')
               :'Returns the failed message and original Reply target to the composer without sending'}
             style={styles.failedMessageAction}
             onPress={() => {
@@ -2730,7 +2732,7 @@ export default function ChatScreen({
                   scopeCurrent:
                     currentGroupSend202(replyRevision217,sendOwner202.current)&&
                     currentGroupSend202(replyMutationRevision217,mutationOwner207.current),
-                  sourceAvailable:currentReplyReady238,
+                  sourceAvailable:currentReplyReady238,replyComposerFree:!replyTo,
                 });
               if(validRecovery272) {
                 draftIntentEpoch244.current+=1;
