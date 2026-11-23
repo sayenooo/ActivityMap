@@ -16,6 +16,6 @@ export function groupRecoverableDraft243(
 ):string{
   if(typeof draft!=='string')return '';
   if(typeof hidden==='string'&&hidden.length>0&&hidden===draft&&
-     hidden!==failedContent)return draft;
+     hidden.trim()!==failedContent)return draft;
   return groupVisibleDraft243(draft,hidden);
 }

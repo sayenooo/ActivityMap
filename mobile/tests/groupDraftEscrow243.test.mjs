@@ -31,6 +31,11 @@ test('v243 failed single submission may be deliberately restored to composer',()
 test('v243 a different hidden pending submission prevents overwriting on failure',()=>{
  assert.equal(groupRecoverableDraft243('still pending','still pending','older failure'),'still pending');
 });
+test('v243 raw whitespace and newlines preserve recoverability of trimmed sends',()=>{
+ assert.equal(groupRecoverableDraft243('  hello  ','  hello  ','hello'),'');
+ assert.equal(groupRecoverableDraft243('\\nReply text\\n','\\nReply text\\n','Reply text'),'');
+ assert.equal(groupRecoverableDraft243('  another  ','  another  ','unrelated failure'),'  another  ');
+});
 test('v243 new draft while prior POST is pending is protected',()=>{
  assert.equal(groupRecoverableDraft243('newer draft','older submitted','older submitted'),'newer draft');
 });
