@@ -36,6 +36,18 @@ export function useChatDraft(accountId:string,kind:ChatDraftKind,threadId:string
   const {ready:draftReady70,error:draftLoadError70}=
     scopedDraftStatus205(scope,loadStatus205,editorRevision249);
 
+  // A late ACK for a Send from a now-unmounted chat may safely clear the
+  // exact still-current vault version. Keep the newly mounted editor in sync.
+  useEffect(()=>{
+    if(!accountId||!threadId)return;
+    return drafts.subscribeConfirmedClear252(accountId,kind,threadId,()=>{
+      if(!editorCurrent249())return;
+      touched.current={scope,dirty:true}; // reject any overlapping stale load
+      setLocalDraft({scope,revision:editorRevision249,value:''});
+      setLoadStatus205({scope,revision:editorRevision249,ready:true,error:false});
+    });
+  },[accountId,kind,threadId,scope,editorRevision249]);
+
   useEffect(()=>{
     let active=true;
     setLocalDraft(previous=>

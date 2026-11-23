@@ -28,6 +28,7 @@ import {groupReplyState200} from './groupReplyState200';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {groupVisibleDraft243,groupRecoverableDraft243} from './groupDraftEscrow243';
+import {chatDraftVault106} from './chatDraftVault106';
 import {groupDraftIntentCurrent244} from './groupDraftIntent244';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
 import {scopedGroupViewport237} from './groupViewportScope237';
@@ -1679,6 +1680,10 @@ export default function ChatScreen({
     if (!draftReady250||draftError250||busy || !writable || !userId || replyUnavailable200 ||
       !content || content.length>CHAT_TEXT_LIMIT130 || submitGuard.current === content) return;
     submitGuard.current = content;
+    // This ticket survives the UI component, but never owns later typing.
+    const draftTicket252=activityId
+      ?chatDraftVault106.captureSend252(userId,'group',activityId,submittedDraft243)
+      :null;
     const replyToId = replyTo?.id;
     const startedRevision202=sendOwner202.current.revision;
     const submittedDraftEpoch244=draftIntentEpoch244.current;
@@ -1704,8 +1709,12 @@ export default function ChatScreen({
     // Start the POST synchronously in the Send event. A later chat switch
     // must not silently cancel a message whose composer is already cleared.
     void dispatchGroupSend204(()=>onSend(content, replyToId)).then(saved => {
-      if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;
       if (!saved || !saved.id) throw new Error('Server did not confirm the message.');
+      // Reconcile the encrypted old attempt even after the screen unmounts.
+      // A serialized version check protects new/identical text on reopen.
+      if(draftTicket252)
+        void chatDraftVault106.confirmSent252(draftTicket252).catch(()=>{});
+      if(!currentGroupSend202(startedRevision202,sendOwner202.current))return;
       // Never erase newer typing or another message's still-pending draft.
       if(shouldClearConfirmedDraft130(submittedDraft243,latestGroupDraft243.current)&&
          groupDraftIntentCurrent244(submittedDraftEpoch244,draftIntentEpoch244.current)){

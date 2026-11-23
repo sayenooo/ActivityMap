@@ -41,6 +41,7 @@ import {eventChatShortcut88} from './eventChatNavigation88';
 import {privateChatSubtitle85,invitationEmptyHint85,canClearMessageSearch85} from './chatPolish85';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
+import {chatDraftVault106} from './chatDraftVault106';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
 import {reactionChoice139} from './reactionChoice139';
@@ -501,6 +502,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       setError('Original message unavailable. Cancel Reply to send your message.');
       return;
     }
+    const draftTicket252=chatDraftVault106.captureSend252(
+      userId,'private',peerId,submittedDraft130);
     sendLock.current=true;setSending(true);setError('');
     const localId131=`local-direct-${++pendingSequence131.current}`;
     sendOwner167.current={scope:directScope156,localId:localId131};
@@ -519,6 +522,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',
         replyId?{content,reply_to_id:replyId}:{content});
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
+      // This clear is safe after unmount because it checks the shared vault
+      // generation and the original encrypted raw text before deleting.
+      void chatDraftVault106.confirmSent252(draftTicket252).catch(()=>{});
       if(current!==instance.current||latestDirectScope167.current!==directScope156||
          !isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         // Changed session while POST was in flight: do not touch another chat.
