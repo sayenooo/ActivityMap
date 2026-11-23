@@ -9,6 +9,8 @@ export type DraftStorage = {
   deleteItemAsync:(key:string)=>Promise<void>;
 };
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Confirmed-send tickets must target only a canonical, account-scoped vault key.
+const validDraftKey256=/^activitymap_draft_v1_[0-9a-f]{32}_(?:private|group)_[0-9a-f]{32}$/;
 export const MAX_DRAFT_LENGTH=2000;
 /** Immutable local-only send attempt. Never transmit raw draft text to server. */
 export type DraftSendTicket252={
@@ -93,7 +95,7 @@ export class ChatDraftStore {
    * wins. This operation is serialized with all normal SecureStore writes.
    */
   async confirmSent252(ticket:DraftSendTicket252):Promise<boolean>{
-    if(!ticket||typeof ticket.key!=='string'||!ticket.key.startsWith('activitymap_draft_v1_')||
+    if(!ticket||typeof ticket.key!=='string'||!validDraftKey256.test(ticket.key)||
        typeof ticket.raw!=='string'||ticket.raw.length===0||
        typeof ticket.version!=='number'||!Number.isSafeInteger(ticket.version)||
        ticket.version<0)return false;
