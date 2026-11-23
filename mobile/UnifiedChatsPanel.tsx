@@ -728,7 +728,7 @@ const styles=StyleSheet.create({
   badgeText:{color:'#17131E',fontWeight:'900',fontSize:11},
   pin:{paddingHorizontal:7,paddingVertical:12,minWidth:44,minHeight:48,
     alignItems:'center',justifyContent:'center'},
-  compactPin104:{minWidth:40,minHeight:44,paddingVertical:8,justifyContent:'center',alignItems:'center'},
+  compactPin104:{minWidth:44,minHeight:44,paddingVertical:8,justifyContent:'center',alignItems:'center'},
   reorderHint102:{fontSize:11,color:'#9899A3',paddingHorizontal:5},
   reorderControls102:{flexDirection:'column',alignItems:'center',justifyContent:'center'},
   reorderButton102:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
