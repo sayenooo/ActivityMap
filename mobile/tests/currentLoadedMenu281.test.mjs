@@ -49,8 +49,10 @@ test('v281 changed timestamp for reused ID fails closed',()=>{
 test('v281 revoked auth/session fails closed even for identical rows',()=>{
  const selected=row(),live=row();
  assert.equal(find(selected,[live],false),null);
- for(const state of [0,1,'true',null,undefined,{},[]])
+ for(const state of [0,1,'true',null,{},[]])
   assert.equal(find(selected,[live],state),null);
+ // Passing undefined directly avoids the test fixture's default=true.
+ assert.equal(currentLoadedMenu281(selected,new Map([['m1',live]]),undefined),null);
 });
 test('v281 optimistic rows cannot create contextual private-menu actions',()=>{
  assert.equal(find(row('local-pending'),[row('local-pending')]),null);
