@@ -62,9 +62,10 @@ test('v208 native Remove confirmation refuses old-chat press before dispatch',()
   assert.ok(screen.includes('onPress={()=>confirmRemoveMedia208(actionMessage.id)}'));
 });
 
-test('v208 saving a group message cannot close menu or show popup in new chat',()=>{
+test('v208/v285 saving a group message cannot close menu or show popup in new chat',()=>{
   assert.ok(save.includes('const revision208=mutationOwner207.current.revision;'));
-  assert.ok(save.includes('if(!currentGroupSend202(revision208,mutationOwner207.current))return;'));
+  assert.ok(save.includes('if(!currentGroupSend202(revision208,mutationOwner207.current)||'));
+  assert.ok(save.includes('committedMenu285.current.ticket!==ticket285'));
   assert.ok(save.includes('setActionMessage(current=>current?.id===message.id?null:current);'));
   assert.ok(save.includes("Alert.alert(result.already_saved?'Already saved':'Saved'"));
   assert.ok(save.includes('if(currentGroupSend202(revision208,mutationOwner207.current))'));
@@ -77,10 +78,11 @@ test('v208 old Save request does not leave next group spinner stuck',()=>{
   assert.ok(save.includes('setGroupSaveState215(null);'));
 });
 
-test('v208 copied message only closes its own action menu in the current chat',()=>{
+test('v208/v285 copied message only closes its own action menu in the current chat',()=>{
   assert.ok(copy.includes('const revision208=mutationOwner207.current.revision;'));
   assert.ok(copy.includes('setActionMessage(current=>current?.id===message.id?null:current);'));
-  assert.ok(copy.includes('if(currentGroupSend202(revision208,mutationOwner207.current))'));
+  assert.ok(copy.includes('if(currentGroupSend202(revision208,mutationOwner207.current)&&'));
+  assert.ok(copy.includes('committedMenu285.current.ticket===ticket285'));
   assert.ok(!copy.includes('setActionMessage(null);'));
 });
 
