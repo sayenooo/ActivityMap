@@ -151,6 +151,9 @@ export default function App() {
   const [draft, setDraft] = useChatDraft(userId ?? '', 'group', selected?.id ?? '');
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  // User-initiated retry invalidates any in-flight poll and immediately
+  // starts the same authenticated access + history verification path.
+  const [chatRetryTick242,setChatRetryTick242]=useState(0);
   const [chatMembersIntent67,setChatMembersIntent67]=useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   // v99: only a user-triggered Details preview remembers its exact chat.
@@ -878,7 +881,7 @@ export default function App() {
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 2000);
     return () => { active = false; clearInterval(timer); };
-  }, [token, selected?.id, screen, chatOpen, isForeground]);
+  }, [token, selected?.id, screen, chatOpen, isForeground, chatRetryTick242]);
 
   function clearLiveAccount() {
     sessionEpoch.current.invalidate();
@@ -1530,6 +1533,15 @@ export default function App() {
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');
             }}
             onBack={() => setChatOpen(false)}
+            onRetryChat={()=>{
+              if(!token||!userId||!selected||!chatOpen||!isForeground||
+                 selectedEventId.current!==selected.id)return;
+              // This does NOT grant authorization. The prior ACTIVE snapshot
+              // is masked until the existing verified refresh succeeds.
+              verifiedGroupHistoryRevision229.current=null;
+              setChat(previous=>pauseGroupChatUntilVerified227(previous));
+              setChatRetryTick242(value=>value+1);
+            }}
             initialMembersOpen67={chatMembersIntent67}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
             activityId={selected.id} authToken={token}

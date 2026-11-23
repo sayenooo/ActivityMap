@@ -41,6 +41,7 @@ import {nextSettingsIO210,canApplySettingsRead210} from './settingsReadEpoch210'
 import {scopedMediaValue211} from './scopedMediaComposer211';
 import type {SettingsIO210} from './settingsReadEpoch210';
 import {groupQuickHeartAllowed203} from './groupQuickHeart203';
+import {groupReadOnlyComposer242} from './groupReadOnlyComposer242';
 import {quickHeartAcknowledged240,acknowledgeQuickHeart240,clearQuickHeartReceipt240} from './groupQuickHeartReceipt240';
 import type {QuickHeartReceipt240} from './groupQuickHeartReceipt240';
 import {groupReactionLocked218,releaseGroupReaction218,visibleReactionBusy218,visibleGroupMenu218} from './groupReactionSession218';
@@ -130,6 +131,7 @@ type Props = {
   onSendMedia?: (content: string) => Promise<boolean>;
   onUploadMedia?: (asset: ImagePicker.ImagePickerAsset) => Promise<void>;
   onBack: () => void;
+  onRetryChat?: () => void;
   backAccessibilityLabel?: string;
   onLoadMembers?: () => Promise<ChatMember[]>;
   initialMembersOpen67?: boolean;
@@ -144,7 +146,7 @@ type Props = {
 };
 
 export default function ChatScreen({
-  title, userId, isForeground, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack,
+  title, userId, isForeground, chat, messages, draft, busy, onDraftChange, onSend, onReact, onEditMessage, onDeleteMessage, onForwardText, onSendMedia, onUploadMedia, onBack, onRetryChat,
   backAccessibilityLabel = 'Back to activity', onLoadMembers, onLoadSocialProfile,
   initialMembersOpen67 = false,
   onLoadFriendStatus, onFriendAction, onOpenDirectMessage,
@@ -1607,6 +1609,10 @@ export default function ChatScreen({
   }
 
   const writable = chat.status === 'ACTIVE';
+  // A temporary offline/revalidation pause is not the same as an expired
+  // group chat. Keep this status independent from write permissions.
+  const composerRecovery242=groupReadOnlyComposer242(
+    chat.status,chat.notice,'Messaging is closed. You can still read the conversation.');
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
   // Read-only history may show emoji counts but never send a new write.
@@ -2830,7 +2836,18 @@ export default function ChatScreen({
             {composerLimitHint130(editingMessage?editingText:draft)}
           </Text>}
         </View>
-      : <View style={styles.closed}><Text style={styles.closedText}>Messaging is closed. You can still read the conversation.</Text></View>)}
+      : <View style={styles.closed}>
+          <Text accessibilityLiveRegion="polite" style={styles.closedText}>
+            {composerRecovery242.text}
+          </Text>
+          {composerRecovery242.retryable&&!!onRetryChat&&isForeground&&
+            <Pressable accessibilityRole="button"
+              accessibilityLabel="Retry group chat connection"
+              accessibilityHint="Recheck access and refresh group history; sending stays paused until verified"
+              onPress={onRetryChat} style={styles.chatRetry242}>
+              <Text style={styles.chatRetryText242}>Retry connection</Text>
+            </Pressable>}
+        </View>)}
     <Modal visible={stagedGalleryVisible182} transparent animationType="slide"
       presentationStyle="overFullScreen"
       onRequestClose={cancelStagedGallery182}
@@ -3581,6 +3598,9 @@ const styles = StyleSheet.create({
   memberName: { fontSize: 15, fontWeight: '600', color: '#172b4d' },
   memberRole: { color: '#687b93', fontSize: 12 },
   memberArrow: { color: '#7c90ab', fontSize: 23 },
-  closed:{backgroundColor:'#202126',padding:18},
+  closed:{backgroundColor:'#202126',padding:18,alignItems:'center',gap:10},
   closedText:{textAlign:'center',color:'#B8B8C0'},
+  chatRetry242:{minHeight:44,minWidth:180,paddingHorizontal:18,borderRadius:14,
+    backgroundColor:'#34385B',justifyContent:'center',alignItems:'center'},
+  chatRetryText242:{color:'#E9E9FF',fontSize:13,fontWeight:'800'},
 });
