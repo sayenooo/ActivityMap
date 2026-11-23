@@ -18,6 +18,8 @@ import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
+import {chatMenuFocusTarget269} from './chatMenuFocus269';
+import type {ChatMenuFocusTicket269} from './chatMenuFocus269';
 import {groupFailedScrollOffset266} from './groupFailedScrollOffset266';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {nextGroupSearchRetry145} from './chatSearchJump145';
@@ -1273,11 +1275,11 @@ export default function ChatScreen({
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
   const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
-  const focusReplyAfterMenu183=useRef(false);
+  const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
     cancelEditFocus268.current=null;
-    focusReplyAfterMenu183.current=false;
+    menuFocus269.current=null;
   },[activityId,userId,authToken]);
   useEffect(()=>{
     if(editingMessage)return;
@@ -1312,6 +1314,11 @@ export default function ChatScreen({
     if(!onEditMessage||!canEditOwnText(message)||editBusy||!isForeground||
        mutationStatus216.current!=='ACTIVE'||
        mutationOwner207.current.scope!==mutationScope207)return;
+    if(!currentGroupSend202(menuRevision218,mutationOwner207.current)||
+       messageScope180!==photoScope124)return;
+    menuFocus269.current={
+      kind:'edit',scope:photoScope124,revision:menuRevision218,messageId:message.id,
+    };
     setEditingMessage(message);
     setEditingText(message.content);
     setReplyTo(null);
@@ -2739,11 +2746,15 @@ export default function ChatScreen({
         setActionMessage(null);setMessageAnchor180(null);
       }}
       onDismiss={()=>{
-        if(!isForeground||!currentGroupSend202(menuRevision218,mutationOwner207.current))return;
-        if(editingMessage)editComposerRef181.current?.focus();
-        else if(focusReplyAfterMenu183.current&&replyTo&&chat.status==='ACTIVE')
-          replyComposerRef183.current?.focus();
-        focusReplyAfterMenu183.current=false;
+        const pending=menuFocus269.current;
+        menuFocus269.current=null;
+        if(!isForeground||
+           !currentGroupSend202(menuRevision218,mutationOwner207.current))return;
+        const target=chatMenuFocusTarget269(pending,photoScope124,
+          menuRevision218,isForeground,editingMessage?.id,replyTo?.id,
+          chat.status==='ACTIVE');
+        if(target==='edit')editComposerRef181.current?.focus();
+        else if(target==='reply')replyComposerRef183.current?.focus();
       }}>
       {!!actionMessage&&messageScope180===photoScope124&&<>
         <Text style={styles.actionMenuPreview129} numberOfLines={2}>
@@ -2781,7 +2792,16 @@ export default function ChatScreen({
               </Text>}
             <View style={styles.actionQuickGrid129}>
               {writable&&!actionMessage.deleted_at&&<Pressable
-                onPress={()=>{focusReplyAfterMenu183.current=true;setReplyTo(actionMessage);setActionMessage(null);}}
+                onPress={()=>{
+                  if(!isForeground||
+                     !currentGroupSend202(menuRevision218,mutationOwner207.current)||
+                     messageScope180!==photoScope124)return;
+                  menuFocus269.current={
+                    kind:'reply',scope:photoScope124,revision:menuRevision218,
+                    messageId:actionMessage.id,
+                  };
+                  setReplyTo(actionMessage);setActionMessage(null);
+                }}
                 accessibilityRole="button" accessibilityLabel="Reply to selected message"
                 style={[styles.actionReply,styles.actionQuick129]}>
                 <Text style={styles.actionReplyText}>↩ Reply</Text>
