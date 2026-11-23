@@ -47,7 +47,8 @@ test('one on-screen send captures exact text and reply IDs without quote fallbac
  assert.ok(!chat.includes('onSubmitEditing={() => { void sendSelectedReply(); }}'));
  assert.ok(chat.includes('onPress={sendSelectedReply}'));
  assert.ok(chat.includes('onSend(content, replyToId)'));
- assert.ok(chat.includes("if(shouldClearConfirmedDraft130(submittedDraft243,latestGroupDraft243.current))"));
+ assert.ok(chat.includes('if(shouldClearConfirmedDraft130(submittedDraft243,latestGroupDraft243.current)&&'));
+ assert.ok(chat.includes('groupDraftIntentCurrent244(submittedDraftEpoch244,draftIntentEpoch244.current)'));
  assert.ok(app.includes('replyToId ? { content: text, reply_to_id: replyToId }'));
  assert.ok(joined.includes('replyToId ? { content: text, reply_to_id: replyToId }'));
  assert.ok(!app.includes('legacyQuotedReplyContent'));

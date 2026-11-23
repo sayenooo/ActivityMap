@@ -57,7 +57,10 @@ test('single chat implementation covers activity details, My Events and Chats in
   assert.ok(app.includes('? <ChatScreen'));
   assert.ok(app.includes('onSend={sendChatMessage}'));
   assert.ok(joined.includes('<ChatScreen'));
-  assert.ok(joined.includes('onDraftChange={setDraft} onSend={send}'));
+  assert.ok(joined.includes('onDraftChange={setDraft}'));
+  assert.ok(joined.includes('draftReady250={draftReady250} draftError250={draftError250}'));
+  assert.ok(joined.includes('onRetryDraft250={retryDraft250}'));
+  assert.ok(joined.includes('onSend={send} onReact={react}'));
   assert.ok(chat.includes('keyboardShouldPersistTaps="handled"'));
 });
 

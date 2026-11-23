@@ -48,7 +48,7 @@ test('v178 group chat remains a real read-only-safe messenger with one guarded s
   assert.ok(group.includes("otherBubble:{backgroundColor:'#262830'"));
   assert.ok(group.includes('pin122=pinnedStrip122('));
   assert.ok(group.includes('onPress={sendSelectedReply}'));
-  assert.ok(group.includes('disabled={busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
+  assert.ok(group.includes('disabled={!draftReady250 || draftError250 || busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
   assert.ok(group.includes('submitBehavior="newline"'));
   assert.ok(group.includes('!membersOpen && (writable'));
   assert.ok(group.includes('const MEDIA_UPLOADS_PAUSED = true;'));
@@ -57,8 +57,8 @@ test('v178 group chat remains a real read-only-safe messenger with one guarded s
 
 test('v178 private chat keeps its original authentication and send protections',()=>{
   assert.ok(dm.includes("root:{flex:1,backgroundColor:'#121315'}"));
-  assert.ok(dm.includes("mine:{alignSelf:'flex-end',backgroundColor:'#625179'"));
-  assert.ok(dm.includes("theirs:{alignSelf:'flex-start',backgroundColor:'#292A30'"));
+  assert.ok(dm.includes("mine:{alignSelf:'flex-end',backgroundColor:'#525BE7'"));
+  assert.ok(dm.includes("theirs:{alignSelf:'flex-start',backgroundColor:'#29292F'"));
   assert.ok(dm.includes('onPress={()=>void send()}'));
   assert.ok(dm.includes('sendLock.current=true'));
   assert.ok(dm.includes('replyUnavailable165'));

@@ -188,6 +188,63 @@ test('v252 malformed tickets fail closed with no storage access',async()=>{
  }
 });
 
+
+test('v253 another identical draft typed DURING slow SecureStore delete wins',async()=>{
+ const storage=fake(),oldDelete=storage.deleteItemAsync;
+ let release=()=>{},entered=()=>{};
+ const started=new Promise(resolve=>{entered=resolve;});
+ const gate=new Promise(resolve=>{release=resolve;});
+ storage.deleteItemAsync=async key=>{entered();await gate;await oldDelete(key);};
+ const vault=new ChatDraftStore(storage);
+ await vault.save(a,'group',group,'Hello again');
+ const first=vault.captureSend252(a,'group',group,'Hello again');
+ const ack=vault.confirmSent252(first);
+ await started;
+ const newer=vault.save(a,'group',group,'Hello again');
+ release();
+ assert.equal(await ack,false);
+ await newer;
+ assert.equal(await vault.load(a,'group',group),'Hello again');
+});
+
+test('v253 no false editor clear after a newer draft interrupts secure deletion',async()=>{
+ const storage=fake(),oldDelete=storage.deleteItemAsync;
+ let release=()=>{},entered=()=>{};
+ const started=new Promise(resolve=>{entered=resolve;});
+ const gate=new Promise(resolve=>{release=resolve;});
+ storage.deleteItemAsync=async key=>{entered();await gate;await oldDelete(key);};
+ const vault=new ChatDraftStore(storage);
+ await vault.save(a,'private',b,'Original');
+ const first=vault.captureSend252(a,'private',b,'Original');
+ let notified=0;
+ vault.subscribeConfirmedClear252(a,'private',b,()=>notified++);
+ const ack=vault.confirmSent252(first);
+ await started;
+ const newer=vault.save(a,'private',b,'Edited');
+ release();
+ assert.equal(await ack,false);
+ await newer;
+ assert.equal(notified,0);
+ assert.equal(await vault.load(a,'private',b),'Edited');
+});
+
+test('v253 per-key queue never blocks a different account during slow deletion',async()=>{
+ const storage=fake(),oldDelete=storage.deleteItemAsync;
+ let release=()=>{},entered=()=>{};
+ const started=new Promise(resolve=>{entered=resolve;});
+ const gate=new Promise(resolve=>{release=resolve;});
+ storage.deleteItemAsync=async key=>{entered();await gate;await oldDelete(key);};
+ const vault=new ChatDraftStore(storage);
+ await vault.save(a,'group',group,'Old account A');
+ const first=vault.captureSend252(a,'group',group,'Old account A');
+ const ack=vault.confirmSent252(first);
+ await started;
+ await vault.save(b,'group',group,'Account B remains writable');
+ release();
+ assert.equal(await ack,true);
+ assert.equal(await vault.load(b,'group',group),'Account B remains writable');
+});
+
 test('v252 mount listener prevents stale hydration from resurrecting confirmed text',()=>{
  assert.ok(hook.includes('return drafts.subscribeConfirmedClear252(accountId,kind,threadId,()=>{'));
  assert.ok(hook.includes('touched.current={scope,dirty:true};'));

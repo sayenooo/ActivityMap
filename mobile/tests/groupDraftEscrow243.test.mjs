@@ -91,7 +91,8 @@ test('v243 failed Reply still cannot be restored if source deleted or missing',(
 test('v243 typing and send disabled state derive from visible draft, not hidden raw draft',()=>{
  assert.ok(chat.includes('value={composerValue243}'));
  assert.ok(chat.includes('onChangeText={changeGroupDraft243}'));
- assert.ok(chat.includes('disabled={busy || !composerValue243.trim()'));
+ assert.ok(chat.includes('disabled={!draftReady250 || draftError250 || busy || !composerValue243.trim()'));
+ assert.ok(chat.includes('editable={draftReady250&&!draftError250}'));
  assert.ok(chat.includes('const content = composerValue243.trim();'));
 });
 test('v243 helper and group screen parse as TS/TSX',()=>{

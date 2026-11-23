@@ -77,7 +77,7 @@ test('reaction owner includes account, foreground and chat status',()=>{
 });
 test('the live lock is acquired before an authenticated reaction write',()=>{
  const acquire=reaction.indexOf('reactionLock128.current={revision:revision203,messageId};');
- const write=reaction.indexOf('const success=await onReact(messageId,emoji);');
+ const write=reaction.indexOf('const success=await onReact(messageId,emoji,quickAdd240);');
  assert.ok(acquire>=0&&write>acquire);
  assert.ok(reaction.includes('groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision)'));
  assert.ok(reaction.includes('reactionOwner218.current.scope!==reactionScope218'));
@@ -103,7 +103,7 @@ test('old group Forward and Copy actions are guarded',()=>{
  assert.ok(group.includes('mutationOwner207.current.scope!==mutationScope207)return;'));
 });
 test('server-confirmed reactions and visible failure feedback are retained',()=>{
- assert.ok(group.includes('const success=await onReact(messageId,emoji)'));
+ assert.ok(group.includes('const success=await onReact(messageId,emoji,quickAdd240)'));
  assert.ok(group.includes('reactionBusyId128===item.id'));
  assert.ok(group.includes('reactionError203.revision===reactionOwner218.current.revision'));
  assert.ok(group.includes('Reaction not saved. Tap a reaction to try again.'));
