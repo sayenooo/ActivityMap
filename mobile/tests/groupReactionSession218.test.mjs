@@ -99,7 +99,8 @@ test('old menu dismiss cannot focus a different chat composer',()=>{
  assert.ok(popover.includes('if(!isForeground||!currentGroupSend202(menuRevision218,mutationOwner207.current))return;'));
 });
 test('old group Forward and Copy actions are guarded',()=>{
- assert.ok(popover.includes('onForwardText(actionMessage.content)'));
+ assert.ok(popover.includes('onPress={()=>forwardGroupMessage285(actionMessage)}'));
+ assert.ok(screen.includes('onForwardText(canonical285.content);'));
  assert.ok(popover.includes('currentGroupSend202(menuRevision218,mutationOwner207.current)'));
  assert.ok(group.includes('mutationOwner207.current.scope!==mutationScope207)return;'));
 });
