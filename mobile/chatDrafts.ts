@@ -23,6 +23,10 @@ export function cleanDraft(value:unknown):string {
 export class ChatDraftStore {
   private pending=new Map<string,Promise<void>>();
   private versions252=new Map<string,number>();
+  // Only the most recent *failed* encrypted write is retained in JS memory,
+  // keyed by account, kind and conversation. This is NOT persistent storage;
+  // it protects a draft when a screen unmounts before the user taps Retry.
+  private failedWrites257=new Map<string,{version:number;value:string}>();
   private listeners252=new Map<string,Set<()=>void>>();
   private readonly storage:DraftStorage;
   constructor(storage:DraftStorage){this.storage=storage;}
@@ -42,6 +46,10 @@ export class ChatDraftStore {
       // Do not swallow a failed in-flight save and treat the older stored text
       // as successfully hydrated. The hook will offer a safe explicit Retry.
       await this.pending.get(key);
+      // Never hydrate an older persisted version over a newer unsaved draft.
+      // The caller can restore the failed text from the in-memory escrow.
+      if(this.failedWrites257.has(key))
+        throw new Error('Chat draft could not be saved. Retry.');
       const value=cleanDraft(await this.storage.getItemAsync(key));
       if((this.versions252.get(key)??0)===before)return value;
     }
@@ -53,15 +61,35 @@ export class ChatDraftStore {
     const key=this.key(accountId,kind,threadId);
     // Count even identical edits. A later, identically worded user draft is
     // not owned by an earlier successful network request.
-    this.versions252.set(key,(this.versions252.get(key)??0)+1);
+    const version=(this.versions252.get(key)??0)+1;
+    this.versions252.set(key,version);
     const next=cleanDraft(value);
     const previous=this.pending.get(key)??Promise.resolve();
-    const operation=previous.catch(()=>{}).then(()=>
-      next ? this.storage.setItemAsync(key,next):this.storage.deleteItemAsync(key));
+    const operation=previous.catch(()=>{}).then(async()=>{
+      try{
+        if(next)await this.storage.setItemAsync(key,next);
+        else await this.storage.deleteItemAsync(key);
+        if((this.versions252.get(key)??0)===version)
+          this.failedWrites257.delete(key);
+      }catch(error){
+        // Older failed writes must not eclipse newer typing or Retry attempts.
+        if((this.versions252.get(key)??0)===version)
+          this.failedWrites257.set(key,{version,value:next});
+        throw error;
+      }
+    });
     this.pending.set(key,operation);
     return operation.finally(()=>{
       if(this.pending.get(key)===operation)this.pending.delete(key);
     });
+  }
+
+  /** Recovery is in-memory only; never read another account's scope. */
+  failedDraft257(accountId:string,kind:ChatDraftKind,threadId:string):string|null{
+    const key=this.key(accountId,kind,threadId);
+    const failure=this.failedWrites257.get(key);
+    return failure&&failure.version===(this.versions252.get(key)??0)
+      ?failure.value:null;
   }
 
   /** Snapshot the user-intent generation BEFORE a Send POST starts. */
@@ -112,6 +140,7 @@ export class ChatDraftStore {
       // after this operation; never clear the newer editor's visible text.
       if((this.versions252.get(key)??0)!==ticket.version)return;
       this.versions252.set(key,ticket.version+1);
+      this.failedWrites257.delete(key); // the matching draft was sent and deleted
       cleared=true;
       for(const listener of this.listeners252.get(key)??[]){
         try{listener();}catch{/* A UI listener must not break SecureStore writes. */}
