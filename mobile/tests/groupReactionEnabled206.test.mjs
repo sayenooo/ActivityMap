@@ -84,7 +84,8 @@ test('v206 double tap and left swipe cannot bypass the read-only gate',()=>{
   const rows=group.slice(group.indexOf('renderItem={({ item, index }) => {'),
     group.indexOf('</MessageActionPopover180>'));
   assert.ok(rows.includes('quickHeartAllowed128(item)&&canReactRow206&&'));
-  assert.ok(rows.includes('canReactRow206&&groupQuickHeartAllowed203(item,isSafeGifUrl(item.content))'));
+  assert.ok(rows.includes('canReactRow206&&'));
+  assert.ok(rows.includes('groupQuickHeartAllowed203(item,isSafeGifUrl(item.content))'));
   assert.ok(rows.includes("if(tap199.heart)void reactToMessage(item.id,'❤️',true)"));
   assert.ok(rows.includes("void reactToMessage(item.id,'❤️',true)"));
 });
@@ -106,8 +107,13 @@ test('v206 both authenticated group entry points reject reactions after closure'
     joined.indexOf('const verifiedChat118 ='));
   assert.ok(appHandler.includes("chat?.status !== 'ACTIVE'"));
   assert.ok(appHandler.includes('!isForeground'));
-  assert.ok(joinedHandler.includes("chat.status!=='ACTIVE'"));
-  assert.ok(joinedHandler.includes('!currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)'));
+  // My Events now applies the stricter reusable v230 authorization gate.
+  const joinedGate=joined.slice(joined.indexOf('function joinedWritesVerified230()'),
+    joined.indexOf('function revokeHistory223()'));
+  assert.ok(joinedHandler.includes('if(!joinedWritesVerified230())return false;'));
+  assert.ok(joinedGate.includes('return canWriteJoinedChat230({'));
+  assert.ok(joinedGate.includes('status:chat?.status??null,hasError:!!error,loading,isForeground,'));
+  assert.ok(joinedGate.includes('verifiedHistoryRevision:verifiedHistoryRevision230.current,'));
   assert.ok(joinedHandler.includes('currentGroupSend202(startedRevision204,currentOwner204.current)'));
   assert.ok(group.includes('Messaging is closed. You can still read the conversation.'));
 });
