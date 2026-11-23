@@ -12,6 +12,7 @@ import type {DirectSendOwner167} from './privateSendScope167';
 import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
+import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
 import type {SavedEditTicket270} from './chatSavedEditFocus270';
@@ -1362,21 +1363,50 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             <Text style={styles.failedBubbleText131}>
               Not confirmed. Check the conversation before resending.
             </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Restore failed private draft"
-              disabled={!draftReady70||draftLoadError70||!!draft.trim()||sending}
-              onPress={()=>{
-                if(!draftReady70||draftLoadError70||draft.trim()||sending)return;
-                changePrivateDraft130(pending.content);
-                if(pending.reply_to_id){
-                  const original=messageById.get(pending.reply_to_id);
-                  if(original&&!original.deleted_at)setReplyTo(original);
-                }
-                setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
-                setFailedPending130(null);
-              }}
-              style={[styles.failedBubbleButton131,(!draftReady70||draftLoadError70||!!draft.trim()||sending)&&styles.disabled]}>
-              <Text style={styles.failedBubbleButtonText131}>Restore</Text>
-            </Pressable>
+            {(()=>{
+              const original272=pending.reply_to_id==null?null:
+                messageById.get(pending.reply_to_id);
+              const originalReady272=pending.reply_to_id==null||
+                !!(original272&&!original272.deleted_at);
+              const canRestore272=canRestoreFailedDraft272({
+                draft,draftReady:draftReady70,draftError:!!draftLoadError70,
+                editing:!!editingMessage,sending:sending||mutating,
+                foreground:isForeground,writable:true,
+                scopeCurrent:latestDirectScope167.current===directScope156,
+                sourceAvailable:originalReady272,
+              });
+              return <Pressable accessibilityRole="button"
+                accessibilityLabel="Restore failed private draft"
+                accessibilityHint={!originalReady272
+                  ?'Original Reply unavailable. Copy the failed text instead.'
+                  :editingMessage
+                    ?'Finish or cancel Edit before restoring an unsent draft.'
+                    :'Restores the text for review without sending'}
+                accessibilityState={{disabled:!canRestore272}}
+                disabled={!canRestore272}
+                onPress={()=>{
+                  // A stale row, an edited draft, or an unavailable Reply must
+                  // never destroy current text or silently convert Reply to plain.
+                  const currentOriginal272=pending.reply_to_id==null?null:
+                    messageById.get(pending.reply_to_id);
+                  const stillAvailable272=pending.reply_to_id==null||
+                    !!(currentOriginal272&&!currentOriginal272.deleted_at);
+                  if(!canRestoreFailedDraft272({
+                    draft:latestDraft130.current,draftReady:draftReady70,
+                    draftError:!!draftLoadError70,editing:!!editingMessage,
+                    sending:sending||mutating,foreground:isForeground,writable:true,
+                    scopeCurrent:latestDirectScope167.current===directScope156,
+                    sourceAvailable:stillAvailable272,
+                  }))return;
+                  changePrivateDraft130(pending.content);
+                  if(currentOriginal272)setReplyTo(currentOriginal272);
+                  setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
+                  setFailedPending130(null);
+                }}
+                style={[styles.failedBubbleButton131,!canRestore272&&styles.disabled]}>
+                <Text style={styles.failedBubbleButtonText131}>Restore</Text>
+              </Pressable>;
+            })()}
             <Pressable accessibilityRole="button" accessibilityLabel="Copy failed private message"
               onPress={()=>void Clipboard.setStringAsync(pending.content)}
               style={styles.failedBubbleButton131}>
