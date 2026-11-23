@@ -13,6 +13,8 @@ import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
+import {chatMenuFocusTarget269} from './chatMenuFocus269';
+import type {ChatMenuFocusTicket269} from './chatMenuFocus269';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {privateViewportUpdate152} from './privateViewport152';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
@@ -224,11 +226,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
   const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
-  const focusReplyAfterMenu183=useRef(false);
+  const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null);
   useEffect(()=>{
     setEditingMessage(null);setEditingText('');
     cancelEditFocus268.current=null;
-    focusReplyAfterMenu183.current=false;
+    menuFocus269.current=null;
   },[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
   const [error,setError]=useState('');
@@ -667,18 +669,26 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     }catch{Alert.alert('Copy message','Unable to copy the message.');}
   }
   function beginDirectReply(message:DirectMessage,fromContextMenu=false){
-    if(message.deleted_at||sending)return;
-    // Only schedule post-modal focus if the Reply action was actually accepted.
-    if(fromContextMenu)focusReplyAfterMenu183.current=true;
+    if(message.deleted_at||sending||!isForeground||
+       latestDirectScope167.current!==directScope156)return;
+    // A context menu action can restore focus only to this exact peer.
+    if(fromContextMenu)menuFocus269.current={
+      kind:'reply',scope:directScope156,revision:0,messageId:message.id,
+    };
+    else menuFocus269.current=null;
     setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
     setError('');
-    // Swipe-to-Reply focuses immediately; a modal-menu Reply waits for onDismiss.
+    // Swipe-to-Reply focuses immediately; modal Reply waits for onDismiss.
     if(!fromContextMenu)replyComposerRef183.current?.focus();
   }
   function beginDirectEdit(message:DirectMessage):boolean{
-    if(message.sender_id!==userId||message.deleted_at||mutating||
+    if(!isForeground||latestDirectScope167.current!==directScope156||
+       message.sender_id!==userId||message.deleted_at||mutating||
        !Number.isFinite(Date.parse(message.sent_at))||
        Date.now()-Date.parse(message.sent_at)>48*60*60*1000)return false;
+    menuFocus269.current={
+      kind:'edit',scope:directScope156,revision:0,messageId:message.id,
+    };
     setEditingMessage(message);setEditingText(message.content);
     setReplyTo(null);setSelectedMessage(null);
     return true;
@@ -1355,10 +1365,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       accessibilityLabel="Private message context menu"
       onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}}
       onDismiss={()=>{
-        if(editingMessage)editComposerRef181.current?.focus();
-        else if(focusReplyAfterMenu183.current&&replyTo&&isForeground)
-          replyComposerRef183.current?.focus();
-        focusReplyAfterMenu183.current=false;
+        const pending=menuFocus269.current;
+        menuFocus269.current=null;
+        if(!isForeground||latestDirectScope167.current!==directScope156)return;
+        const target=chatMenuFocusTarget269(pending,directScope156,0,
+          isForeground,editingMessage?.id,replyTo?.id,true);
+        if(target==='edit')editComposerRef181.current?.focus();
+        else if(target==='reply')replyComposerRef183.current?.focus();
       }}>
       {!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156&&<>
         <Text style={styles.actionPreview129} numberOfLines={2}>
