@@ -37,6 +37,7 @@ import {groupComposerOriginal264} from './groupComposerOriginal264';
 import {canReturnToGroupComposer265} from './groupComposerReturn265';
 import type {GroupComposerReturn265} from './groupComposerReturn265';
 import {visibleGroupReply217} from './groupReplyScope217';
+import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {failedGroupAction201} from './failedGroupAction201';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {canActOnFailedRow274} from './chatFailedActionScope274';
@@ -1191,7 +1192,7 @@ export default function ChatScreen({
   const [actionMessageState218,setActionMessageState218]=useState<GroupMenuState218<ChatMessage>>({
     revision:menuRevision218,value:null,
   });
-  const actionMessage=visibleGroupMenu218(actionMessageState218,menuRevision218);
+  const actionMessageSnapshot281=visibleGroupMenu218(actionMessageState218,menuRevision218);
   function setActionMessage(next:React.SetStateAction<ChatMessage|null>){
     if(!currentGroupSend202(menuRevision218,mutationOwner207.current)||
        mutationOwner207.current.scope!==mutationScope207)return;
@@ -1789,6 +1790,12 @@ export default function ChatScreen({
     chat.status,chat.notice,'Messaging is closed. You can still read the conversation.');
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
+  // The selected menu is read-only if its row was edited, deleted, evicted,
+  // or belongs to an older group/account/foreground revision.
+  const actionMessage=currentLoadedMenu281(
+    actionMessageSnapshot281,messagesById,
+    messageScope180===photoScope124&&!membersOpen&&isForeground&&
+    currentGroupSend202(menuRevision218,mutationOwner207.current));
   // Read-only history may show emoji counts but never send a new write.
   const authenticatedReact206=!!onReact&&!!activityId&&!!authToken&&!!userId;
   const canReactMenu206=groupReactionEnabled206(
