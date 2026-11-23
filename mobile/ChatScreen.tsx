@@ -23,6 +23,7 @@ import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {showGroupBubbleFooter198} from './groupBubbleFooter198';
 import {groupDoubleTap199} from './groupDoubleTap199';
+import {groupTapInterrupted239} from './groupTapInterruption239';
 import {groupReplyState200} from './groupReplyState200';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
@@ -1278,6 +1279,14 @@ export default function ChatScreen({
   const swipeHandled = useRef(false);
   const longPressHandled=useRef(false);
   const lastGroupTextTap199=useRef<GroupTextTap199|null>(null);
+  // A short drag, canceled gesture or multi-finger touch must not complete
+  // a previously primed text double tap and accidentally add a heart.
+  const tapInterrupted239=useRef(false);
+  const multiTouch239=useRef(false);
+  function interruptTextTap239(){
+    tapInterrupted239.current=true;
+    lastGroupTextTap199.current=null;
+  }
   useEffect(()=>{lastGroupTextTap199.current=null;},[photoScope124]);
   const [currentNamesState214,setCurrentNamesState214]=useState({
     revision:memberOwner214.current.revision,
@@ -2278,6 +2287,11 @@ export default function ChatScreen({
             onPress={event=>{
               if(swipeHandled.current||longPressHandled.current){
                 swipeHandled.current=false;longPressHandled.current=false;
+                tapInterrupted239.current=false;
+                lastGroupTextTap199.current=null;return;
+              }
+              if(tapInterrupted239.current){
+                tapInterrupted239.current=false;
                 lastGroupTextTap199.current=null;return;
               }
               // Single tap on authorized media opens the viewer. Only real
@@ -2299,7 +2313,7 @@ export default function ChatScreen({
             }}
             accessibilityHint={`Message time: ${displayMessageTime(item.sent_at)}`}
             onLongPress={event => {
-              lastGroupTextTap199.current=null;
+              interruptTextTap239();
               longPressHandled.current=true;
               if(!item.id.startsWith('local-')){
                 if(!isForeground||
@@ -2313,16 +2327,44 @@ export default function ChatScreen({
             onTouchStart={event => {
               swipeHandled.current=false;
               longPressHandled.current=false;
+              tapInterrupted239.current=false;
+              multiTouch239.current=event.nativeEvent.touches?.length!==1;
+              if(multiTouch239.current)interruptTextTap239();
               touchStart.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+            }}
+            onTouchMove={event => {
+              const origin=touchStart.current;
+              const touches=event.nativeEvent.touches;
+              if(!origin||!touches||touches.length!==1){
+                multiTouch239.current=true;
+                interruptTextTap239();
+                return;
+              }
+              const finger=touches[0];
+              if(!finger||groupTapInterrupted239(finger.pageX-origin.x,finger.pageY-origin.y))
+                interruptTextTap239();
+            }}
+            onTouchCancel={()=>{
+              touchStart.current=null;
+              multiTouch239.current=true;
+              interruptTextTap239();
             }}
             onTouchEnd={event => {
               const origin = touchStart.current;
               touchStart.current = null;
-              if (!origin || longPressHandled.current || item.id.startsWith('local-')) return;
+              if (!origin || longPressHandled.current || multiTouch239.current ||
+                  item.id.startsWith('local-')){
+                interruptTextTap239();
+                return;
+              }
               const last = event.nativeEvent.changedTouches?.[0];
-              if (!last) return;
+              if (!last){
+                interruptTextTap239();
+                return;
+              }
               const dx = last.pageX - origin.x;
               const dy = last.pageY - origin.y;
+              if(groupTapInterrupted239(dx,dy))interruptTextTap239();
               const gesture=messageSwipe128(dx,dy,
                 writable&&!item.deleted_at,
                 writable&&!!onReact&&!reactionLocked218&&quickHeartAllowed128(item)&&
