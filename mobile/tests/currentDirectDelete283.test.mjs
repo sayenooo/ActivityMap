@@ -145,6 +145,12 @@ test('v283 old Alert cannot ignore Edit started after it opened',()=>{
  assert.ok(screen.includes('latestMutating283.current=true;'));
  assert.ok(screen.includes('instance.current,isForeground,userId,latestMutating283.current'));
 });
+test('v283 background commit immediately revokes history used by old native Alerts',()=>{
+ assert.ok(screen.includes('rows:canShowPrivateView276(renderScope276,directScope156,'));
+ assert.ok(screen.includes('!!token&&!!userId&&!!peerId)&&isForeground?messages:[],'));
+ assert.ok(screen.includes('},[directScope156,renderScope276,messages,token,userId,peerId,isForeground]);'));
+});
+
 test('v283 helper, existing Direct TSX parse without syntax errors',()=>{
  for(const [name,source,kind] of [
   ['currentDirectDelete283.ts',helper,ts.ScriptKind.TS],
