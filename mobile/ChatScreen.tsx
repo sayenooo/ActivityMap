@@ -38,6 +38,8 @@ import {canReturnToGroupComposer265} from './groupComposerReturn265';
 import type {GroupComposerReturn265} from './groupComposerReturn265';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {currentLoadedMenu281} from './currentLoadedMenu281';
+import {currentGroupMenuAction285} from './currentGroupMenuAction285';
+import type {GroupMenuTicket285,CommittedGroupMenu285} from './currentGroupMenuAction285';
 import {failedGroupAction201} from './failedGroupAction201';
 import {canRestoreFailedDraft272} from './failedDraftRestore272';
 import {canActOnFailedRow274} from './chatFailedActionScope274';
@@ -1193,6 +1195,10 @@ export default function ChatScreen({
     revision:menuRevision218,value:null,
   });
   const actionMessageSnapshot281=visibleGroupMenu218(actionMessageState218,menuRevision218);
+  const [menuTicket285,setMenuTicket285]=useState<GroupMenuTicket285|null>(null);
+  const committedMenu285=useRef<CommittedGroupMenu285<ChatMessage>>({
+    scope:'',revision:-1,ticket:null,rows:new Map(),
+  });
   function setActionMessage(next:React.SetStateAction<ChatMessage|null>){
     if(!currentGroupSend202(menuRevision218,mutationOwner207.current)||
        mutationOwner207.current.scope!==mutationScope207)return;
@@ -1213,27 +1219,38 @@ export default function ChatScreen({
   const [groupSaveState215,setGroupSaveState215]=useState<GroupSaveLock215|null>(null);
   const savingMessageId=groupSaveState215?.revision===mutationOwner207.current.revision
     ?groupSaveState215.messageId:null;
+  function resolveGroupMenuAction285(message:ChatMessage):ChatMessage|null{
+    if(mutationOwner207.current.scope!==mutationScope207||
+       !currentGroupSend202(menuRevision218,mutationOwner207.current))return null;
+    return currentGroupMenuAction285(
+      message,committedMenu285.current,mutationScope207,
+      menuRevision218,menuTicket285,isForeground);
+  }
   async function saveGroupText(message:ChatMessage){
-    if(!activityId||!authToken||!isForeground||!copyableMessage(message)||
+    const canonical285=resolveGroupMenuAction285(message);
+    const ticket285=menuTicket285;
+    if(!canonical285||!activityId||!authToken||!copyableMessage(canonical285)||
        mutationOwner207.current.scope!==mutationScope207||
        groupSaveLocked215(groupSaveLock215.current,mutationOwner207.current.revision))return;
     const revision208=mutationOwner207.current.revision;
-    groupSaveLock215.current={revision:revision208,messageId:message.id};
+    groupSaveLock215.current={revision:revision208,messageId:canonical285.id};
     setGroupSaveState215(groupSaveLock215.current);
     try{
       const result=await api<{id:string;already_saved:boolean}>('/me/saved-messages/group',
-        authToken,'POST',{activity_id:activityId,message_id:message.id});
-      if(!currentGroupSend202(revision208,mutationOwner207.current))return;
+        authToken,'POST',{activity_id:activityId,message_id:canonical285.id});
+      if(!currentGroupSend202(revision208,mutationOwner207.current)||
+         committedMenu285.current.ticket!==ticket285)return;
       if(!result?.id)throw Error('Save was not confirmed.');
       setActionMessage(current=>current?.id===message.id?null:current);
       Alert.alert(result.already_saved?'Already saved':'Saved',
         result.already_saved?'This message is already in Saved Messages.':'Open Chats → Saved to find it.');
     }catch(reason){
-      if(currentGroupSend202(revision208,mutationOwner207.current))
+      if(currentGroupSend202(revision208,mutationOwner207.current)&&
+         committedMenu285.current.ticket===ticket285)
         Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
     }finally{
       groupSaveLock215.current=releaseGroupSave215(
-        groupSaveLock215.current,revision208,message.id);
+        groupSaveLock215.current,revision208,canonical285.id);
       if(currentGroupSend202(revision208,mutationOwner207.current))
         setGroupSaveState215(null);
     }
@@ -1313,17 +1330,27 @@ export default function ChatScreen({
     Number.isFinite(Date.parse(message.sent_at))&&
     Date.now()-Date.parse(message.sent_at)<=48*60*60*1000;
   async function copyGroupMessage(message:ChatMessage){
-    if(!copyableMessage(message)||!isForeground||
+    const canonical285=resolveGroupMenuAction285(message);
+    const ticket285=menuTicket285;
+    if(!canonical285||!copyableMessage(canonical285)||!isForeground||
        mutationOwner207.current.scope!==mutationScope207)return;
     const revision208=mutationOwner207.current.revision;
     try{
-      await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
-      if(currentGroupSend202(revision208,mutationOwner207.current))
+      await Clipboard.setStringAsync(canonical285.content,{android:{isSensitive:true}});
+      if(currentGroupSend202(revision208,mutationOwner207.current)&&
+         committedMenu285.current.ticket===ticket285)
         setActionMessage(current=>current?.id===message.id?null:current);
     }catch{
-      if(currentGroupSend202(revision208,mutationOwner207.current))
+      if(currentGroupSend202(revision208,mutationOwner207.current)&&
+         committedMenu285.current.ticket===ticket285)
         Alert.alert('Copy message','Unable to copy the message.');
     }
+  }
+  function forwardGroupMessage285(message:ChatMessage){
+    const canonical285=resolveGroupMenuAction285(message);
+    if(!canonical285||!forwardableMessage(canonical285)||!onForwardText)return;
+    setActionMessage(current=>current?.id===message.id?null:current);
+    onForwardText(canonical285.content);
   }
   function beginGroupEdit(message:ChatMessage){
     if(!onEditMessage||!canEditOwnText(message)||editBusy||!isForeground||
@@ -1790,6 +1817,23 @@ export default function ChatScreen({
     chat.status,chat.notice,'Messaging is closed. You can still read the conversation.');
   // A referenced message can fall outside the last 100 fetched rows.
   const messagesById = useMemo(() => new Map<string, ChatMessage>(messages.map(message => [message.id, message] as const)), [messages]);
+  // Capture only COMMITTED group history and menu openings. Native Pressable
+  // callbacks from an abandoned render or another menu cannot borrow access.
+  React.useLayoutEffect(()=>{
+    const active=isForeground&&!membersOpen&&
+      messageScope180===photoScope124&&
+      actionMessageSnapshot281?.id===menuTicket285?.messageId&&
+      currentGroupSend202(menuRevision218,mutationOwner207.current);
+    committedMenu285.current={
+      scope:mutationScope207,revision:menuRevision218,
+      ticket:active?menuTicket285:null,
+      rows:active?messagesById:new Map<string,ChatMessage>(),
+    };
+    return()=>{committedMenu285.current={
+      scope:'',revision:-1,ticket:null,rows:new Map<string,ChatMessage>(),
+    };};
+  },[mutationScope207,menuRevision218,isForeground,membersOpen,
+     messageScope180,photoScope124,actionMessageSnapshot281,menuTicket285,messagesById]);
   // The selected menu is read-only if its row was edited, deleted, evicted,
   // or belongs to an older group/account/foreground revision.
   const actionMessage=currentLoadedMenu281(
@@ -2614,6 +2658,9 @@ export default function ChatScreen({
                 menuFocus269.current=null;
                 setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
                 setMessageScope180(photoScope124);
+                setMenuTicket285({
+                  scope:mutationScope207,revision:menuRevision218,messageId:item.id,
+                });
                 setActionMessage(item);
               }
             }}
@@ -2906,11 +2953,7 @@ export default function ChatScreen({
               </Pressable>}
               {forwardableMessage(actionMessage)&&onForwardText&&<Pressable accessibilityRole="button"
                 accessibilityLabel="Forward group message"
-                onPress={()=>{
-                  if(!isForeground||
-                    !currentGroupSend202(menuRevision218,mutationOwner207.current))return;
-                  setActionMessage(null);onForwardText(actionMessage.content);
-                }}
+                onPress={()=>forwardGroupMessage285(actionMessage)}
                 style={[styles.actionReply,styles.actionQuick129]}>
                 <Text style={styles.actionReplyText}>↗ Forward</Text>
               </Pressable>}
