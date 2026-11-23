@@ -1373,7 +1373,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                 editing:!!editingMessage,sending:sending||mutating,
                 foreground:isForeground,writable:true,
                 scopeCurrent:latestDirectScope167.current===directScope156,
-                sourceAvailable:originalReady272,
+                sourceAvailable:originalReady272,replyComposerFree:!replyTo,
               });
               return <Pressable accessibilityRole="button"
                 accessibilityLabel="Restore failed private draft"
@@ -1381,7 +1381,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                   ?'Original Reply unavailable. Copy the failed text instead.'
                   :editingMessage
                     ?'Finish or cancel Edit before restoring an unsent draft.'
-                    :'Restores the text for review without sending'}
+                    :replyTo
+                      ?'Cancel your current Reply before restoring an unsent draft.'
+                      :'Restores the text for review without sending'}
                 accessibilityState={{disabled:!canRestore272}}
                 disabled={!canRestore272}
                 onPress={()=>{
@@ -1396,7 +1398,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                     draftError:!!draftLoadError70,editing:!!editingMessage,
                     sending:sending||mutating,foreground:isForeground,writable:true,
                     scopeCurrent:latestDirectScope167.current===directScope156,
-                    sourceAvailable:stillAvailable272,
+                    sourceAvailable:stillAvailable272,replyComposerFree:!replyTo,
                   }))return;
                   changePrivateDraft130(pending.content);
                   if(currentOriginal272)setReplyTo(currentOriginal272);
