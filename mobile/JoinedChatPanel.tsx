@@ -6,6 +6,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
+import {verifiedGroupReactionAck241} from './groupReactionAck241';
 import {canWriteJoinedChat230} from './joinedChatAuthorization230';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
@@ -263,6 +264,8 @@ export default function JoinedChatPanel({
       return await reactionWriteAndRefresh220(
         () => request(`/activities/${activity.id}/messages/reactions`, token, 'POST',
           { message_id: messageId, emoji }).then(result=>{
+            if(!verifiedGroupReactionAck241(result,messageId,emoji))
+              throw new Error('Reaction was not confirmed by the server.');
             if(stillCurrent())noteHistoryWrite221();
             return result;
           }),

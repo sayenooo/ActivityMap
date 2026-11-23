@@ -50,6 +50,7 @@ import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
 import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
+import {verifiedGroupReactionAck241} from './groupReactionAck241';
 import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChatUntilVerified227} from './groupRefreshRecovery225';
 import {mayApplyGroupForward224} from './groupForwardSurface224';
 import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
@@ -1278,6 +1279,8 @@ export default function App() {
       saved = await reactionWriteAndRefresh220(
         () => api(`/activities/${eventId}/messages/reactions`, token, 'POST',
           { message_id: messageId, emoji }).then(result=>{
+            if(!verifiedGroupReactionAck241(result,messageId,emoji))
+              throw new Error('Reaction was not confirmed by the server.');
             if(stillCurrent())noteHistoryWrite221();
             return result;
           }),
