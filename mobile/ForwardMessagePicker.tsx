@@ -1,10 +1,11 @@
-import React,{useMemo,useRef,useState} from 'react';
+import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow} from './directMessages';
 import {validDirectInbox} from './directMessages';
 import {filterForwardTargets,forwardContent} from './messageForward';
 import {currentForwardSelection232} from './forwardSelection232';
+import {forwardGroupWritable233} from './forwardGroupWindow233';
 import type {ForwardTarget} from './messageForward';
 
 type Props={
@@ -16,17 +17,22 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
  const [chosen,setChosen]=useState<ForwardTarget|null>(null);
  const [busy,setBusy]=useState(false);
  const submitting=useRef(false);
+ // A Forward modal may stay open across the activity's 20-hour cutoff.
+ // Refresh eligibility periodically; recheck against the real clock on Send.
+ const [now233,setNow233]=useState(()=>Date.now());
+ useEffect(()=>{
+   const timer=setInterval(()=>setNow233(Date.now()),15_000);
+   return ()=>clearInterval(timer);
+ },[]);
  const targets=useMemo(()=>{
-   const now=Date.now();
    const validGroups:ForwardTarget[]=groups.filter(row=>
-     row.activity.status==='ACTIVE'&&Number.isFinite(Date.parse(row.activity.end_at))&&
-     Date.parse(row.activity.end_at)+20*60*60*1000>now
+     forwardGroupWritable233(row.activity,now233)
    ).map(row=>({kind:'group' as const,id:row.activity.id,title:row.activity.title}));
    const friends:ForwardTarget[]=directs.filter(validDirectInbox).map(row=>({
      kind:'private' as const,id:row.user_id,title:row.display_name,
    }));
    return [...validGroups,...friends];
- },[groups,directs]);
+ },[groups,directs,now233]);
  const shown=useMemo(()=>filterForwardTargets(targets,query),[targets,query]);
  // If membership changes while this modal is open, invalidate the old
  // selection during render rather than relying on an effect after Send.
@@ -34,6 +40,14 @@ export default function ForwardMessagePicker({text,groups,directs,onClose,onSend
  async function send(){
    const destination232=activeChosen232;
    if(!destination232||submitting.current)return;
+   // The exact closing second can fall between periodic UI refreshes.
+   if(destination232.kind==='group'&&!groups.some(row=>
+       row.activity.id===destination232.id&&
+       forwardGroupWritable233(row.activity,Date.now()))){
+     setChosen(null);
+     Alert.alert('Group chat unavailable','This group is no longer available for forwarding.');
+     return;
+   }
    submitting.current=true;setBusy(true);
    try{
      await onSend(destination232,forwardContent(text));

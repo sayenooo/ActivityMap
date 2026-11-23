@@ -56,8 +56,9 @@ test('forward picker requires explicit selection AND Send, prevents repeat taps 
 });
 
 test('destination chooser uses only authenticated visible group and private chat directories',()=>{
- assert.ok(picker.includes("row.activity.status==='ACTIVE'"));
- assert.ok(picker.includes('Date.parse(row.activity.end_at)+20*60*60*1000>now'));
+ assert.ok(picker.includes('forwardGroupWritable233(row.activity,now233)'));
+ assert.ok(picker.includes('forwardGroupWritable233(row.activity,Date.now())'));
+ assert.ok(app.includes('forwardGroupWritable233(row.activity,Date.now())'));
  assert.ok(picker.includes('directs.filter(validDirectInbox)'));
  assert.ok(picker.includes('filterForwardTargets(targets,query)'));
  assert.ok(app.includes('groups={inboxRows} directs={directInboxRows}'));

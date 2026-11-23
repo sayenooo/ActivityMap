@@ -54,6 +54,7 @@ import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChat
 import {mayApplyGroupForward224} from './groupForwardSurface224';
 import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
 import {visibleGroupForward231,needsJoinedForwardPreflight231} from './visibleGroupForward231';
+import {forwardGroupWritable233} from './forwardGroupWindow233';
 import {isVerifiedChatEpoch229} from './groupChatAuthEpoch229';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
@@ -1296,7 +1297,8 @@ export default function App() {
     if(!token||!userId||!isForeground||!validForwardTarget(target))throw Error('Cannot forward while signed out.');
     const verified=userId,session=sessionEpoch.current.snapshot();
     if(target.kind==='group'){
-      const eligible=inboxRows.some(row=>row.activity.id===target.id&&row.activity.status==='ACTIVE');
+      const eligible=inboxRows.some(row=>row.activity.id===target.id&&
+        forwardGroupWritable233(row.activity,Date.now()));
       if(!eligible)throw Error('This activity chat is no longer available.');
       // The visible My Events group takes priority over stale Explore state.
       const visible231=visibleGroupForward231(
