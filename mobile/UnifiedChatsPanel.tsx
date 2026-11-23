@@ -14,6 +14,7 @@ import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from
 import {chatDraftVault106} from './chatDraftVault106';
 import {scanDraftIndicators106} from './draftInbox106';
 import {directQuickPeople193} from './directQuickPeople193';
+import {advancedFolderSelected260,primaryInboxFolders260,secondaryInboxFolders260} from './chatInboxNavigation260';
 import type {ChatPreviewPreference105} from './chatPreviewPrivacy105';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
 import type {ChatDensity104,ChatFolder,ChatSort103,UnifiedChat} from './unifiedChats';
@@ -50,6 +51,7 @@ export default function UnifiedChatsPanel({
 }:Props){
   const [search,setSearch]=useState('');
   const [folder,setFolder]=useState<ChatFolder>('all');
+  const [extraFoldersOpen260,setExtraFoldersOpen260]=useState(false);
   const [visibleLimit169,setVisibleLimit169]=useState(CHAT_INBOX_BATCH169);
   // Session-only UI preference. A previous account's choice never flashes
   // while the next signed-in account's inbox is being mounted.
@@ -305,6 +307,23 @@ export default function UnifiedChatsPanel({
       {text:'Cancel',style:'cancel' as const},
     ]);
   }
+  function renderFolder260(item:{value:ChatFolder;label:string}){
+    return <Pressable key={item.value} accessibilityRole="tab"
+      accessibilityState={{selected:folder===item.value}}
+      accessibilityLabel={`Show ${item.label.toLowerCase()} conversations`}
+      onPress={()=>setFolder(item.value)}
+      style={[styles.folder,folder===item.value&&styles.activeFolder]}>
+      <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
+        {item.label}{item.value==='pinned'?pinsReady101?` ${pinnedCount101}`:' …'
+          :item.value==='drafts'?draftsReady106?` ${draftCount106}`:' …'
+          :item.value==='unread'?` ${activeUnread}`
+          :item.value==='invitations'?` ${invitationCount75}`
+          :item.value==='groups'?` ${groupCount}`
+          :item.value==='private'?` ${privateCount}`
+          :item.value==='archived'?` ${archivedCount}`:''}
+      </Text>
+    </Pressable>;
+  }
   return <View style={styles.panel}>
     <View style={styles.header}>
       <View style={styles.headerTitle}>
@@ -411,24 +430,27 @@ export default function UnifiedChatsPanel({
         {invitationCount75} conversation{invitationCount75===1?'':'s'} · Review in Chats ›
       </Text>
     </Pressable>}
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.folders} keyboardShouldPersistTaps="handled">
-      {folders.map(item=><Pressable key={item.value} accessibilityRole="tab"
-        accessibilityState={{selected:folder===item.value}}
-        accessibilityLabel={`Show ${item.label.toLowerCase()} conversations`}
-        onPress={()=>setFolder(item.value)}
-        style={[styles.folder,folder===item.value&&styles.activeFolder]}>
-        <Text style={[styles.folderText,folder===item.value&&styles.activeFolderText]}>
-          {item.label}{item.value==='pinned'?pinsReady101?` ${pinnedCount101}`:' …'
-            :item.value==='drafts'?draftsReady106?` ${draftCount106}`:' …'
-            :item.value==='unread'?` ${activeUnread}`
-            :item.value==='invitations'?` ${invitationCount75}`
-            :item.value==='groups'?` ${groupCount}`
-            :item.value==='private'?` ${privateCount}`
-            :item.value==='archived'?` ${archivedCount}`:''}
+    <View style={styles.folderNav260}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false}
+        style={styles.primaryFolderScroll260}
+        contentContainerStyle={styles.folders} keyboardShouldPersistTaps="handled">
+        {primaryInboxFolders260(folders,folder,extraFoldersOpen260).map(renderFolder260)}
+      </ScrollView>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={extraFoldersOpen260?'Hide additional chat folders':'Show additional chat folders'}
+        accessibilityHint="Access pinned, drafts, invitations and archived chats"
+        accessibilityState={{expanded:extraFoldersOpen260}}
+        onPress={()=>setExtraFoldersOpen260(current=>!current)}
+        style={[styles.moreFolders260,
+          (extraFoldersOpen260||advancedFolderSelected260(folder))&&styles.moreFoldersActive260]}>
+        <Text style={styles.moreFoldersText260}>
+          {extraFoldersOpen260?'Less ▴':'More ▾'}
         </Text>
-      </Pressable>)}
-    </ScrollView>
+      </Pressable>
+    </View>
+    {extraFoldersOpen260&&<View style={styles.extraFolders260}>
+      {secondaryInboxFolders260(folders).map(renderFolder260)}
+    </View>}
     {folder!=='pinned'&&<View style={styles.sortBar103}>
       <Text style={styles.sortLabel103}>Sort</Text>
       <View style={styles.sortChoices103}>
@@ -629,6 +651,15 @@ const styles=StyleSheet.create({
   invitationShortcut75:{borderRadius:16,backgroundColor:'#272333',paddingVertical:11,paddingHorizontal:14,gap:3,minHeight:56},
   invitationShortcutTitle75:{fontSize:13,color:'#DEC7FF',fontWeight:'800'},
   invitationShortcutHint75:{fontSize:11,color:'#A9A1B6'},
+  folderNav260:{flexDirection:'row',alignItems:'center',gap:8,minWidth:0},
+  primaryFolderScroll260:{flex:1,minWidth:0},
+  moreFolders260:{minHeight:44,minWidth:72,justifyContent:'center',alignItems:'center',
+    paddingHorizontal:9,backgroundColor:'#26232E',borderRadius:15,
+    borderWidth:1,borderColor:'#3E334D'},
+  moreFoldersActive260:{backgroundColor:'#473452',borderColor:'#8B66AB'},
+  moreFoldersText260:{fontSize:12,color:'#E8CFFF',fontWeight:'800'},
+  extraFolders260:{flexDirection:'row',flexWrap:'wrap',gap:8,paddingHorizontal:2,
+    paddingTop:1,paddingBottom:5},
   folders:{gap:7,paddingVertical:4,paddingHorizontal:1},
   folder:{paddingVertical:10,paddingHorizontal:16,minHeight:42,borderRadius:99,backgroundColor:'#28292D',justifyContent:'center'},
   activeFolder:{backgroundColor:'#D1B3FF'},
