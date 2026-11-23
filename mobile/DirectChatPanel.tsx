@@ -22,6 +22,7 @@ import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {currentDirectReaction282} from './currentDirectReaction282';
 import {currentDirectDelete283} from './currentDirectDelete283';
 import {currentDirectMenuAction284} from './currentDirectMenuAction284';
+import {chatEditConflict287} from './chatEditConflict287';
 import type {DirectMenuTicket284} from './currentDirectMenuAction284';
 import type {DirectDeleteTicket283} from './currentDirectDelete283';
 import {directSharedEventsDeck278} from './directSharedEventsDeck278';
@@ -715,6 +716,19 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     if(!editingMessage||editingMessage.sender_id!==userId||
        !editingText.trim()||editingText.trim().length>2000||mutating||
        !isForeground||latestDirectScope167.current!==directScope156)return;
+    // A poll can delete or update the source after Edit was opened.
+    // Preserve the unsent editingText rather than overwriting a newer edit.
+    const latest287=currentDirectReaction282(
+      editingMessage,committedReaction282.current.rows,
+      directScope156,committedReaction282.current.scope,isForeground);
+    const conflict287=chatEditConflict287(editingMessage,latest287);
+    if(conflict287!=='ready'){
+      Alert.alert('Message changed',conflict287==='missing'
+        ?'This message is no longer available. Copy your edit before closing the editor.'
+        :'This message was updated elsewhere. Copy your edit and reopen Edit to review the latest text.');
+      return;
+    }
+    latestMutating283.current=true;
     setMutating(true);setError('');
     const current=instance.current;
     const editTarget270=editingMessage.id;
@@ -730,7 +744,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       if(!validDirectMessage(saved)||saved.id!==editTarget270)
         throw Error('Message edit not confirmed.');
       if(current===instance.current&&latestDirectScope167.current===directScope156){
-        setMessages(before=>mergeDirectMessages(before,[saved]));
+        // An asynchronous poll may delete or change the original AFTER our
+        // PATCH started. Never reinsert it from an old server acknowledgement.
+        setMessages(before=>chatEditConflict287(editingMessage,
+          before.find(row=>row.id===editTarget270))==='ready'
+          ?mergeDirectMessages(before,[saved]):before);
         // A Cancel or a new Reply/Edit can happen before this server ACK.
         if(editIntentRevision270.current===savedEditTicket270.editIntent){
           const returnFocus270=allowSavedEditReturn270(
@@ -745,7 +763,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }
     }catch(reason){if(current===instance.current)
       Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
-    finally{if(current===instance.current)setMutating(false);}
+    finally{if(current===instance.current){
+      latestMutating283.current=false;
+      setMutating(false);
+    }}
   }
   async function reactToDirectMessage(message:DirectMessage,emoji:string){
     // A stale FlatList chip/swipe or old menu must never send a reaction for
