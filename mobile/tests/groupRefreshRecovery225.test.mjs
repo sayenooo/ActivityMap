@@ -52,7 +52,8 @@ test('v225 temporary failures never wipe previously verified messages',()=>{
 });
 test('v225 success still restores authoritative chat access and fresh history',()=>{
  assert.ok(refresh.includes('setChat(previous=>historyClock221.current.revision===historyRevision226'));
- assert.ok(refresh.includes('applyHistoryRead221(ticket221,rows);'));
+ assert.ok(refresh.includes('if(applyHistoryRead221(ticket221,rows)){'));
+ assert.ok(refresh.includes('verifiedGroupHistoryRevision229.current=historyRevision226;'));
  assert.ok(refresh.includes('selectedEventId.current===id'));
  assert.ok(refresh.includes('selectedEventId.current!==id'));
 });
