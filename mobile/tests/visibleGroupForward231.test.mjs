@@ -29,10 +29,11 @@ test('v231 local status is checked only for open Explore',()=>{
 });
 test('v231 My Events preflight GET precedes POST',()=>{
  const pre=f.indexOf('needsJoinedForwardPreflight231(target.id,visible231)');
- const get=f.indexOf('const freshAccess231=await api<Chat>(');
+ const get=f.indexOf('const [freshAccess231,freshRows231]=await Promise.all([');
  const post=f.indexOf('const saved=await api<Message>(');
  assert.ok(pre>=0&&get>pre&&post>get);
- assert.ok(f.includes("freshAccess231.status!=='ACTIVE'"));
+ assert.ok(f.includes("freshAccess231.status!=='ACTIVE'||!Array.isArray(freshRows231)"));
+ assert.ok(f.includes('api<Message[]>(`/activities/${encodeURIComponent(target.id)}/messages`,token)'));
 });
 test('v231 A-B-A cannot apply previous preflight',()=>{
  const a={scope:'A|user|token|foreground',revision:4};

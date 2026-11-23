@@ -1308,12 +1308,14 @@ export default function App() {
         // JoinedChatPanel alone owns its live access status. Confirm it with
         // the existing authenticated GET before attempting a Forward POST.
         const startedJoinedRevision231=joinedForwardOwner231.current.revision;
-        const freshAccess231=await api<Chat>(
-          `/activities/${encodeURIComponent(target.id)}/chat-access`,token);
+        const [freshAccess231,freshRows231]=await Promise.all([
+          api<Chat>(`/activities/${encodeURIComponent(target.id)}/chat-access`,token),
+          api<Message[]>(`/activities/${encodeURIComponent(target.id)}/messages`,token),
+        ]);
         if(!currentGroupSend202(startedJoinedRevision231,joinedForwardOwner231.current)||
            !sessionEpoch.current.isCurrent(session)||userId!==verified||!isForeground)
           throw Error('Forward interrupted by a chat switch. Check the destination first.');
-        if(!freshAccess231||freshAccess231.status!=='ACTIVE')
+        if(!freshAccess231||freshAccess231.status!=='ACTIVE'||!Array.isArray(freshRows231))
           throw Error('This group is read-only until access is verified.');
       }
       // Capture both view and history lifetimes BEFORE the network request.
