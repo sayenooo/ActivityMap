@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {compactInboxTime261,chatAvatarInitial261} from './chatInboxRow261';
 import {compactInboxPreview262,inboxPreviewTone262} from './chatInboxPreview262';
+import {inboxActionLabel263,pinnedChatCue263} from './chatRowAction263';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
@@ -545,6 +546,8 @@ export default function UnifiedChatsPanel({
                 <Text key={index} style={part.match?styles.chatTitleMatch173:undefined}>
                   {part.text}
                 </Text>):row.title}</Text>
+            {pinnedChatCue263(row.pinned,archivedSet.has(row.key))&&
+              <Text accessibilityLabel="Pinned conversation" style={styles.pinnedMark263}>📌</Text>}
             {draftSet106.has(row.key)&&<Text accessibilityLabel="Unsent draft" style={styles.draftMark106}>✎</Text>}
             {mutedSet.has(row.key)&&<Text accessibilityLabel="Chat alerts muted" style={styles.muteIcon}>🔕</Text>}
             {!!row.timestamp&&<Text numberOfLines={1}
@@ -588,10 +591,11 @@ export default function UnifiedChatsPanel({
         </Pressable>
       </View>}
       <Pressable accessibilityRole="button" disabled={!pinsReady101||!archivedLoaded}
-        accessibilityLabel={row.pinned&&!archivedSet.has(row.key)?`Unpin chat: ${row.title}`:`Chat actions: ${row.title}`}
-        onPress={()=>{if(row.pinned&&!archivedSet.has(row.key))pin(row);else showActions(row);}}
+        accessibilityLabel={inboxActionLabel263(row.title,row.pinned,archivedSet.has(row.key))}
+        accessibilityHint="Opens options to pin, mute or archive this conversation"
+        onPress={()=>showActions(row)}
         style={[styles.pin,compact104&&styles.compactPin104]}>
-        <Text style={[styles.pinIcon,!row.pinned&&styles.unpinned]}>{row.pinned?'📌':'⋮'}</Text>
+        <Text style={styles.menuDots263}>⋮</Text>
       </Pressable>
     </View>)}
     {visible.length>CHAT_INBOX_BATCH169&&<Text accessibilityLiveRegion="polite"
@@ -724,6 +728,7 @@ const styles=StyleSheet.create({
   compactName104:{fontSize:14},
   unreadName171:{color:'#FFFFFF',fontWeight:'900'},
   chatTitleMatch173:{backgroundColor:'#C4A4FF',color:'#17121E',fontWeight:'900'},
+  pinnedMark263:{fontSize:12,color:'#DBBDFF'},
   draftMark106:{fontSize:13,fontWeight:'800',color:'#E7AB76'},
   muteIcon:{fontSize:11,color:'#9B9CA5'},
   time:{fontSize:11,color:'#93949E',maxWidth:82,flexShrink:0},
@@ -737,7 +742,8 @@ const styles=StyleSheet.create({
   hiddenPreview262:{color:'#92929F',fontWeight:'500'},
   badge:{minWidth:22,minHeight:22,borderRadius:12,backgroundColor:'#BCA2EF',paddingHorizontal:5,paddingVertical:2,alignItems:'center',justifyContent:'center'},
   badgeText:{color:'#17131E',fontWeight:'900',fontSize:11},
-  pin:{paddingHorizontal:7,paddingVertical:12,minWidth:44,minHeight:48,
+  pin:{paddingHorizontal:6,paddingVertical:9,minWidth:44,minHeight:48,
+    marginRight:3,borderRadius:13,backgroundColor:'#292630',
     alignItems:'center',justifyContent:'center'},
   compactPin104:{minWidth:44,minHeight:44,paddingVertical:8,justifyContent:'center',alignItems:'center'},
   reorderHint102:{fontSize:11,color:'#9899A3',paddingHorizontal:5},
@@ -746,6 +752,7 @@ const styles=StyleSheet.create({
   reorderText102:{fontSize:22,fontWeight:'800',color:'#D4B8FF'},
   reorderDisabled102:{color:'#64656D'},
   pinIcon:{fontSize:15,color:'#B7A1D1'},
+  menuDots263:{fontSize:24,fontWeight:'800',color:'#D0C0E1'},
   unpinned:{color:'#72747D',fontSize:22},
   empty:{alignItems:'center',padding:25,gap:8},
   clearFilters101:{minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:13,backgroundColor:'#353043',paddingHorizontal:15,marginTop:5},
