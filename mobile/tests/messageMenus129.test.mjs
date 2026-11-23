@@ -31,7 +31,8 @@ test('v180 group reaction choices remain before actions and retain selected coun
 test('v180 group actions preserve actual reply, copy, forward, edit permission gates',()=>{
  for(const label of ['Reply to selected message','Copy group message','Forward group message','Edit own group message'])
   assert.ok(groupMenu.includes(`accessibilityLabel="${label}"`),label);
- assert.ok(groupMenu.includes('setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(groupMenu.includes('setReplyTo(original286);setActionMessage(null);'));
+ assert.ok(groupMenu.includes('const original286=resolveGroupMenuAction285(actionMessage);'))
  assert.ok(groupMenu.includes('copyableMessage(actionMessage)'));
  assert.ok(groupMenu.includes('forwardableMessage(actionMessage)&&onForwardText'));
  assert.ok(groupMenu.includes('canEditOwnText(actionMessage)&&onEditMessage'));
