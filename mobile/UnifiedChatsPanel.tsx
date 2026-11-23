@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
 import * as SecureStore from 'expo-secure-store';
 import {ActivityIndicator,Alert,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
-import {displayEventTime} from './timeUI';
+import {compactInboxTime261,chatAvatarInitial261} from './chatInboxRow261';
 import {ArchivedChatStore,buildUnifiedChats,ChatDensityStore104,filterUnifiedChats,MAX_ARCHIVED_CHATS,MAX_PINNED_CHATS,movePinnedChat102,normalizeArchives,PinnedChatStore,sortUnifiedChats103,toggleArchived,togglePinned} from './unifiedChats';
 import {normalizeMuted} from './muteChats';
 import {unreadQuickTarget168} from './chatUnreadShortcut168';
@@ -517,9 +517,18 @@ export default function UnifiedChatsPanel({
         accessibilityHint="Double tap to open, long press for chat actions"
         onPress={()=>open(row)} onLongPress={()=>showActions(row)}
         style={[styles.openArea,compact104&&styles.compactOpenArea104]}>
-        <View style={[styles.avatar,row.kind==='group'&&styles.groupAvatar,
-          compact104&&styles.compactAvatar104]}>
-          <Text style={styles.avatarText}>{row.title.trim().charAt(0).toUpperCase()||'•'}</Text>
+        <View style={[styles.avatarFrame261,compact104&&styles.compactAvatarFrame261,
+          isUnreadChat171(row.unread)&&styles.avatarUnreadFrame261]}>
+          <View style={[styles.avatar,row.kind==='group'&&styles.groupAvatar,
+            compact104&&styles.compactAvatar104]}>
+            <Text style={styles.avatarText}>{chatAvatarInitial261(row.title)}</Text>
+          </View>
+          <View style={[styles.avatarType261,
+            row.kind==='group'&&styles.groupAvatarType261]}>
+            <Text style={styles.avatarTypeText261}>
+              {row.kind==='group'?'G':'DM'}
+            </Text>
+          </View>
         </View>
         <View style={[styles.textColumn,compact104&&styles.compactTextColumn104]}>
           <View style={styles.topLine}>
@@ -531,7 +540,10 @@ export default function UnifiedChatsPanel({
                 </Text>):row.title}</Text>
             {draftSet106.has(row.key)&&<Text accessibilityLabel="Unsent draft" style={styles.draftMark106}>✎</Text>}
             {mutedSet.has(row.key)&&<Text accessibilityLabel="Chat alerts muted" style={styles.muteIcon}>🔕</Text>}
-            {!!row.timestamp&&<Text style={styles.time}>{displayEventTime(row.timestamp)}</Text>}
+            {!!row.timestamp&&<Text numberOfLines={1}
+              style={[styles.time,isUnreadChat171(row.unread)&&styles.unreadTime261]}>
+              {compactInboxTime261(row.timestamp)}
+            </Text>}
           </View>
           <View style={styles.bottomLine}>
             <Text numberOfLines={1} style={[styles.preview,compact104&&styles.compactPreview104,
@@ -672,15 +684,30 @@ const styles=StyleSheet.create({
   sortSelected103:{backgroundColor:'#41354F'},
   sortChoiceText103:{fontSize:11,color:'#A6A7B1',fontWeight:'700'},
   sortSelectedText103:{color:'#E3CBFF'},
-  conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#141518',borderBottomWidth:1,borderBottomColor:'#28292D',minHeight:76},
-  compactConversation104:{minHeight:62},
-  unreadConversation171:{backgroundColor:'#1A1A21',borderLeftWidth:2,borderLeftColor:'#C9A5FF'},
-  openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:10,paddingLeft:2,paddingRight:0,gap:12,minHeight:76},
-  compactOpenArea104:{paddingVertical:5,minHeight:62,gap:10},
-  avatar:{width:54,height:54,borderRadius:27,backgroundColor:'#4E3859',alignItems:'center',justifyContent:'center'},
-  compactAvatar104:{width:44,height:44,borderRadius:22},
+  conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#19191F',
+    borderRadius:18,borderWidth:1,borderColor:'#2A2A34',minHeight:84,
+    marginBottom:3,overflow:'hidden'},
+  compactConversation104:{minHeight:66},
+  unreadConversation171:{backgroundColor:'#21202B',borderLeftWidth:2,
+    borderLeftColor:'#C9A5FF',borderColor:'#4E405F'},
+  openArea:{flex:1,flexDirection:'row',alignItems:'center',paddingVertical:10,
+    paddingLeft:11,paddingRight:0,gap:11,minHeight:84},
+  compactOpenArea104:{paddingVertical:5,minHeight:66,gap:9},
+  avatarFrame261:{width:58,height:58,borderRadius:29,borderWidth:1.5,
+    borderColor:'#52405F',alignItems:'center',justifyContent:'center',
+    position:'relative',flexShrink:0},
+  compactAvatarFrame261:{width:48,height:48,borderRadius:24},
+  avatarUnreadFrame261:{borderColor:'#C9A5FF',borderWidth:2},
+  avatar:{width:50,height:50,borderRadius:25,backgroundColor:'#4E3859',
+    alignItems:'center',justifyContent:'center'},
+  compactAvatar104:{width:42,height:42,borderRadius:21},
   groupAvatar:{backgroundColor:'#2F4E57'},
-  avatarText:{fontSize:22,color:'#F7EFFF',fontWeight:'800'},
+  avatarText:{fontSize:21,color:'#F7EFFF',fontWeight:'800'},
+  avatarType261:{position:'absolute',bottom:-2,right:-3,minWidth:23,height:18,
+    borderRadius:9,backgroundColor:'#4B3D65',borderWidth:2,borderColor:'#19191F',
+    alignItems:'center',justifyContent:'center'},
+  groupAvatarType261:{backgroundColor:'#225D60'},
+  avatarTypeText261:{fontSize:8,color:'#FFFFFF',fontWeight:'900'},
   textColumn:{flex:1,gap:6,minWidth:0},
   compactTextColumn104:{gap:3},
   topLine:{flexDirection:'row',alignItems:'center',gap:5},
@@ -690,7 +717,8 @@ const styles=StyleSheet.create({
   chatTitleMatch173:{backgroundColor:'#C4A4FF',color:'#17121E',fontWeight:'900'},
   draftMark106:{fontSize:13,fontWeight:'800',color:'#E7AB76'},
   muteIcon:{fontSize:11,color:'#9B9CA5'},
-  time:{fontSize:10,color:'#93949E',maxWidth:102},
+  time:{fontSize:11,color:'#93949E',maxWidth:82,flexShrink:0},
+  unreadTime261:{color:'#E2C8FF',fontWeight:'800'},
   bottomLine:{flexDirection:'row',alignItems:'center',gap:7},
   preview:{flex:1,fontSize:13,color:'#9597A3'},
   compactPreview104:{fontSize:12},
@@ -698,7 +726,8 @@ const styles=StyleSheet.create({
   invitationPreview75:{color:'#D8B8FF',fontWeight:'800'},
   badge:{minWidth:22,minHeight:22,borderRadius:12,backgroundColor:'#BCA2EF',paddingHorizontal:5,paddingVertical:2,alignItems:'center',justifyContent:'center'},
   badgeText:{color:'#17131E',fontWeight:'900',fontSize:11},
-  pin:{paddingHorizontal:8,paddingVertical:16,minWidth:40,alignItems:'center',justifyContent:'center'},
+  pin:{paddingHorizontal:7,paddingVertical:12,minWidth:44,minHeight:48,
+    alignItems:'center',justifyContent:'center'},
   compactPin104:{minWidth:40,minHeight:44,paddingVertical:8,justifyContent:'center',alignItems:'center'},
   reorderHint102:{fontSize:11,color:'#9899A3',paddingHorizontal:5},
   reorderControls102:{flexDirection:'column',alignItems:'center',justifyContent:'center'},
