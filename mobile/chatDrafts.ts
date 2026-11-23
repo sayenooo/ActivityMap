@@ -32,9 +32,20 @@ export class ChatDraftStore {
   }
   async load(accountId:string,kind:ChatDraftKind,threadId:string):Promise<string> {
     const key=this.key(accountId,kind,threadId);
-    // A quick leave-and-return must wait for its preceding write to finish.
-    await this.pending.get(key)?.catch(()=>{});
-    return cleanDraft(await this.storage.getItemAsync(key));
+    // A new save or acknowledged Send may begin while SecureStore.getItemAsync
+    // is suspended. Compare mutation generations on BOTH sides of the await
+    // so a stale read can never become the freshly opened editor's draft.
+    for(let attempt=0;attempt<4;attempt++){
+      const before=this.versions252.get(key)??0;
+      // Do not swallow a failed in-flight save and treat the older stored text
+      // as successfully hydrated. The hook will offer a safe explicit Retry.
+      await this.pending.get(key);
+      const value=cleanDraft(await this.storage.getItemAsync(key));
+      if((this.versions252.get(key)??0)===before)return value;
+    }
+    // Continuous writes from another mounted composer: fail closed rather than
+    // showing an outdated value as current or blocking the UI indefinitely.
+    throw new Error('Chat draft changed while loading. Retry.');
   }
   save(accountId:string,kind:ChatDraftKind,threadId:string,value:string):Promise<void> {
     const key=this.key(accountId,kind,threadId);
