@@ -27,6 +27,7 @@ import {groupReplyState200} from './groupReplyState200';
 import {visibleGroupReply217} from './groupReplyScope217';
 import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';
 import {nextGroupSendOwner202,currentGroupSend202,activeGroupPending202} from './groupSendOwner202';
+import {scopedGroupViewport237} from './groupViewportScope237';
 import {memberActionLocked213,releaseMemberAction213} from './memberActionLock213';
 import {groupSaveLocked215,releaseGroupSave215} from './groupSaveLock215';
 import {groupMutationLocked216,releaseGroupMutation216,visibleGroupEdit216} from './groupMutationScope216';
@@ -676,14 +677,41 @@ export default function ChatScreen({
   }
   const nearBottom = useRef(true);
   const lastContentHeight138=useRef<number|null>(null);
-  useEffect(()=>{lastContentHeight138.current=null;},[activityId,userId]);
+  // React may reuse this screen while the selected authorized event changes.
+  // Reset native scroll tracking DURING render, not in an effect after an old
+  // FlatList has already positioned the new conversation.
+  const viewportScope237=[activityId??'',userId??'',authToken??''].join('|');
+  const viewportOwner237=useRef({scope:viewportScope237,revision:0});
+  const nextViewport237=nextGroupSendOwner202(viewportOwner237.current,viewportScope237);
+  if(nextViewport237!==viewportOwner237.current){
+    viewportOwner237.current=nextViewport237;
+    nearBottom.current=true;
+    lastContentHeight138.current=null;
+  }
+  const viewportRevision237=viewportOwner237.current.revision;
   const [searchOpen, setSearchOpen] = useState(false);
   const [dayBrowseOpen141,setDayBrowseOpen141]=useState(false);
   const [dayPage141,setDayPage141]=useState(0);
   useEffect(()=>{setDayBrowseOpen141(false);setDayPage141(0);},[activityId,userId,authToken]);
   useEffect(()=>{if(searchOpen)setDayBrowseOpen141(false);},[searchOpen]);
-  const [showJumpToLatest, setShowJumpToLatest] = useState(false);
-  const [newIncoming137,setNewIncoming137]=useState(0);
+  // A stale Latest button or unread count from group A must be invisible in
+  // group B on its very first render, including an A -> B -> A return.
+  const [latestState237,setLatestState237]=useState({revision:viewportRevision237,value:false});
+  const showJumpToLatest=scopedGroupViewport237(latestState237,viewportRevision237,false);
+  function setShowJumpToLatest(value:boolean){
+    if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;
+    setLatestState237({revision:viewportRevision237,value});
+  }
+  const [incomingState237,setIncomingState237]=useState({revision:viewportRevision237,value:0});
+  const newIncoming137=scopedGroupViewport237(incomingState237,viewportRevision237,0);
+  function setNewIncoming137(update:number|((value:number)=>number)){
+    if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;
+    setIncomingState237(previous=>{
+      const current=scopedGroupViewport237(previous,viewportRevision237,0);
+      return {revision:viewportRevision237,
+        value:typeof update==='function'?update(current):update};
+    });
+  }
   const seenGroup137=useRef<{scope:string;rows:ChatMessage[]}>({scope:'',rows:[]});
   const groupScope137=[activityId??'',userId??'',title,chat.closes_at].join('|');
   // Notice only NEW server-confirmed incoming messages after the last known
@@ -2128,6 +2156,7 @@ export default function ChatScreen({
         </View>}
       </>}
     </ScrollView> : <FlatList<ChatViewMessage>
+      key={viewportRevision237}
       ref={list}
       style={styles.list}
       contentContainerStyle={styles.listContent}
@@ -2138,6 +2167,7 @@ export default function ChatScreen({
       // A real finger drag takes precedence over a queued search retry.
       onScrollBeginDrag={cancelGroupSearchJump145}
       onScroll={event => {
+        if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;
         const { contentOffset, layoutMeasurement, contentSize } = event.nativeEvent;
         const atBottom = contentOffset.y + layoutMeasurement.height >= contentSize.height - 90;
         // Native onScroll fires repeatedly even when the Latest state is unchanged.
@@ -2150,6 +2180,7 @@ export default function ChatScreen({
       // Update the Latest affordance while scrolling, without flooding React.
       scrollEventThrottle={80}
       onContentSizeChange={(_width,height) => {
+        if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;
         // Native FlatList may report an unchanged height repeatedly. A stable
         // viewport should not start another animated scroll after each poll.
         if(contentHeightChanged138(lastContentHeight138.current,height)){
@@ -2158,6 +2189,7 @@ export default function ChatScreen({
         }
       }}
       onLayout={() => {
+        if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;
         // When the keyboard appears, keep the newest conversation in view.
         if (!searchOpen && nearBottom.current) list.current?.scrollToEnd({ animated: false });
       }}
