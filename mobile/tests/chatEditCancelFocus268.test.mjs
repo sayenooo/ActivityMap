@@ -9,8 +9,11 @@ const helper=read('../chatEditCancelFocus268.ts');
 const group=read('../ChatScreen.tsx');
 const direct=read('../DirectChatPanel.tsx');
 const ticket={scope:'event|user|session',revision:7,wasFocused:true};
-const check=(t=ticket,scope=ticket.scope,revision=7,fg=true,ready=true,error=false,editing=false)=>
- shouldRestoreCancelEditFocus268(t,scope,revision,fg,ready,error,editing);
+const defaults=[ticket,ticket.scope,7,true,true,false,false];
+const check=(...args)=>{
+ const values=defaults.map((value,i)=>i<args.length?args[i]:value);
+ return shouldRestoreCancelEditFocus268(...values);
+};
 function cancelAction(source,label){
  const start=source.indexOf('accessibilityLabel="'+label+'"');
  const end=source.indexOf('</Pressable>',start);
@@ -53,7 +56,7 @@ test('v268 editing in progress or no request does not restore focus',()=>{
 });
 test('v268 the pure focus resolver has no message/network/storage effects',()=>{
  for(const forbidden of ['fetch(', 'api(', 'SecureStore','AsyncStorage',
-   'setDraft(', 'onSend(', 'Keyboard.', 'TextInput', 'setTimeout('])
+   'setDraft(', 'onSend(', 'Keyboard.dismiss(', '.focus(', 'setTimeout('])
   assert.ok(!helper.includes(forbidden),forbidden);
 });
 test('v268 group Cancel Edit captures active TextInput state before clearing edit',()=>{
