@@ -16,6 +16,7 @@ import {groupChatHeader98} from './groupChatHeader98';
 import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {groupMessageChrome136} from './groupMessageChrome136';
 import {shouldFollowComposer135,shouldUpdateLatestIndicator135} from './chatComposerViewport135';
+import {composerFocusOwnsJump280} from './chatComposerFocus280';
 import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
 import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
 import {allowSavedEditReturn270} from './chatSavedEditFocus270';
@@ -866,6 +867,11 @@ export default function ChatScreen({
   const mutationScope207=photoScope124+'|'+(isForeground?'foreground':'background');
   const mutationOwner207=useRef({scope:mutationScope207,revision:0});
   mutationOwner207.current=nextGroupSendOwner202(mutationOwner207.current,mutationScope207);
+  const committedGroupFocus280=useRef({scope:mutationScope207,foreground:isForeground});
+  React.useLayoutEffect(()=>{
+    committedGroupFocus280.current={scope:mutationScope207,foreground:isForeground};
+    return ()=>{committedGroupFocus280.current={scope:'',foreground:false};};
+  },[mutationScope207,isForeground]);
   // v217: a Reply belongs to the render epoch that selected its message.
   // No first-frame quote from group A may appear after A -> B -> A.
   const replyRevision217=sendOwner202.current.revision;
@@ -1518,6 +1524,22 @@ export default function ChatScreen({
     setSearchOpen(false);
     setSearchQuery('');
     setSelectedMatchId(null);
+  }
+  function handleGroupComposerFocus280(follow:boolean){
+    if(!composerFocusOwnsJump280(mutationScope207,committedGroupFocus280.current.scope,
+      isForeground,committedGroupFocus280.current.foreground)||
+       !currentGroupSend202(replyRevision217,sendOwner202.current)||
+       !currentGroupSend202(replyMutationRevision217,mutationOwner207.current))return;
+    // A deliberate focus supersedes queued Reply/Search retries; preserve
+    // selected Reply, search query, draft, and older-history reading position.
+    cancelGroupSearchJump145();
+    cancelGroupReplyJump266();
+    setInputFocused135(true);
+    if(follow){
+      setMediaToolsOpen121(false);setMediaPanel(null);
+      if(shouldFollowComposer135(searchOpen,nearBottom.current))
+        list.current?.scrollToEnd({animated:false});
+    }
   }
   function jumpToLatest() {
     setComposerReturn265(null);
@@ -3108,7 +3130,7 @@ export default function ChatScreen({
             ? <TextInput ref={editComposerRef181}
                 style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}
                 value={editingText} onChangeText={setEditingText}
-                onFocus={()=>setInputFocused135(true)}
+                onFocus={()=>handleGroupComposerFocus280(false)}
                 onBlur={()=>setInputFocused135(false)}
                 editable={!editBusy} multiline autoFocus
                 maxLength={CHAT_TEXT_LIMIT130}
@@ -3120,12 +3142,7 @@ export default function ChatScreen({
             value={composerValue243}
             editable={draftReady250&&!draftError250}
             onChangeText={changeGroupDraft243}
-            onFocus={()=>{
-              setMediaToolsOpen121(false);setMediaPanel(null);
-              setInputFocused135(true);
-              if(shouldFollowComposer135(searchOpen,nearBottom.current))
-                list.current?.scrollToEnd({animated:false});
-            }}
+            onFocus={()=>handleGroupComposerFocus280(true)}
             onBlur={()=>setInputFocused135(false)}
             multiline
             returnKeyType="default"
