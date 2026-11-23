@@ -144,7 +144,7 @@ test('v101 reset button is easy to hit on a small phone',()=>{
 });
 test('v101 existing chat action and old pin controls are preserved',()=>{
  for(const action of ["onLongPress={()=>showActions(row)}",
-  "row.pinned&&!archivedSet.has(row.key)",
+  "pinnedChatCue263(row.pinned,archivedSet.has(row.key))", "onPress={()=>showActions(row)}",
   "onPress={()=>open(row)}","onOpenGroup(row.group)","onOpenPrivate(row.peer)"])
   assert.ok(panel.includes(action),action);
  assert.ok(app.includes('onOpenGroup={openChatFromInbox}'));
