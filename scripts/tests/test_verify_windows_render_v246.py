@@ -30,7 +30,7 @@ class WindowsRenderGateV246Tests(unittest.TestCase):
     def test_release_check_verifies_local_rpc_and_migration_exist(self):
         self.assertIn('20261123_group_quick_heart_add_only.sql', SOURCE)
         self.assertIn('backend\\app\\main.py', SOURCE)
-        self.assertIn('rpc(\\'ensure_message_heart\\'', SOURCE)
+        self.assertIn("rpc('ensure_message_heart'", SOURCE)
         self.assertIn('STALE v245 BACKEND:', SOURCE)
 
     def test_read_only_probe_requires_both_v245_and_existing_admin_routes(self):
@@ -47,7 +47,9 @@ class WindowsRenderGateV246Tests(unittest.TestCase):
         self.assertIn('} else {\n                Invoke-Checked \'Live Render FastAPI + Supabase readiness (read only)\'', SOURCE)
 
     def test_powershell_check_is_separate_from_demo_qr_launcher(self):
-        self.assertNotIn('start_mobile_demo_windows.ps1', SOURCE.split('if ($CheckRender) {')[1])
+        render_block = SOURCE.split('if ($CheckRender) {')[1].split(
+            "        Push-Location (Join-Path $root 'database')")[0]
+        self.assertNotIn('start_mobile_demo_windows.ps1', render_block)
         self.assertNotIn('expo start', SOURCE)
 
 

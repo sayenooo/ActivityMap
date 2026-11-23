@@ -12,6 +12,7 @@ param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switc
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $root = Split-Path -Parent $PSScriptRoot
+$chatFeatureBranch192 = 'feat/telegram-inspired-chat-v178-20261122'
 
 function Invoke-Checked([string]$label, [scriptblock]$command) {
     Write-Host ""
@@ -82,8 +83,7 @@ try {
         if ($CheckRender) {
             # A healthy old API is NOT proof that the group quick-heart feature
             # is deployable. Keep legacy branch/main smoke behavior unchanged.
-            $requireQuickHeart246 = $RequireQuickHeartV245 -or
-                ($actualBranchName175 -eq $chatFeatureBranch192)
+            $requireQuickHeart246 = $RequireQuickHeartV245 -or ($actualBranchName175 -eq $chatFeatureBranch192)
             if ($requireQuickHeart246) {
                 $backendMain246 = [System.IO.File]::ReadAllText((Join-Path $root 'backend\app\main.py'))
                 $sql246 = Join-Path $root 'database\updates\20261123_group_quick_heart_add_only.sql'
