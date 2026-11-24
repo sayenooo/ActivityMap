@@ -8,7 +8,8 @@ const account='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const another='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const started=()=>({accountId:account,sessionEpoch:3,groupSeen:false,directSeen:false});
 const advance=(state,group,direct,overrides={})=>advanceManualInboxRefresh293(
- state,overrides.account??account,overrides.epoch??3,overrides.eligible??true,
+ state,Object.hasOwn(overrides,'account')?overrides.account:account,
+ overrides.epoch??3,overrides.eligible??true,
  group,direct,
 );
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
