@@ -44,7 +44,7 @@ test('v288 a deleted original cannot be resurrected after ACK',()=>{
 });
 test('v288 missing or evicted original never authorizes application',()=>{
   assert.equal(outcome(null),'conflict');
-  assert.equal(outcome(undefined),'conflict');
+  assert.equal(chatEditAck288(original(),saved(),undefined,'after'),'conflict');
 });
 test('v288 ACK to a different message ID fails closed',()=>{
   assert.equal(outcome(original(),saved({id:'other'})),'conflict');
@@ -65,16 +65,18 @@ test('v288 whitespace is normalized to submitted trimmed text',()=>{
   assert.equal(outcome(original(),saved(),original(),' after '),'apply');
 });
 test('v288 blank or malformed submitted text must not confirm',()=>{
-  for(const text of ['', '   ',null,undefined,0,false,{},[]])
+  for(const text of ['', '   ',null,0,false,{},[]])
     assert.equal(outcome(original(),saved(),original(),text),'conflict');
+  assert.equal(chatEditAck288(original(),saved(),original(),undefined),'conflict');
 });
 test('v288 original message snapshot is required',()=>{
   assert.equal(outcome(original(),saved(),null),'conflict');
-  assert.equal(outcome(original(),saved(),undefined),'conflict');
+  assert.equal(chatEditAck288(undefined,saved(),original(),'after'),'conflict');
 });
 test('v288 malformed ACK cannot authorize editor closure',()=>{
-  for(const wrong of [null,undefined,false,0,{},[]])
+  for(const wrong of [null,false,0,{},[]])
     assert.equal(outcome(original(),wrong),'conflict');
+  assert.equal(chatEditAck288(original(),undefined,original(),'after'),'conflict');
 });
 test('v288 sender and timestamp mismatch in currently loaded row fails',()=>{
   assert.equal(outcome(original({sender_id:'other'})),'conflict');
