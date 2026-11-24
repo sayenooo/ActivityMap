@@ -106,7 +106,7 @@ test('v287 Group checks conflict before mutation lock and onEditMessage',()=>{
  assert.ok(groupEdit.includes('const conflict287=chatEditConflict287(editingMessage,latest287);'));
  const check=groupEdit.indexOf("if(conflict287!=='ready')");
  assert.ok(check>=0&&check<groupEdit.indexOf("beginGroupMutation216('edit'"));
- assert.ok(check<groupEdit.indexOf('await onEditMessage(targetId207,text)'));
+ assert.ok(check<groupEdit.indexOf('const saved288=await onEditMessage(targetId207,text)'));
 });
 test('v287 conflict leaves typed Edit text intact for both chats',()=>{
  for(const source of [dmEdit,groupEdit]){
@@ -120,8 +120,8 @@ test('v287 conflict leaves typed Edit text intact for both chats',()=>{
  }
 });
 test('v287 Direct ACK cannot reinsert a deleted or changed row after a later poll',()=>{
- assert.ok(dmEdit.includes('setMessages(before=>chatEditConflict287(editingMessage,'));
- assert.ok(dmEdit.includes("before.find(row=>row.id===editTarget270))==='ready'"));
+ assert.ok(dmEdit.includes('setMessages(before=>chatEditAck288(editingMessage,saved,'));
+ assert.ok(dmEdit.includes("before.find(row=>row.id===editTarget270),submittedEditText288)==='apply'"));
  assert.ok(dmEdit.includes('?mergeDirectMessages(before,[saved]):before'));
  assert.ok(dmEdit.includes('saved.sender_id!==editingMessage.sender_id'));
  assert.ok(dmEdit.includes('saved.sent_at!==editingMessage.sent_at'));
