@@ -111,9 +111,13 @@ try {
             if ($requireQuickHeart246) {
                 $backendMain246 = [System.IO.File]::ReadAllText((Join-Path $root 'backend\app\main.py'))
                 $sql246 = Join-Path $root 'database\updates\20261123_group_quick_heart_add_only.sql'
-                if (-not (Test-Path $sql246) -or
-                    -not $backendMain246.Contains("rpc('ensure_message_heart'")) -or
-                    -not $backendMain246.Contains("/messages/reactions/quick-heart")) {
+                # Avoid nested method-call parens in the multi-line if condition.
+                # A previous extra ')' made Windows PowerShell 5.1 reject the
+                # entire script at parse time, including -MobileOnly mode.
+                $hasQuickHeartSql246 = Test-Path $sql246
+                $hasQuickHeartRpc246 = $backendMain246.Contains("rpc('ensure_message_heart'")
+                $hasQuickHeartRoute246 = $backendMain246.Contains("/messages/reactions/quick-heart")
+                if (-not $hasQuickHeartSql246 -or -not $hasQuickHeartRpc246 -or -not $hasQuickHeartRoute246) {
                     throw "STALE v245 BACKEND: missing add-only RPC/route/SQL in local checkout. Pull the feature branch before release verification."
                 }
                 Invoke-Checked 'Live Render v245 quick heart AND legacy toggle contract (GET only)' {
