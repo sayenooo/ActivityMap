@@ -10,7 +10,7 @@ test('v192 mobile-only quality gate is an explicit opt-in without backend prereq
   assert.ok(script.includes('[switch]$MobileOnly'));
   assert.ok(script.includes('if (-not $MobileOnly) {'));
   assert.ok(script.includes("$python = Join-Path $root 'backend\\.venv\\Scripts\\python.exe'"));
-  assert.ok(script.includes('if ($MobileOnly -and ($CheckSupabase -or $CheckRender))'));
+  assert.ok(script.includes('if ($MobileOnly -and ($CheckSupabase -or $CheckRender -or $RequireQuickHeartV245))'));
   assert.ok(script.includes('no Python/backend/database'));
 });
 
@@ -58,4 +58,24 @@ test('v192 validation is local unless read-only remote probes are explicitly sel
   assert.ok(script.includes("Native iPhone acceptance and remote CI remain separate."));
   assert.ok(!script.includes('git push'));
   assert.ok(!script.includes('git reset --hard'));
+});
+
+test('v289 mobile-only fresh install strictly checks the lock before npm ci',()=>{
+  const start=script.indexOf("if ($sdkState -eq 'UPGRADE')");
+  const end=script.indexOf("Invoke-Checked 'Migrate Expo 58",start);
+  const fresh=script.slice(start,end);
+  const skip=fresh.indexOf('if ($SkipInstall)');
+  const lock=fresh.indexOf("Validate committed lockfile before fresh mobile install");
+  const ci=fresh.indexOf('npm ci --no-audit --no-fund');
+  assert.ok(start>=0&&end>start&&skip>=0&&lock>skip&&ci>lock);
+  assert.ok(fresh.includes('--strict'));
+  assert.ok(!fresh.includes('& npm install '));
+  assert.ok(!fresh.includes('expo install --fix'));
+});
+test('v289 SDK is rechecked after preparation and before typecheck',()=>{
+  const recheck=script.indexOf('$verifiedSdk289 = & node');
+  const guard=script.indexOf("$verifiedSdk289 -ne 'READY'",recheck);
+  const types=script.indexOf("Mobile TypeScript check",guard);
+  assert.ok(recheck>0&&guard>recheck&&types>guard);
+  assert.ok(script.slice(guard,types).includes('throw'));
 });
