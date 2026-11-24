@@ -21,10 +21,10 @@ test('v178 dark Chats canvas is scoped to the chat tab, not Explore or Profile',
   assert.ok(tabs.includes("active === tab.key")||tabs.includes("active===tab.key"));
 });
 
-test('v178 inbox uses a compact list without discarding server-authorized rows',()=>{
-  assert.ok(inbox.includes("conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#141518'"));
-  assert.ok(inbox.includes("borderBottomColor:'#28292D'"));
-  assert.ok(inbox.includes("avatar:{width:54,height:54,borderRadius:27"));
+test('v292 Direct inbox preserves authorized rows with newer accessible rounded conversation cards',()=>{
+  assert.ok(inbox.includes("conversation:{flexDirection:'row',alignItems:'center',backgroundColor:'#19191F'"));
+  assert.ok(inbox.includes("borderRadius:18,borderWidth:1,borderColor:'#2A2A34',minHeight:84"));
+  assert.ok(inbox.includes("avatar:{width:50,height:50,borderRadius:25"));
   assert.ok(inbox.includes('page169.items.map(row=><View key={row.key}'));
   assert.ok(inbox.includes('filterUnifiedChats(sortedRows103,search,folder,archived)'));
   assert.ok(inbox.includes('onPress={()=>open(row)} onLongPress={()=>showActions(row)}'));
