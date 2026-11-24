@@ -11,7 +11,7 @@ const legacyUnread=read('./chatUnreadShortcut168.test.mjs');
 test('v292 pull-to-refresh is native and only on the authenticated Chats tab',()=>{
  assert.ok(app.includes('Pressable, RefreshControl, SafeAreaView'));
  assert.ok(app.includes("refreshControl={screen==='chats'&&!!token&&!!userId"));
- assert.ok(app.includes('<RefreshControl refreshing={isForeground&&(inboxLoading||directInboxLoading)}'));
+ assert.ok(app.includes('<RefreshControl refreshing={manualRefreshing293}'));
  assert.ok(app.includes('onRefresh={refreshChats292}'));
  assert.ok(app.includes('keyboardShouldPersistTaps="handled"'));
 });
@@ -21,7 +21,7 @@ test('v292 pull action reuses current authorized requests, never a second custom
  assert.ok(start>=0&&end>start);
  const handler=app.slice(start,end);
  assert.ok(handler.includes("screen!=='chats'||!token||!userId||!isForeground||switchingAccount||"));
- assert.ok(handler.includes('inboxLoading||directInboxLoading)return;'));
+ assert.ok(handler.includes('inboxLoading||directInboxLoading||manualRefreshing293)return;'));
  assert.ok(handler.includes('setInboxRefreshTick(value => value + 1);'));
  assert.ok(handler.includes('setDirectInboxRefreshTick(value => value + 1);'));
  assert.ok(!handler.includes('api('));
