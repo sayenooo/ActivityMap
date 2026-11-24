@@ -24,7 +24,7 @@ test('v292 pull action reuses current authorized requests, never a second custom
  assert.ok(handler.includes('setInboxRefreshTick(value => value + 1);'));
  assert.ok(handler.includes('setDirectInboxRefreshTick(value => value + 1);'));
  assert.ok(!handler.includes('api('));
- assert.ok(inbox.includes('onRefresh={onRefresh}'));
+ assert.ok(inbox.includes('onPress={onRefresh}'));
 });
 test('v292 native refresh and secondary Refresh use the same parent action',()=>{
  assert.ok(app.includes('onRefresh={refreshChats292}'));
@@ -39,7 +39,7 @@ test('v292 original inbox permission, preview privacy and manual actions remain 
   'onPress={()=>open(row)} onLongPress={()=>showActions(row)}',
   'onPress={()=>open(person)}',
   'secondaryInboxFolders260(folders).map(renderFolder260)',
-  'onRefresh={onRefresh}',
+  'onPress={onRefresh}',
  ])assert.ok(inbox.includes(str),str);
 });
 test('v292 App and Inbox parse as TSX with no syntax diagnostics',()=>{
