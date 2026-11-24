@@ -15,9 +15,12 @@ The Instagram Direct-inspired experience should remain original ActivityMap desi
 - [ ] GitHub Actions Mobile, API and Database jobs **start real runners**, execute steps and pass. Prior runs ended before assignment (`runner_id=0`, `steps=[]`); failure here is **not** evidence of an application compile failure.
 - [ ] Preserve the existing user's organizer-workflow checkout and local modifications. Use a separate Git worktree for this feature, or explicitly reconcile all dirty files before a checkout.
 - [ ] Check out **the latest commit of the PR branch**, not an old organizer/main branch. Record `git branch --show-current`, `git rev-parse --short=12 HEAD`, and `git status --short`.
-- [ ] On Windows with Node 22 and npm 10, run from the chat feature worktree root: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify_windows.ps1 -MobileOnly -RequireChatBranchV271`.
+- [ ] On Windows with Node 22 and npm 10, run from the chat feature worktree root: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify_windows.ps1 -MobileOnly -RequireChatBranchV271 -CheckExpoBundle`.
 - [ ] The Windows script must pass its dependency-free `node scripts/check_mobile_test_syntax.cjs` gate **before** npm install, then Expo SDK/dependency check, strict `npm run typecheck`, and complete `npm test`.
-- [ ] Run `npx expo export --platform android` / Metro bundling; run API and database tests through the full `verify_windows.ps1` mode or CI when the environment is ready.
+- [ ] Run the Windows mobile gate **including a Metro JavaScript bundle** on the exact PR HEAD:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\verify_windows.ps1 -MobileOnly -RequireChatBranchV271 -CheckExpoBundle`.
+  This performs `node --check` on all mobile tests, locked Expo dependencies, strict TypeScript, the entire mobile test suite, Expo dependency alignment and `npx --no-install expo export --platform android` with a temporary output directory that is cleaned up. **No QR is generated.** Android Metro export is **not** a native binary build or iPhone QA.
+- [ ] Run API and database tests through the full `verify_windows.ps1` mode or CI when the environment is ready.
 - [ ] Report explicit run logs, counts, exact Git SHA and any warnings. Do not convert skipped TSX parsing checks or a runner-allocation failure into PASS.
 
 ### Safe independent Windows checkout (only when beginning device acceptance)
@@ -32,7 +35,7 @@ git worktree add -b feat/telegram-inspired-chat-v178-20261122 C:\Users\sayen\Doc
 cd /d C:\Users\sayen\Documents\ActivityMap-chat-milestone
 git branch --show-current
 git rev-parse --short=12 HEAD
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify_windows.ps1 -MobileOnly -RequireChatBranchV271
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify_windows.ps1 -MobileOnly -RequireChatBranchV271 -CheckExpoBundle
 ```
 
 If Git reports that the worktree or local branch already exists, **inspect it first**; do not force/reset/delete it.
