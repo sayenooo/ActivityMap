@@ -92,11 +92,11 @@ test('v171 zero-read cards keep original base and compact styles',()=>{
 });
 test('v171 unread card accent uses Direct lavender contrast',()=>{
  assert.ok(panel.includes('unreadConversation171:{backgroundColor:'));
- assert.ok(panel.includes('borderLeftColor:'#C9A5FF''));
+ assert.ok(panel.includes("borderLeftColor:'#C9A5FF'"));
 });
 test('v171 unread title is more visible without altering its text',()=>{
  assert.ok(rows.includes('isUnreadChat171(row.unread)&&styles.unreadName171'));
- assert.ok(panel.includes('unreadName171:{color:'#FFFFFF''));
+ assert.ok(panel.includes("unreadName171:{color:'#FFFFFF'"));
 });
 test('v171 unread previews are emphasized but do not bypass privacy',()=>{
  assert.ok(rows.includes('isUnreadChat171(row.unread)&&styles.unreadPreview171'));

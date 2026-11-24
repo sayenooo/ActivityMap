@@ -28,7 +28,7 @@ test('v281 newer reaction counts are reflected while menu remains open',()=>{
 test('v281 an edited message remains actionable with updated canonical content',()=>{
  const old=row();
  const live=row('m1',{content:'Updated body',edited_at:'2026-11-23T10:05:00Z'});
- assert.equal(find(old,[live)?.content,'Updated body');
+ assert.equal(find(old,[live])?.content,'Updated body');
 });
 test('v281 deletion or moderation closes menu instead of exposing text/actions',()=>{
  assert.equal(find(row(),[row('m1',{deleted_at:'2026-11-23T10:05:00Z'})]),null);
@@ -80,7 +80,7 @@ test('v281 original selected snapshot is never mutated',()=>{
 test('v281 only loaded message content may be displayed',()=>{
  const old=row('m1',{content:'stale private text'});
  const current=row('m1',{content:'live private text'});
- assert.equal(find(old,[current)?.content,'live private text');
+ assert.equal(find(old,[current])?.content,'live private text');
 });
 test('v281 Direct preserves setSelectedMessage and all previous menu actions',()=>{
  assert.ok(direct.includes('const [selectedMessageSnapshot281,setSelectedMessage]=useState<DirectMessage|null>(null);'));
@@ -90,7 +90,7 @@ test('v281 Direct preserves setSelectedMessage and all previous menu actions',()
  assert.ok(direct.includes('<MessageActionPopover180 visible={!!selectedMessage'));
  for(const action of ['reactToDirectMessage(selectedMessage,emoji)',
   'beginDirectReply(selectedMessage,true)','copyDirectMessage(selectedMessage)',
-  'onForwardText(selectedMessage.content)','beginDirectEdit(selectedMessage)',
+  'forwardDirectMessage284(selectedMessage)','beginDirectEdit(selectedMessage)',
   'saveDirectText(selectedMessage)','deleteOwnMessage(selectedMessage)'])
   assert.ok(direct.includes(action),action);
 });
@@ -104,8 +104,8 @@ test('v281 Group keeps epoch-masked selection and rebinds to live history',()=>{
 });
 test('v281 group preserves React, Edit, Reply, Copy, Forward and moderation controls',()=>{
  for(const action of ['reactToMessage(actionMessage.id, emoji)',
-  'setReplyTo(actionMessage);setActionMessage(null);',
-  'copyGroupMessage(actionMessage)','onForwardText(actionMessage.content)',
+  'setReplyTo(original286);setActionMessage(null);',
+  'copyGroupMessage(actionMessage)','forwardGroupMessage285(actionMessage)',
   'beginGroupEdit(actionMessage)','confirmGroupDelete(actionMessage)',
   'confirmRemoveMedia208(actionMessage.id)','changePin('])
   assert.ok(group.includes(action),action);
