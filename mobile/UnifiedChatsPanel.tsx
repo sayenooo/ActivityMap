@@ -714,7 +714,7 @@ const styles=StyleSheet.create({
   savedShortcutText:{fontSize:27,fontWeight:'600',color:'#D7B8FF'},
   refresh:{minWidth:44,minHeight:44,borderRadius:24,backgroundColor:'#26272C',alignItems:'center',justifyContent:'center'},
   refreshText:{fontSize:23,fontWeight:'600',color:'#E6E6EA'},
-  unreadQuick168:{minHeight:42,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingHorizontal:13,paddingVertical:7,borderRadius:16,backgroundColor:'#24232C'},
+  unreadQuick168:{minHeight:48,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingHorizontal:13,paddingVertical:7,borderRadius:16,backgroundColor:'#24232C'},
   unreadQuickActive168:{backgroundColor:'#30283D'},
   unreadQuickTitle168:{fontSize:12,fontWeight:'700',color:'#D9C2FF',flexShrink:1},
   unreadQuickAction168:{fontSize:11,fontWeight:'600',color:'#B8A5D6'},
