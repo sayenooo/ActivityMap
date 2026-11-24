@@ -16,6 +16,7 @@ import {ChatPreviewStore105,filterHiddenPreviewSearch105,HIDDEN_PREVIEW105} from
 import {chatDraftVault106} from './chatDraftVault106';
 import {scanDraftIndicators106} from './draftInbox106';
 import {directQuickPeople193} from './directQuickPeople193';
+import NewMessagePicker291 from './NewMessagePicker291';
 import {advancedFolderSelected260,primaryInboxFolders260,secondaryInboxFolders260} from './chatInboxNavigation260';
 import type {ChatPreviewPreference105} from './chatPreviewPrivacy105';
 import {isInvitationPreview75,INVITATION_PREVIEW_LABEL75} from './invitationInbox75';
@@ -24,7 +25,7 @@ import type {InboxRow} from './chatInbox';
 import type {DirectInboxRow,DirectPeer} from './directMessages';
 
 type Props={
-  accountId:string;groups:InboxRow[];directs:DirectInboxRow[];
+  accountId:string;authToken:string;groups:InboxRow[];directs:DirectInboxRow[];
   loading:boolean;error:string;isForeground:boolean;
   onRefresh:()=>void;onOpenGroup:(row:InboxRow)=>void;onOpenPrivate:(peer:DirectPeer)=>void;
   onOpenSaved:()=>void;
@@ -48,10 +49,12 @@ const folders: {value:ChatFolder;label:string}[]=[
  * sorting view. All actual access still goes through the existing APIs.
  */
 export default function UnifiedChatsPanel({
-  accountId,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,onOpenSaved,
+  accountId,authToken,groups,directs,loading,error,isForeground,onRefresh,onOpenGroup,onOpenPrivate,onOpenSaved,
   onScrollToTop170,mutedKeys,mutedLoaded,muteError,onToggleMute,
 }:Props){
   const [search,setSearch]=useState('');
+  const [newMessageOpen291,setNewMessageOpen291]=useState(false);
+  useEffect(()=>{setNewMessageOpen291(false);},[accountId]);
   const [folder,setFolder]=useState<ChatFolder>('all');
   const [extraFoldersOpen260,setExtraFoldersOpen260]=useState(false);
   // An account switch always closes secondary tools; no cross-account UI state.
@@ -347,6 +350,18 @@ export default function UnifiedChatsPanel({
         style={styles.savedShortcut} onPress={onOpenSaved}>
         <Text style={styles.savedShortcutText}>☆</Text>
       </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="New private message"
+        accessibilityHint="Choose from your accepted friends"
+        disabled={!isForeground||!authToken}
+        accessibilityState={{disabled:!isForeground||!authToken}}
+        onPress={()=>{
+          if(!isForeground||!authToken)return;
+          setToolsState290({accountId,open:false});
+          setNewMessageOpen291(true);
+        }}
+        style={styles.composeButton291}>
+        <Text style={styles.composeIcon291}>✎</Text>
+      </Pressable>
       <Pressable accessibilityRole="button"
         accessibilityLabel={toolsOpen290?'Hide chat display controls':'Show chat display controls'}
         accessibilityHint="Access refresh, preview privacy, layout and sorting"
@@ -358,6 +373,10 @@ export default function UnifiedChatsPanel({
         <Text style={styles.toolsToggleText290}>{toolsOpen290?'×':'☷'}</Text>
       </Pressable>
     </View>
+    {newMessageOpen291&&isForeground&&!!authToken&&
+      <NewMessagePicker291 accountId={accountId} token={authToken} isForeground={isForeground}
+        onClose={()=>setNewMessageOpen291(false)}
+        onSelect={peer=>{setNewMessageOpen291(false);onOpenPrivate(peer);}}/>}
     <View style={styles.searchWrap}>
       <Text style={styles.searchIcon}>⌕</Text>
       <TextInput value={search} onChangeText={setSearch}
@@ -675,6 +694,9 @@ const styles=StyleSheet.create({
   personUnreadDot193:{width:8,height:8,borderRadius:4,backgroundColor:'#8D80FF'},
   header:{flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:4,paddingBottom:4},
   headerTitle:{flex:1,gap:3},
+  composeButton291:{minHeight:44,minWidth:44,borderRadius:22,
+    backgroundColor:'#2C2936',alignItems:'center',justifyContent:'center'},
+  composeIcon291:{fontSize:24,fontWeight:'700',color:'#E9D8FF'},
   toolsToggle290:{minHeight:44,minWidth:44,borderRadius:22,
     backgroundColor:'#26272C',alignItems:'center',justifyContent:'center'},
   toolsToggleActive290:{backgroundColor:'#433657'},
