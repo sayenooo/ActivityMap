@@ -20,7 +20,8 @@ test('v292 pull action reuses current authorized requests, never a second custom
  const end=app.indexOf('\n  }',start);
  assert.ok(start>=0&&end>start);
  const handler=app.slice(start,end);
- assert.ok(handler.includes("screen!=='chats'||!token||!userId||!isForeground||switchingAccount"));
+ assert.ok(handler.includes("screen!=='chats'||!token||!userId||!isForeground||switchingAccount||"));
+ assert.ok(handler.includes('inboxLoading||directInboxLoading)return;'));
  assert.ok(handler.includes('setInboxRefreshTick(value => value + 1);'));
  assert.ok(handler.includes('setDirectInboxRefreshTick(value => value + 1);'));
  assert.ok(!handler.includes('api('));
