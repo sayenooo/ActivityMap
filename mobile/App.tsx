@@ -211,7 +211,8 @@ export default function App() {
   // Native inbox pull-to-refresh and the legacy Refresh button share
   // one authenticated action. No new network path or extra requests.
   function refreshChats292(){
-    if(screen!=='chats'||!token||!userId||!isForeground||switchingAccount)return;
+    if(screen!=='chats'||!token||!userId||!isForeground||switchingAccount||
+       inboxLoading||directInboxLoading)return;
     setInboxRefreshTick(value => value + 1);
     setDirectInboxRefreshTick(value => value + 1);
   }
