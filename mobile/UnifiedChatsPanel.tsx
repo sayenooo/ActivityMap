@@ -54,6 +54,10 @@ export default function UnifiedChatsPanel({
   const [search,setSearch]=useState('');
   const [folder,setFolder]=useState<ChatFolder>('all');
   const [extraFoldersOpen260,setExtraFoldersOpen260]=useState(false);
+  // An account switch always closes secondary tools; no cross-account UI state.
+  const [toolsState290,setToolsState290]=useState<{accountId:string;open:boolean}>({accountId,open:false});
+  const toolsOpen290=isForeground&&toolsState290.accountId===accountId&&toolsState290.open;
+  useEffect(()=>{setToolsState290({accountId,open:false});},[accountId]);
   const [visibleLimit169,setVisibleLimit169]=useState(CHAT_INBOX_BATCH169);
   // Session-only UI preference. A previous account's choice never flashes
   // while the next signed-in account's inbox is being mounted.
@@ -343,11 +347,79 @@ export default function UnifiedChatsPanel({
         style={styles.savedShortcut} onPress={onOpenSaved}>
         <Text style={styles.savedShortcutText}>☆</Text>
       </Pressable>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={toolsOpen290?'Hide chat display controls':'Show chat display controls'}
+        accessibilityHint="Access refresh, preview privacy, layout and sorting"
+        accessibilityState={{expanded:toolsOpen290}}
+        onPress={()=>setToolsState290(current=>({
+          accountId,open:current.accountId===accountId?!current.open:true,
+        }))}
+        style={[styles.toolsToggle290,toolsOpen290&&styles.toolsToggleActive290]}>
+        <Text style={styles.toolsToggleText290}>{toolsOpen290?'×':'☷'}</Text>
+      </Pressable>
+    </View>
+    <View style={styles.searchWrap}>
+      <Text style={styles.searchIcon}>⌕</Text>
+      <TextInput value={search} onChangeText={setSearch}
+        onFocus={()=>setToolsState290({accountId,open:false})} style={styles.search}
+        accessibilityLabel="Search all conversations"
+        accessibilityHint={previewsHidden105
+          ?'Searches chat names only while previews are hidden'
+          :'Searches chat names and visible message previews, not full chat history'}
+        placeholder={chatSearchPlaceholder172(previewsHidden105)} placeholderTextColor="#838590"
+        autoCapitalize="none" autoCorrect={false} returnKeyType="search"/>
+      {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
+        accessibilityHint="Clears the search without changing your chat folder"
+        onPress={()=>setSearch('')} style={styles.clearSearch172}>
+        <Text style={styles.clear}>×</Text>
+      </Pressable>}
+    </View>
+    {toolsOpen290&&<View style={styles.toolsPanel290} accessibilityLabel="Chat display controls">
+      <View style={styles.toolsHeader290}>
+        <Text style={styles.toolsTitle290}>Chat controls</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh all chats"
         disabled={!isForeground||loading} style={styles.refresh} onPress={onRefresh}>
         <Text style={styles.refreshText}>{loading?'…':'↻'}</Text>
       </Pressable>
-    </View>
+
+      </View>
+      <View style={styles.toolsDisplay290}>
+        <Text style={styles.toolsHint290}>Message previews · {previewsHidden105?'Hidden':'Shown'} · Layout</Text>
+        <View style={styles.toolsButtons290}>
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={previewsHidden105?'Show chat message previews':'Hide chat message previews'}
+        accessibilityState={{selected:previewsHidden105,disabled:!previewReady105}}
+        disabled={!previewReady105} onPress={togglePreviews105}
+        style={[styles.previewButton105,previewsHidden105&&styles.previewActive105]}>
+        <Text style={styles.previewIcon105}>{previewsHidden105?'🙈':'👁'}</Text>
+      </Pressable>
+      {folder!=='pinned'&&<Pressable accessibilityRole="button"
+        accessibilityLabel={compact104?'Switch to comfortable chat list':'Switch to compact chat list'}
+        accessibilityState={{selected:compact104,disabled:!densityReady104}}
+        disabled={!densityReady104} onPress={toggleDensity104}
+        style={[styles.densityButton104,compact104&&styles.densitySelected104]}>
+        <Text style={[styles.densityText104,compact104&&styles.densitySelectedText104]}>
+          {compact104?'Compact':'Comfy'}
+        </Text>
+      </Pressable>}
+
+        </View>
+      </View>
+    {folder!=='pinned'&&<View style={styles.sortBar103}>
+      <Text style={styles.sortLabel103}>Sort</Text>
+      <View style={styles.sortChoices103}>
+        {([{value:'recent',label:'Recent'},{value:'unread-first',label:'Unread first'}] as
+          {value:ChatSort103;label:string}[]).map(option=>
+          <Pressable key={option.value} accessibilityRole="button"
+            accessibilityLabel={`Sort chats: ${option.label}`}
+            accessibilityState={{selected:sortMode103===option.value}}
+            onPress={()=>setSortPreference103({accountId,mode:option.value})}
+            style={[styles.sortChoice103,sortMode103===option.value&&styles.sortSelected103]}>
+            <Text style={[styles.sortChoiceText103,
+              sortMode103===option.value&&styles.sortSelectedText103]}>{option.label}</Text>
+          </Pressable>)}
+      </View>
+    </View>}
     {unreadQuickTarget!==null&&<Pressable accessibilityRole="button"
       accessibilityLabel={unreadQuickTarget==='unread'
         ?`Show ${activeUnread} unread conversation${activeUnread===1?'':'s'}`
@@ -365,37 +437,7 @@ export default function UnifiedChatsPanel({
         {folder==='unread'?'Show all':'Review unread ›'}
       </Text>
     </Pressable>}
-    <View style={styles.searchWrap}>
-      <Text style={styles.searchIcon}>⌕</Text>
-      <TextInput value={search} onChangeText={setSearch} style={styles.search}
-        accessibilityLabel="Search all conversations"
-        accessibilityHint={previewsHidden105
-          ?'Searches chat names only while previews are hidden'
-          :'Searches chat names and visible message previews, not full chat history'}
-        placeholder={chatSearchPlaceholder172(previewsHidden105)} placeholderTextColor="#838590"
-        autoCapitalize="none" autoCorrect={false} returnKeyType="search"/>
-      {!!search&&<Pressable accessibilityRole="button" accessibilityLabel="Clear chats search"
-        accessibilityHint="Clears the search without changing your chat folder"
-        onPress={()=>setSearch('')} style={styles.clearSearch172}>
-        <Text style={styles.clear}>×</Text>
-      </Pressable>}
-      <Pressable accessibilityRole="button"
-        accessibilityLabel={previewsHidden105?'Show chat message previews':'Hide chat message previews'}
-        accessibilityState={{selected:previewsHidden105,disabled:!previewReady105}}
-        disabled={!previewReady105} onPress={togglePreviews105}
-        style={[styles.previewButton105,previewsHidden105&&styles.previewActive105]}>
-        <Text style={styles.previewIcon105}>{previewsHidden105?'🙈':'👁'}</Text>
-      </Pressable>
-      {folder!=='pinned'&&<Pressable accessibilityRole="button"
-        accessibilityLabel={compact104?'Switch to comfortable chat list':'Switch to compact chat list'}
-        accessibilityState={{selected:compact104,disabled:!densityReady104}}
-        disabled={!densityReady104} onPress={toggleDensity104}
-        style={[styles.densityButton104,compact104&&styles.densitySelected104]}>
-        <Text style={[styles.densityText104,compact104&&styles.densitySelectedText104]}>
-          {compact104?'Compact':'Comfy'}
-        </Text>
-      </Pressable>}
-    </View>
+    </View>}
     {searchReady172&&!!searchSummary172&&<Text accessibilityLiveRegion="polite"
       style={styles.searchSummary172}>{searchSummary172}</Text>}
     {folder==='all'&&!search.trim()&&archivedLoaded&&quickPeople193.length>0&&
@@ -417,7 +459,7 @@ export default function UnifiedChatsPanel({
                 person.unread>0&&styles.personAvatarUnread193]}>
                 <View style={styles.personAvatar193}>
                   <Text style={styles.personInitial193}>
-                    {person.title.trim().charAt(0).toUpperCase()}
+                    {chatAvatarInitial261(person.title)}
                   </Text>
                 </View>
               </View>
@@ -458,21 +500,6 @@ export default function UnifiedChatsPanel({
     </View>
     {extraFoldersOpen260&&<View style={styles.extraFolders260}>
       {secondaryInboxFolders260(folders).map(renderFolder260)}
-    </View>}
-    {folder!=='pinned'&&<View style={styles.sortBar103}>
-      <Text style={styles.sortLabel103}>Sort</Text>
-      <View style={styles.sortChoices103}>
-        {([{value:'recent',label:'Recent'},{value:'unread-first',label:'Unread first'}] as
-          {value:ChatSort103;label:string}[]).map(option=>
-          <Pressable key={option.value} accessibilityRole="button"
-            accessibilityLabel={`Sort chats: ${option.label}`}
-            accessibilityState={{selected:sortMode103===option.value}}
-            onPress={()=>setSortPreference103({accountId,mode:option.value})}
-            style={[styles.sortChoice103,sortMode103===option.value&&styles.sortSelected103]}>
-            <Text style={[styles.sortChoiceText103,
-              sortMode103===option.value&&styles.sortSelectedText103]}>{option.label}</Text>
-          </Pressable>)}
-      </View>
     </View>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
     {!!pinError&&<Text style={styles.error}>{pinError}</Text>}
@@ -648,6 +675,17 @@ const styles=StyleSheet.create({
   personUnreadDot193:{width:8,height:8,borderRadius:4,backgroundColor:'#8D80FF'},
   header:{flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:4,paddingBottom:4},
   headerTitle:{flex:1,gap:3},
+  toolsToggle290:{minHeight:44,minWidth:44,borderRadius:22,
+    backgroundColor:'#26272C',alignItems:'center',justifyContent:'center'},
+  toolsToggleActive290:{backgroundColor:'#433657'},
+  toolsToggleText290:{fontSize:23,fontWeight:'700',color:'#E9D8FF'},
+  toolsPanel290:{backgroundColor:'#1B1A21',borderWidth:1,borderColor:'#37323F',
+    borderRadius:18,padding:12,gap:10},
+  toolsHeader290:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},
+  toolsTitle290:{fontSize:13,color:'#F4F0FB',fontWeight:'800'},
+  toolsDisplay290:{gap:5},
+  toolsHint290:{color:'#ABA4B8',fontSize:11,fontWeight:'600'},
+  toolsButtons290:{flexDirection:'row',alignItems:'center',gap:9},
   title:{fontSize:29,fontWeight:'800',color:'#F6F6F8',letterSpacing:-0.6},
   subtitle:{fontSize:11,color:'#9597A1'},
   savedShortcut:{minWidth:44,minHeight:44,borderRadius:24,backgroundColor:'#303036',alignItems:'center',justifyContent:'center'},
@@ -665,7 +703,7 @@ const styles=StyleSheet.create({
   clearSearch172:{minHeight:44,minWidth:44,alignItems:'center',
     justifyContent:'center',borderRadius:11},
   searchSummary172:{fontSize:11,color:'#9B9DAC',fontWeight:'600',paddingHorizontal:7},
-  densityButton104:{minHeight:44,minWidth:55,paddingHorizontal:6,alignItems:'center',justifyContent:'center'},
+  densityButton104:{minHeight:44,minWidth:62,paddingHorizontal:6,alignItems:'center',justifyContent:'center'},
   densitySelected104:{backgroundColor:'#3C344A',borderRadius:14},
   densityText104:{fontSize:11,fontWeight:'700',color:'#B2B3BD'},
   densitySelectedText104:{color:'#DDCAFF'},
@@ -693,7 +731,7 @@ const styles=StyleSheet.create({
   sortBar103:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8,paddingHorizontal:5},
   sortLabel103:{fontSize:11,color:'#90919C',fontWeight:'700'},
   sortChoices103:{flexDirection:'row',gap:6},
-  sortChoice103:{minHeight:40,paddingHorizontal:12,borderRadius:13,backgroundColor:'#24252A',alignItems:'center',justifyContent:'center'},
+  sortChoice103:{minHeight:44,paddingHorizontal:12,borderRadius:13,backgroundColor:'#24252A',alignItems:'center',justifyContent:'center'},
   sortSelected103:{backgroundColor:'#41354F'},
   sortChoiceText103:{fontSize:11,color:'#A6A7B1',fontWeight:'700'},
   sortSelectedText103:{color:'#E3CBFF'},
