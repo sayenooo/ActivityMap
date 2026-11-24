@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { ActivityIndicator, Alert, AppState, Button, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Button, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -208,6 +208,13 @@ export default function App() {
   const [incomingFriendRequests, setIncomingFriendRequests] = useState<number | null>(null);
   const [friendRequestsRefreshTick, setFriendRequestsRefreshTick] = useState(0);
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
+  // Native inbox pull-to-refresh and the legacy Refresh button share
+  // one authenticated action. No new network path or extra requests.
+  function refreshChats292(){
+    if(screen!=='chats'||!token||!userId||!isForeground||switchingAccount)return;
+    setInboxRefreshTick(value => value + 1);
+    setDirectInboxRefreshTick(value => value + 1);
+  }
   const [discoveryNow, setDiscoveryNow] = useState(Date.now());
 
   // Mute is only a local preference for IN-APP unread banners. The
@@ -1656,6 +1663,10 @@ export default function App() {
         : <>
         <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}
           contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178]}
+          refreshControl={screen==='chats'&&!!token&&!!userId
+            ?<RefreshControl refreshing={isForeground&&(inboxLoading||directInboxLoading)}
+                onRefresh={refreshChats292} tintColor="#C9B5FA" colors={['#8D76DF']}/>
+            :undefined}
           keyboardShouldPersistTaps="handled">
         {screen!=='chats'&&<>
           <Text style={styles.heading}>ActivityMap</Text>
@@ -2463,10 +2474,7 @@ export default function App() {
           loading={inboxLoading || directInboxLoading}
           error={[inboxError, directInboxError].filter(Boolean).join(' ')}
           isForeground={isForeground}
-          onRefresh={() => {
-            setInboxRefreshTick(value => value + 1);
-            setDirectInboxRefreshTick(value => value + 1);
-          }}
+          onRefresh={refreshChats292}
           onOpenGroup={openChatFromInbox}
           onOpenPrivate={peer => setDirectPeer(peer)}
           onOpenSaved={()=>setSavedOpen(true)}
