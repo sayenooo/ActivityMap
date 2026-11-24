@@ -7,7 +7,7 @@
 # legacy reaction routes. Never report success against an older staging backend.
 # Requires Node.js 22 + npm. Full mode also requires Python 3.12/3.13.
 # First npm ci / pip install needs network access; -SkipInstall uses current dependencies.
-param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly, [switch]$RequireQuickHeartV245, [switch]$RequireChatBranchV271)
+param([switch]$SkipInstall, [switch]$CheckSupabase, [switch]$CheckRender, [switch]$MobileOnly, [switch]$RequireQuickHeartV245, [switch]$RequireChatBranchV271, [switch]$CheckExpoBundle)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -184,11 +184,36 @@ try {
         Invoke-Checked 'Mobile TypeScript check' { & npm run typecheck }
         Invoke-Checked 'Mobile unit tests' { & npm test }
         Invoke-Checked 'Expo dependency validation' { & npx expo install --check }
+        if ($CheckExpoBundle) {
+            # Production Metro export verifies the JS/asset bundle, not native compilation
+            # or an installed phone build. Never publish a QR for this verification.
+            # Use an unpredictable dedicated temporary folder; do not write to mobile/dist
+            # or delete an existing user's Expo export.
+            $bundleOutput294 = Join-Path ([System.IO.Path]::GetTempPath()) (
+                'activitymap-chat-metro-' + [System.Guid]::NewGuid().ToString('N'))
+            try {
+                Invoke-Checked 'Expo Android Metro export (no QR)' {
+                    & npx --no-install expo export --platform android --output-dir $bundleOutput294
+                }
+                if (-not (Test-Path -LiteralPath $bundleOutput294 -PathType Container)) {
+                    throw 'Metro export reported success without an output directory.'
+                }
+                $bundleFiles294 = @(Get-ChildItem -LiteralPath $bundleOutput294 -Recurse -File -ErrorAction Stop)
+                if ($bundleFiles294.Count -eq 0) {
+                    throw 'Metro export reported success without bundle or asset files.'
+                }
+                Write-Host "PASS: Metro produced $($bundleFiles294.Count) JS/asset output files (temporary, no QR)." -ForegroundColor Green
+            } finally {
+                if (Test-Path -LiteralPath $bundleOutput294) {
+                    Remove-Item -LiteralPath $bundleOutput294 -Recurse -Force
+                }
+            }
+        }
     } finally { Pop-Location }
 
     Write-Host ""
     if ($MobileOnly) {
-        Write-Host 'PASS: local mobile lockfile, TypeScript, unit tests and Expo dependency alignment. Native iPhone acceptance and remote CI remain separate.' -ForegroundColor Green
+        Write-Host 'PASS: local mobile lockfile, TypeScript, unit tests and Expo dependency alignment. Optional Android Metro export ran only with -CheckExpoBundle. Native iPhone acceptance and remote CI remain separate.' -ForegroundColor Green
     } else {
         Write-Host 'Checks passed. Live probes run only with -CheckSupabase/-CheckRender. Android and RFID need separate tests.' -ForegroundColor Green
     }
