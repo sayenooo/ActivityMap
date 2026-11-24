@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {ActivityIndicator,KeyboardAvoidingView,Modal,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
-import {isFriendEntry} from './friends';
+import {acceptedFriends291,searchAcceptedFriends291} from './newDirectChooser291';
 import {chatAvatarInitial261} from './chatInboxRow261';
 import type {FriendEntry} from './friends';
 import type {DirectPeer} from './directMessages';
@@ -37,13 +37,11 @@ export default function NewMessagePicker291({
       return()=>{generation.current++;};
     void api<unknown>('/me/friends',token).then(result=>{
       if(generation.current!==epoch)return;
-      if(!Array.isArray(result)){
+      const friends=acceptedFriends291(result,accountId);
+      if(!friends){
         setState({accountId,token,loaded:true,error:'Unable to verify friends.',friends:[]});
         return;
       }
-      // The API owns the friendship decision, not stored names or an old DM list.
-      const friends=result.filter(isFriendEntry).filter(entry=>
-        entry.status==='friends'&&entry.user_id!==accountId);
       setState({accountId,token,loaded:true,error:'',friends});
     }).catch(()=>{
       if(generation.current===epoch)
@@ -54,10 +52,8 @@ export default function NewMessagePicker291({
 
   const authorized=state.accountId===accountId&&state.token===token&&
     state.loaded&&isForeground&&!state.error;
-  const query=search.trim().toLocaleLowerCase();
-  const matches=useMemo(()=>authorized?state.friends.filter(friend=>
-    friend.display_name.toLocaleLowerCase().includes(query)):[],
-    [authorized,state.friends,query]);
+  const matches=useMemo(()=>authorized?searchAcceptedFriends291(state.friends,search):[],
+    [authorized,state.friends,search]);
   function choose(friend:FriendEntry){
     if(!authorized||selected.current||!state.friends.some(row=>
       row.user_id===friend.user_id&&row.status==='friends'&&
