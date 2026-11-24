@@ -2459,7 +2459,7 @@ export default function App() {
             setScreen('organize');
           }} />}
         {token && screen === 'chats' && userId && <UnifiedChatsPanel key={userId}
-          accountId={userId} groups={inboxRows} directs={directInboxRows}
+          accountId={userId} authToken={token} groups={inboxRows} directs={directInboxRows}
           loading={inboxLoading || directInboxLoading}
           error={[inboxError, directInboxError].filter(Boolean).join(' ')}
           isForeground={isForeground}
