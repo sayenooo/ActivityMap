@@ -23,6 +23,7 @@ import {currentDirectReaction282} from './currentDirectReaction282';
 import {currentDirectDelete283} from './currentDirectDelete283';
 import {currentDirectMenuAction284} from './currentDirectMenuAction284';
 import {chatEditConflict287} from './chatEditConflict287';
+import {chatEditAck288} from './chatEditAck288';
 import type {DirectMenuTicket284} from './currentDirectMenuAction284';
 import type {DirectDeleteTicket283} from './currentDirectDelete283';
 import {directSharedEventsDeck278} from './directSharedEventsDeck278';
@@ -262,6 +263,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
+  const editTypingEpoch288=useRef(0);
   const editComposerRef181=useRef<TextInput>(null);
   const replyComposerRef183=useRef<TextInput>(null);
   const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
@@ -739,6 +741,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setMutating(true);setError('');
     const current=instance.current;
     const editTarget270=editingMessage.id;
+    const submittedEditText288=editingText;
+    const submittedTypingEpoch288=editTypingEpoch288.current;
     const savedEditTicket270:SavedEditTicket270={
       scope:directScope156,sessionRevision:0,
       editIntent:editIntentRevision270.current,messageId:editTarget270,
@@ -753,13 +757,29 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
          saved.sent_at!==editingMessage.sent_at||!!saved.deleted_at)
         throw Error('Message edit not confirmed.');
       if(current===instance.current&&latestDirectScope167.current===directScope156){
-        // An asynchronous poll may delete or change the original AFTER our
-        // PATCH started. Never reinsert it from an old server acknowledgement.
-        setMessages(before=>chatEditConflict287(editingMessage,
-          before.find(row=>row.id===editTarget270))==='ready'
-          ?mergeDirectMessages(before,[saved]):before);
-        // A Cancel or a new Reply/Edit can happen before this server ACK.
+        // Even a confirmed PATCH can race a poll or newer Edit. Never close
+        // the composer if the current server history contradicts the ACK.
+        const live288=committedReaction282.current.scope===directScope156
+          ?committedReaction282.current.rows.find(row=>row.id===editTarget270)
+          :null;
+        const ack288=chatEditAck288(editingMessage,saved,live288,submittedEditText288);
+        if(ack288==='conflict'){
+          if(editIntentRevision270.current===savedEditTicket270.editIntent)
+            Alert.alert('Message changed while saving',
+              'Your edit remains in the editor. Review the newest message before trying again.');
+          return;
+        }
+        if(ack288==='apply')
+          setMessages(before=>chatEditAck288(editingMessage,saved,
+            before.find(row=>row.id===editTarget270),submittedEditText288)==='apply'
+            ?mergeDirectMessages(before,[saved]):before);
+        // The latest typing intent is independent of the Edit selection
+        // epoch: typing again while PATCH runs must never be erased.
         if(editIntentRevision270.current===savedEditTicket270.editIntent){
+          if(editTypingEpoch288.current!==submittedTypingEpoch288){
+            setEditingMessage(saved); // Rebase unsent typing onto confirmed edit.
+            return;
+          }
           const returnFocus270=allowSavedEditReturn270(
             savedEditTicket270,directScope156,0,editIntentRevision270.current,
             editingMessage?.id,isForeground,true,
@@ -1951,7 +1971,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     <View style={styles.composer}>
       {editingMessage
         ? <TextInput ref={editComposerRef181} style={[styles.input,inputFocused135&&styles.inputFocused135]}
-            value={editingText} onChangeText={setEditingText}
+            value={editingText} onChangeText={value=>{
+              editTypingEpoch288.current+=1;setEditingText(value);
+            }}
             onFocus={()=>handleDirectComposerFocus280(false)} onBlur={()=>setInputFocused135(false)}
             multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}
             accessibilityLabel="Edit private message text"
