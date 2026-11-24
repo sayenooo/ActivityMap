@@ -142,19 +142,41 @@ try {
         }
         $sdkState = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') (Get-Location).Path
         if ($LASTEXITCODE -ne 0) { throw 'Expo SDK inspection failed' }
+        # v289: a fresh worktree has no node_modules. Install the committed
+        # lockfile in mobile-only mode; never regenerate or auto-upgrade it.
         if ($sdkState -eq 'UPGRADE') {
             if ($MobileOnly) {
-                throw "Mobile-only verification will not mutate Expo SDK packages or the lockfile. Review git status and run a clean npm ci after restoring compatible tracked dependencies."
+                if ($SkipInstall) {
+                    throw "Mobile-only verification will not mutate Expo SDK packages or the lockfile. Run without -SkipInstall to install the committed lockfile."
+                }
+                Invoke-Checked 'Validate committed lockfile before fresh mobile install' {
+                    & node (Join-Path $root 'scripts\verify_mobile_lockfile_v120.cjs') --strict
+                }
+                Invoke-Checked 'Install locked Expo dependencies in fresh mobile checkout' {
+                    & npm ci --no-audit --no-fund
+                }
+            } else {
+                if ($SkipInstall) {
+                    throw 'SDK 58 dependencies not installed yet. Run scripts\start_mobile_demo_windows.ps1 once to upgrade.'
+                }
+                Invoke-Checked 'Migrate Expo 58 package-lock and dependencies' { & npm install --no-audit --no-fund }
+                Invoke-Checked 'Align Expo 58 native versions' { & npx expo install --fix --npm }
             }
-            if ($SkipInstall) {
-                throw 'SDK 58 dependencies not installed yet. Run scripts\start_mobile_demo_windows.ps1 once to upgrade.'
-            }
-            Invoke-Checked 'Migrate Expo 58 package-lock and dependencies' { & npm install --no-audit --no-fund }
-            Invoke-Checked 'Align Expo 58 native versions' { & npx expo install --fix --npm }
         } elseif ($sdkState -eq 'READY') {
-            if (-not $SkipInstall) { Invoke-Checked 'Install Expo mobile dependencies' { & npm ci --no-audit --no-fund } }
+            if (-not $SkipInstall) {
+                if ($MobileOnly) {
+                    Invoke-Checked 'Validate committed lockfile before mobile reinstall' {
+                        & node (Join-Path $root 'scripts\verify_mobile_lockfile_v120.cjs') --strict
+                    }
+                }
+                Invoke-Checked 'Install Expo mobile dependencies' { & npm ci --no-audit --no-fund }
+            }
         } else {
             throw "Unexpected Expo SDK inspection: $sdkState"
+        }
+        $verifiedSdk289 = & node (Join-Path $root 'scripts\check_mobile_sdk.cjs') (Get-Location).Path
+        if ($LASTEXITCODE -ne 0 -or $verifiedSdk289 -ne 'READY') {
+            throw 'Expo SDK remains incompatible after dependency preparation. No mobile PASS.'
         }
         Invoke-Checked 'Committed Expo lockfile integrity (strict)' {
             & node (Join-Path $root 'scripts\verify_mobile_lockfile_v120.cjs') --strict
