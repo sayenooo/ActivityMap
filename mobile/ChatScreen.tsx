@@ -41,6 +41,7 @@ import {currentLoadedMenu281} from './currentLoadedMenu281';
 import {currentGroupMenuAction285} from './currentGroupMenuAction285';
 import {currentGroupReply286} from './currentGroupReply286';
 import {chatEditConflict287} from './chatEditConflict287';
+import {chatEditAck288} from './chatEditAck288';
 import type {GroupReplyOwner286} from './currentGroupReply286';
 import type {GroupMenuTicket285,CommittedGroupMenu285} from './currentGroupMenuAction285';
 import {failedGroupAction201} from './failedGroupAction201';
@@ -1297,8 +1298,13 @@ export default function ChatScreen({
     revision:editScope216,value:'',
   });
   const editingText=visibleGroupEdit216(editingTextState216,editScope216,'');
-  const setEditingText=(value:string)=>
+  // A new keystroke while an Edit POST is in flight must not be wiped by
+  // its ACK, even if the user retypes the same text as before.
+  const editTypingEpoch288=useRef(0);
+  const setEditingText=(value:string)=>{
+    editTypingEpoch288.current+=1;
     setEditingTextState216({revision:sendOwner202.current.revision,value});
+  };
   // One synchronous edit/delete lock for both actions, scoped by group epoch.
   const groupMutationLock216=useRef<GroupMutationLock216>({
     revision:-1,action:null,messageId:null,
@@ -1418,6 +1424,7 @@ export default function ChatScreen({
     if(!latest287||!canEditOwnText(latest287))return;
     const startedRevision207=mutationOwner207.current.revision;
     const targetId207=editingMessage.id;
+    const submittedTypingEpoch288=editTypingEpoch288.current;
     if(!beginGroupMutation216('edit',targetId207,startedRevision207))return;
     const savedEditTicket270:SavedEditTicket270={
       scope:photoScope124,sessionRevision:replyRevision217,
@@ -1425,13 +1432,26 @@ export default function ChatScreen({
       focusedAtSubmit:editComposerRef181.current?.isFocused()===true,
     };
     try{
-      await onEditMessage(targetId207,text);
-      // Only the original session and still-active Edit intent may close the
-      // composer. A user may have cancelled during the network request.
+      const saved288=await onEditMessage(targetId207,text);
+      // The parent may already have published the ACK into group history;
+      // otherwise the original row must still be present and unchanged.
       if(!currentGroupSend202(startedRevision207,mutationOwner207.current)||
          !currentGroupSend202(replyRevision217,sendOwner202.current))return;
+      const live288=committedReply286.current.scope===mutationScope207
+        ?committedReply286.current.rows.get(targetId207):null;
+      const ack288=chatEditAck288(editingMessage,saved288,live288,text);
       const sameIntent270=editIntentRevision270.current===savedEditTicket270.editIntent;
+      if(ack288==='conflict'){
+        if(sameIntent270)
+          Alert.alert('Message changed while saving',
+            'Your edit remains in the editor. Review the newest message before trying again.');
+        return;
+      }
       if(sameIntent270){
+        if(editTypingEpoch288.current!==submittedTypingEpoch288){
+          setEditingMessage(saved288); // Preserve text for a follow-up edit.
+          return;
+        }
         const returnFocus270=allowSavedEditReturn270(
           savedEditTicket270,photoScope124,replyRevision217,editIntentRevision270.current,
           editingMessage?.id,isForeground,chat.status==='ACTIVE',
