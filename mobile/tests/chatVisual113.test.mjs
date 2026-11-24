@@ -55,8 +55,8 @@ test('v113 messages keep actual sender names, times, delivery status and failure
  assert.ok(group.includes('getSenderName(item)'));
  assert.ok(group.includes('displayMessageTime(item.sent_at)'));
  assert.ok(group.includes('Not confirmed'));
- assert.ok(group.includes('accessibilityLabel={failedGroupActionLabel201(draft)}'));
- assert.ok(group.includes("import {failedGroupAction201,failedGroupActionLabel201} from './failedGroupAction201';"));
+ assert.ok(group.includes("accessibilityLabel={failedAction272==='copy'"));
+ assert.ok(group.includes("import {failedGroupAction201} from './failedGroupAction201';"));
  assert.ok(dm.includes('message.sender_id===userId'));
  assert.ok(dm.includes('message.deleted_at'));
 });
@@ -99,9 +99,9 @@ test('v113 group message composer accommodates real iPhone keyboard resizing',()
 });
 test('v113 send still uses original callbacks and disabled empty states',()=>{
  assert.ok(group.includes('onPress={sendSelectedReply}'));
- assert.ok(group.includes('disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
+ assert.ok(group.includes('disabled={!draftReady250 || draftError250 || busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
  assert.ok(dm.includes('onPress={()=>void send()}'));
- assert.ok(dm.includes('disabled={!draft.trim()||sending||'));
+ assert.ok(dm.includes('disabled={!draftReady70||draftLoadError70||!draft.trim()||sending||'));
   assert.ok(dm.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
   assert.ok(dm.includes('const replyUnavailable165=!!replyTo&&!replyPreviewTarget163;'));
  assert.ok(dm.includes('sendLock.current=true'));
@@ -137,7 +137,7 @@ test('v113 private chat remains private and does not expose event invitations as
 test('v113 existing navigation keeps two distinct chat entrypoints and new styling does not add APIs',()=>{
  assert.ok(app.includes('<UnifiedChatsPanel key={userId}'));
  assert.ok(app.includes('onOpenPrivate={peer => setDirectPeer(peer)}'));
- assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
+ assert.ok(app.includes('onOpenChat={openExploreChat227}'));
  for(const source of [group,dm]){
   assert.ok(!source.includes('/api/v113'));
   assert.ok(!source.includes('requestForegroundPermissions'));
