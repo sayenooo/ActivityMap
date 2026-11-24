@@ -85,7 +85,7 @@ test('v270 group Save records current edit intent before awaited mutation',()=>{
  assert.ok(groupSave.includes('editIntent:editIntentRevision270.current,messageId:targetId207'));
  assert.ok(groupSave.includes('focusedAtSubmit:editComposerRef181.current?.isFocused()===true'));
  assert.ok(groupSave.indexOf('const savedEditTicket270:SavedEditTicket270=')<
-   groupSave.indexOf('await onEditMessage(targetId207,text)'));
+   groupSave.indexOf('const saved288=await onEditMessage(targetId207,text)'));
 });
 test('v270 group checks current session and matching edit intent after network ACK',()=>{
  assert.ok(groupSave.includes('currentGroupSend202(startedRevision207,mutationOwner207.current)'));
@@ -97,7 +97,7 @@ test('v270 group checks current session and matching edit intent after network A
  assert.ok(groupSave.includes('setEditingMessage(current=>current?.id===targetId207?null:current)'));
 });
 test('v270 group only hands focus off on success, not failed Save or manual Cancel',()=>{
- const success=groupSave.indexOf('await onEditMessage(targetId207,text)');
+ const success=groupSave.indexOf('const saved288=await onEditMessage(targetId207,text)');
  const focus=groupSave.indexOf('if(returnFocus270)cancelEditFocus268.current=');
  const catchAt=groupSave.indexOf('}catch(reason){');
  assert.ok(success>=0&&focus>success&&catchAt>focus);
@@ -109,11 +109,11 @@ test('v270 private Save validates matching server ID before merging',()=>{
  assert.ok(privateSave.includes("if(!validDirectMessage(saved)||saved.id!==editTarget270)"));
  assert.ok(privateSave.includes("throw Error('Message edit not confirmed.')"));
  assert.ok(privateSave.includes('latestDirectScope167.current===directScope156'));
- assert.ok(privateSave.includes('setMessages(before=>chatEditConflict287(editingMessage,'));
+ assert.ok(privateSave.includes('setMessages(before=>chatEditAck288(editingMessage,saved,'));
  assert.ok(privateSave.includes("?mergeDirectMessages(before,[saved]):before"));
 });
 test('v270 private late ACK updates history but cannot close a newer Edit intent',()=>{
- const idx=privateSave.indexOf('setMessages(before=>chatEditConflict287(editingMessage,');
+ const idx=privateSave.indexOf('setMessages(before=>chatEditAck288(editingMessage,saved,');
  const conditional=privateSave.indexOf('if(editIntentRevision270.current===savedEditTicket270.editIntent)');
  const reset=privateSave.indexOf("setEditingMessage(null);setEditingText('');setSelectedMessage(null);");
  assert.ok(idx>=0&&conditional>idx&&reset>conditional);
