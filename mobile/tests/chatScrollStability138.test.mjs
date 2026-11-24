@@ -100,9 +100,12 @@ test('v138 faster latest visibility uses 80ms native scroll throttling',()=>{
  assert.ok(direct.includes('scrollEventThrottle={80}'));
  assert.ok(!group.includes('scrollEventThrottle={200}'));
 });
-test('v138 content measurement resets when switching group or account',()=>{
+test('v138/v237 content measurement resets before the next group renders',()=>{
  assert.ok(group.includes('const lastContentHeight138=useRef<number|null>(null);'));
- assert.ok(group.includes('useEffect(()=>{lastContentHeight138.current=null;},[activityId,userId]);'));
+ assert.ok(group.includes("const viewportScope237=[activityId??'',userId??'',authToken??''].join('|');"));
+ assert.ok(group.includes('if(nextViewport237!==viewportOwner237.current){'));
+ assert.ok(group.includes('lastContentHeight138.current=null;'));
+ assert.ok(group.includes('key={viewportRevision237}'));
 });
 test('v138 preserves the keyboard viewport reanchor and search selection',()=>{
  assert.ok(group.includes('onLayout={() => {'));

@@ -16,9 +16,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Choose a profile photo to share with your activity groups only when you opt in.",
+          "photosPermission": "Allow ActivityMap to access photos and videos you choose to share in your activity groups.",
           "microphonePermission": false,
-          "cameraPermission": "ActivityMap does not need camera access to choose a profile picture."
+          "cameraPermission": "ActivityMap does not use the camera when you choose a file from Photos."
         }
       ]
     ]

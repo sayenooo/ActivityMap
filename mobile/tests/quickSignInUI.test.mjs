@@ -7,7 +7,7 @@ const profile = readFileSync(new URL('../ProfilePanel.tsx', import.meta.url),'ut
 const secureVault = readFileSync(new URL('../quickAccountVault.ts', import.meta.url),'utf8');
 
 test('saved test accounts require a deliberate tap and use refresh, never stored passwords',()=>{
-  assert.ok(app.includes('Saved test accounts'));
+  assert.ok(app.includes('Saved accounts on this device'));
   assert.ok(app.includes('quickEmails.map(savedEmail =>'));
   assert.ok(app.includes('accessibilityLabel={`Sign in as ${savedEmail}`}'));
   assert.ok(app.includes('const saved = await quickVault.current.get(savedEmail)'));

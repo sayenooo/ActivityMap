@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {sizeWithinLimit,isValidGroupMedia,galleryVideoMime} from '../groupMediaValidation.ts';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const chat=read('../ChatScreen.tsx');
+const mediaBubble=read('../GroupMediaBubble186.tsx');
 const app=read('../App.tsx');
 const joined=read('../JoinedChatPanel.tsx');
 const backend=read('../../backend/app/main.py');
@@ -23,7 +24,7 @@ test('server-owned pinned messages require organizer and same-chat message',()=>
  assert.ok(!friendFix.includes("to anon;"));
  assert.ok(backend.includes("rpc('chat_pin_message'"));
  assert.ok(chat.includes("accessibilityLabel=\"Jump to pinned message\""));
- assert.ok(chat.includes("accessibilityLabel={groupSettings.pinned_message_id===item.id?'Unpin message':'Pin message'}"));
+ assert.ok(chat.includes("accessibilityLabel={groupSettings.pinned_message_id===actionMessage.id?'Unpin message':'Pin message'}"));
 });
 test('new storage bucket stays private and each asset has authenticated per-activity permissions',()=>{
  assert.ok(sql.includes("'activitymap-chat-media','activitymap-chat-media',false"));
@@ -61,8 +62,9 @@ test('both group routes share real photo/video uploads and actual media renderin
  assert.ok(app.includes('onUploadMedia={uploadChatMedia}'));
  assert.ok(joined.includes('onUploadMedia={sendUploadedMedia}'));
  assert.ok(chat.includes('accessibilityLabel="Attach photo or video"'));
- assert.ok(chat.includes('accessibilityLabel="Shared group photo"'));
- assert.ok(chat.includes('accessibilityLabel="Open shared video"'));
+ assert.ok(chat.includes('<GroupMediaBubble186 messageId={item.id}'));
+ assert.ok(mediaBubble.includes('accessibilityLabel="Shared group photo"'));
+ assert.ok(chat.includes("canOpenVideo186?'Open shared group video'"));
  assert.ok(chat.includes('accessibilityLabel="Remove group media"'));
 });
 test('review toggle does NOT falsely claim automatic visual classification',()=>{

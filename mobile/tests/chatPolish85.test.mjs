@@ -112,7 +112,7 @@ test('v85 search navigation has minimum 44-point touch targets',()=>{
 });
 
 test('v85 empty DM has clear actionable wording without fake content',()=>{
-  assert.ok(chat.includes('ListEmptyComponent={messages.length===0&&!loading&&pendingDirect131.length===0?<View style={styles.emptyChat85}>'));
+  assert.ok(chat.includes('ListEmptyComponent={messages.length===0&&!loading&&scopedPending275.length===0?<View style={styles.emptyChat85}>'));
   assert.ok(chat.includes('</View>:undefined}'));
   assert.ok(chat.includes('renderItem={renderDirectMessage161}'));
   assert.ok(chat.includes('No messages yet'));

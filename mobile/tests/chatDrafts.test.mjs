@@ -70,7 +70,8 @@ test('both actual conversation screens persist user drafts and clear on real sen
  assert.ok(joined.includes('onDraftChange={setDraft}'));
  assert.ok(read('../App.tsx').includes("useChatDraft(userId ?? '', 'group', selected?.id ?? '')"),
    'Explore activity chat uses the same account-scoped saved group composer');
- assert.ok(hook.includes('if(active&&!touched.current)setLocalDraft(value)'));
+ assert.ok(hook.includes('applyLoadedDraft205(active,scope,scopeOwner205.current,'));
+ assert.ok(hook.includes('scopedDraftStatus205(scope,loadStatus205,editorRevision249)'));
  assert.ok(hook.includes("drafts.save(accountId,kind,threadId,value)"));
  assert.ok(hook.includes('chatDraftVault106'),'hook must use shared vault');
  assert.ok(read('../chatDraftVault106.ts').includes('expo-secure-store'),

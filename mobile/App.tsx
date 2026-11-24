@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { ActivityIndicator, Alert, AppState, Button, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -12,6 +12,7 @@ import ChatScreen from './ChatScreen';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
+import {chatDraftVault106} from './chatDraftVault106';
 import type { ChatMember } from './ChatScreen';
 import JoinedChatPanel from './JoinedChatPanel';
 import UnifiedChatsPanel from './UnifiedChatsPanel';
@@ -34,7 +35,6 @@ import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
-import DiscoverHero108 from './DiscoverHero108';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import {categoryCounts109,categoryCountText109} from './categoryCounts109';
 import type { MainTab } from './BottomTabs';
@@ -46,6 +46,20 @@ import { incomingFriendRequestCount } from './friendRequests38';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
+import {advanceManualInboxRefresh293} from './manualInboxRefresh293';
+import type {ManualInboxRefresh293} from './manualInboxRefresh293';
+import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
+import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
+import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
+import {reactionWriteAndRefresh220} from './reactionWriteAndRefresh220';
+import {verifiedGroupReactionAck241,verifiedQuickHeartAck245} from './groupReactionAck241';
+import {groupRefreshDenied225,readOnlyAfterGroupRefreshFailure225,pauseGroupChatUntilVerified227} from './groupRefreshRecovery225';
+import {mayApplyGroupForward224} from './groupForwardSurface224';
+import {mayForwardToCurrentGroup228} from './groupForwardGuard228';
+import {visibleGroupForward231,needsJoinedForwardPreflight231} from './visibleGroupForward231';
+import {forwardGroupWritable233} from './forwardGroupWindow233';
+import {isVerifiedChatEpoch229} from './groupChatAuthEpoch229';
+import {verifiedGroupMessages277} from './groupHistoryView277';
 import { SessionVault } from './sessionVault';
 import { QuickAccountVault } from './quickAccountVault';
 import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
@@ -87,6 +101,8 @@ export default function App() {
   const [username, setUsername] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+  const [guestExplore298,setGuestExplore298]=useState(false);
+  const [passwordVisible298,setPasswordVisible298]=useState(false);
   const [quickEmails, setQuickEmails] = useState<string[]>([]);
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const [token, setToken] = useState<string>();
@@ -114,7 +130,7 @@ export default function App() {
   const [directInboxRefreshTick, setDirectInboxRefreshTick] = useState(0);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
-  const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
+  const [exploreMode, setExploreMode] = useState<'map' | 'list'>('list');
   const [mapFocusId, setMapFocusId] = useState<string | null>(null);
   const [mapIsReady, setMapIsReady] = useState(false);
   // v94: hide the large optional pin picker until explicitly requested.
@@ -137,9 +153,13 @@ export default function App() {
   const [membership, setMembership] = useState<Participation | null>(null);
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useChatDraft(userId ?? '', 'group', selected?.id ?? '');
+  const [draft, setDraft, draftReady250, draftError250, retryDraft250] =
+    useChatDraft(userId ?? '', 'group', selected?.id ?? '');
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  // User-initiated retry invalidates any in-flight poll and immediately
+  // starts the same authenticated access + history verification path.
+  const [chatRetryTick242,setChatRetryTick242]=useState(0);
   const [chatMembersIntent67,setChatMembersIntent67]=useState(false);
   const [joinedChatActivity, setJoinedChatActivity] = useState<Activity | null>(null);
   // v99: only a user-triggered Details preview remembers its exact chat.
@@ -191,6 +211,35 @@ export default function App() {
   const [incomingFriendRequests, setIncomingFriendRequests] = useState<number | null>(null);
   const [friendRequestsRefreshTick, setFriendRequestsRefreshTick] = useState(0);
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
+  const [manualRefresh293,setManualRefresh293]=useState<ManualInboxRefresh293|null>(null);
+  const manualRefreshing293=!!manualRefresh293&&manualRefresh293.accountId===userId&&
+    manualRefresh293.sessionEpoch===sessionEpoch.current.snapshot()&&
+    screen==='chats'&&!!token&&isForeground&&!switchingAccount;
+  // The two inbox requests are independent, so a manual indicator finishes
+  // only after both have started and completed; background polls cannot open it.
+  useEffect(()=>{
+    setManualRefresh293(current=>advanceManualInboxRefresh293(current,
+      userId??null,sessionEpoch.current.snapshot(),
+      screen==='chats'&&!!token&&isForeground&&!switchingAccount,
+      inboxLoading,directInboxLoading));
+  },[userId,token,screen,isForeground,switchingAccount,inboxLoading,directInboxLoading]);
+  // A stalled or aborted request must never leave RefreshControl spinning forever.
+  useEffect(()=>{
+    if(!manualRefresh293)return;
+    const stale=manualRefresh293;
+    const timeout=setTimeout(()=>setManualRefresh293(current=>current===stale?null:current),30000);
+    return()=>clearTimeout(timeout);
+  },[manualRefresh293]);
+  // Native pull-to-refresh and the existing Refresh button share one authorized
+  // action; each is gated against duplicate requests and prior account sessions.
+  function refreshChats292(){
+    if(screen!=='chats'||!token||!userId||!isForeground||switchingAccount||
+       inboxLoading||directInboxLoading||manualRefreshing293)return;
+    setManualRefresh293({accountId:userId,sessionEpoch:sessionEpoch.current.snapshot(),
+      groupSeen:false,directSeen:false});
+    setInboxRefreshTick(value => value + 1);
+    setDirectInboxRefreshTick(value => value + 1);
+  }
   const [discoveryNow, setDiscoveryNow] = useState(Date.now());
 
   // Mute is only a local preference for IN-APP unread banners. The
@@ -301,6 +350,7 @@ export default function App() {
       // Release its busy lock here, otherwise the old action's finally ignores it.
       actionInFlight.current = false;
       setBusy(false);
+      setGuestExplore298(false);setPasswordVisible298(false);
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
       setJoinedChatActivity(null);setGroupChatReturn99(null);
@@ -715,6 +765,75 @@ export default function App() {
   }, [selected?.id]);
 
   selectedEventId.current = selected?.id ?? null;
+  // Group sticker/GIF sends can resolve after closing and reopening the
+  // same activity. The session revision distinguishes even A -> closed -> A.
+  const chatMediaScope211=[
+    selected?.id??'',userId??'',token??'',chatOpen?'open':'closed',
+    isForeground?'foreground':'background',chat?.status??'',
+  ].join('|');
+  const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
+  chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
+  // A standalone My Events group may differ from the Explore selection.
+  // An A-B-A transition or app background invalidates its preflight.
+  const joinedForwardScope231=[
+    joinedChatActivity?.id??'',userId??'',token??'',
+    isForeground?'foreground':'background',
+  ].join('|');
+  const joinedForwardOwner231=useRef({scope:joinedForwardScope231,revision:0});
+  joinedForwardOwner231.current=nextGroupSendOwner202(joinedForwardOwner231.current,joinedForwardScope231);
+  // Closing and reopening the SAME activity is a new chat authorization
+  // session, not a continuation of the previous history GET.
+  const historyScope221=[selected?.id??'',userId??'',token??'',screen,
+    chatOpen?'open':'closed',isForeground?'foreground':'background'].join('|');
+  const historyClock221=useRef<GroupHistoryClock221>({
+    scope:historyScope221,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0,
+  });
+  historyClock221.current=nextGroupHistoryScope221(historyClock221.current,historyScope221);
+  // Only a fully authenticated chat-access + history response authorizes
+  // writes in this precise foreground/open/account epoch. The revision
+  // changes immediately on background, chat reopen and group switching.
+  const verifiedGroupHistoryRevision229=useRef<number|null>(null);
+  const verifiedChat229=chat&&isVerifiedChatEpoch229(
+    verifiedGroupHistoryRevision229.current,historyClock221.current.revision)
+    ?chat:pauseGroupChatUntilVerified227(chat);
+  // Auth status and history must share the SAME verified epoch. While a
+  // different account, event, token, or reopened chat awaits new permission,
+  // keep old plaintext out of the rendered group history entirely.
+  const verifiedGroupRows277=verifiedGroupMessages277(
+    messages,verifiedGroupHistoryRevision229.current,
+    historyClock221.current.revision,
+    !!token&&!!userId&&!!selected&&chatOpen&&isForeground);
+  function canWriteCurrentGroup229():boolean{
+    return !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&
+      chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
+        verifiedGroupHistoryRevision229.current,historyClock221.current.revision);
+  }
+  function startHistoryRead221():GroupHistoryTicket221{
+    const value=beginGroupHistoryRead221(historyClock221.current);
+    historyClock221.current=value.clock;return value.ticket;
+  }
+  function applyHistoryRead221(ticket:GroupHistoryTicket221,rows:Message[]):boolean{
+    const before=historyClock221.current;
+    const after=acceptGroupHistory221(before,ticket);
+    if(after===before)return false;
+    historyClock221.current=after;setMessages(rows);return true;
+  }
+  function noteHistoryWrite221(){
+    historyClock221.current=barrierGroupHistoryWrite221(historyClock221.current);
+  }
+  function revokeHistory223(){
+    historyClock221.current=revokeGroupHistory223(historyClock221.current);
+    verifiedGroupHistoryRevision229.current=null;
+  }
+  function openExploreChat227(){
+    if(!selected||!token||!userId||!chat||!isForeground)return;
+    // A previous ACTIVE status is never authority to SEND after reopening.
+    // Preserve previously verified bubbles as read-only while a fresh
+    // authenticated access check is dispatched immediately.
+    revokeHistory223();
+    setChat(previous=>pauseGroupChatUntilVerified227(previous));
+    setChatOpen(true);
+  }
 
   // Reset the one-shot People deep link whenever the chat closes or the
   // selected activity changes. It must never follow another account or event.
@@ -725,34 +844,82 @@ export default function App() {
   // Poll the displayed activity so hardware confirmation becomes visible in the app.
   // Cleanup prevents responses for the previous account/event from overwriting the current view.
   useEffect(() => {
-    if (!token || !selected || screen !== 'explore' || !isForeground) return;
+    if (!token || !selected || (screen !== 'explore' && !chatOpen) || !isForeground) return;
     let active = true;
     let inFlight = false;
     const generation = sessionEpoch.current.snapshot();
     const id = selected.id;
+    function handleChatRefreshFailure225(reason:unknown,historyRevision226:number) {
+      // Even if the activity ID is unchanged, closing/reopening this chat,
+      // leaving the event or revoking access starts a different auth epoch.
+      if(historyClock221.current.revision!==historyRevision226)return;
+      // A transient outage must immediately expire previous write authority,
+      // even before React commits the downgraded read-only status.
+      verifiedGroupHistoryRevision229.current=null;
+      // Known permission denial is authoritative. A timeout/503 is not.
+      // Only previously authorized messages may remain, and sending is paused.
+      if(groupRefreshDenied225(reason)){
+        revokeHistory223();
+        setChat(null);setMessages([]);
+      }else{
+        setChat(previous=>
+          historyClock221.current.revision===historyRevision226
+            ?readOnlyAfterGroupRefreshFailure225(previous):previous);
+      }
+    }
     async function refresh() {
       if (inFlight) return;
       inFlight = true;
+      const historyRevision226=historyClock221.current.revision;
       try {
         const [p, details] = await Promise.all([
           api<Participation | null>(`/activities/${id}/participation`, token),
           api<Activity>(`/activities/${id}`, token),
         ]);
-        if (!active || !sessionEpoch.current.isCurrent(generation)) return;
+        if (!active || !sessionEpoch.current.isCurrent(generation) ||
+            selectedEventId.current!==id ||
+            historyClock221.current.revision!==historyRevision226) return;
         setMembership(p); setMembershipReady(true); setSelected(details); setConnection('');
         // Keep the Explore list in sync with changes observed in a selected event.
         setItems(previous => previous.map(item => item.id === details.id ? details : item));
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
+          if (!active || !sessionEpoch.current.isCurrent(generation) ||
+              selectedEventId.current!==id ||
+              historyClock221.current.revision!==historyRevision226) return;
+          const ticket221=startHistoryRead221();
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
-          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(access); setMessages(rows); }
-        } catch {
-          if (active && sessionEpoch.current.isCurrent(generation)) { setChat(null); setMessages([]); }
+          if(!access||!['ACTIVE','READ_ONLY'].includes(access.status)||!Array.isArray(rows))
+            throw Error('Invalid verified chat response.');
+          if (active && sessionEpoch.current.isCurrent(generation) &&
+              selectedEventId.current===id &&
+              historyClock221.current.revision===historyRevision226) {
+            // Mark the verified epoch only after BOTH responses were validated.
+            // Message GET ordering is independent, but permission must belong
+            // to the current open/foreground chat before enabling composer.
+            // A GET made obsolete by a newer local write must NOT authorize
+            // presentation of older rows or re-enable an ACTIVE composer.
+            if(applyHistoryRead221(ticket221,rows)){
+              verifiedGroupHistoryRevision229.current=historyRevision226;
+              setChat(previous=>historyClock221.current.revision===historyRevision226
+                ?access:previous);
+            }
+          }
+        } catch (reason) {
+          if (active && sessionEpoch.current.isCurrent(generation) &&
+              selectedEventId.current===id &&
+              historyClock221.current.revision===historyRevision226) {
+            handleChatRefreshFailure225(reason,historyRevision226);
+          }
         }
-      } catch {
-        if (active && sessionEpoch.current.isCurrent(generation)) {
-          setConnection('Connection unavailable. Status may be out of date.');
-          setChat(null); setMessages([]);
+      } catch (reason) {
+        if (active && sessionEpoch.current.isCurrent(generation) &&
+            selectedEventId.current===id &&
+            historyClock221.current.revision===historyRevision226) {
+          setConnection(groupRefreshDenied225(reason)
+            ? 'Activity access is unavailable.'
+            : 'Connection unavailable. Status may be out of date.');
+          handleChatRefreshFailure225(reason,historyRevision226);
         }
       }
       finally { inFlight = false; }
@@ -760,10 +927,11 @@ export default function App() {
     void refresh();
     const timer = setInterval(() => { void refresh(); }, 2000);
     return () => { active = false; clearInterval(timer); };
-  }, [token, selected?.id, screen, isForeground]);
+  }, [token, selected?.id, screen, chatOpen, isForeground, chatRetryTick242]);
 
   function clearLiveAccount() {
     sessionEpoch.current.invalidate();
+    revokeHistory223();
     actionInFlight.current = false;
     setBusy(false);
     setConnection('');
@@ -777,6 +945,7 @@ export default function App() {
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
     setCalendarCreateIntent55(null);
     setAuthMode('signin');
+    setGuestExplore298(false);setPasswordVisible298(false);setRegistrationUsername('');
     setScreen('explore');
   }
 
@@ -798,6 +967,10 @@ export default function App() {
   function logout() {
     // Full sign-out is distinct from switching: remove EVERY locally saved
     // login token so the next person with the phone cannot sign in as them.
+    // Clear temporary plaintext failed-draft recovery *synchronously*, before
+    // React schedules the account UI teardown; late device failures cannot
+    // re-create it. Encrypted persisted drafts remain scoped to the account.
+    chatDraftVault106.discardVolatileDrafts259();
     clearLiveAccount();
     setQuickEmails([]);
     setSwitchingAccount(true);
@@ -811,6 +984,8 @@ export default function App() {
   async function expireSession(expiredEmail: string) {
     // A single expired account must not delete other deliberately saved
     // testing accounts. Only explicit full Sign out forgets every account.
+    // Expired credentials also revoke unsaved in-memory plaintext recovery.
+    chatDraftVault106.discardVolatileDrafts259();
     clearLiveAccount();
     setSwitchingAccount(true);
     try {
@@ -1063,18 +1238,22 @@ export default function App() {
 
   async function sendChatMessage(content: string, replyToId?: string): Promise<Message> {
     const text = content.trim();
-    if (!token || !selected || chat?.status !== 'ACTIVE' || !userId || !text) {
+    if (!token || !selected || chat?.status !== 'ACTIVE' || !userId || !text ||
+        !canWriteCurrentGroup229()) {
       throw new Error('Chat is not currently writable.');
     }
     const eventId = selected.id;
     const generation = sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     // Each request freezes its own content and reply target. No global
     // actionInFlight lock: typing a second message must never wait for GET.
     // A 422 reply error is reported as failed, never silently sent as a quote.
     const saved = await api<Message>(`/activities/${eventId}/messages`, token, 'POST',
       replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
     if (!saved?.id) throw new Error('Server did not confirm your message.');
-    if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
+    if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId &&
+        historyClock221.current.revision===historyRevision221) {
+      noteHistoryWrite221();
       setMessages(previous => previous.some(message => message.id === saved.id)
         ? previous : [...previous, saved]);
     }
@@ -1082,60 +1261,95 @@ export default function App() {
   }
 
   async function editChatMessage(messageId:string,content:string):Promise<Message>{
-    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     const saved=await api<Message>(
       `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
       token,'PATCH',{content});
     if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
-    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId&&
+       historyClock221.current.revision===historyRevision221){
+      noteHistoryWrite221();
       setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    }
     return saved;
   }
   async function deleteChatMessage(messageId:string):Promise<Message>{
-    if(!token||!selected||!userId||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    if(!token||!selected||!userId||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id,epoch=sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     const saved=await api<Message>(
       `/activities/${activityId}/messages/${encodeURIComponent(messageId)}`,
       token,'DELETE');
     if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion not confirmed.');
-    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId)
+    if(sessionEpoch.current.isCurrent(epoch)&&selectedEventId.current===activityId&&
+       historyClock221.current.revision===historyRevision221){
+      noteHistoryWrite221();
       setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
+    }
     return saved;
   }
   async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
-    if(!token||!userId||!selected||chat?.status!=='ACTIVE')throw Error('Chat is not writable.');
+    if(!token||!userId||!selected||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id;
     const generation=sessionEpoch.current.snapshot();
+    const historyRevision221=historyClock221.current.revision;
     const saved=await uploadGroupMedia<Message>(activityId,token,asset);
-    if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId)
+    if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId&&
+       historyClock221.current.revision===historyRevision221){
+      noteHistoryWrite221();
       setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
+    }
   }
 
   async function sendChatMedia(content: string): Promise<boolean> {
-    try {
+    if(!selected||!chatOpen||!isForeground||!canWriteCurrentGroup229())return false;
+    const eventId211=selected.id;
+    const revision211=chatMediaOwner211.current.revision;
+    const accountEpoch211=sessionEpoch.current.snapshot();
+    const isCurrent211=()=>currentGroupSend202(revision211,chatMediaOwner211.current)&&
+      sessionEpoch.current.isCurrent(accountEpoch211)&&
+      selectedEventId.current===eventId211;
+    try{
       await sendChatMessage(content);
-      return true;
-    } catch (reason) {
-      Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
+      return isCurrent211();
+    }catch(reason){
+      if(isCurrent211())
+        Alert.alert('ActivityMap',reason instanceof Error?reason.message:'Unable to send media.');
       return false;
     }
   }
 
-  async function reactChatMessage(messageId: string, emoji: string): Promise<boolean> {
-    if (!token || !selected || actionInFlight.current) return false;
+  async function reactChatMessage(messageId: string, emoji: string, quickAdd245=false): Promise<boolean> {
+    if(quickAdd245&&emoji!=='❤️')return false;
+    if (!token || !selected || !userId || !isForeground || chat?.status !== 'ACTIVE' ||
+        !canWriteCurrentGroup229() || actionInFlight.current) return false;
     let saved = false;
     await action(async () => {
       const eventId = selected.id;
       const generation = sessionEpoch.current.snapshot();
-      await api(`/activities/${eventId}/messages/reactions`, token, 'POST',
-        { message_id: messageId, emoji });
-      if (!sessionEpoch.current.isCurrent(generation) || selectedEventId.current !== eventId) return;
-      saved = true;
-      const updated = await api<Message[]>(`/activities/${eventId}/messages`, token);
-      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
-        setMessages(updated);
-      }
+      const historyRevision221=historyClock221.current.revision;
+      const stillCurrent=()=>sessionEpoch.current.isCurrent(generation)&&
+        selectedEventId.current===eventId&&isForeground&&
+        historyClock221.current.revision===historyRevision221;
+      saved = await reactionWriteAndRefresh220(
+        () => api(`/activities/${eventId}/messages/reactions${quickAdd245?'/quick-heart':''}`, token, 'POST',
+          quickAdd245?{message_id:messageId}:{message_id:messageId,emoji}).then(result=>{
+            if(!verifiedGroupReactionAck241(result,messageId,emoji)||
+               (quickAdd245&&!verifiedQuickHeartAck245(result,messageId)))
+              throw new Error('Reaction was not confirmed by the server.');
+            if(stillCurrent())noteHistoryWrite221();
+            return result;
+          }),
+        () => {
+          const ticket=startHistoryRead221();
+          return api<Message[]>(`/activities/${eventId}/messages`, token)
+            .then(rows=>({ticket,rows}));
+        },
+        snapshot=>{applyHistoryRead221(snapshot.ticket,snapshot.rows);},
+        stillCurrent,
+      );
     });
     return saved;
   }
@@ -1144,14 +1358,53 @@ export default function App() {
     if(!token||!userId||!isForeground||!validForwardTarget(target))throw Error('Cannot forward while signed out.');
     const verified=userId,session=sessionEpoch.current.snapshot();
     if(target.kind==='group'){
-      const eligible=inboxRows.some(row=>row.activity.id===target.id&&row.activity.status==='ACTIVE');
+      const eligible=inboxRows.some(row=>row.activity.id===target.id&&
+        forwardGroupWritable233(row.activity,Date.now()));
       if(!eligible)throw Error('This activity chat is no longer available.');
+      // The visible My Events group takes priority over stale Explore state.
+      const visible231=visibleGroupForward231(
+        joinedChatActivity?.id??null,selectedEventId.current,chatOpen);
+      if(!mayForwardToCurrentGroup228(target.id,
+          visible231?.kind==='explore'?visible231.id:null,verifiedChat229?.status??null))
+        throw Error('This group is read-only until access is verified.');
+      if(needsJoinedForwardPreflight231(target.id,visible231)){
+        // JoinedChatPanel alone owns its live access status. Confirm it with
+        // the existing authenticated GET before attempting a Forward POST.
+        const startedJoinedRevision231=joinedForwardOwner231.current.revision;
+        const [freshAccess231,freshRows231]=await Promise.all([
+          api<Chat>(`/activities/${encodeURIComponent(target.id)}/chat-access`,token),
+          api<Message[]>(`/activities/${encodeURIComponent(target.id)}/messages`,token),
+        ]);
+        if(!currentGroupSend202(startedJoinedRevision231,joinedForwardOwner231.current)||
+           !sessionEpoch.current.isCurrent(session)||userId!==verified||!isForeground)
+          throw Error('Forward interrupted by a chat switch. Check the destination first.');
+        if(!freshAccess231||freshAccess231.status!=='ACTIVE'||!Array.isArray(freshRows231))
+          throw Error('This group is read-only until access is verified.');
+      }
+      // Capture both view and history lifetimes BEFORE the network request.
+      // A -> B -> A, closing/reopening a chat, losing access or backgrounding
+      // must not re-insert an old response into a newly authorized timeline.
+      const forwardStarted224={
+        destinationId:target.id,visibleId:selectedEventId.current,
+        chatOpen:visible231?.kind==='explore'&&chatOpen,
+        chatRevision:chatMediaOwner211.current.revision,
+        historyRevision:historyClock221.current.revision,
+      };
       const saved=await api<Message>(
         `/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content});
       if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
         throw Error('Forward status is unknown. Check the destination chat first.');
-      if(selectedEventId.current===target.id&&chatOpen)
+      if(mayApplyGroupForward224(forwardStarted224,{
+        destinationId:target.id,visibleId:selectedEventId.current,
+        chatOpen:visibleGroupForward231(
+          joinedChatActivity?.id??null,selectedEventId.current,chatOpen)?.kind==='explore'&&chatOpen,
+        chatRevision:chatMediaOwner211.current.revision,
+        historyRevision:historyClock221.current.revision,
+      })){
+        noteHistoryWrite221();
         setMessages(rows=>rows.some(row=>row.id===saved.id)?rows:[...rows,saved]);
+      }
+      // The destination is still refreshed even if it is not the open group.
       setInboxRefreshTick(value=>value+1);
     }else{
       const eligible=directInboxRows.some(row=>row.user_id===target.id&&validDirectInbox(row));
@@ -1165,6 +1418,7 @@ export default function App() {
   }
 
   function openActivityDetails(activity: Activity, origin: AppScreen63) {
+    revokeHistory223();
     // A new details route must never inherit another private chat's Back target.
     setDirectReturn88(null);setGroupChatReturn99(null);
     // Switching directly from event A to B must not briefly display A's
@@ -1187,6 +1441,7 @@ export default function App() {
       await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST');
       if (!sessionEpoch.current.isCurrent(generation)) return;
       if (wasJoined && selectedEventId.current === eventId) {
+        revokeHistory223();
         setChat(null); setMessages([]); setChatOpen(false);
       }
       const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
@@ -1198,8 +1453,101 @@ export default function App() {
     });
   }
 
+  // Auth and public discovery are separate journeys; a guest explicitly opts in.
+  if(restoringSession||switchingAccount||(!token&&!guestExplore298))return (
+    <SafeAreaView style={styles.authSafe298}>
+      <KeyboardAvoidingView style={styles.scroll} behavior={Platform.OS==='ios'?'padding':undefined}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.authContent298}>
+          <View style={styles.authBrand298}>
+            <View style={styles.authLogo298}><Text style={styles.authLogoText298}>A</Text><View style={styles.authLogoDot298}/></View>
+            <Text style={styles.authWordmark298}>ActivityMap</Text>
+            <Text style={styles.authTagline298}>Find your people. Make plans together.</Text>
+          </View>
+        {restoringSession || switchingAccount ? <View style={styles.authLoading298}>
+          <ActivityIndicator />
+          <Text style={styles.muted}>Restoring your secure sign-in…</Text>
+        </View> : !token ? <View style={styles.authForm298}>
+          <Text style={styles.authTitle298}>{authMode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
+          {authMode === 'register' && <TextInput style={styles.authInput298}
+            placeholder="Display name" accessibilityLabel="Display name" placeholderTextColor="#66758A" value={name} onChangeText={setName}
+            autoCapitalize="words" autoComplete="name" />}
+          {authMode === 'register' && <TextInput style={styles.authInput298}
+            placeholder="Choose username (e.g. sayenooo)" accessibilityLabel="Choose username" placeholderTextColor="#66758A" value={registrationUsername}
+            onChangeText={setRegistrationUsername} autoCapitalize="none"
+            autoCorrect={false} maxLength={30} />}
+          <TextInput style={styles.authInput298}
+            accessibilityLabel={authMode === 'signin' ? 'Email or username' : 'Email'} placeholderTextColor="#66758A"
+            placeholder={authMode === 'signin' ? 'Email or username' : 'Email'}
+            autoCapitalize="none"
+            keyboardType="default" autoCorrect={false}
+            autoComplete="email" textContentType="username"
+            value={email} onChangeText={setEmail} />
+          <View style={styles.authPasswordRow298}>
+          <TextInput style={[styles.authInput298,styles.authPasswordInput298]} placeholder="Password" accessibilityLabel="Password" placeholderTextColor="#66758A" secureTextEntry={!passwordVisible298}
+            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+            textContentType={authMode === 'register' ? 'newPassword' : 'password'}
+            value={password} onChangeText={setPassword} />
+          <Pressable accessibilityRole="button" accessibilityLabel={passwordVisible298?'Hide password':'Show password'} onPress={()=>setPasswordVisible298(v=>!v)} style={styles.authPasswordToggle298}>
+            <Text style={styles.authLinkText298}>{passwordVisible298?'Hide':'Show'}</Text>
+          </Pressable></View>
+          {authMode === 'signin' ? <View style={styles.authActions298}>
+            <AuthButton298 title="Sign in" disabled={busy||!email.trim()||!password} onPress={() => void action(async () => {
+              const normalizedEmail = email.trim();
+              const result = await api<AuthSession>('/auth/login', undefined, 'POST',
+                { identifier: normalizedEmail, password });
+              acceptSession(result, true, result.email ?? normalizedEmail); setPassword('');setPasswordVisible298(false);
+            })} />
+            <AuthButton298 title="Forgot password?" tone="link" disabled={busy} onPress={() => void action(async () => {
+              if (!email.trim()) throw new Error('Enter your account email above first.');
+              if (email.trim().startsWith('@') || !email.includes('@')) {
+                throw new Error('For password recovery, enter your email address rather than username.');
+              }
+              await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
+              Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
+            })} />
+            <AuthButton298 title="Create account" tone="outline" disabled={busy} onPress={() => {
+              setAuthMode('register'); setPassword('');setPasswordVisible298(false);
+            }} />
+          </View> : <View style={styles.authActions298}>
+            <AuthButton298 title="Register" disabled={busy||!name.trim()||!registrationUsername.trim()||!email.trim()||!password} onPress={() => void action(async () => {
+              const requestedHandle = registrationUsername.trim().toLowerCase().replace(/^@/, '');
+              if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
+                throw new Error('Username must have 3–30 letters, numbers or underscores.');
+              }
+              await api('/auth/register', undefined, 'POST', {
+                display_name: name, email: email.trim(), password, username: requestedHandle,
+              });
+              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
+              setAuthMode('signin'); setPassword('');setPasswordVisible298(false);
+            })} />
+            <AuthButton298 title="Back to sign in" tone="link" disabled={busy} onPress={() => {
+              setAuthMode('signin'); setPassword('');setPasswordVisible298(false);
+            }} />
+          </View>}
+          {authMode === 'signin' && quickEmails.length > 0 && <View style={styles.quickAccounts}>
+            <Text style={styles.quickTitle}>Saved accounts on this device</Text>
+            <Text style={styles.muted}>Choose an account to continue.</Text>
+            {quickEmails.map(savedEmail => <Pressable key={savedEmail}
+              accessibilityRole="button" accessibilityLabel={`Sign in as ${savedEmail}`}
+              style={styles.quickAccount} disabled={busy}
+              onPress={() => signInWithSavedAccount(savedEmail)}>
+              <Text style={styles.quickAccountEmail} numberOfLines={1}>{savedEmail}</Text>
+              <Text style={styles.quickAccountArrow}>›</Text>
+            </Pressable>)}
+          </View>}
+          {authMode==='register'&&<Text style={styles.authHint298}>Your @username must be unique. Use 3–30 letters, numbers or underscores, starting with a letter.</Text>}
+          {busy&&<ActivityIndicator color="#244FE8"/>}
+          {!!connection&&connection!=='Unable to load activities. Tap Refresh.'&&<Text accessibilityLiveRegion="polite" style={styles.authHint298}>{connection}</Text>}
+          {authMode==='signin'&&<AuthButton298 title="Explore as guest" tone="link" disabled={busy} onPress={()=>{setPassword('');setPasswordVisible298(false);setSelected(null);setScreen('explore');setGuestExplore298(true);}}/>}
+        </View> : null}
+          <Text style={styles.authFooter298}>Discover. Connect. Belong.</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178]}>
       {directPeer && token && userId
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
@@ -1312,8 +1660,10 @@ export default function App() {
             onOpenDirectMessage={peer => {
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
-        : chatOpen && selected && chat && token
-        ? <ChatScreen title={selected.title} userId={userId} chat={chat} messages={messages}
+        : chatOpen && selected && verifiedChat229 && token
+        ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={verifiedChat229} messages={verifiedGroupRows277}
+            historyReadSeq248={historyClock221.current.lastApplied}
+            historyWriteBarrier248={()=>historyClock221.current.writeBarrier}
             activity99={selected}
             onOpenActivityDetails99={()=>{
               if(!token||!userId||!selected||!chat||!chatOpen)return;
@@ -1325,6 +1675,8 @@ export default function App() {
               setScreen('explore');
             }}
             draft={draft} busy={busy} onDraftChange={setDraft}
+            draftReady250={draftReady250} draftError250={draftError250}
+            onRetryDraft250={retryDraft250}
             onSend={sendChatMessage} onReact={reactChatMessage}
             onEditMessage={editChatMessage} onDeleteMessage={deleteChatMessage}
             onForwardText={setForwardText}
@@ -1333,6 +1685,15 @@ export default function App() {
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');
             }}
             onBack={() => setChatOpen(false)}
+            onRetryChat={()=>{
+              if(!token||!userId||!selected||!chatOpen||!isForeground||
+                 selectedEventId.current!==selected.id)return;
+              // This does NOT grant authorization. The prior ACTIVE snapshot
+              // is masked until the existing verified refresh succeeds.
+              verifiedGroupHistoryRevision229.current=null;
+              setChat(previous=>pauseGroupChatUntilVerified227(previous));
+              setChatRetryTick242(value=>value+1);
+            }}
             initialMembersOpen67={chatMembersIntent67}
             onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}
             activityId={selected.id} authToken={token}
@@ -1345,7 +1706,7 @@ export default function App() {
               `/activities/${selected.id}/members/${encodeURIComponent(memberId)}/social-profile`, token)} />
         : selected && (!token || screen === 'explore')
         ? <ActivityDetailsPanel activity={selected} membership={membership}
-            membershipReady={membershipReady} token={token} userId={userId} chat={chat}
+            membershipReady={membershipReady} token={token} userId={userId} chat={verifiedChat229}
             unreadCount={unreadCounts[selected.id] ?? 0} busy={busy}
             connectionError={connection}
             backLabel={groupChatReturn99?.accountId===userId&&
@@ -1361,7 +1722,7 @@ export default function App() {
               setGroupChatReturn99(null);
               if(returning99?.source==='details'&&token&&chat){
                 setScreen(returning99.origin);
-                setChatOpen(true);
+                openExploreChat227();
                 return;
               }
               if(returning99?.source==='standalone'&&token){
@@ -1385,7 +1746,7 @@ export default function App() {
             isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
             favoriteBusy={favoriteBusy||!favoriteReady}
             onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
-            onOpenChat={() => setChatOpen(true)}
+            onOpenChat={openExploreChat227}
             onOpenMyEvents97={() => {
               // v97: only the currently authenticated, verified member can
               // navigate to their own private My Events account section.
@@ -1403,7 +1764,7 @@ export default function App() {
               const isOrganizer=selected.organizer_id===userId;
               if(!isMember&&!isOrganizer)return;
               setChatMembersIntent67(true);
-              setChatOpen(true);
+              openExploreChat227();
             }}
             onInviteFriend70={peer=>{
               if(!selected||!token||!userId||!canShareActivity(selected,Date.now()))
@@ -1420,9 +1781,15 @@ export default function App() {
               setScreen('chats');
             }} />
         : <>
-        <ScrollView ref={mainScrollRef} style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.heading}>ActivityMap</Text>
-        <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
+        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}
+          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178]}
+          refreshControl={screen==='chats'&&!!token&&!!userId
+            ?<RefreshControl refreshing={manualRefreshing293}
+                onRefresh={refreshChats292} tintColor="#C9B5FA" colors={['#8D76DF']}/>
+            :undefined}
+          keyboardShouldPersistTaps="handled">
+        {screen!=='chats'&&screen!=='explore'&&<Text style={styles.heading}>ActivityMap</Text>}
+        {!token&&guestExplore298&&<Pressable accessibilityRole="button" accessibilityLabel="Sign in from guest Explore" style={styles.guestSignIn298} onPress={()=>{setSelected(null);setGuestExplore298(false);}}><Text style={styles.authLinkText298}>Sign in →</Text></Pressable>}
         {token && userId && newDirectMessage && screen !== 'chats' &&
           <Pressable accessibilityRole="button"
             accessibilityLabel="View new private messages" style={styles.unreadBanner}
@@ -1452,85 +1819,16 @@ export default function App() {
           })}>
           <Text style={styles.unreadBannerText}>🔔 {bannerGroupUnread > 99 ? '99+' : bannerGroupUnread} new group messages · View</Text>
         </Pressable>}
-        {restoringSession || switchingAccount ? <View style={styles.section}>
-          <ActivityIndicator />
-          <Text style={styles.muted}>Restoring your secure sign-in…</Text>
-        </View> : !token ? <View style={styles.section}>
-          <Text style={styles.subtitle}>{authMode === 'signin' ? 'Welcome back' : 'Create an account'}</Text>
-          {authMode === 'signin' && quickEmails.length > 0 && <View style={styles.quickAccounts}>
-            <Text style={styles.quickTitle}>Saved test accounts</Text>
-            <Text style={styles.muted}>Choose a saved account to sign in without a password.</Text>
-            {quickEmails.map(savedEmail => <Pressable key={savedEmail}
-              accessibilityRole="button" accessibilityLabel={`Sign in as ${savedEmail}`}
-              style={styles.quickAccount} disabled={busy}
-              onPress={() => signInWithSavedAccount(savedEmail)}>
-              <Text style={styles.quickAccountEmail} numberOfLines={1}>{savedEmail}</Text>
-              <Text style={styles.quickAccountArrow}>›</Text>
-            </Pressable>)}
-          </View>}
-          {authMode === 'register' && <TextInput style={styles.input}
-            placeholder="Display name for registration" value={name} onChangeText={setName}
-            autoCapitalize="words" autoComplete="name" />}
-          {authMode === 'register' && <TextInput style={styles.input}
-            placeholder="Choose username (e.g. sayenooo)" value={registrationUsername}
-            onChangeText={setRegistrationUsername} autoCapitalize="none"
-            autoCorrect={false} maxLength={30} />}
-          <TextInput style={styles.input}
-            placeholder={authMode === 'signin' ? 'Email or username' : 'Email'}
-            autoCapitalize="none"
-            keyboardType="default" autoCorrect={false}
-            autoComplete="email" textContentType="username"
-            value={email} onChangeText={setEmail} />
-          <TextInput style={styles.input} placeholder="Password" secureTextEntry
-            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-            textContentType={authMode === 'register' ? 'newPassword' : 'password'}
-            value={password} onChangeText={setPassword} />
-          {authMode === 'signin' ? <View style={styles.buttons}>
-            <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
-              const normalizedEmail = email.trim();
-              const result = await api<AuthSession>('/auth/login', undefined, 'POST',
-                { identifier: normalizedEmail, password });
-              acceptSession(result, true, result.email ?? normalizedEmail); setPassword('');
-            })} />
-            <Button title="Forgot password?" disabled={busy} onPress={() => void action(async () => {
-              if (!email.trim()) throw new Error('Enter your account email above first.');
-              if (email.trim().startsWith('@') || !email.includes('@')) {
-                throw new Error('For password recovery, enter your email address rather than username.');
-              }
-              await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
-              Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
-            })} />
-            <Button title="Create account" disabled={busy} onPress={() => {
-              setAuthMode('register'); setPassword('');
-            }} />
-          </View> : <View style={styles.buttons}>
-            <Button title="Register" disabled={busy} onPress={() => void action(async () => {
-              const requestedHandle = registrationUsername.trim().toLowerCase().replace(/^@/, '');
-              if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
-                throw new Error('Username must have 3–30 letters, numbers or underscores.');
-              }
-              await api('/auth/register', undefined, 'POST', {
-                display_name: name, email: email.trim(), password, username: requestedHandle,
-              });
-              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
-              setAuthMode('signin'); setPassword('');
-            })} />
-            <Button title="Back to sign in" disabled={busy} onPress={() => {
-              setAuthMode('signin'); setPassword('');
-            }} />
-          </View>}
-          <Text style={styles.muted}>Only refresh tokens are saved in iPhone secure storage, never passwords. Use Switch account in Profile to change test accounts without typing again.</Text>
-        </View> : null}
         {busy && <ActivityIndicator />}
 
         {(!token || screen === 'explore') && <View style={styles.exploreSection}
           onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
-              <Text style={styles.exploreHeading}>Explore activities</Text>
+              <Text style={styles.exploreHeading}>Explore</Text>
               {/* Launcher compatibility markers belong in source, not on a small phone screen:
                   Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0 */}
-              <Text style={styles.exploreSubheading}>Discover activities, people and places.</Text>
+              <Text style={styles.exploreSubheading}>Find something to do near you.</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1539,9 +1837,18 @@ export default function App() {
             </Pressable>
           </View>
 
-          {!favoritesOnly&&<DiscoverHero108 total={exploreResults.length}
-            mode={exploreMode} onMap={()=>setExploreMode('map')}
-            onList={()=>{setExploreMode('list');setVisibleLimit(20);}}/>}
+          <View style={styles.exploreSearchRow}>
+            <Text style={styles.searchGlyph}>⌕</Text>
+            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places" placeholderTextColor="#66758A"
+              accessibilityLabel="Search activities or places" value={search}
+              onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
+              autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
+            {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
+              onPress={() => { setSearch(''); setVisibleLimit(20); }} style={styles.clearSearch}>
+              <Text style={styles.clearSearchText}>✕</Text>
+            </Pressable>}
+          </View>
+
           {token&&userId&&<View style={styles.favoriteTabs} accessibilityRole="tablist">
             <Pressable accessibilityRole="tab" accessibilityLabel="All explore activities"
               accessibilityState={{selected:!favoritesOnly}}
@@ -1570,18 +1877,6 @@ export default function App() {
               <Text style={styles.favoriteNoticeAction}>Clear unavailable</Text>
             </Pressable>
           </View>}
-
-          <View style={styles.exploreSearchRow}>
-            <Text style={styles.searchGlyph}>⌕</Text>
-            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places"
-              accessibilityLabel="Search activities or places" value={search}
-              onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
-              autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
-            {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
-              onPress={() => { setSearch(''); setVisibleLimit(20); }} style={styles.clearSearch}>
-              <Text style={styles.clearSearchText}>✕</Text>
-            </Pressable>}
-          </View>
 
           {/* v90 Quick Discover: one-tap local filters, backed by the SAME public list. */}
           <View style={styles.quickDiscover90}>
@@ -2018,10 +2313,10 @@ export default function App() {
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
             <Text style={styles.emptyEmoji}>🧭</Text>
-            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':'No activities match these filters'}</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
             <Text style={styles.emptyDescription}>{favoritesOnly
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
-              :'Try a different category, date or search phrase.'}</Text>
+              :connection==='Unable to load activities. Tap Refresh.'?'Check your connection and tap Refresh.':liveDiscoverable.length===0?'Check back later or refresh for new activities.':'Try a different category, date or search phrase.'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
               onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setRegistrationOpenOnly(false); setExploreSortMode('relevance'); setVisibleLimit(20); setFiltersExpanded(false); }}
               style={styles.resetFilters}>
@@ -2221,14 +2516,11 @@ export default function App() {
             setScreen('organize');
           }} />}
         {token && screen === 'chats' && userId && <UnifiedChatsPanel key={userId}
-          accountId={userId} groups={inboxRows} directs={directInboxRows}
+          accountId={userId} authToken={token} groups={inboxRows} directs={directInboxRows}
           loading={inboxLoading || directInboxLoading}
           error={[inboxError, directInboxError].filter(Boolean).join(' ')}
           isForeground={isForeground}
-          onRefresh={() => {
-            setInboxRefreshTick(value => value + 1);
-            setDirectInboxRefreshTick(value => value + 1);
-          }}
+          onRefresh={refreshChats292}
           onOpenGroup={openChatFromInbox}
           onOpenPrivate={peer => setDirectPeer(peer)}
           onOpenSaved={()=>setSavedOpen(true)}
@@ -2286,6 +2578,7 @@ export default function App() {
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
       {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}
+        dark178={screen==='chats'}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
         profileRequests={incomingFriendRequests} />}
       </>}
@@ -2299,9 +2592,43 @@ export default function App() {
   );
 }
 
+function AuthButton298({title,onPress,disabled=false,tone='primary'}:{title:string;onPress:()=>void;disabled?:boolean;tone?:'primary'|'outline'|'link'}){
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
+    style={[tone==='primary'?styles.authPrimary298:tone==='outline'?styles.authOutline298:styles.authLink298,disabled&&styles.authDisabled298]}>
+    <Text style={tone==='primary'?styles.authPrimaryText298:styles.authLinkText298}>{title}</Text>
+  </Pressable>;
+}
+
 const styles = StyleSheet.create({
+  authSafe298:{flex:1,backgroundColor:'#F2F5FC'},
+  authContent298:{flexGrow:1,justifyContent:'center',paddingHorizontal:24,paddingVertical:28,gap:26},
+  authBrand298:{alignItems:'center',gap:9,marginTop:12},
+  authLogo298:{width:74,height:74,borderRadius:24,backgroundColor:'#244FE8',alignItems:'center',justifyContent:'center'},
+  authLogoText298:{fontSize:44,fontWeight:'900',color:'#FFFFFF'},
+  authLogoDot298:{position:'absolute',right:10,bottom:11,width:13,height:13,borderRadius:7,backgroundColor:'#D5F962'},
+  authWordmark298:{fontSize:30,fontWeight:'900',letterSpacing:-1,color:'#141B32'},
+  authTagline298:{fontSize:14,color:'#52617A',textAlign:'center'},
+  authForm298:{gap:12},authLoading298:{alignItems:'center',gap:12,padding:20},
+  authTitle298:{fontSize:24,fontWeight:'800',color:'#141B32',marginBottom:2},
+  authInput298:{minHeight:56,borderWidth:1,borderColor:'#CBD5E4',backgroundColor:'#FFFFFF',borderRadius:13,paddingHorizontal:15,paddingVertical:12,fontSize:16,color:'#141B32'},
+  authPasswordRow298:{flexDirection:'row',alignItems:'center',backgroundColor:'#FFFFFF',borderRadius:13,borderWidth:1,borderColor:'#CBD5E4'},
+  authPasswordInput298:{flex:1,borderWidth:0,backgroundColor:'transparent'},
+  authPasswordToggle298:{minHeight:48,minWidth:64,justifyContent:'center',alignItems:'center'},
+  authActions298:{gap:8,marginTop:4},
+  authPrimary298:{minHeight:52,borderRadius:26,alignItems:'center',justifyContent:'center',backgroundColor:'#244FE8',paddingHorizontal:18},
+  authOutline298:{minHeight:50,borderRadius:25,borderWidth:1,borderColor:'#244FE8',alignItems:'center',justifyContent:'center',paddingHorizontal:18},
+  authLink298:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:10},
+  authPrimaryText298:{color:'#FFFFFF',fontSize:16,fontWeight:'800'},
+  authLinkText298:{color:'#2447C7',fontSize:15,fontWeight:'700'},
+  authDisabled298:{opacity:0.45},
+  authHint298:{color:'#52617A',fontSize:13,lineHeight:19},
+  authFooter298:{color:'#718098',fontSize:12,textAlign:'center',marginTop:8},
+  guestSignIn298:{alignSelf:'flex-end',minHeight:44,justifyContent:'center',paddingHorizontal:12},
   container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
-  exploreSection: { gap:16,paddingHorizontal:2,paddingVertical:8 },
+  chatsSafe178:{backgroundColor:'#141518'},
+  chatsScroll178:{backgroundColor:'#141518'},
+  chatsContent178:{backgroundColor:'#141518',padding:0,gap:0,paddingBottom:14},
+  exploreSection: { gap:12,paddingHorizontal:2,paddingVertical:8 },
   favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
   favoriteTab:{backgroundColor:'#EFF2F8',paddingVertical:11,
     paddingHorizontal:16,borderRadius:22,minHeight:44,justifyContent:'center'},
@@ -2370,15 +2697,14 @@ const styles = StyleSheet.create({
     shadowColor:'#24466e',shadowOpacity:0.04,shadowOffset:{width:0,height:3},
     shadowRadius:6,elevation:1 },
   searchGlyph: { fontSize: 25, color: '#6d84a0' },
-  exploreSearchInput: { flex: 1, fontSize: 14, color: '#1a2c45', paddingVertical: 10 },
+  exploreSearchInput: { flex: 1, fontSize: 16, color: '#1a2c45', paddingVertical: 12 },
   clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
-  quickDiscover90:{gap:11,backgroundColor:AM108.surface,borderRadius:20,
-    borderWidth:1,borderColor:AM108.border,paddingVertical:14,paddingHorizontal:13},
+  quickDiscover90:{gap:7,paddingVertical:3},
   quickDiscoverHeading90:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
   quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:'#25496e'},
   quickDiscoverCount90:{fontSize:11,color:'#607994',flexShrink:1},
   quickDiscoverChips90:{gap:7,alignItems:'center',paddingVertical:2,paddingRight:4},
-  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:14,
+  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:12,
     borderRadius:22,borderWidth:1,borderColor:AM108.border,backgroundColor:'#F6F8FC'},
   quickDiscoverChipActive90:{backgroundColor:AM108.primarySoft,borderColor:'#A5B7FF'},
   quickDiscoverChipText90:{fontSize:12,color:'#53718d',fontWeight:'700'},

@@ -135,7 +135,7 @@ test('v156 invitation jump uses a verified virtual index without forced scroll-t
 test('v77 clears transient invitation state when switching peer or account',()=>{
   assert.ok(chat.includes('setUnreadInvitationId77(null);setFocusedInvitationId77(null);'));
   assert.ok(chat.includes('pendingVirtualJump156.current=null'));
-  assert.ok(chat.includes('},[peerId,userId]);'));
+  assert.ok(chat.includes('},[peerId,userId,token]);'));
   assert.ok(app.includes("key={userId + ':' + directPeer.user_id}"));
 });
 

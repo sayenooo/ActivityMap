@@ -110,7 +110,7 @@ test('v139 helper is pure and preserves server reaction arrays',()=>{
  assert.equal(JSON.stringify(rows),before);
 });
 test('v139 group picker uses verified row reactions and selected metadata',()=>{
- assert.ok(group.includes("reactionChoice139(item.reactions,emoji,'group')"));
+ assert.ok(group.includes("reactionChoice139(actionMessage.reactions,emoji,'group')"));
  assert.ok(group.includes('accessibilityLabel={option139.label}'));
  assert.ok(group.includes('accessibilityState={{selected:option139.selected'));
  assert.ok(group.includes('option139.selected&&styles.reactionPicked139'));
@@ -125,17 +125,17 @@ test('v139 picker gives selected check and confirmed total without fake counts',
  for(const screen of [group,dm]){
   assert.ok(screen.includes("{option139.count>0&&<Text style={styles.reactionMeta139}>"));
   assert.ok(screen.includes("{option139.selected?'✓ ':''}{option139.count>99?'99+':option139.count}"));
-  assert.ok(screen.includes("reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary"));
+  assert.ok(screen.includes("reactionPicked139:{borderWidth:1.5,borderColor:'#D5B2FF'"));
  }
 });
 test('v139 existing six emoji pickers still call original authorized reaction handlers',()=>{
  assert.ok(group.includes('REACTION_EMOJIS.map(emoji => {'));
- assert.ok(group.includes('onPress={() => void reactToMessage(item.id, emoji)}'));
+ assert.ok(group.includes('onPress={() => void reactToMessage(actionMessage.id, emoji)}'));
  assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>{'));
  assert.ok(dm.includes('onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}'));
 });
 test('v139 group picker cannot send while another reaction is in flight',()=>{
- assert.ok(group.includes('disabled={!onReact||reactionBusyId128!==null||!!item.deleted_at}'));
+ assert.ok(group.includes('disabled={!onReact||reactionBusyId128!==null||!!actionMessage.deleted_at}'));
  assert.ok(group.includes('quickHeartAllowed128(messages.find(item=>item.id===messageId))'));
  assert.ok(group.includes('reactionLock128.current=true;'));
 });
@@ -144,13 +144,13 @@ test('v139 DM picker retains original request lock and deletion guard',()=>{
  assert.ok(dm.includes('if(!isForeground||message.deleted_at||reactionLock.current'));
  assert.ok(dm.includes('reactionLock.current=true;'));
 });
-test('v139 primary Reply Copy Forward Edit and collapsed dangerous actions remain',()=>{
+test('v181 primary Reply Copy Forward Edit and directly visible gated actions remain',()=>{
  for(const label of ['Reply to selected message','Copy group message','Forward group message','Edit own group message'])
   assert.ok(group.includes(label));
  for(const label of ['Reply to private message','Copy private message','Forward private message','Edit own private message'])
   assert.ok(dm.includes(label));
- assert.ok(group.includes('moreGroupActions129&&<View style={styles.actionExtraGrid129}>'));
- assert.ok(dm.includes('morePrivateActions129&&<View style={styles.actionExtras129}>'));
+ assert.ok(group.includes('<View style={styles.actionExtraGrid129}>'));
+ assert.ok(dm.includes('<View style={styles.actionExtras129}>'));
 });
 test('v139 no media uploads, new native modules, API endpoints, or chat writes in helper',()=>{
  for(const forbidden of ['fetch(', 'api(', 'SecureStore', 'AsyncStorage','setMessages(', 'onReact(', 'onSend(', 'setTimeout('])

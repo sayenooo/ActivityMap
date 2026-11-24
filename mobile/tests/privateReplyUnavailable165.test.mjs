@@ -12,7 +12,7 @@ const replyReady=(rows,id)=>id===null||directVisibleIndex156(rows,id)>=0;
 const sendStart=screen.indexOf('  async function send(){');
 const sendEnd=screen.indexOf('  async function editOwnMessage(){',sendStart);
 const send=screen.slice(sendStart,sendEnd);
-const replyStart=screen.indexOf('    {!!replyTo&&<View style={styles.replyComposer}>');
+const replyStart=screen.indexOf('    {!editingMessage&&!!replyTo&&<View style={styles.replyComposer}>');
 const replyEnd=screen.indexOf('    <View style={styles.composer}>',replyStart);
 const preview=screen.slice(replyStart,replyEnd);
 const input=screen.slice(replyEnd,screen.indexOf('  </KeyboardAvoidingView>;',replyEnd));

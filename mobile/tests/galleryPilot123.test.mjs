@@ -25,7 +25,7 @@ test('v123 ordinary iPhone JPEG photo passes only when group allows photos',()=>
 test('v123 HEIC Photos export is accepted for later safe local conversion',()=>{
  const asset={...photo,uri:'file:///tmp/export.HEIC',mimeType:'image/heic',
   fileName:'photo.heic'};
- assert.deepEqual(galleryPilotPreflight123(asset,true,true),{ok:true,kind:'photo'});
+ assert.deepEqual(gallerySelection184(picked.assets,true,true),{ok:true,kind:'photo'});
  assert.equal(sourcePhotoMime(asset.mimeType,asset.fileName,asset.uri),null);
 });
 test('v123 exported video extension wins over the original filename',()=>{
@@ -119,22 +119,23 @@ test('v123 beta iPhone gallery requires explicit confirmation and is not globall
  assert.ok(group.includes('attachments122.gallery && <Pressable'));
 });
 test('v123 selecting a media asset is protected against duplicate picker taps',()=>{
- assert.ok(group.includes('const uploadInFlight123=useRef(false)'));
- assert.ok(group.includes('uploadInFlight123.current||uploadBusy||busy'));
- assert.ok(group.indexOf('uploadInFlight123.current=true')<group.indexOf('ImagePicker.launchImageLibraryAsync'));
- assert.ok(group.includes('finally{uploadInFlight123.current=false;setUploadBusy(false);}'));
+ assert.ok(group.includes('const uploadInFlight123=useRef<{revision:number;active:boolean}>({'));
+ assert.ok(group.includes('uploadLockedNow212()||uploadBusy||busy'));
+ assert.ok(group.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true}')<group.indexOf('ImagePicker.launchImageLibraryAsync'));
+ assert.ok(group.includes('uploadInFlight123.current={revision:startedRevision212,active:false};'));
 });
 test('v123 switching group/account in native picker blocks an old upload callback',()=>{
  assert.ok(group.includes('galleryOwner123.current={activityId,authToken}'));
  assert.ok(group.includes('galleryOwner123.current.activityId!==owner123.activityId'));
  assert.ok(group.includes('galleryOwner123.current.authToken!==owner123.authToken'));
- assert.ok(group.includes('galleryPilotPreflight123(asset,'));
+ assert.ok(group.includes('gallerySelection184(picked.assets,'));
 });
 test('v123 beta gallery never advertises permissions the server has not granted',()=>{
- assert.ok(group.includes('groupSettings.allow_photos,groupSettings.allow_videos'));
+ assert.ok(group.includes('galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos'));
  assert.ok(group.includes('chat.status!==\'ACTIVE\''));
  assert.ok(group.includes('disabled={uploadBusy||busy||!groupSettings}'));
- assert.ok(group.includes('onUploadMedia(asset)'));
+ assert.ok(group.includes('await onUploadMedia(item.asset)'));
+ assert.ok(group.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
 });
 test('v123 repo keeps private authenticated raw uploads and no public asset URLs',()=>{
  const api=read('../../backend/app/main.py');

@@ -20,8 +20,8 @@ test('group edits can only target the author text and never failed or uploaded m
  assert.ok(group.includes('accessibilityLabel="Edit own group message"'));
  assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
  assert.ok(group.includes('accessibilityLabel="Save group message edit"'));
- assert.ok(group.includes("style={styles.editInput} multiline autoFocus maxLength={2000}"));
- assert.ok(group.includes('if(mine&&canEditOwnText(item))beginGroupEdit(item)'));
+ assert.ok(group.includes('value={editingText} onChangeText={setEditingText}'));
+ assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
 });
 
 test('group mutation actions are wired from both independent entry routes',()=>{
@@ -37,15 +37,15 @@ test('group mutation actions are wired from both independent entry routes',()=>{
 
 test('DM long-press edit and delete provide confirmations and preserve history order',()=>{
  // A long press reveals actions; releasing it must not trigger the tap-to-edit handler.
- assert.ok(dm.includes('onLongPress={()=>{'));
+ assert.ok(dm.includes('onLongPress={event=>{'));
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
- assert.ok(dm.includes('if(!message.deleted_at)setSelectedMessage(message);'));
+ assert.ok(dm.includes('if(!message.deleted_at){'));
  assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
  assert.ok(dm.includes('accessibilityLabel="Forward private message"'));
  assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
  // Both swipe-to-reply and long-press must suppress the release tap.
  assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current){'));
- assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;'));
+ assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;'));
  assert.ok(dm.includes("if(gesture==='reply'){"));
  assert.ok(dm.includes('accessibilityLabel="Edit own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
@@ -101,24 +101,24 @@ test('v122 suspended photo/video upload is not advertised as available',()=>{
 
 
 
-test('tapping your own group text starts editing immediately with a focused input',()=>{
+test('v180 group Edit uses the same composer and never hijacks a text tap',()=>{
  assert.ok(group.includes('function beginGroupEdit(message:ChatMessage)'));
- assert.ok(group.includes('if(mine&&canEditOwnText(item))beginGroupEdit(item)'));
- assert.ok(group.includes('onPress={()=>beginGroupEdit(item)}'));
- assert.ok(group.includes('style={styles.editInput} multiline autoFocus'));
- assert.ok(group.includes('Your group message. Tap to edit. Hold for more options'));
+ assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
+ assert.ok(group.includes('onLongPress={event => {'));
+ assert.ok(group.includes('multiline autoFocus'));
+ assert.ok(group.includes('Your group message. Hold for actions, swipe right to reply'));
  assert.ok(group.includes('{groupHeader98.subtitle}'),
     'the group header displays live chat status instead of an obsolete version label');
  assert.ok(!group.includes('ownEditShortcut'));
  assert.ok(!group.includes('Message options: Edit or Delete'));
 });
 
-test('single-tap edits private text directly while long-press offers deletion',()=>{
+test('v180 private Edit remains authorized but requires held-message context menu',()=>{
  assert.ok(dm.includes('function beginDirectEdit(message:DirectMessage):boolean'));
- assert.ok(dm.includes('!action.edit(message)'));
+ assert.ok(!dm.includes('!action.edit(message)'));
  assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
  assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
- assert.ok(dm.includes('multiline autoFocus maxLength={2000}'));
+ assert.ok(dm.includes('multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}'));
  assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
  assert.ok(!dm.includes('dmOptionsShortcut'));
  assert.ok(!dm.includes('Private message options: Edit or Delete'));
@@ -128,11 +128,11 @@ test('swipe reply and long-press actions never accidentally start Edit after rel
  assert.ok(group.includes('longPressHandled.current=true;'));
  assert.ok(group.includes('if(swipeHandled.current||longPressHandled.current)'));
  assert.ok(group.includes('swipeHandled.current=true;'));
- assert.ok(group.includes('onLongPress={() => {'));
+ assert.ok(group.includes('onLongPress={event => {'));
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
  // Both swipe-to-reply and long-press must suppress the release tap.
  assert.ok(dm.includes('if(dmSwipeHandled.current||dmLongPressHandled.current){'));
- assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;'));
+ assert.ok(dm.includes('dmSwipeHandled.current=false;dmLongPressHandled.current=false;'));
  assert.ok(dm.includes("if(gesture==='reply'){"));
  assert.ok(group.includes('accessibilityLabel="Delete own group message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));

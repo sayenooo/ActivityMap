@@ -45,11 +45,11 @@ test('v108 palette helper ignores case and does not touch personal data',()=>{
 });
 
 test('v108 hero is real Explore UI, not a dummy mockup',()=>{
- assert.ok(source.app.includes("import DiscoverHero108 from './DiscoverHero108'"));
- assert.ok(source.app.includes('<DiscoverHero108 total={exploreResults.length}'));
- assert.ok(source.app.includes("mode={exploreMode} onMap={()=>setExploreMode('map')}"));
- assert.ok(source.app.includes("onList={()=>{setExploreMode('list');setVisibleLimit(20);}}"));
- assert.ok(source.app.includes('!favoritesOnly&&<DiscoverHero108'));
+ assert.ok(!source.app.includes("import DiscoverHero108 from './DiscoverHero108'"));
+ assert.ok(!source.app.includes('<DiscoverHero108 total={exploreResults.length}'));
+ assert.ok(source.app.includes('accessibilityLabel="Map view"'));
+ assert.ok(source.app.includes('accessibilityLabel="List view"'));
+ assert.ok(source.app.includes('styles.exploreSearchRow'));
 });
 
 test('v108 hero never invents counts, ratings, bookings or extra permissions',()=>{

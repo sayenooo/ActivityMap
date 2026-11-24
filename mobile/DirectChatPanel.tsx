@@ -1,21 +1,44 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {AM108} from './activityMapTheme108';
-import {chatAvatarInitials121} from './chatChrome121';
+import MessageActionPopover180 from './MessageActionPopover180';
+import {chatAvatarInitials121,pinnedMessagePreview121} from './chatChrome121';
 import {directMessageChrome132,directNearLatest132} from './directMessageChrome132';
+import {confirmedDirectRead194} from './directReadReceipt194';
 import {directChromeKeys154,sameDirectChromeKeys154} from './directChromeReuse154';
 import {directVisibleIndex156,directJumpRetry156} from './privateVirtualJump156';
 import {privateVirtualReplayIndex159} from './privateJumpGuard159';
+import {privateFailedScrollOffset279} from './privateFailedScrollOffset279';
 import {isActiveDirectSend167} from './privateSendScope167';
 import type {DirectSendOwner167} from './privateSendScope167';
 import type {DirectJump156} from './privateVirtualJump156';
 import {shouldFollowComposer135} from './chatComposerViewport135';
+import {composerFocusOwnsJump280} from './chatComposerFocus280';
+import {shouldRestoreCancelEditFocus268} from './chatEditCancelFocus268';
+import {canRestoreFailedDraft272} from './failedDraftRestore272';
+import {canActOnFailedRow274,canActOnFailedNotice274} from './chatFailedActionScope274';
+import {scopedPrivatePending275,scopedPrivateNotice275} from './directSessionOutbox275';
+import {canShowPrivateView276} from './directSessionView276';
+import {currentLoadedMenu281} from './currentLoadedMenu281';
+import {currentDirectReaction282} from './currentDirectReaction282';
+import {currentDirectDelete283} from './currentDirectDelete283';
+import {currentDirectMenuAction284} from './currentDirectMenuAction284';
+import {chatEditConflict287} from './chatEditConflict287';
+import {chatEditAck288} from './chatEditAck288';
+import type {DirectMenuTicket284} from './currentDirectMenuAction284';
+import type {DirectDeleteTicket283} from './currentDirectDelete283';
+import {directSharedEventsDeck278} from './directSharedEventsDeck278';
+import type {CancelEditFocusTicket268} from './chatEditCancelFocus268';
+import {allowSavedEditReturn270} from './chatSavedEditFocus270';
+import type {SavedEditTicket270} from './chatSavedEditFocus270';
+import {chatMenuFocusTarget269} from './chatMenuFocus269';
+import type {ChatMenuFocusTicket269} from './chatMenuFocus269';
 import {contentHeightChanged138} from './chatScrollStability138';
 import {privateViewportUpdate152} from './privateViewport152';
 import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {reconcileDirectPoll133} from './directPoll133';
-import {ActivityIndicator,Alert,FlatList,KeyboardAvoidingView,Platform,Pressable,
+import {ActivityIndicator,Alert,FlatList,Keyboard,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
 import * as Clipboard from 'expo-clipboard';
@@ -39,13 +62,15 @@ import {eventChatShortcut88} from './eventChatNavigation88';
 import {privateChatSubtitle85,invitationEmptyHint85,canClearMessageSearch85} from './chatPolish85';
 import type {ActivityInvitation72} from './activityInvitation72';
 import {useChatDraft} from './useChatDraft';
+import {chatDraftVault106} from './chatDraftVault106';
 import {mergeDirectMessages,safeDirectReactions,validDirectMessage} from './directMessages';
 import {REACTION_EMOJIS} from './chatMedia';
 import {reactionChoice139} from './reactionChoice139';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
 import {visibleDirectMessages131,pruneDirectOutbox131,markDirectOutbox131} from './directOutbox131';
 import type {DirectOutboxMessage131} from './directOutbox131';
-import {CHAT_TEXT_LIMIT130,composerLimitHint130,shouldClearConfirmedDraft130} from './messageComposer130';
+import {CHAT_TEXT_LIMIT130,composerLimitHint130} from './messageComposer130';
+import {directDraftMayClear251} from './directDraftIntent251';
 import {findMessageMatches,highlightSegments,navigateMatchIndex} from './messageSearch';
 import {replyJump127,replyReturnIndex127} from './replyNavigation127';
 import type {DirectMessage,DirectPeer} from './directMessages';
@@ -104,7 +129,13 @@ type DirectMessageTime148Props={
 const DirectMessageTime148=React.memo(function DirectMessageTime148({
   mine,timeLabel,read,edited,deleted,
 }:DirectMessageTime148Props){
-  return <Text style={mine?styles.myTime:styles.theirTime}>
+  const announcement=[
+    timeLabel,
+    mine?(read?'Read by recipient':'Sent'):null,
+    edited&&!deleted?'edited':null,
+    deleted?'deleted':null,
+  ].filter(Boolean).join(', ');
+  return <Text accessibilityLabel={announcement} style={mine?styles.myTime:styles.theirTime}>
     {timeLabel}
     {mine&&read?' · ✓✓ Read':''}
     {mine&&!read?' · ✓ Sent':''}
@@ -143,7 +174,16 @@ const DirectReactionBadges150=React.memo(function DirectReactionBadges150({
 
 export default function DirectChatPanel({token,userId,peer,isForeground,onBack,onRead,onForwardText,
   invitationDraft70,onFindActivity72,onOpenActivity74}:Props) {
+  // The same peer/account with a NEW auth token is a different UI session.
+  // Define identity before optimistic state so render can hide old rows
+  // even before useEffect cleanup runs.
+  const peerId=peer.user_id;
+  const directScope137=peerId+'|'+userId;
+  const directScope156=userId+'|'+peerId+'|'+token;
   const [messages,setMessages]=useState<DirectMessage[]>([]);
+  // Screen-level privacy gate: prevent old history, Reply and Edit plaintext
+  // from flashing after a token/account/peer change but before effects reset.
+  const [renderScope276,setRenderScope276]=useState(directScope156);
   // Cache immutable presentation hints until authenticated history or local day changes.
   const localDay132=new Date().toDateString();
   // v154: v147 preserves unaffected message objects, but React still creates a
@@ -175,29 +215,47 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const bubblePositions134=useMemo(()=>chatBubbleGrouping134(messages),[messages]);
   // Provisional bubbles are never used as authenticated, searchable messages.
   const [pendingDirect131,setPendingDirect131]=useState<DirectOutboxMessage131[]>([]);
+  const [pendingScope275,setPendingScope275]=useState(directScope156);
+  const scopedPending275=scopedPrivatePending275(
+    pendingDirect131,pendingScope275,directScope156);
   const pendingSequence131=useRef(0);
   const optimisticVisible131=useMemo(()=>
-    visibleDirectMessages131(messages,pendingDirect131).slice(messages.length),
-    [messages,pendingDirect131]);
+    visibleDirectMessages131(messages,scopedPending275).slice(messages.length),
+    [messages,scopedPending275]);
   useEffect(()=>{setPendingDirect131(rows=>pruneDirectOutbox131(rows,messages));},[messages]);
-  const [draft,setDraft,draftReady70,draftLoadError70]=useChatDraft(userId,'private',peer.user_id);
+  const [draft,setDraft,draftReady70,draftLoadError70,retryDraft250]=useChatDraft(userId,'private',peer.user_id);
   const [hiddenSubmittedDraft131,setHiddenSubmittedDraft131]=useState<string|null>(null);
   // Keep the original saved draft until server confirmation, but display an
   // empty input immediately. Fresh typing never includes the submitted text.
   const composerValue131=hiddenSubmittedDraft131===draft?'':draft;
   const latestDraft130=useRef(draft);
   latestDraft130.current=draft;
+  const draftEditEpoch251=useRef(0);
   function changePrivateDraft130(value:string){
+    // Even typing the exact same text again is a new, protected intent.
+    draftEditEpoch251.current+=1;
     setHiddenSubmittedDraft131(null);
     latestDraft130.current=value;
     setDraft(value);
   }
   const [showInvite70,setShowInvite70]=useState(!!invitationDraft70);
+  const [sharedEventsExpanded278,setSharedEventsExpanded278]=useState(false);
   const previewInvite73=invitationDraft70?parseActivityInvitation72(invitationDraft70):null;
   const [loading,setLoading]=useState(true);
   const [sending,setSending]=useState(false);
-  const [selectedMessage,setSelectedMessage]=useState<DirectMessage|null>(null);
-  const [morePrivateActions129,setMorePrivateActions129]=useState(false);
+  const [selectedMessageSnapshot281,setSelectedMessage]=useState<DirectMessage|null>(null);
+  const [messageAnchor180,setMessageAnchor180]=useState<{x:number;y:number}|null>(null);
+  const [messageScope180,setMessageScope180]=useState('');
+  const [menuTicket284,setMenuTicket284]=useState<DirectMenuTicket284|null>(null);
+  const committedMenuTicket284=useRef<DirectMenuTicket284|null>(null);
+  React.useLayoutEffect(()=>{
+    committedMenuTicket284.current=
+      selectedMessageSnapshot281&&messageScope180===directScope156&&
+      renderScope276===directScope156&&isForeground
+        ?menuTicket284:null;
+    return()=>{committedMenuTicket284.current=null;};
+  },[selectedMessageSnapshot281,messageScope180,directScope156,
+     renderScope276,isForeground,menuTicket284]);
   const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);
   const latestReplyId130=useRef<string|null>(null);
   latestReplyId130.current=replyTo?.id??null;
@@ -205,10 +263,37 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [reactionBusyId,setReactionBusyId]=useState<string|null>(null);
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
+  const editTypingEpoch288=useRef(0);
+  const editComposerRef181=useRef<React.ComponentRef<typeof TextInput>>(null);
+  const replyComposerRef183=useRef<React.ComponentRef<typeof TextInput>>(null);
+  const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
+  // A delayed Edit ACK must not close a newer Edit or reopen another peer's
+  // keyboard after Cancel Edit/Reply or account switching.
+  const editIntentRevision270=useRef(0);
+  const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null);
+  useEffect(()=>{
+    setEditingMessage(null);setEditingText('');
+    cancelEditFocus268.current=null;
+    editIntentRevision270.current+=1;
+    menuFocus269.current=null;
+  },[peer.user_id,userId,token]);
   const [mutating,setMutating]=useState(false);
+  // A native confirmation closure may capture busy=false before Edit starts.
+  // Read the most recent committed mutation state at confirmation tap-time.
+  const latestMutating283=useRef(mutating);
+  React.useLayoutEffect(()=>{latestMutating283.current=mutating;},[mutating]);
+  // v287: an Edit PATCH can finish after this screen changes account,
+  // peer, token, or background state. Its old finally cannot release the
+  // next session's busy indicator, so revoke old ownership immediately.
+  useEffect(()=>{
+    latestMutating283.current=false;
+    setMutating(false);
+  },[directScope156,isForeground]);
   const [error,setError]=useState('');
   // If a slow send fails after new typing, keep the older unsent text recoverable.
   const [failedPending130,setFailedPending130]=useState<string|null>(null);
+  const scopedFailedNotice275=scopedPrivateNotice275(
+    failedPending130,pendingScope275,directScope156);
   const [refresh,setRefresh]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false);
   const [dayBrowseOpen141,setDayBrowseOpen141]=useState(false);
@@ -247,20 +332,73 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   // v167: a finished POST may only change the conversation which owns it.
   const sendOwner167=useRef<DirectSendOwner167|null>(null);
   const reactionLock=useRef(false);
+  const saveLock284=useRef<{
+    scope:string;generation:number;menu:DirectMenuTicket284;messageId:string;
+  }|null>(null);
+  const deleteLock283=useRef<DirectDeleteTicket283<DirectMessage>|null>(null);
+  useEffect(()=>{
+    if(deleteLock283.current&&
+       (deleteLock283.current.scope!==directScope156||!isForeground)){
+      deleteLock283.current=null;
+      latestMutating283.current=false;
+      setMutating(false);
+    }
+  },[directScope156,isForeground]);
   const dmLongPressHandled=useRef(false);
   const dmSwipeHandled=useRef(false);
   const dmTouchStart=useRef<{x:number;y:number}|null>(null);
   const onReadRef=useRef(onRead);
   onReadRef.current=onRead;
-  const peerId=peer.user_id;
-  const directScope137=peerId+'|'+userId;
-  const directScope156=userId+'|'+peerId+'|'+token;
+  // A Cancel Edit gesture can restore focus only after React has mounted
+  // the regular composer, never for an old peer/account/session.
+  useEffect(()=>{
+    if(editingMessage)return;
+    const ticket=cancelEditFocus268.current;
+    if(!ticket)return;
+    cancelEditFocus268.current=null;
+    if(shouldRestoreCancelEditFocus268(
+      ticket,directScope156,0,isForeground,draftReady70,
+      !!draftLoadError70,false))
+      replyComposerRef183.current?.focus();
+  },[editingMessage,directScope156,isForeground,draftReady70,draftLoadError70]);
+  useEffect(()=>{draftEditEpoch251.current+=1;},[directScope156]);
   // Track only committed screens (not abandoned concurrent renders), before
   // passive cleanup effects can release the previous conversation's Send lock.
   const latestDirectScope167=useRef(directScope156);
   React.useLayoutEffect(()=>{
     latestDirectScope167.current=directScope156;
   },[directScope156]);
+  // A native focus event from a backgrounded or replaced chat must never
+  // cancel the new conversation's explicit Reply/Search navigation.
+  const committedDirectFocus280=useRef({scope:directScope156,foreground:isForeground});
+  React.useLayoutEffect(()=>{
+    committedDirectFocus280.current={scope:directScope156,foreground:isForeground};
+    return ()=>{committedDirectFocus280.current={scope:'',foreground:false};};
+  },[directScope156,isForeground]);
+  function handleDirectComposerFocus280(follow:boolean){
+    if(!composerFocusOwnsJump280(directScope156,committedDirectFocus280.current.scope,
+      isForeground,committedDirectFocus280.current.foreground))return;
+    // Tapping an editor supersedes old delayed native jumps. Do NOT close
+    // message search, alter selected Reply, or force Latest while reading.
+    cancelPendingVirtualJump159();
+    setInputFocused135(true);
+    if(follow&&shouldFollowComposer135(searchOpen,followLatest.current))
+      scroll.current?.scrollToEnd({animated:false});
+  }
+  // v274: old rendered outbox actions must never copy or dismiss a row from
+  // another peer/account/session. Only the last COMMITTED rows are trusted;
+  // discarded concurrent renders and unmounted screens never grant access.
+  const committedFailedOutbox274=useRef({
+    scope:directScope156,rows:scopedPending275,notice:scopedFailedNotice275,
+  });
+  React.useLayoutEffect(()=>{
+    committedFailedOutbox274.current={
+      scope:directScope156,rows:scopedPending275,notice:scopedFailedNotice275,
+    };
+    return ()=>{
+      committedFailedOutbox274.current={scope:'',rows:[],notice:null};
+    };
+  },[directScope156,scopedPending275,scopedFailedNotice275]);
   useEffect(()=>{
     // Switching friend/account/session releases ONLY the previous send's lock.
     // Its eventual response must not clear this thread's draft or outbox.
@@ -274,6 +412,20 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   useEffect(()=>{
     committedHistory159.current={scope:directScope156,rows:messages};
   },[messages,directScope156]);
+  // A native swipe/chip can fire before passive polling effects run.
+  // Reactions must be checked against the latest COMMITTED and visible
+  // server snapshot, not a stale FlatList row closure or render-in-progress.
+  const committedReaction282=useRef<{scope:string;rows:DirectMessage[]}>({
+    scope:'',rows:[],
+  });
+  React.useLayoutEffect(()=>{
+    committedReaction282.current={
+      scope:directScope156,
+      rows:canShowPrivateView276(renderScope276,directScope156,
+        !!token&&!!userId&&!!peerId)&&isForeground?messages:[],
+    };
+    return()=>{committedReaction282.current={scope:'',rows:[]};};
+  },[directScope156,renderScope276,messages,token,userId,peerId,isForeground]);
   function cancelPendingVirtualJump159(){
     pendingVirtualJump156.current=null;
     if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
@@ -288,6 +440,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     lastPrivateViewport152.current=null;
   },[peerId,userId,token]);
   useEffect(()=>{setDayBrowseOpen141(false);setDayPage141(0);},[peerId,userId,token]);
+  useEffect(()=>{setSharedEventsExpanded278(false);},[peerId,userId,token]);
   useEffect(()=>{
     const previous=seenDirect137.current;
     seenDirect137.current={scope:directScope137,rows:messages};
@@ -297,9 +450,22 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     const incoming=countNewIncoming137(previous.rows,messages,userId,!followLatest.current);
     if(incoming>0)setNewIncoming137(count=>Math.min(100,count+incoming));
   },[messages,directScope137,userId]);
-  useEffect(()=>{setMorePrivateActions129(false);},[selectedMessage?.id,peerId,userId]);
+  useEffect(()=>{setSelectedMessage(null);setMessageAnchor180(null);},[directScope156]);
+  // A previous Save must not leave the next peer with a busy Save button.
+  useEffect(()=>{
+    saveLock284.current=null;
+    setSavingMessageId(null);
+  },[directScope156]);
+  useEffect(()=>{
+    if(!isForeground){saveLock284.current=null;setSavingMessageId(null);}
+  },[isForeground]);
   const messageById=useMemo(()=>new Map<string,DirectMessage>(
     messages.map((item):[string,DirectMessage]=>[item.id,item])),[messages]);
+  // A poll may edit/delete/evict a selected message while its menu is open.
+  // Rebind the old long-press snapshot to the current authenticated row.
+  const selectedMessage=currentLoadedMenu281(
+    selectedMessageSnapshot281,messageById,
+    messageScope180===directScope156&&isForeground);
   // v163: only loaded, undeleted originals can be revisited from the composer.
   const replyPreviewTarget163=useMemo(()=>
     replyTo&&directVisibleIndex156(messages,replyTo.id)>=0?replyTo.id:null,
@@ -392,14 +558,22 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     // The selected card must come from the latest validated local DM list.
     if(!invitationCards78.some(card=>card.id===next.id))return;
     setFocusedInvitationId77(next.id);
+    setSharedEventsExpanded278(false);
     jumpToVerifiedDirect156(next.id,0.3);
   }
   const inviteTarget77=unreadInvitationId77?messageById.get(unreadInvitationId77):undefined;
   const canJumpInvitation77=!!inviteTarget77&&!inviteTarget77.deleted_at&&
     !!parseActivityInvitation72(inviteTarget77.content);
+  const sharedEventsDeck278=directSharedEventsDeck278(
+    invitationCards78.length,!!eventShortcut88&&!!onOpenActivity74,
+    canJumpInvitation77,sharedEventsExpanded278,searchOpen);
+  useEffect(()=>{
+    if(!sharedEventsDeck278.available)setSharedEventsExpanded278(false);
+  },[sharedEventsDeck278.available]);
   function jumpToInvitation77(){
     if(!canJumpInvitation77||!unreadInvitationId77)return;
     setFocusedInvitationId77(unreadInvitationId77);
+    setSharedEventsExpanded278(false);
     jumpToVerifiedDirect156(unreadInvitationId77,0.3);
   }
   const activeMatchIndex=searchMatches.findIndex(message=>message.id===activeMatchId);
@@ -426,12 +600,17 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     setSearchOpen(false);setSearchText('');
     setActiveMatchId(null);followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
     setSelectedMessage(null);setReplyTo(null);setEditingMessage(null);setEditingText('');
-    setFailedPending130(null);setPendingDirect131([]);setHiddenSubmittedDraft131(null);
+    // v275: clear token-only session changes too, not just peer/user changes.
+    // Render-time masking prevents old outbox rows flashing before this effect.
+    setFailedPending130(null);setPendingDirect131([]);setPendingScope275(directScope156);
+    setHiddenSubmittedDraft131(null);
     reactionLock.current=false;setReactionBusyId(null);
-  },[peerId,userId]);
+  },[peerId,userId,token]);
   useEffect(()=>{
     const current=++instance.current;
-    setMessages([]);setError('');setLoading(true);
+    // Scope and history reset in the SAME effect so the view never unmasks
+    // previous-session plaintext between separate state updates.
+    setRenderScope276(directScope156);setMessages([]);setError('');setLoading(true);
     if(!isForeground) {setLoading(false);return ()=>{instance.current++};}
     let busy=false;
     async function load(){
@@ -466,7 +645,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   async function send(){
     const content=draft.trim();
     const submittedDraft130=draft;
-    if(!content||content.length>CHAT_TEXT_LIMIT130||sendLock.current||!isForeground)return;
+    const submittedDraftEpoch251=draftEditEpoch251.current;
+    if(!draftReady70||draftLoadError70||!content||content.length>CHAT_TEXT_LIMIT130||
+       sendLock.current||!isForeground)return;
     const replyId=replyTo?.id;
     if(replyId&&messageById.get(replyId)?.deleted_at){
       setError('Original message was deleted. Cancel Reply and try again.');
@@ -478,6 +659,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       setError('Original message unavailable. Cancel Reply to send your message.');
       return;
     }
+    const draftTicket252=chatDraftVault106.captureSend252(
+      userId,'private',peerId,submittedDraft130);
     sendLock.current=true;setSending(true);setError('');
     const localId131=`local-direct-${++pendingSequence131.current}`;
     sendOwner167.current={scope:directScope156,localId:localId131};
@@ -486,7 +669,12 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       sent_at:new Date().toISOString(),reply_to_id:replyId??null,
       delivery:'sending',
     };
+    // v267: a confirmed Send gesture exits message search and any
+    // old Reply navigation. The new optimistic bubble belongs at Latest.
+    // Never dismiss the keyboard or reset search when Send is rejected.
     cancelPendingVirtualJump159();
+    setSearchOpen(false);setSearchText('');setActiveMatchId(null);
+    setReplyJourney127(null);setDayBrowseOpen141(false);
     followLatest.current=true;setAtBottom(true);setNewIncoming137(0);
     setHiddenSubmittedDraft131(submittedDraft130);
     setPendingDirect131(rows=>[...rows,optimistic131].slice(-20));
@@ -496,6 +684,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         `/me/direct-messages/${encodeURIComponent(peerId)}`,token,'POST',
         replyId?{content,reply_to_id:replyId}:{content});
       if(!validDirectMessage(saved))throw new Error('Message not confirmed by server');
+      // This clear is safe after unmount because it checks the shared vault
+      // generation and the original encrypted raw text before deleting.
+      void chatDraftVault106.confirmSent252(draftTicket252).catch(()=>{});
       if(current!==instance.current||latestDirectScope167.current!==directScope156||
          !isActiveDirectSend167(sendOwner167.current,directScope156,localId131)){
         // Changed session while POST was in flight: do not touch another chat.
@@ -504,7 +695,9 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       setMessages(old=>mergeDirectMessages(old,[saved]));
       setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'sent',saved.id));
       // This network response must not erase a newer draft typed while sending.
-      if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){
+      if(directDraftMayClear251(submittedDraft130,latestDraft130.current,
+          submittedDraftEpoch251,draftEditEpoch251.current)){
+        draftEditEpoch251.current+=1;
         latestDraft130.current='';
         setDraft('');
       }
@@ -530,39 +723,110 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   }
   async function editOwnMessage(){
     if(!editingMessage||editingMessage.sender_id!==userId||
-       !editingText.trim()||editingText.trim().length>2000||mutating)return;
+       !editingText.trim()||editingText.trim().length>2000||mutating||
+       !isForeground||latestDirectScope167.current!==directScope156)return;
+    // A poll can delete or update the source after Edit was opened.
+    // Preserve the unsent editingText rather than overwriting a newer edit.
+    const latest287=currentDirectReaction282(
+      editingMessage,committedReaction282.current.rows,
+      directScope156,committedReaction282.current.scope,isForeground);
+    const conflict287=chatEditConflict287(editingMessage,latest287);
+    if(conflict287!=='ready'){
+      Alert.alert('Message changed',conflict287==='missing'
+        ?'This message is no longer available. Copy your edit before closing the editor.'
+        :'This message was updated elsewhere. Copy your edit and reopen Edit to review the latest text.');
+      return;
+    }
+    latestMutating283.current=true;
     setMutating(true);setError('');
     const current=instance.current;
+    const editTarget270=editingMessage.id;
+    const submittedEditText288=editingText;
+    const submittedTypingEpoch288=editTypingEpoch288.current;
+    const savedEditTicket270:SavedEditTicket270={
+      scope:directScope156,sessionRevision:0,
+      editIntent:editIntentRevision270.current,messageId:editTarget270,
+      focusedAtSubmit:editComposerRef181.current?.isFocused()===true,
+    };
     try{
       const saved=await api<DirectMessage>(
-        `/me/direct-messages/${encodeURIComponent(peerId)}/${editingMessage.id}`,
+        `/me/direct-messages/${encodeURIComponent(peerId)}/${editTarget270}`,
         token,'PATCH',{content:editingText.trim()});
-      if(!validDirectMessage(saved))throw Error('Message edit not confirmed.');
-      if(current===instance.current){
-        setMessages(before=>mergeDirectMessages(before,[saved]));
-        setEditingMessage(null);setEditingText('');setSelectedMessage(null);
+      if(!validDirectMessage(saved)||saved.id!==editTarget270||
+         saved.sender_id!==editingMessage.sender_id||
+         saved.sent_at!==editingMessage.sent_at||!!saved.deleted_at)
+        throw Error('Message edit not confirmed.');
+      if(current===instance.current&&latestDirectScope167.current===directScope156){
+        // Even a confirmed PATCH can race a poll or newer Edit. Never close
+        // the composer if the current server history contradicts the ACK.
+        const live288=committedReaction282.current.scope===directScope156
+          ?committedReaction282.current.rows.find(row=>row.id===editTarget270)
+          :null;
+        const ack288=chatEditAck288(editingMessage,saved,live288,submittedEditText288);
+        if(ack288==='conflict'){
+          if(editIntentRevision270.current===savedEditTicket270.editIntent)
+            Alert.alert('Message changed while saving',
+              'Your edit remains in the editor. Review the newest message before trying again.');
+          return;
+        }
+        if(ack288==='apply')
+          setMessages(before=>chatEditAck288(editingMessage,saved,
+            before.find(row=>row.id===editTarget270),submittedEditText288)==='apply'
+            ?mergeDirectMessages(before,[saved]):before);
+        // The latest typing intent is independent of the Edit selection
+        // epoch: typing again while PATCH runs must never be erased.
+        if(editIntentRevision270.current===savedEditTicket270.editIntent){
+          if(editTypingEpoch288.current!==submittedTypingEpoch288){
+            setEditingMessage(saved); // Rebase unsent typing onto confirmed edit.
+            return;
+          }
+          const returnFocus270=allowSavedEditReturn270(
+            savedEditTicket270,directScope156,0,editIntentRevision270.current,
+            editingMessage?.id,isForeground,true,
+            editComposerRef181.current?.isFocused()===true);
+          if(returnFocus270)cancelEditFocus268.current={
+            scope:directScope156,revision:0,wasFocused:true,
+          };
+          setEditingMessage(null);setEditingText('');setSelectedMessage(null);
+        }
       }
     }catch(reason){if(current===instance.current)
       Alert.alert('Edit message',reason instanceof Error?reason.message:'Unable to edit.');}
-    finally{if(current===instance.current)setMutating(false);}
+    finally{if(current===instance.current){
+      latestMutating283.current=false;
+      setMutating(false);
+    }}
   }
   async function reactToDirectMessage(message:DirectMessage,emoji:string){
-    if(!isForeground||message.deleted_at||reactionLock.current||
+    // A stale FlatList chip/swipe or old menu must never send a reaction for
+    // a deleted, evicted, or different-auth-session message.
+    const target282=currentDirectReaction282(
+      message,committedReaction282.current.rows,directScope156,
+      committedReaction282.current.scope,isForeground);
+    if(!target282||reactionLock.current||
+       latestDirectScope167.current!==directScope156||
        !REACTION_EMOJIS.some(value=>value===emoji))return;
     reactionLock.current=true;
     const current=instance.current;
-    setReactionBusyId(message.id);
+    setReactionBusyId(target282.id);
     try{
       const saved=await api<{message_id:string;reactions:unknown}>(
         `/me/direct-messages/${encodeURIComponent(peerId)}/reactions`,
-        token,'POST',{message_id:message.id,emoji});
-      if(saved?.message_id!==message.id||!Array.isArray(saved.reactions))
+        token,'POST',{message_id:target282.id,emoji});
+      if(saved?.message_id!==target282.id||!Array.isArray(saved.reactions))
         throw Error('Reaction not confirmed.');
-      if(current!==instance.current)return;
+      // A later poll may have removed or deleted the row while POST ran.
+      // Ignore old ACKs and never rehydrate reactions on deleted history.
+      if(current!==instance.current||
+         !currentDirectReaction282(
+           target282,committedReaction282.current.rows,directScope156,
+           committedReaction282.current.scope,isForeground))return;
       const verified=safeDirectReactions(saved.reactions);
-      setMessages(rows=>rows.map(row=>row.id===message.id
+      setMessages(rows=>rows.map(row=>
+        row.id===target282.id&&row.sender_id===target282.sender_id&&
+        row.sent_at===target282.sent_at&&!row.deleted_at
         ?{...row,reactions:verified}:row));
-      setSelectedMessage(null);
+      setSelectedMessage(selected=>selected?.id===target282.id?null:selected);
     }catch(reason){
       if(current===instance.current)
         Alert.alert('React to message',reason instanceof Error?reason.message:'Unable to react.');
@@ -589,62 +853,170 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       void action.handler(message,emoji);
     };
   },[userId,peerId,token]);
+  function resolveDirectMenuAction284(message:DirectMessage):DirectMessage|null{
+    // A stale RN handler may execute after unmount, another menu opening,
+    // or A -> B -> A. Match the exact committed selection and canonical row.
+    if(latestDirectScope167.current!==directScope156)return null;
+    return currentDirectMenuAction284(
+      message,committedReaction282.current,directScope156,
+      menuTicket284,committedMenuTicket284.current,
+      instance.current,isForeground);
+  }
   async function saveDirectText(message:DirectMessage){
-    if(!copyableMessage(message)||savingMessageId)return;
-    setSavingMessageId(message.id);
+    const currentRow284=resolveDirectMenuAction284(message);
+    const selectedTicket284=menuTicket284;
+    if(!currentRow284||!copyableMessage(currentRow284)||
+       !selectedTicket284||saveLock284.current)return;
     const current=instance.current;
+    const saving284={
+      scope:directScope156,generation:current,
+      menu:selectedTicket284,messageId:currentRow284.id,
+    };
+    saveLock284.current=saving284;
+    setSavingMessageId(currentRow284.id);
     try{
       const result=await api<{id:string;already_saved:boolean}>(
         '/me/saved-messages/direct',token,'POST',
-        {peer_id:peerId,message_id:message.id});
+        {peer_id:peerId,message_id:currentRow284.id});
       if(!result?.id)throw Error('Save was not confirmed.');
-      if(current!==instance.current)return;
-      setSelectedMessage(null);
+      if(current!==instance.current||latestDirectScope167.current!==directScope156||
+         saveLock284.current!==saving284||
+         committedMenuTicket284.current!==selectedTicket284)return;
+      setSelectedMessage(selected=>
+        selected?.id===currentRow284.id?null:selected);
       Alert.alert(result.already_saved?'Already saved':'Saved',
         result.already_saved?'This message is already saved.':'Open Chats → Saved to find it.');
     }catch(reason){
-      if(current===instance.current)
+      if(current===instance.current&&latestDirectScope167.current===directScope156&&
+         saveLock284.current===saving284&&
+         committedMenuTicket284.current===selectedTicket284)
         Alert.alert('Save message',reason instanceof Error?reason.message:'Unable to save.');
-    }finally{if(current===instance.current)setSavingMessageId(null);}
+    }finally{
+      if(saveLock284.current===saving284){
+        saveLock284.current=null;
+        if(current===instance.current&&latestDirectScope167.current===directScope156)
+          setSavingMessageId(null);
+      }
+    }
   }
   async function copyDirectMessage(message:DirectMessage){
-    if(!copyableMessage(message))return;
+    const currentRow284=resolveDirectMenuAction284(message);
+    if(!currentRow284||!copyableMessage(currentRow284))return;
+    const current=instance.current;
+    const selectedTicket284=menuTicket284;
     try{
-      await Clipboard.setStringAsync(message.content,{android:{isSensitive:true}});
-      setSelectedMessage(null);
-    }catch{Alert.alert('Copy message','Unable to copy the message.');}
+      await Clipboard.setStringAsync(currentRow284.content,{android:{isSensitive:true}});
+      if(current===instance.current&&latestDirectScope167.current===directScope156&&
+         committedMenuTicket284.current===selectedTicket284)
+        setSelectedMessage(selected=>
+          selected?.id===currentRow284.id?null:selected);
+    }catch{
+      if(current===instance.current&&latestDirectScope167.current===directScope156&&
+         committedMenuTicket284.current===selectedTicket284)
+        Alert.alert('Copy message','Unable to copy the message.');
+    }
   }
-  function beginDirectReply(message:DirectMessage){
-    if(message.deleted_at||sending)return;
-    setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);
+  function forwardDirectMessage284(message:DirectMessage){
+    const currentRow284=resolveDirectMenuAction284(message);
+    if(!currentRow284||!forwardableMessage(currentRow284)||!onForwardText)return;
+    // Forward only the currently loaded canonical text, never the old menu
+    // closure's captured plaintext. The origin menu is dismissed by identity.
+    onForwardText(currentRow284.content);
+    setSelectedMessage(selected=>selected?.id===currentRow284.id?null:selected);
+  }
+  function beginDirectReply(message:DirectMessage,fromContextMenu=false){
+    // v286: menu Reply needs the EXACT current long-press; swipe Reply
+    // needs the last committed current-session server row, not its memoized
+    // FlatList item. Both fail closed when the original was deleted/evicted.
+    const original286=fromContextMenu
+      ?resolveDirectMenuAction284(message)
+      :currentDirectReaction282(message,committedReaction282.current.rows,
+        directScope156,committedReaction282.current.scope,isForeground);
+    if(editingMessage||!original286||sending||!isForeground||
+       latestDirectScope167.current!==directScope156)return;
+    if(fromContextMenu)menuFocus269.current={
+      kind:'reply',scope:directScope156,revision:0,messageId:original286.id,
+    };
+    else menuFocus269.current=null;
+    editIntentRevision270.current+=1;
+    setReplyTo(original286);setSelectedMessage(null);setEditingMessage(null);
     setError('');
+    // Swipe-to-Reply focuses immediately; modal Reply waits for onDismiss.
+    if(!fromContextMenu)replyComposerRef183.current?.focus();
   }
   function beginDirectEdit(message:DirectMessage):boolean{
-    if(message.sender_id!==userId||message.deleted_at||mutating||
-       !Number.isFinite(Date.parse(message.sent_at))||
-       Date.now()-Date.parse(message.sent_at)>48*60*60*1000)return false;
-    setEditingMessage(message);setEditingText(message.content);
-    setSelectedMessage(null);
+    // v286: stale Edit menu callbacks cannot replace the composer with
+    // old plaintext or edit a message that vanished after the last poll.
+    const original286=resolveDirectMenuAction284(message);
+    if(!original286||!isForeground||latestDirectScope167.current!==directScope156||
+       original286.sender_id!==userId||latestMutating283.current||
+       !Number.isFinite(Date.parse(original286.sent_at))||
+       Date.now()-Date.parse(original286.sent_at)>48*60*60*1000)return false;
+    menuFocus269.current={
+      kind:'edit',scope:directScope156,revision:0,messageId:original286.id,
+    };
+    editIntentRevision270.current+=1;
+    setEditingMessage(original286);setEditingText(original286.content);
+    setReplyTo(null);setSelectedMessage(null);
     return true;
   }
   function deleteOwnMessage(message:DirectMessage){
-    if(message.sender_id!==userId||message.deleted_at||mutating)return;
+    // The Alert stays alive in native UI while a user can switch peer,
+    // account, token, foreground, or even return A -> B -> A.
+    const ticket283:DirectDeleteTicket283<DirectMessage>={
+      scope:directScope156,generation:instance.current,message,
+    };
+    if(latestDirectScope167.current!==directScope156||deleteLock283.current||
+       !currentDirectDelete283(ticket283,committedReaction282.current,
+         directScope156,instance.current,isForeground,userId,latestMutating283.current))return;
     Alert.alert('Delete message?','Remove this message for both people?',[
       {text:'Cancel',style:'cancel'},
       {text:'Delete for everyone',style:'destructive',onPress:()=>{
-        const current=instance.current;setMutating(true);
+        // A confirmation must be validated a second time immediately BEFORE
+        // sending DELETE. Never trust only the old snapshot or Alert closure.
+        if(latestDirectScope167.current!==directScope156||deleteLock283.current)return;
+        const currentRow283=currentDirectDelete283(
+          ticket283,committedReaction282.current,directScope156,
+          instance.current,isForeground,userId,latestMutating283.current);
+        if(!currentRow283)return;
+        deleteLock283.current=ticket283;
+        latestMutating283.current=true;
+        const current=ticket283.generation;
+        setMutating(true);
         void api<DirectMessage>(
-          `/me/direct-messages/${encodeURIComponent(peerId)}/${message.id}`,token,'DELETE')
+          `/me/direct-messages/${encodeURIComponent(peerId)}/${currentRow283.id}`,token,'DELETE')
           .then(saved=>{
-            if(!validDirectMessage(saved)||!saved.deleted_at)
+            if(!validDirectMessage(saved)||!saved.deleted_at||
+               saved.id!==currentRow283.id||
+               saved.sender_id!==currentRow283.sender_id||
+               saved.sent_at!==currentRow283.sent_at)
               throw Error('Deletion not confirmed.');
-            if(current===instance.current){
-              setMessages(before=>mergeDirectMessages(before,[saved]));
-              setSelectedMessage(null);setEditingMessage(null);
+            if(current===instance.current&&
+               latestDirectScope167.current===directScope156&&
+               deleteLock283.current===ticket283){
+              // Do not resurrect an evicted message using a late DELETE ACK.
+              setMessages(before=>before.some(row=>
+                row.id===currentRow283.id&&row.sender_id===currentRow283.sender_id&&
+                row.sent_at===currentRow283.sent_at&&!row.deleted_at)
+                  ?mergeDirectMessages(before,[saved]):before);
+              setSelectedMessage(selected=>
+                selected?.id===currentRow283.id?null:selected);
+              setEditingMessage(edit=>
+                edit?.id===currentRow283.id?null:edit);
             }
-          }).catch(reason=>{if(current===instance.current)
-            Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');})
-          .finally(()=>{if(current===instance.current)setMutating(false);});
+          }).catch(reason=>{
+            if(current===instance.current&&
+               latestDirectScope167.current===directScope156&&
+               deleteLock283.current===ticket283)
+              Alert.alert('Delete message',reason instanceof Error?reason.message:'Deletion failed.');
+          }).finally(()=>{
+            if(deleteLock283.current===ticket283){
+              deleteLock283.current=null;
+              latestMutating283.current=false;
+              if(current===instance.current&&latestDirectScope167.current===directScope156)
+                setMutating(false);
+            }
+          });
       }},
     ]);
   }
@@ -654,12 +1026,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const directRowActions161=useRef<{
     scope:string;
     reply:(message:DirectMessage)=>void;
-    edit:(message:DirectMessage)=>boolean;
     react:(message:DirectMessage,emoji:string)=>Promise<void>;
     jumpReply:(messageId:string)=>void;
   }|null>(null);
   directRowActions161.current={
-    scope:directScope156,reply:beginDirectReply,edit:beginDirectEdit,
+    scope:directScope156,reply:beginDirectReply,
     react:reactToDirectMessage,jumpReply:jumpToPrivateReply127,
   };
   const renderDirectMessage161=React.useCallback(
@@ -676,7 +1047,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
          <Pressable
           accessibilityRole="button"
           accessibilityLabel={mine&&!message.deleted_at
-            ?'Your private message. Tap to edit. Hold for options':'Private message'}
+            ?'Your private message. Hold for options':'Private message. Hold for options'}
           onPressIn={()=>{dmLongPressHandled.current=false;}}
           onTouchStart={event=>{
             dmSwipeHandled.current=false;
@@ -690,6 +1061,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             const gesture=messageSwipe128(dx,dy,!message.deleted_at,
               isForeground&&!reactionLock.current&&quickHeartAllowed128(message));
             if(gesture==='reply'){
+              if(editingMessage)return;
               dmSwipeHandled.current=true;
               const action=directRowActions161.current;
               if(action?.scope===directScope156)action.reply(message);
@@ -700,18 +1072,25 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             }
           }}
           onPress={()=>{
+            // A text tap never triggers editing; hold for contextual actions.
             if(dmSwipeHandled.current||dmLongPressHandled.current){
-              dmSwipeHandled.current=false;dmLongPressHandled.current=false;return;
-            }
-            if(mine&&!message.deleted_at){
-              const action=directRowActions161.current;
-              if(action?.scope===directScope156&&!action.edit(message))
-                setSelectedMessage(message);
+              dmSwipeHandled.current=false;dmLongPressHandled.current=false;
             }
           }}
-          onLongPress={()=>{
+          onLongPress={event=>{
             dmLongPressHandled.current=true;
-            if(!message.deleted_at)setSelectedMessage(message);
+            if(!message.deleted_at&&isForeground&&
+               latestDirectScope167.current===directScope156){
+              Keyboard.dismiss();
+              // New actions must not inherit a stale modal focus ticket.
+              menuFocus269.current=null;
+              setMessageAnchor180({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY});
+              setMessageScope180(directScope156);
+              setMenuTicket284({
+                scope:directScope156,generation:instance.current,messageId:message.id,
+              });
+              setSelectedMessage(message);
+            }
           }}
           style={[styles.bubble,mine?styles.mine:styles.theirs,
             bubblePosition134?.joinedBefore&&styles.bubbleFollowing134,
@@ -760,7 +1139,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </Pressable>}
           <DirectMessageTime148
             mine={mine} timeLabel={rowChrome132?.timeLabel??''}
-            read={!!message.read_at} edited={!!message.edited_at}
+            read={confirmedDirectRead194(message.read_at)} edited={!!message.edited_at}
             deleted={!!message.deleted_at}/>
         </Pressable>
         <DirectReactionBadges150
@@ -775,12 +1154,21 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       onOpenActivity74,directScope156,
     ],
   );
+  // All hooks above always execute. Until the current committed auth scope
+  // has reset history/edit/reply state, render no private text or actions.
+  if(!canShowPrivateView276(renderScope276,directScope156,
+    !!token&&!!userId&&!!peerId)){
+    return <View style={[styles.root,styles.sessionTransition276]}
+      accessibilityLabel="Loading private conversation">
+      <ActivityIndicator color="#8F95FF"/>
+    </View>;
+  }
   return <KeyboardAvoidingView style={styles.root}
     behavior={Platform.OS==='ios'?'padding':undefined} keyboardVerticalOffset={0}>
     <View style={styles.header}>
       <View pointerEvents="none" style={styles.headerRail113}/>
       <Pressable accessibilityRole="button" accessibilityLabel="Back to conversations"
-        onPress={onBack} style={styles.back}><Text style={styles.backText}>‹ Back</Text></Pressable>
+        onPress={onBack} style={styles.back}><Text style={styles.backText}>‹</Text></Pressable>
       <View style={styles.chatAvatar121} accessibilityLabel="Conversation avatar">
         <Text style={styles.chatAvatarText121}>{chatAvatarInitials121(peer.display_name)}</Text>
       </View>
@@ -828,6 +1216,28 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Pressable>
       </View>
     </View>}
+    {!searchOpen&&sharedEventsDeck278.available&&
+      <Pressable accessibilityRole="button"
+        accessibilityLabel={sharedEventsDeck278.expanded
+          ?'Hide shared activity invitations':'Show shared activity invitations'}
+        accessibilityHint="Expands shortcuts to activity invitations in this conversation"
+        accessibilityState={{expanded:sharedEventsDeck278.expanded}}
+        onPress={()=>{
+          if(!sharedEventsDeck278.available)return;
+          setSharedEventsExpanded278(expanded=>!expanded);
+          if(sharedEventsDeck278.expanded){
+            setInvitationListOpen79(false);setInvitationAdvanced84(false);
+          }
+        }}
+        style={styles.sharedEventsToggle278}>
+        <Text style={styles.sharedEventsLabel278} numberOfLines={1}>
+          ✦ Shared events · {sharedEventsDeck278.count}
+        </Text>
+        <Text style={styles.sharedEventsChevron278}>
+          {sharedEventsDeck278.expanded?'Hide ⌃':'Open ⌄'}
+        </Text>
+      </Pressable>}
+    {sharedEventsDeck278.expanded&&<>
     {!searchOpen&&eventShortcut88&&onOpenActivity74&&<View style={styles.eventReturn88}>
       <View style={styles.eventReturnText88}>
         <Text style={styles.eventReturnTitle88} numberOfLines={1}>
@@ -1099,18 +1509,32 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </Pressable>
         </View>}
       </View>}
+    </>}
     {!!error&&<Text style={styles.error}>{error}</Text>}
-    {!!failedPending130&&!pendingDirect131.some(row=>row.delivery==='failed')&&<View style={styles.failedSendNotice130}>
+    {!!scopedFailedNotice275&&!scopedPending275.some(row=>row.delivery==='failed')&&<View style={styles.failedSendNotice130}>
       <Text style={styles.failedSendHint130}>
         An earlier message was not confirmed. Your newer draft is safe.
       </Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Copy earlier unsent private message"
         style={styles.failedSendCopy130}
-        onPress={()=>void Clipboard.setStringAsync(failedPending130)}>
+        onPress={()=>{
+          if(!isForeground||!canActOnFailedNotice274(
+            directScope156,latestDirectScope167.current,
+            committedFailedOutbox274.current.scope,
+            failedPending130,committedFailedOutbox274.current.notice))return;
+          if(typeof failedPending130!=='string')return;
+          void Clipboard.setStringAsync(failedPending130);
+        }}>
         <Text style={styles.failedSendCopyText130}>Copy unsent text</Text>
       </Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Dismiss earlier unsent private message"
-        style={styles.failedSendDismiss130} onPress={()=>setFailedPending130(null)}>
+        style={styles.failedSendDismiss130} onPress={()=>{
+          if(!isForeground||!canActOnFailedNotice274(
+            directScope156,latestDirectScope167.current,
+            committedFailedOutbox274.current.scope,
+            failedPending130,committedFailedOutbox274.current.notice))return;
+          setFailedPending130(null);
+        }}>
         <Text style={styles.failedSendDismissText130}>✕</Text>
       </Pressable>
     </View>}
@@ -1182,16 +1606,18 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       }}
       onScrollToIndexFailed={info=>{
         const committed=committedHistory159.current;
-        if(committed.scope!==directScope156||followLatest.current)return;
+        if(!isForeground||latestDirectScope167.current!==directScope156||
+           committed.scope!==directScope156||followLatest.current)return;
         const retry=directJumpRetry156(
           pendingVirtualJump156.current,committed.scope,committed.rows);
         if(!retry)return;
-        // Variable-height message bubbles require a bounded measured fallback.
+        // A late native failure from a cancelled or superseded jump must not
+        // move the viewport. Never convert an invalid measurement to offset 0.
+        const offset279=privateFailedScrollOffset279(
+          info.index,info.averageItemLength,retry.index,committed.rows.length);
+        if(offset279===null)return;
         pendingVirtualJump156.current=retry.next;
-        const estimated=info.averageItemLength*retry.index;
-        scroll.current?.scrollToOffset({
-          offset:Number.isFinite(estimated)?Math.max(0,estimated):0,animated:false,
-        });
+        scroll.current?.scrollToOffset({offset:offset279,animated:false});
         if(virtualJumpTimer156.current)clearTimeout(virtualJumpTimer156.current);
         const expected=retry.next;
         virtualJumpTimer156.current=setTimeout(()=>{
@@ -1199,9 +1625,10 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           const fresh=privateVirtualReplayIndex159(
             expected,pendingVirtualJump156.current,
             committedNow.scope,committedNow.rows,followLatest.current);
-          if(fresh!==null)scroll.current?.scrollToIndex({
-            index:fresh,animated:true,viewPosition:expected.viewPosition,
-          });
+          if(fresh!==null&&isForeground&&latestDirectScope167.current===directScope156)
+            scroll.current?.scrollToIndex({
+              index:fresh,animated:true,viewPosition:expected.viewPosition,
+            });
         },120);
       }}
       keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} scrollEventThrottle={80}
@@ -1233,7 +1660,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         if(update152.record)lastPrivateViewport152.current=height;
         if(update152.reanchor)scroll.current?.scrollToEnd({animated:false});
       }}
-      ListEmptyComponent={messages.length===0&&!loading&&pendingDirect131.length===0?<View style={styles.emptyChat85}>
+      ListEmptyComponent={messages.length===0&&!loading&&scopedPending275.length===0?<View style={styles.emptyChat85}>
         <Text accessibilityRole="header" style={styles.emptyChatTitle85}>No messages yet</Text>
         <Text style={styles.empty}>
           Say hello! Only you and your friend can read this conversation.
@@ -1244,7 +1671,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
       ListFooterComponent={<>
         {/* Optimistic bubbles cannot be selected, searched, reacted to or forwarded. */}
         {optimisticVisible131.map(message=>{
-        const pending=pendingDirect131.find(row=>row.id===message.id);
+        const pending=scopedPending275.find(row=>row.id===message.id);
         if(!pending)return null;
         return <React.Fragment key={pending.id}>
           <View style={[styles.bubble,styles.mine,styles.optimisticBubble131]}
@@ -1264,28 +1691,79 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             <Text style={styles.failedBubbleText131}>
               Not confirmed. Check the conversation before resending.
             </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Restore failed private draft"
-              disabled={!!draft.trim()||sending}
-              onPress={()=>{
-                if(draft.trim()||sending)return;
-                changePrivateDraft130(pending.content);
-                if(pending.reply_to_id){
-                  const original=messageById.get(pending.reply_to_id);
-                  if(original&&!original.deleted_at)setReplyTo(original);
-                }
-                setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
-                setFailedPending130(null);
-              }}
-              style={[styles.failedBubbleButton131,(!!draft.trim()||sending)&&styles.disabled]}>
-              <Text style={styles.failedBubbleButtonText131}>Restore</Text>
-            </Pressable>
+            {(()=>{
+              const original272=pending.reply_to_id==null?null:
+                messageById.get(pending.reply_to_id);
+              const originalReady272=pending.reply_to_id==null||
+                !!(original272&&!original272.deleted_at);
+              const canRestore272=canRestoreFailedDraft272({
+                draft,draftReady:draftReady70,draftError:!!draftLoadError70,
+                editing:!!editingMessage,sending:sending||mutating,
+                foreground:isForeground,writable:true,
+                scopeCurrent:latestDirectScope167.current===directScope156,
+                sourceAvailable:originalReady272,replyComposerFree:!replyTo,
+              });
+              return <Pressable accessibilityRole="button"
+                accessibilityLabel="Restore failed private draft"
+                accessibilityHint={!originalReady272
+                  ?'Original Reply unavailable. Copy the failed text instead.'
+                  :editingMessage
+                    ?'Finish or cancel Edit before restoring an unsent draft.'
+                    :replyTo
+                      ?'Cancel your current Reply before restoring an unsent draft.'
+                      :'Restores the text for review without sending'}
+                accessibilityState={{disabled:!canRestore272}}
+                disabled={!canRestore272}
+                onPress={()=>{
+                  // Ignore callbacks for a no-longer-committed failed bubble.
+                  if(!isForeground||!canActOnFailedRow274({
+                    scope:directScope156,id:pending.id,content:pending.content,
+                  },latestDirectScope167.current,
+                    committedFailedOutbox274.current.scope,
+                    committedFailedOutbox274.current.rows))return;
+                  // A stale row, an edited draft, or an unavailable Reply must
+                  // never destroy current text or silently convert Reply to plain.
+                  const currentOriginal272=pending.reply_to_id==null?null:
+                    messageById.get(pending.reply_to_id);
+                  const stillAvailable272=pending.reply_to_id==null||
+                    !!(currentOriginal272&&!currentOriginal272.deleted_at);
+                  if(!canRestoreFailedDraft272({
+                    draft:latestDraft130.current,draftReady:draftReady70,
+                    draftError:!!draftLoadError70,editing:!!editingMessage,
+                    sending:sending||mutating,foreground:isForeground,writable:true,
+                    scopeCurrent:latestDirectScope167.current===directScope156,
+                    sourceAvailable:stillAvailable272,replyComposerFree:!replyTo,
+                  }))return;
+                  changePrivateDraft130(pending.content);
+                  if(currentOriginal272)setReplyTo(currentOriginal272);
+                  setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
+                  setFailedPending130(null);
+                }}
+                style={[styles.failedBubbleButton131,!canRestore272&&styles.disabled]}>
+                <Text style={styles.failedBubbleButtonText131}>Restore</Text>
+              </Pressable>;
+            })()}
             <Pressable accessibilityRole="button" accessibilityLabel="Copy failed private message"
-              onPress={()=>void Clipboard.setStringAsync(pending.content)}
+              onPress={()=>{
+                if(!isForeground||!canActOnFailedRow274({
+                  scope:directScope156,id:pending.id,content:pending.content,
+                },latestDirectScope167.current,
+                  committedFailedOutbox274.current.scope,
+                  committedFailedOutbox274.current.rows))return;
+                void Clipboard.setStringAsync(pending.content);
+              }}
               style={styles.failedBubbleButton131}>
               <Text style={styles.failedBubbleButtonText131}>Copy</Text>
             </Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Dismiss failed private message"
-              onPress={()=>setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id))}
+              onPress={()=>{
+                if(!isForeground||!canActOnFailedRow274({
+                  scope:directScope156,id:pending.id,content:pending.content,
+                },latestDirectScope167.current,
+                  committedFailedOutbox274.current.scope,
+                  committedFailedOutbox274.current.rows))return;
+                setPendingDirect131(rows=>rows.filter(row=>row.id!==pending.id));
+              }}
               style={styles.failedBubbleButton131}>
               <Text style={styles.failedBubbleButtonText131}>✕</Text>
             </Pressable>
@@ -1294,22 +1772,23 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         })}
       </>}
     />
-    {!!selectedMessage&&!selectedMessage.deleted_at&&
-      <View style={styles.messageActions}>
-        {/* v129: compact, sender-scoped actions; no server mutation until user taps. */}
-        <View style={styles.actionHeader129}>
-          <View style={styles.actionHeading129}>
-            <Text style={styles.actionTitle}>Message options</Text>
-            <Text numberOfLines={1} style={styles.actionPreview129}>
-              {selectedMessage.content}
-            </Text>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message actions"
-            onPress={()=>setSelectedMessage(null)} style={styles.actionDismiss129}>
-            <Text style={styles.actionDismissLabel129}>✕</Text>
-          </Pressable>
-        </View>
-        {/* v140: scroll the six emojis sideways rather than wrapping on small phones. */}
+    <MessageActionPopover180 visible={!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156}
+      anchor={messageAnchor180}
+      accessibilityLabel="Private message context menu"
+      onClose={()=>{setSelectedMessage(null);setMessageAnchor180(null);}}
+      onDismiss={()=>{
+        const pending=menuFocus269.current;
+        menuFocus269.current=null;
+        if(!isForeground||latestDirectScope167.current!==directScope156)return;
+        const target=chatMenuFocusTarget269(pending,directScope156,0,
+          isForeground,editingMessage?.id,replyTo?.id,true);
+        if(target==='edit')editComposerRef181.current?.focus();
+        else if(target==='reply')replyComposerRef183.current?.focus();
+      }}>
+      {!!selectedMessage&&!selectedMessage.deleted_at&&messageScope180===directScope156&&<>
+        <Text style={styles.actionPreview129} numberOfLines={2}>
+          {pinnedMessagePreview121(selectedMessage)}
+        </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           accessibilityLabel="Private message reaction choices"
@@ -1333,11 +1812,11 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           })}
         </ScrollView>
         <View style={styles.actionQuickGrid129}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
-            onPress={()=>beginDirectReply(selectedMessage)}
+          {!editingMessage&&<Pressable accessibilityRole="button" accessibilityLabel="Reply to private message"
+            onPress={()=>beginDirectReply(selectedMessage,true)}
             style={[styles.actionButton,styles.actionQuick129]}>
             <Text style={styles.actionLabel}>↩ Reply</Text>
-          </Pressable>
+          </Pressable>}
           {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
             accessibilityLabel="Copy private message" onPress={()=>void copyDirectMessage(selectedMessage)}
             style={[styles.actionButton,styles.actionQuick129]}>
@@ -1345,7 +1824,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           </Pressable>}
           {forwardableMessage(selectedMessage)&&onForwardText&&<Pressable accessibilityRole="button"
             accessibilityLabel="Forward private message"
-            onPress={()=>{onForwardText(selectedMessage.content);setSelectedMessage(null);}}
+            onPress={()=>forwardDirectMessage284(selectedMessage)}
             style={[styles.actionButton,styles.actionQuick129]}>
             <Text style={styles.actionLabel}>↗ Forward</Text>
           </Pressable>}
@@ -1358,15 +1837,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             </Pressable>}
         </View>
         {(copyableMessage(selectedMessage)||selectedMessage.sender_id===userId)&&
-          <Pressable accessibilityRole="button" accessibilityLabel="More private message actions"
-            accessibilityState={{expanded:morePrivateActions129}}
-            onPress={()=>setMorePrivateActions129(value=>!value)}
-            style={styles.actionMoreToggle129}>
-            <Text style={styles.actionMoreLabel129}>
-              {morePrivateActions129?'Less options  ⌃':'More options  ⌄'}
-            </Text>
-          </Pressable>}
-        {morePrivateActions129&&<View style={styles.actionExtras129}>
+          <View style={styles.actionExtras129}>
           {copyableMessage(selectedMessage)&&<Pressable accessibilityRole="button"
             accessibilityLabel="Save private message" disabled={savingMessageId===selectedMessage.id}
             onPress={()=>void saveDirectText(selectedMessage)}
@@ -1382,23 +1853,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             <Text style={styles.actionDanger129}>Delete for everyone</Text>
           </Pressable>}
         </View>}
-        <Text style={styles.gestureHint128}>← Swipe for ❤️ · Swipe → to reply</Text>
-      </View>}
-    {!!editingMessage&&<View style={styles.editBox}>
-      <Text style={styles.actionTitle}>Edit message</Text>
-      <TextInput accessibilityLabel="Edit private message text"
-        value={editingText} onChangeText={setEditingText}
-        multiline autoFocus maxLength={2000} editable={!mutating} style={styles.editInput}/>
-      <View style={styles.editActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
-          onPress={()=>{setEditingMessage(null);setEditingText('');}}
-          style={styles.actionButton}><Text style={styles.actionLabel}>Cancel</Text></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Save private message edit"
-          disabled={mutating||!editingText.trim()}
-          onPress={()=>void editOwnMessage()} style={styles.saveAction}>
-          <Text style={styles.saveText}>{mutating?'Saving…':'Save edit'}</Text></Pressable>
-      </View>
-    </View>}
+      </>}
+    </MessageActionPopover180>
     {!searchOpen&&!atBottom&&messages.length>0&&
       <Pressable accessibilityRole="button" accessibilityLabel="Jump to latest private message"
         accessibilityHint={newIncoming137>0
@@ -1444,7 +1900,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
           disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}
           onPress={()=>{
             if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return;
-            setDraft(invitationDraft70);
+            changePrivateDraft130(invitationDraft70);
             setShowInvite70(false);
           }}
           style={[styles.invitePrimary70,
@@ -1455,7 +1911,25 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         </Pressable>
       </View>
     </View>}
-    {!!replyTo&&<View style={styles.replyComposer}>
+    {!!editingMessage&&<View style={styles.replyComposer}>
+      <View style={styles.replyComposerText}>
+        <Text style={styles.replyComposerTitle}>✎ Edit message</Text>
+        <Text numberOfLines={1} style={styles.replyComposerBody}>{editingMessage.content}</Text>
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel private message edit"
+        onPress={()=>{
+          if(!isForeground||latestDirectScope167.current!==directScope156)return;
+          editIntentRevision270.current+=1;
+          cancelEditFocus268.current={
+            scope:directScope156,revision:0,
+            wasFocused:editComposerRef181.current?.isFocused()===true,
+          };
+          setEditingMessage(null);setEditingText('');
+        }} style={styles.replyCancel}>
+        <Text style={styles.replyCancelText}>×</Text>
+      </Pressable>
+    </View>}
+    {!editingMessage&&!!replyTo&&<View style={styles.replyComposer}>
       <Pressable accessibilityRole="button"
         accessibilityLabel="Jump to original private reply message"
         accessibilityHint="Shows the original loaded message without sending your reply"
@@ -1485,36 +1959,74 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         <Text style={styles.replyCancelText}>×</Text>
       </Pressable>
     </View>}
+    {!editingMessage&&!draftReady70&&<View style={styles.draftStatus250}>
+      <Text accessibilityLiveRegion="polite" style={styles.draftStatusText250}>
+        {draftLoadError70?'Saved draft unavailable. Nothing has been overwritten.':'Loading saved draft…'}
+      </Text>
+      {draftLoadError70&&<Pressable accessibilityRole="button"
+        accessibilityLabel="Retry loading saved private draft"
+        style={styles.draftRetry250} onPress={retryDraft250}>
+        <Text style={styles.draftRetryText250}>Retry</Text>
+      </Pressable>}
+    </View>}
     <View style={styles.composer}>
-      <TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}
+      {editingMessage
+        ? <TextInput ref={editComposerRef181} style={[styles.input,inputFocused135&&styles.inputFocused135]}
+            value={editingText} onChangeText={value=>{
+              editTypingEpoch288.current+=1;setEditingText(value);
+            }}
+            onFocus={()=>handleDirectComposerFocus280(false)} onBlur={()=>setInputFocused135(false)}
+            multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}
+            accessibilityLabel="Edit private message text"
+            placeholder="Edit message" placeholderTextColor="#8E909C"
+            textAlignVertical="center" submitBehavior="newline"/>
+        : <TextInput ref={replyComposerRef183}
+          style={[styles.input,inputFocused135&&styles.inputFocused135]}
         value={composerValue131} onChangeText={changePrivateDraft130}
-        onFocus={()=>{
-          setInputFocused135(true);
-          if(shouldFollowComposer135(searchOpen,followLatest.current))
-            scroll.current?.scrollToEnd({animated:false});
-        }}
+        editable={draftReady70&&!draftLoadError70}
+        onFocus={()=>handleDirectComposerFocus280(true)}
         onBlur={()=>setInputFocused135(false)}
-        accessibilityLabel="Private message" placeholder="Message a friend…"
+        accessibilityLabel="Private message"
+        placeholder={draftLoadError70?'Saved draft unavailable':!draftReady70?'Loading saved draft…':'Message'}
+        placeholderTextColor="#8E909C"
         multiline maxLength={CHAT_TEXT_LIMIT130} returnKeyType="default"
-        textAlignVertical="center" submitBehavior="newline"/>
-      <Pressable style={[styles.send,(!draft.trim()||sending||
+        textAlignVertical="center" submitBehavior="newline"/>}
+      {editingMessage
+        ? <Pressable accessibilityRole="button" accessibilityLabel="Save private message edit"
+            disabled={mutating||!editingText.trim()||
+              editingText.trim().length>CHAT_TEXT_LIMIT130}
+            onPress={()=>void editOwnMessage()}
+            style={[styles.send,(mutating||!editingText.trim()||
+              editingText.trim().length>CHAT_TEXT_LIMIT130)&&styles.disabled]}>
+            <Text style={styles.sendText}>{mutating?'…':'✓'}</Text>
+          </Pressable>
+        : <Pressable style={[styles.send,(!draftReady70||draftLoadError70||!draft.trim()||sending||
           draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165)&&styles.disabled]}
         accessibilityRole="button" accessibilityLabel="Send private message"
         accessibilityHint={replyUnavailable165
           ?'Cancel Reply to unavailable original before sending':undefined}
-        disabled={!draft.trim()||sending||
+        disabled={!draftReady70||draftLoadError70||!draft.trim()||sending||
           draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}
         onPress={()=>void send()}>
-        <Text style={styles.sendText}>{sending?'Sending…':'Send'}</Text>
-      </Pressable>
+        <Text style={styles.sendText}>{sending?'…':'➤'}</Text>
+      </Pressable>}
     </View>
-    {!!composerLimitHint130(draft)&&<Text accessibilityLiveRegion="polite"
-      style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>}
+    {!!composerLimitHint130(editingMessage?editingText:draft)&&
+      <Text accessibilityLiveRegion="polite" style={styles.composerLimitHint130}>
+        {composerLimitHint130(editingMessage?editingText:draft)}
+      </Text>}
   </KeyboardAvoidingView>;
 }
 
 const styles=StyleSheet.create({
-  root:{flex:1,backgroundColor:AM108.canvas},
+  root:{flex:1,backgroundColor:'#121315'},
+  sessionTransition276:{justifyContent:'center',alignItems:'center'},
+  draftStatus250:{flexDirection:'row',alignItems:'center',gap:8,
+    paddingHorizontal:12,paddingVertical:6,backgroundColor:'#17181C'},
+  draftStatusText250:{color:'#C5C5D5',fontSize:12,flex:1},
+  draftRetry250:{minHeight:36,paddingHorizontal:14,justifyContent:'center',
+    backgroundColor:'#34385B',borderRadius:10},
+  draftRetryText250:{color:'#F1F1FF',fontWeight:'700',fontSize:12},
   dayBrowseBar141:{paddingHorizontal:12,paddingVertical:4,
     backgroundColor:AM108.surface,borderBottomWidth:1,borderColor:AM108.border,gap:5},
   dayBrowseToggle141:{minHeight:44,alignSelf:'flex-start',justifyContent:'center',
@@ -1531,6 +2043,13 @@ const styles=StyleSheet.create({
   dayBrowsePageText141:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
   dayBrowsePageCount141:{fontSize:11,color:AM108.muted,fontWeight:'800'},
   dayBrowseDisabled141:{opacity:0.4},
+  sharedEventsToggle278:{minHeight:44,marginHorizontal:12,marginTop:7,
+    marginBottom:4,paddingHorizontal:13,paddingVertical:7,
+    flexDirection:'row',alignItems:'center',gap:8,borderRadius:14,
+    borderWidth:1,borderColor:'#383B50',backgroundColor:'#23252F'},
+  sharedEventsLabel278:{flex:1,minWidth:0,fontSize:12,fontWeight:'800',
+    color:'#E8E7FF'},
+  sharedEventsChevron278:{fontSize:12,fontWeight:'800',color:'#AEB0FD'},
   eventReturn88:{marginHorizontal:12,marginTop:7,marginBottom:3,
     paddingVertical:10,paddingHorizontal:11,borderRadius:16,
     borderWidth:1,borderColor:'#CEDBFF',backgroundColor:AM108.primarySoft,
@@ -1542,84 +2061,66 @@ const styles=StyleSheet.create({
     borderRadius:9,alignItems:'center',justifyContent:'center',
     backgroundColor:'#dfedff'},
   eventReturnAction88:{fontSize:12,fontWeight:'800',color:'#1769c2'},
-  messageActions:{paddingHorizontal:12,paddingTop:8,paddingBottom:6,
-    backgroundColor:AM108.surface,borderTopWidth:1,borderColor:AM108.border,
-    borderTopLeftRadius:18,borderTopRightRadius:18,gap:6,
-    maxHeight:420,shadowColor:'#132744',shadowOpacity:0.1,
-    shadowOffset:{width:0,height:-3},shadowRadius:8,elevation:4},
+  messageActions:{paddingHorizontal:10,paddingTop:8,paddingBottom:8,backgroundColor:'#29282F',gap:6},
   actionHeader129:{flexDirection:'row',alignItems:'center',gap:8},
   actionHeading129:{flex:1,minWidth:0,gap:3},
-  actionPreview129:{fontSize:11,color:AM108.muted},
+  actionPreview129:{fontSize:12,color:'#DFD6E7',paddingHorizontal:12,paddingVertical:5,fontWeight:'600'},
   actionDismiss129:{minHeight:44,minWidth:44,alignItems:'center',justifyContent:'center'},
   actionDismissLabel129:{fontSize:18,color:AM108.muted},
-  actionQuickGrid129:{flexDirection:'row',flexWrap:'wrap',gap:6},
-  actionQuick129:{width:'48%',minHeight:44,alignItems:'center',
-    justifyContent:'center',backgroundColor:AM108.primarySoft,borderRadius:14},
-  actionExtras129:{gap:5},
-  actionExtra129:{minHeight:44,justifyContent:'center',
-    paddingHorizontal:13,backgroundColor:'#F1F5FA',borderRadius:11},
-  actionMoreToggle129:{minHeight:44,alignItems:'center',justifyContent:'center',
-    borderRadius:11,borderWidth:1,borderColor:AM108.border},
-  actionMoreLabel129:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
-  actionDanger129:{fontSize:12,fontWeight:'800',color:'#B13844'},
-  reactionStrip140:{flexGrow:0,alignSelf:'stretch'},
-  reactionChoices:{flexDirection:'row',alignItems:'center',gap:6,
-    paddingVertical:2,paddingRight:14},
+  actionQuickGrid129:{flexDirection:'column',gap:1},
+  actionQuick129:{width:'100%',minHeight:44,justifyContent:'center',alignItems:'flex-start',backgroundColor:'transparent',borderRadius:10,paddingHorizontal:12},
+  actionExtras129:{gap:1,borderTopWidth:1,borderTopColor:'#49434F',paddingTop:6},
+  actionExtra129:{minHeight:44,justifyContent:'center',paddingHorizontal:12,backgroundColor:'transparent',borderRadius:10},
+  actionDanger129:{fontSize:14,fontWeight:'800',color:'#FF929F'},
+  reactionStrip140:{flexGrow:0,alignSelf:'stretch',backgroundColor:'#36313C',borderRadius:19},
+  reactionChoices:{flexDirection:'row',alignItems:'center',gap:3,paddingVertical:2,paddingRight:14},
   gestureHint128:{fontSize:10,fontWeight:'700',color:AM108.muted,textAlign:'center'},
-  reactionChoice:{minHeight:44,minWidth:44,paddingHorizontal:5,
-    justifyContent:'center',alignItems:'center',borderRadius:14},
-  selectedReaction129:{backgroundColor:AM108.primarySoft},
-  reactionPicked139:{borderWidth:1.5,borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
-  reactionMeta139:{fontSize:10,fontWeight:'800',color:AM108.primaryDark,lineHeight:12},
+  reactionChoice:{minHeight:44,minWidth:44,paddingHorizontal:5,justifyContent:'center',alignItems:'center',borderRadius:14},
+  selectedReaction129:{backgroundColor:'#544563'},
+  reactionPicked139:{borderWidth:1.5,borderColor:'#D5B2FF',backgroundColor:'#544563'},
+  reactionMeta139:{fontSize:10,fontWeight:'800',color:'#E5D3F9',lineHeight:12},
   reactionChoiceText:{fontSize:22},
   reactionBadges:{flexDirection:'row',flexWrap:'wrap',alignSelf:'flex-start',
     paddingHorizontal:10,marginTop:-5,marginBottom:3,gap:5},
   reactionBadgesMine:{alignSelf:'flex-end'},
-  reactionBadge:{backgroundColor:AM108.surface,paddingHorizontal:10,
-    paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:AM108.border},
-  myReactionBadge:{borderColor:AM108.primary,backgroundColor:AM108.primarySoft},
-  reactionBadgeText:{fontSize:12,color:'#254c75'},
+  reactionBadge:{backgroundColor:'#34343B',paddingHorizontal:10,paddingVertical:6,borderRadius:99,borderWidth:1,borderColor:'#45454E'},
+  myReactionBadge:{borderColor:'#7E6A93',backgroundColor:'#493D5A'},
+  reactionBadgeText:{fontSize:12,color:'#F2F2F5'},
   actionTitle:{fontWeight:'800',color:'#1c3f64',fontSize:13},
   actionButton:{paddingVertical:8,paddingHorizontal:10},
-  actionLabel:{fontSize:13,color:'#1769c2',fontWeight:'700'},
+  actionLabel:{fontSize:14,color:'#F5F1F8',fontWeight:'700'},
   editBox:{backgroundColor:'#f8fbff',padding:12,gap:9},
   editInput:{borderWidth:1,borderColor:'#c8d9eb',borderRadius:10,
     padding:10,fontSize:14,color:'#1a3654',maxHeight:140},
   editActions:{flexDirection:'row',gap:10,justifyContent:'flex-end'},
   saveAction:{padding:10,backgroundColor:'#1769c2',borderRadius:9},
   saveText:{fontWeight:'800',color:'#fff'},
-  header:{paddingHorizontal:10,paddingVertical:9,
-    borderBottomWidth:1,borderBottomColor:AM108.border,
-    flexDirection:'row',alignItems:'center',gap:9,
-    backgroundColor:AM108.surface,position:'relative'},
-  headerRail113:{position:'absolute',bottom:0,left:0,right:0,height:2,
-    backgroundColor:AM108.primary},
+  header:{paddingHorizontal:10,paddingVertical:8,borderBottomWidth:1,borderBottomColor:'#34353B',flexDirection:'row',alignItems:'center',gap:8,backgroundColor:'#202125',position:'relative'},
+  headerRail113:{position:'absolute',bottom:0,left:0,right:0,height:1,backgroundColor:'#3A3543'},
   headerText:{flex:1,minWidth:0,gap:3},
-  back:{minHeight:44,justifyContent:'center',paddingHorizontal:5},
-  backText:{fontSize:13,fontWeight:'900',color:AM108.primaryDark},
-  chatAvatar121:{height:36,width:36,borderRadius:18,backgroundColor:AM108.primarySoft,
-    borderWidth:1,borderColor:'#D5E2FF',alignItems:'center',justifyContent:'center'},
-  chatAvatarText121:{fontSize:12,fontWeight:'900',color:AM108.primaryDark},
-  title:{fontSize:18,fontWeight:'900',color:AM108.ink,letterSpacing:-.3},
-  subtitle:{fontSize:11,color:AM108.muted,fontWeight:'600'},
+  back:{minHeight:44,minWidth:44,justifyContent:'center',alignItems:'center',borderRadius:23,backgroundColor:'#303136'},
+  backText:{fontSize:29,fontWeight:'500',lineHeight:35,color:'#ECEBF0'},
+  chatAvatar121:{height:39,width:39,borderRadius:20,backgroundColor:'#4B405D',alignItems:'center',justifyContent:'center'},
+  chatAvatarText121:{fontSize:12,fontWeight:'900',color:'#EEDBFF'},
+  title:{fontSize:17,fontWeight:'800',color:'#F4F3F7',letterSpacing:-0.2},
+  subtitle:{fontSize:11,color:'#A3A4B0',fontWeight:'600'},
   optimisticBubble131:{opacity:0.87},
   pendingReply131:{fontSize:11,fontWeight:'700',color:'#DFE9FF',
     borderLeftWidth:2,borderLeftColor:'#DFE9FF',paddingLeft:7,marginBottom:4},
   failedBubbleActions131:{alignSelf:'flex-end',maxWidth:'96%',flexDirection:'row',
     flexWrap:'wrap',gap:6,alignItems:'center',paddingHorizontal:10,paddingVertical:6,
-    backgroundColor:'#FFF1F0',borderRadius:11,marginBottom:7},
-  failedBubbleText131:{flexGrow:1,flexBasis:'100%',fontSize:11,color:'#9F3936'},
+    backgroundColor:'#392A2F',borderRadius:11,marginBottom:7},
+  failedBubbleText131:{flexGrow:1,flexBasis:'100%',fontSize:11,color:'#FFB4BA'},
   failedBubbleButton131:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
-    borderRadius:9,backgroundColor:'#FFE1DC'},
-  failedBubbleButtonText131:{fontSize:11,fontWeight:'800',color:'#9F3936'},
+    borderRadius:9,backgroundColor:'#543740'},
+  failedBubbleButtonText131:{fontSize:11,fontWeight:'800',color:'#FFE2E4'},
   emptyChat85:{alignSelf:'center',maxWidth:290,alignItems:'center',
     gap:6,paddingHorizontal:16,paddingVertical:22},
-  emptyChatTitle85:{fontSize:17,fontWeight:'900',color:AM108.ink},
-  emptyChatHint85:{fontSize:12,color:'#75869a',textAlign:'center'},
-  refresh:{minHeight:44,minWidth:44,borderRadius:14,
-    backgroundColor:AM108.primarySoft,alignItems:'center',justifyContent:'center'},
-  refreshText:{fontSize:21,color:AM108.primaryDark,fontWeight:'800'},
-  error:{color:'#a23c45',paddingHorizontal:14,fontSize:12},
+  emptyChatTitle85:{fontSize:17,fontWeight:'800',color:'#F5F5F7'},
+  emptyChatHint85:{fontSize:12,color:'#A5A5AF',textAlign:'center'},
+  refresh:{minHeight:44,minWidth:44,borderRadius:22,backgroundColor:'#303136',alignItems:'center',justifyContent:'center'},
+  refreshText:{fontSize:23,color:'#E0C6FF',fontWeight:'700'},
+  error:{color:'#FFACB4',paddingHorizontal:14,fontSize:12},
   jumpInvitation77:{marginHorizontal:12,marginTop:7,marginBottom:3,
     borderWidth:1,borderColor:'#b8d7f4',borderRadius:12,
     backgroundColor:'#eaf4ff',paddingVertical:9,paddingHorizontal:13,minHeight:54,gap:3},
@@ -1713,12 +2214,10 @@ const styles=StyleSheet.create({
   invitationClear80:{minHeight:44,paddingHorizontal:14,justifyContent:'center',
     backgroundColor:'#e1efff',borderRadius:9},
   invitationClearText80:{fontSize:12,color:'#1769c2',fontWeight:'800'},
-  searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,
-    borderBottomColor:'#e1e9f3',borderBottomWidth:1},
-  searchInput:{borderWidth:1,borderColor:'#ccdbea',backgroundColor:'#f7fafe',
-    paddingHorizontal:12,paddingVertical:9,borderRadius:10,color:'#1b3450',fontSize:13},
+  searchCard:{paddingHorizontal:12,paddingVertical:9,gap:8,backgroundColor:'#24252B',borderBottomColor:'#35353F',borderBottomWidth:1},
+  searchInput:{borderWidth:1,borderColor:'#45454F',backgroundColor:'#303038',paddingHorizontal:12,paddingVertical:9,borderRadius:12,color:'#F4F3F7',fontSize:13},
   searchFooter:{flexDirection:'row',alignItems:'center',gap:8},
-  searchCount:{fontSize:11,color:'#71859a',flex:1},
+  searchCount:{fontSize:11,color:'#B7B1C1',flex:1},
   searchAction:{backgroundColor:'#e8f2ff',borderRadius:8,minWidth:44,
     minHeight:44,alignItems:'center',justifyContent:'center',padding:7},
   searchClear85:{minHeight:44,minWidth:52,paddingHorizontal:8,
@@ -1741,50 +2240,38 @@ const styles=StyleSheet.create({
   replyReturnDismissText127:{fontSize:22,color:'#416482'},
   highlight:{backgroundColor:'#ffe08a',color:'#223c59',fontWeight:'800'},
   myHighlight:{color:'#1d3f69'},
-  list:{flex:1,backgroundColor:'#F3F6FC'},
+  list:{flex:1,backgroundColor:'#101114'},
   listContent:{paddingHorizontal:12,paddingVertical:14,gap:8,flexGrow:1,justifyContent:'flex-end'},
-  dayChip121:{alignSelf:'center',overflow:'hidden',fontSize:11,fontWeight:'800',
-    color:AM108.muted,backgroundColor:'#E5ECF7',borderRadius:99,
-    paddingHorizontal:13,paddingVertical:6,marginVertical:8},
-  empty:{alignSelf:'center',marginVertical:4,color:'#7c8b9a',fontSize:13,textAlign:'center'},
-  bubble:{maxWidth:'86%',minHeight:44,paddingVertical:9,paddingHorizontal:13,borderRadius:19,gap:4},
-  mine:{alignSelf:'flex-end',backgroundColor:AM108.primary,borderBottomRightRadius:6},
-  theirs:{alignSelf:'flex-start',backgroundColor:AM108.surface,
-    borderBottomLeftRadius:6,borderWidth:1,borderColor:AM108.border},
-  // v134: consecutive safe messages sit closer without merging touch targets.
+  dayChip121:{alignSelf:'center',overflow:'hidden',fontSize:11,fontWeight:'700',color:'#E2DFE9',backgroundColor:'#292A30',borderRadius:99,paddingHorizontal:13,paddingVertical:6,marginVertical:8},
+  empty:{alignSelf:'center',marginVertical:4,color:'#ADADB6',fontSize:13,textAlign:'center'},
+  bubble:{maxWidth:'86%',minHeight:44,paddingVertical:8,paddingHorizontal:13,borderRadius:19,gap:4},
+  mine:{alignSelf:'flex-end',backgroundColor:'#525BE7',borderBottomRightRadius:6},
+  theirs:{alignSelf:'flex-start',backgroundColor:'#29292F',borderBottomLeftRadius:6},
   bubbleFollowing134:{marginTop:-5},
   mineTopJoined134:{borderTopRightRadius:7},
   theirsTopJoined134:{borderTopLeftRadius:7},
   mineTailHidden134:{borderBottomRightRadius:17},
   theirsTailHidden134:{borderBottomLeftRadius:17},
-  myText:{color:'#FFFFFF',fontSize:14,lineHeight:21},
-  theirText:{color:AM108.ink,fontSize:14,lineHeight:21},
-  myTime:{color:'#D9E7FF',fontSize:10,alignSelf:'flex-end'},
-  theirTime:{color:'#74869b',fontSize:10,alignSelf:'flex-end'},
-  latestButton:{alignSelf:'flex-end',marginHorizontal:14,marginVertical:7,
-    backgroundColor:AM108.primarySoft,borderRadius:99,
-    paddingVertical:10,paddingHorizontal:13,minHeight:44,justifyContent:'center'},
-  latestLabel:{color:AM108.primaryDark,fontSize:12,fontWeight:'900'},
-  replyQuote:{minHeight:44,justifyContent:'center',borderLeftWidth:3,borderLeftColor:AM108.primary,
-    paddingLeft:10,paddingVertical:7,backgroundColor:AM108.primarySoft,
-    borderRadius:9,gap:3},
-  replyQuoteMine:{backgroundColor:AM108.primaryDark,borderLeftColor:AM108.lime},
-  replyAuthor:{fontSize:11,fontWeight:'800',color:'#2a6da9'},
-  replyBody:{fontSize:12,color:'#4a6381'},
+  myText:{color:'#F6F5F8',fontSize:15,lineHeight:22},
+  theirText:{color:'#F6F5F8',fontSize:15,lineHeight:22},
+  myTime:{color:'#E7DDF2',fontSize:10,alignSelf:'flex-end'},
+  theirTime:{color:'#A9ABB5',fontSize:10,alignSelf:'flex-end'},
+  latestButton:{alignSelf:'flex-end',marginHorizontal:14,marginVertical:7,backgroundColor:'#393442',borderRadius:99,paddingVertical:10,paddingHorizontal:13,minHeight:44,justifyContent:'center'},
+  latestLabel:{color:'#E4D2FF',fontSize:12,fontWeight:'800'},
+  replyQuote:{minHeight:44,justifyContent:'center',borderLeftWidth:3,borderLeftColor:'#C4A4FF',paddingLeft:10,paddingVertical:7,backgroundColor:'#383542',borderRadius:9,gap:3},
+  replyQuoteMine:{backgroundColor:'#4147AE',borderLeftColor:'#D9C8FF'},
+  replyAuthor:{fontSize:11,fontWeight:'800',color:'#E0C7FF'},
+  replyBody:{fontSize:12,color:'#C4BEC9'},
   replyLight:{color:'#fff'},
-  replyComposer:{paddingHorizontal:14,paddingVertical:12,
-    backgroundColor:AM108.primarySoft,flexDirection:'row',gap:9,
-    alignItems:'center',borderLeftWidth:3,borderLeftColor:AM108.primary},
+  replyComposer:{paddingHorizontal:14,paddingVertical:10,backgroundColor:'#322B3C',flexDirection:'row',gap:9,alignItems:'center',borderLeftWidth:3,borderLeftColor:'#C4A4FF'},
   replyComposerText:{flex:1,minHeight:44,justifyContent:'center',gap:3},
   replyComposerUnavailable163:{opacity:0.65},
-  replyComposerTitle:{fontSize:12,color:AM108.primaryDark,fontWeight:'900'},
-  replyComposerBody:{fontSize:12,color:'#385673'},
+  replyComposerTitle:{fontSize:12,color:'#EDD9FF',fontWeight:'900'},
+  replyComposerBody:{fontSize:12,color:'#C2B4C8'},
   replyCancel:{minWidth:44,minHeight:44,alignItems:'center',
     justifyContent:'center',borderRadius:12},
-  replyCancelText:{fontSize:22,color:'#326fa9'},
-  composer:{borderTopWidth:1,borderTopColor:AM108.border,
-    backgroundColor:AM108.surface,paddingHorizontal:9,paddingVertical:8,
-    flexDirection:'row',alignItems:'flex-end',gap:8},
+  replyCancelText:{fontSize:22,color:'#D0BDDB'},
+  composer:{borderTopWidth:1,borderTopColor:'#32333B',backgroundColor:'#1D1E22',paddingHorizontal:9,paddingVertical:9,flexDirection:'row',alignItems:'flex-end',gap:8},
   invitationCard73:{backgroundColor:AM108.surface,borderRadius:17,padding:13,
     borderWidth:1,borderColor:AM108.border,gap:8,minWidth:175},
   invitationEyebrow73:{fontSize:10,fontWeight:'800',letterSpacing:.7,color:'#457aaf'},
@@ -1812,22 +2299,18 @@ const styles=StyleSheet.create({
   invitePrimary70:{minHeight:44,alignItems:'center',justifyContent:'center',
     backgroundColor:'#1769c2',paddingHorizontal:12,borderRadius:10,flexGrow:1},
   invitePrimaryText70:{fontSize:12,color:'#fff',fontWeight:'800'},
-  input:{flex:1,minWidth:0,borderWidth:1,borderColor:AM108.border,
-    backgroundColor:'#F5F7FB',borderRadius:24,paddingHorizontal:15,
-    paddingVertical:11,minHeight:48,maxHeight:140,fontSize:15,color:AM108.ink},
-  inputFocused135:{borderColor:AM108.primary,backgroundColor:AM108.surface},
-  composerLimitHint130:{fontSize:11,color:AM108.muted,
-    textAlign:'right',paddingHorizontal:14,paddingBottom:5},
+  input:{flex:1,minWidth:0,borderWidth:1,borderColor:'#3D3D46',backgroundColor:'#2B2B31',borderRadius:24,paddingHorizontal:16,paddingVertical:11,minHeight:48,maxHeight:140,fontSize:15,color:'#F7F6F9'},
+  inputFocused135:{borderColor:'#7E82F1',backgroundColor:'#30313B'},
+  composerLimitHint130:{fontSize:11,color:'#A5A6B1',textAlign:'right',paddingHorizontal:14,paddingBottom:5},
   failedSendNotice130:{paddingHorizontal:12,paddingVertical:8,flexDirection:'row',
-    alignItems:'center',gap:8,backgroundColor:'#FFF0ED'},
-  failedSendHint130:{flex:1,color:'#934442',fontSize:11},
+    alignItems:'center',gap:8,backgroundColor:'#392A2F'},
+  failedSendHint130:{flex:1,color:'#FFB4BA',fontSize:11},
   failedSendCopy130:{minHeight:44,justifyContent:'center',paddingHorizontal:10,
-    backgroundColor:'#FFE0D8',borderRadius:9},
-  failedSendCopyText130:{fontSize:11,fontWeight:'800',color:'#9F3936'},
+    backgroundColor:'#543740',borderRadius:9},
+  failedSendCopyText130:{fontSize:11,fontWeight:'800',color:'#FFE2E4'},
   failedSendDismiss130:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},
-  failedSendDismissText130:{fontSize:16,color:'#934442'},
-  send:{minHeight:48,backgroundColor:AM108.primary,borderRadius:17,
-    paddingHorizontal:16,paddingVertical:12,justifyContent:'center'},
-  sendText:{color:'#FFFFFF',fontWeight:'900'},
+  failedSendDismissText130:{fontSize:16,color:'#FFE2E4'},
+  send:{minHeight:48,minWidth:48,backgroundColor:'#777BFF',borderRadius:24,paddingHorizontal:10,paddingVertical:8,justifyContent:'center',alignItems:'center'},
+  sendText:{color:'#FFFFFF',fontWeight:'900',fontSize:21},
   disabled:{opacity:0.5},
 });

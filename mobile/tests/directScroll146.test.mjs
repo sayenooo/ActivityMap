@@ -108,7 +108,7 @@ test('v146 keyboard layout handling remains nonanimated and preserves search pos
 test('v146 DM refresh and optimistic outbox are unchanged',()=>{
  assert.ok(direct.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
  assert.ok(direct.includes('setPendingDirect131(rows=>markDirectOutbox131('));
- assert.ok(direct.includes('visibleDirectMessages131(messages,pendingDirect131)'));
+ assert.ok(direct.includes('visibleDirectMessages131(messages,scopedPending275)'));
 });
 test('v146 group virtualization is intentionally not changed',()=>{
  assert.ok(group.includes('<FlatList<ChatViewMessage>'));

@@ -70,15 +70,17 @@ test('private chat offers six emoji choices and counts without hijacking edit or
  assert.ok(dm.includes('message={message} mine={mine} disabled={!!reactionBusyId}'));
  assert.ok(dm.includes('reactToDirectMessage(selectedMessage,emoji)'));
  assert.ok(dm.includes('reactToDirectMessage(message,reaction.emoji)'));
- assert.ok(dm.includes('if(!isForeground||message.deleted_at||reactionLock.current'));
+ assert.ok(dm.includes('const target282=currentDirectReaction282('));
+ assert.ok(dm.includes('if(!target282||reactionLock.current||'));
  assert.ok(dm.includes('reactionLock.current=true'));
  assert.ok(dm.includes('reactionLock.current=false;'));
  assert.ok(dm.includes('reactionLock.current=false;setReactionBusyId(null)'));
- assert.ok(dm.includes('saved?.message_id!==message.id'));
+ assert.ok(dm.includes('saved?.message_id!==target282.id'));
  assert.ok(dm.includes('safeDirectReactions(saved.reactions)'));
- assert.ok(dm.includes('setMessages(rows=>rows.map(row=>row.id===message.id'));
+ assert.ok(dm.includes('setMessages(rows=>rows.map(row=>'));
+ assert.ok(dm.includes('row.id===target282.id&&row.sender_id===target282.sender_id&&'));
  assert.ok(dm.includes('onPress={()=>void reactToDirectMessage'));
- assert.ok(dm.includes('onLongPress={()=>{'));
+ assert.ok(dm.includes('onLongPress={event=>{'));
  assert.ok(dm.includes('action.reply(message)'));
 });
 

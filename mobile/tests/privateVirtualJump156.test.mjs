@@ -101,7 +101,7 @@ test('v157 FlatList empty component respects React Native optional element type'
  const end=screen.indexOf('renderItem={renderDirectMessage161}',start);
  assert.ok(start>=0&&end>start);
  const empty=screen.slice(start,end);
- assert.ok(empty.includes('messages.length===0&&!loading&&pendingDirect131.length===0'));
+ assert.ok(empty.includes('messages.length===0&&!loading&&scopedPending275.length===0'));
  assert.ok(empty.includes('<View style={styles.emptyChat85}>'));
  assert.ok(empty.includes('</View>:undefined}'));
  assert.ok(!empty.includes('</View>:null}'));

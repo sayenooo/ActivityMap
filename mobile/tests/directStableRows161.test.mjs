@@ -32,7 +32,7 @@ test('v161 rows stay server-authenticated rather than using optimistic outbox',(
 });
 test('v161 handler scope includes current owner, friend, and token',()=>{
  has(source,"const directScope156=userId+'|'+peerId+'|'+token;");
- has(source,'scope:directScope156,reply:beginDirectReply,edit:beginDirectEdit,');
+ has(source,'scope:directScope156,reply:beginDirectReply,');
  has(source,'react:reactToDirectMessage,jumpReply:jumpToPrivateReply127,');
 });
 test('v161 module uses the current React function hook, not dynamic row hook calls',()=>{
@@ -77,14 +77,16 @@ test('v161 swipe still ignores diagonal/vertical gestures using v128 guard',()=>
  has(renderer,'messageSwipe128(dx,dy,!message.deleted_at,');
  has(renderer,'isForeground&&!reactionLock.current&&quickHeartAllowed128(message)');
 });
-test('v161 own-message edit uses current permissions after typing',()=>{
- has(renderer,'if(mine&&!message.deleted_at){');
- has(renderer,'action?.scope===directScope156&&!action.edit(message)');
+test('v180 tapping a private bubble no longer triggers edit after typing',()=>{
+ has(renderer,'onPress={()=>{');
+ assert.ok(!renderer.includes('action.edit(message)'));
+ has(source,'onPress={()=>beginDirectEdit(selectedMessage)}');
 });
 test('v161 other-person tap does not force edit or reveal message actions',()=>{
- has(renderer,'if(mine&&!message.deleted_at){');
- has(renderer,'onLongPress={()=>{');
- has(renderer,'if(!message.deleted_at)setSelectedMessage(message);');
+ has(renderer,'onPress={()=>{');
+ has(renderer,'onLongPress={event=>{');
+ has(renderer,'if(!message.deleted_at&&isForeground&&');
+ has(renderer,'latestDirectScope167.current===directScope156');
 });
 test('v161 reply-to-quote routes through current scope checked handler',()=>{
  has(renderer,'action?.scope===directScope156)action.jumpReply(message.id);');
@@ -113,7 +115,7 @@ test('v161 original per-message text content remains memoized',()=>{
 });
 test('v161 message timestamp retains independent read/edit/delete flags',()=>{
  has(renderer,'<DirectMessageTime148');
- has(renderer,'read={!!message.read_at} edited={!!message.edited_at}');
+ has(renderer,'read={confirmedDirectRead194(message.read_at)} edited={!!message.edited_at}');
  has(renderer,'deleted={!!message.deleted_at}');
 });
 test('v161 reactions remain independently memoized but become disabled on busy',()=>{
@@ -132,7 +134,7 @@ test('v161 event invitation remains preview only and calls existing routes',()=>
  has(renderer,'Searches current public activities; does not reserve or join');
 });
 test('v161 optimistic pending actions remain inside footer, not confirmed rows',()=>{
- const footer=source.slice(source.indexOf('ListFooterComponent={<'),source.indexOf('/>\n    {!!selectedMessage',source.indexOf('ListFooterComponent={<')));
+ const footer=source.slice(source.indexOf('ListFooterComponent={<'),source.indexOf('/>\n    <MessageActionPopover180',source.indexOf('ListFooterComponent={<')));
  has(footer,'Restore failed private draft');
  has(footer,'Copy failed private message');
  has(footer,'Dismiss failed private message');

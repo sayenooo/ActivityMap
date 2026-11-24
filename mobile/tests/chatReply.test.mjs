@@ -20,8 +20,8 @@ test('quoted replies have explicit selection, preview, cancel, and source-id dis
   assert.ok(chat.includes('setReplyTo(item); setActionMessage(null);'));
   assert.ok(chat.includes('swipeHandled.current=true;'));
   assert.ok(chat.includes('Reply to selected message'));
-  assert.ok(chat.includes("onLongPress={() => {"));
-  assert.ok(chat.includes("if(!item.id.startsWith('local-'))setActionMessage(item);"));
+  assert.ok(chat.includes("onLongPress={event => {"));
+  assert.ok(chat.includes("if(!item.id.startsWith('local-')){"));
   assert.ok(chat.includes("longPressHandled.current=true;"));
   assert.ok(chat.includes('Cancel reply'));
   assert.ok(chat.includes('messagesById.get(item.reply_to_id)'));
@@ -30,7 +30,7 @@ test('quoted replies have explicit selection, preview, cancel, and source-id dis
   const sendAction = chat.slice(chat.indexOf('function sendSelectedReply()'),
     chat.indexOf('async function reactToMessage('));
   assert.ok(sendAction.includes('setReplyTo(null)'));
-  assert.ok(sendAction.includes("onDraftChange('')"), 'reply selection and composer clear immediately');
+  assert.ok(sendAction.includes('setHiddenSubmittedDraft243(submittedDraft243)'), 'reply composer hides immediately without erasing the encrypted draft');
   assert.ok(sendAction.includes('delivery: \'failed\''), 'failed replies are visible rather than converted');
   assert.ok(chat.includes('Original message unavailable'));
 });

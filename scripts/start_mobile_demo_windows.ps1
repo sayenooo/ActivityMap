@@ -23,7 +23,8 @@ $mobile = Join-Path $root 'mobile'
 # organizer feature branch is retained only for legacy demos.
 $preferredBranch = 'main'
 $expectedBranch = 'feat/mobile-organizer-workflow-20261116'
-$allowedBranches175 = @($preferredBranch, $expectedBranch)
+$chatFeatureBranch192 = 'feat/telegram-inspired-chat-v178-20261122'
+$allowedBranches175 = @($preferredBranch, $expectedBranch, $chatFeatureBranch192)
 $expectedMarker = 'v98'
 $expectedDmMarker = 'v17.0'
 $expectedInboxMarker = 'v15.0'
@@ -65,7 +66,7 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 $actualBranch = (& git -C $root branch --show-current 2>$null)
 $actualBranchName175 = ($actualBranch -join '').Trim()
 if ($LASTEXITCODE -ne 0 -or $actualBranchName175 -notin $allowedBranches175) {
-    throw "WRONG ACTIVITYMAP BRANCH: expected main or $expectedBranch, found '$actualBranchName175'. Check 'git status' before 'git switch main' and 'git pull --ff-only origin main'."
+    throw "WRONG ACTIVITYMAP BRANCH: found '$actualBranchName175'. Allowed: $($allowedBranches175 -join ', '). Run 'git branch --show-current' and 'git status --short'. Do not switch branches with uncommitted changes."
 }
 if ($actualBranchName175 -eq $expectedBranch) {
     Write-Warning "Legacy ActivityMap organizer branch selected. For the latest merged Chats and CI fixes, use 'git switch main' then 'git pull --ff-only origin main' (keep local edits; never reset)."
@@ -93,6 +94,29 @@ if (-not (Test-Path $groupHeader98Path)) {
 }
 $groupHeader98Source = [System.IO.File]::ReadAllText($groupHeader98Path)
 $dmSource = [System.IO.File]::ReadAllText((Join-Path $mobile 'DirectChatPanel.tsx'))
+if ($actualBranchName175 -eq $chatFeatureBranch192) {
+    # This draft feature branch must NOT be confused with main's merged release.
+    # Verify actual v191 implementation and tests, not a release comment/label.
+    $chatRequiredFiles192 = @(
+        'photoLoadSession191.ts',
+        'groupPhotoGrid189.ts',
+        'photoAlbum188.ts',
+        'MessageActionPopover180.tsx',
+        'tests/photoLoadSession191.test.mjs'
+    )
+    foreach ($relativePath192 in $chatRequiredFiles192) {
+        if (-not (Test-Path (Join-Path $mobile $relativePath192))) {
+            throw "STALE CHAT FEATURE BRANCH: missing mobile/$relativePath192. Check 'git status --short' and pull origin/$chatFeatureBranch192."
+        }
+    }
+    if (-not $groupSource.Contains("import {photoLoadIsCurrent191} from './photoLoadSession191';") -or
+        -not $groupSource.Contains('photoLoadIsCurrent191(photoLoadEvent191,photoLoadOwner191.current)') -or
+        -not $groupSource.Contains('groupPhotoGrid189(photoIds124,BASE_URL,activityId,authToken)') -or
+        -not $groupSource.Contains('accessibilityLabel="Browse shared group photos"') -or
+        -not $dmSource.Contains('beginDirectReply')) {
+        throw "STALE CHAT FEATURE BRANCH: ActivityMap v191 gallery or DM reply integration missing. Check 'git status --short' and pull origin/$chatFeatureBranch192."
+    }
+}
 if (-not $exploreSource.Contains($expectedExploreMarker)) {
     throw "STALE ACTIVITYMAP EXPLORE: Favorites v18.0 missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
@@ -209,7 +233,17 @@ if (-not $nextUpRules.Contains($expectedNextUpMarker) -or
     -not $myEventsSource.Contains('saved={calendarSaved} now={now}')) {
     throw "STALE ACTIVITYMAP NEXT UP: v49.0 is missing. Run git pull --ff-only and restart Expo on a NEW port."
 }
-if (-not $inboxSource.Contains($expectedInboxMarker)) {
+# v196: the unmerged ActivityMap Direct preview intentionally replaced the old
+# v15.0 inbox release label. Verify concrete v193 + v195 UI capabilities instead
+# of failing a valid feature checkout on a historical string.
+if ($actualBranchName175 -eq $chatFeatureBranch192) {
+    if (-not $inboxSource.Contains('style={styles.title}>Messages</Text>') -or
+        -not $inboxSource.Contains('directQuickPeople193(rows,archivedSet)') -or
+        -not $groupSource.Contains('groupOptionsOpen195&&(onLoadMembers||!!activityId)') -or
+        -not $groupSource.Contains("ownBubble:{backgroundColor:'#5754D9'")) {
+        throw "STALE ACTIVITYMAP DIRECT PREVIEW: missing v193 inbox or v195 group UI. Check current Git branch and fetch the latest feature head before Expo."
+    }
+} elseif (-not $inboxSource.Contains($expectedInboxMarker)) {
     throw "STALE ACTIVITYMAP CHATS: Archive v14.0 is missing. Run git pull --ff-only and scan the new QR code."
 }
 # $expectedDmMarker is a release label, not a string rendered in the chat header.
@@ -288,6 +322,9 @@ try {
         throw "Unexpected SDK check result: $sdkState"
     }
     if ($migrationNeeded) {
+        if ($actualBranchName175 -eq $chatFeatureBranch192) {
+            throw "Expo SDK 58 on the chat feature branch is out of sync. Preserve package.json and lockfile: inspect 'git status --short', then run 'npm ci' from mobile. Do not auto-upgrade the unmerged feature branch."
+        }
         Write-Host 'Expo SDK 58 upgrade: synchronizing stale lockfile and dependencies...' -ForegroundColor Yellow
         Write-Host 'Even with -SkipInstall, this one-time migration is required to open the app in iPhone Expo Go.'
         & npm install --no-audit --no-fund
@@ -305,6 +342,9 @@ try {
     # is only installed once, even when the developer normally uses -SkipInstall.
     # npm synchronizes package-lock.json locally to preserve repeatable installs.
     if (-not (Test-Path 'node_modules/expo-image-picker/package.json')) {
+        if ($actualBranchName175 -eq $chatFeatureBranch192 -or $SkipInstall) {
+            throw "Expo image-picker is not installed. From mobile run 'npm ci --no-audit --no-fund', then retry; this demo script will not silently change the feature branch dependencies."
+        }
         Write-Host 'Installing Expo SDK 58 photo picker (one-time npm install)...' -ForegroundColor Yellow
         & npm install --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) { throw 'Expo image picker installation failed' }

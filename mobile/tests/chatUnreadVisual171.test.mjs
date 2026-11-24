@@ -90,13 +90,13 @@ test('v171 unread card visual is conditional on the verified count',()=>{
 test('v171 zero-read cards keep original base and compact styles',()=>{
  assert.ok(rows.includes('styles.conversation,compact104&&styles.compactConversation104'));
 });
-test('v171 unread card accent uses original ActivityMap blue',()=>{
+test('v171 unread card accent uses Direct lavender contrast',()=>{
  assert.ok(panel.includes('unreadConversation171:{backgroundColor:'));
- assert.ok(panel.includes('borderLeftWidth:3,borderLeftColor:AM108.primary'));
+ assert.ok(panel.includes("borderLeftColor:'#C9A5FF'"));
 });
 test('v171 unread title is more visible without altering its text',()=>{
  assert.ok(rows.includes('isUnreadChat171(row.unread)&&styles.unreadName171'));
- assert.ok(panel.includes('unreadName171:{color:AM108.primaryDark}'));
+ assert.ok(panel.includes("unreadName171:{color:'#FFFFFF'"));
 });
 test('v171 unread previews are emphasized but do not bypass privacy',()=>{
  assert.ok(rows.includes('isUnreadChat171(row.unread)&&styles.unreadPreview171'));
@@ -105,7 +105,8 @@ test('v171 unread previews are emphasized but do not bypass privacy',()=>{
   rows.indexOf("previewsHidden105?HIDDEN_PREVIEW105"));
 });
 test('v171 invitation preview retains original priority and tint',()=>{
- assert.ok(rows.includes("&&styles.invitationPreview75]}"));
+ assert.ok(rows.includes("&&styles.invitationPreview75,"));
+ assert.ok(rows.includes("previewTone262(row)==='hidden'&&styles.hiddenPreview262]}"));
  assert.ok(rows.indexOf('styles.unreadPreview171')<rows.indexOf('styles.invitationPreview75'));
 });
 test('v171 accessibility label retains actual server-authorized name and kind',()=>{

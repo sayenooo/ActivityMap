@@ -71,7 +71,9 @@ test('v67 People fetch uses same authenticated group members route, not public u
   assert.ok(app.includes('initialMembersOpen67={chatMembersIntent67}'));
   assert.ok(app.includes('onLoadMembers={() => api<ChatMember[]>(`/activities/${selected.id}/members`, token)}'));
   assert.ok(directory.includes('const result = await onLoadMembers()'));
-  assert.ok(directory.includes('if (membersRequest.current === generation) setMembers(result)'));
+  assert.ok(directory.includes('if (membersRequest.current === generation&&'));
+  assert.ok(directory.includes('currentGroupSend202(startedRevision214,memberOwner214.current)'));
+  assert.ok(directory.includes('setMembers(result);'));
   assert.ok(!directory.includes('/users/search'));
   assert.ok(!directory.includes('contact'));
 });
@@ -93,7 +95,7 @@ test('v67 Chat and Members remain independently reachable',()=>{
   assert.ok(detail.includes('onPress={onOpenChat}'));
   assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
   assert.ok(screen.includes("accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}"));
-  assert.ok(screen.includes("membersOpen ? 'Chat' : 'Members'"));
+  assert.ok(screen.includes("{membersOpen?'Back to chat':'Members'}"));
 });
 test('v67 Back and event switch restore original chat screen behavior',()=>{
   assert.ok(app.includes('onBack={() => setChatOpen(false)}'));

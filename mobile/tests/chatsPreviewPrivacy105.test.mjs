@@ -123,7 +123,10 @@ test('v105 preference writes are serialized and device failures displayed',()=>{
  assert.ok(panel.includes('Chat preview preference was not saved.'));
 });
 test('v105 is only on-screen masking, not a lock screen or encryption change',()=>{
- assert.ok(panel.includes('does not hide chat names, unread counts, notifications or messages inside a conversation'));
+ // The preference is presentation-only. It never changes server unread or open-chat routes.
+ assert.ok(panel.includes('previewsHidden105?HIDDEN_PREVIEW105'));
+ assert.ok(panel.includes('onPress={()=>open(row)} onLongPress={()=>showActions(row)}'));
+ assert.ok(panel.includes('const unreadChats=rows.filter(row=>row.unread>0).length;'));
  assert.ok(!privacyModule.includes('fetch('));
  assert.ok(!privacyModule.includes('expo-notifications'));
  assert.ok(!privacyModule.includes('SUPABASE_SERVICE_ROLE'));

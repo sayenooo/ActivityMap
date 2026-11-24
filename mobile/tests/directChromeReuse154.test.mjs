@@ -156,7 +156,7 @@ test('v154 reacts to local midnight and historical day rollover',()=>{
 test('v154 server read, send and outbox contracts remain unchanged',()=>{
  assert.ok(source.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
  assert.ok(source.includes('setMessages(old=>mergeDirectMessages(old,[saved]))'));
- assert.ok(source.includes('visibleDirectMessages131(messages,pendingDirect131)'));
+ assert.ok(source.includes('visibleDirectMessages131(messages,scopedPending275)'));
  assert.ok(v147.includes('return old&&sameDirectRow133(old,row)?old:row;'));
 });
 test('v154 actual view still uses current chrome for every confirmed row',()=>{

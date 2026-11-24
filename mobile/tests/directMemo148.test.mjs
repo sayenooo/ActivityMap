@@ -96,7 +96,7 @@ test('v148 raw invite content remains selectable during message search',()=>{
  assert.ok(body.includes('highlightSegments(content,searchText)'));
 });
 test('v148 read receipt reflects only the server-confirmed read timestamp',()=>{
- assert.ok(rendering.includes('read={!!message.read_at}'));
+ assert.ok(rendering.includes('read={confirmedDirectRead194(message.read_at)}'));
  assert.ok(time.includes("mine&&read?' · ✓✓ Read':''"));
  assert.ok(time.includes("mine&&!read?' · ✓ Sent':''"));
 });
@@ -124,14 +124,14 @@ test('v148 reactions stay interactive and separate from pure memoized body',()=>
  assert.ok(!body.includes('reactToDirectMessage('));
 });
 test('v148 edit, long press and search highlight selection stay on the parent bubble',()=>{
- for(const value of ['action.edit(message)','onLongPress={()=>{',
+ for(const value of ['onPress={()=>{','onLongPress={event=>{',
    'currentMatch?.id===message.id&&styles.activeMatch',
    'focusedInvitationId77===message.id&&styles.activeInvitation77'])
   assert.ok(rendering.includes(value),value);
 });
 test('v148 sending and optimistic messages keep the original API logic',()=>{
  assert.ok(dm.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));
- assert.ok(dm.includes('visibleDirectMessages131(messages,pendingDirect131)'));
+ assert.ok(dm.includes('visibleDirectMessages131(messages,scopedPending275)'));
  assert.ok(dm.includes('onPress={()=>void send()}'));
  assert.ok(poll.includes('return old&&sameDirectRow133(old,row)?old:row;'));
 });

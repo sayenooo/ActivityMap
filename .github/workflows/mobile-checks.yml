@@ -21,6 +21,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check all mobile test modules for JavaScript syntax errors
+        run: node ../scripts/check_mobile_test_syntax.cjs
+      - name: Run dependency-free group navigation smoke tests
+        run: npm run test:smoke
       - name: Verify committed Expo SDK 58 lockfile
         run: node ../scripts/verify_mobile_lockfile_v120.cjs --strict
       - name: Install reproducible mobile dependencies

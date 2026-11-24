@@ -20,6 +20,11 @@ V107_ROUTES = {
     '/api/v1/activities/{activity_id}/members/{member_id}/allow-rejoin': 'post',
 }
 
+V245_REACTION_ROUTES = {
+    '/api/v1/activities/{activity_id}/messages/reactions/quick-heart': 'post',
+    '/api/v1/activities/{activity_id}/messages/reactions': 'post',
+}
+
 
 class RefuseRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -40,7 +45,7 @@ def origin(value: str) -> str:
     return parsed.scheme + '://' + parsed.netloc
 
 
-def probe(base: str = DEFAULT_BASE, *, opener=None, require_group_admin_v107=False) -> list[tuple[str, int]]:
+def probe(base: str = DEFAULT_BASE, *, opener=None, require_group_admin_v107=False, require_quick_heart_v245=False) -> list[tuple[str, int]]:
     base = origin(base)
     http = opener or request.build_opener(RefuseRedirect())
     results = []
@@ -89,6 +94,11 @@ def probe(base: str = DEFAULT_BASE, *, opener=None, require_group_admin_v107=Fal
                 for route, method in V107_ROUTES.items():
                     if not isinstance(routes.get(route), dict) or method not in routes[route]:
                         raise RuntimeError('Deployed API is missing required v107 group moderation route')
+            if path == '/openapi.json' and require_quick_heart_v245:
+                routes = payload.get('paths', {}) if isinstance(payload, dict) else {}
+                for route, method in V245_REACTION_ROUTES.items():
+                    if not isinstance(routes.get(route), dict) or method not in routes[route]:
+                        raise RuntimeError('Deployed API is missing required v245 quick-heart or legacy toggle route')
         results.append((path, status))
     return results
 
@@ -98,13 +108,18 @@ def main():
     parser.add_argument('--base-url', default=os.environ.get('ACTIVITYMAP_API_BASE_URL', DEFAULT_BASE))
     parser.add_argument('--require-group-admin-v107', action='store_true',
                         help='Require deployed API schema with v107 group moderation routes')
+    parser.add_argument('--require-quick-heart-v245', action='store_true',
+                        help='Require both v245 add-only heart and legacy toggle POST routes')
     args = parser.parse_args()
-    results = probe(args.base_url, require_group_admin_v107=args.require_group_admin_v107)
+    results = probe(args.base_url, require_group_admin_v107=args.require_group_admin_v107,
+                    require_quick_heart_v245=args.require_quick_heart_v245)
     for path, status in results:
         print(f'PASS HTTP {status}: {path}')
     print('PASS: deployed API liveness, database readiness, public data and authentication guard')
     if args.require_group_admin_v107:
         print('PASS: required v107 moderation routes are available in the OpenAPI contract')
+    if args.require_quick_heart_v245:
+        print('PASS: v245 add-only quick heart and legacy reaction toggle routes published')
     print('NOTE: no authenticated notifications, login, join, chat or check-in were tested')
 
 

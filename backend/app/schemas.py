@@ -243,6 +243,10 @@ class ReactionInput(Request):
     emoji: Literal['❤️', '😂', '👍', '🔥', '😮', '😢']
 
 
+class QuickHeartInput(Request):
+    message_id: UUID
+
+
 class CardInput(Request):
     card_uid: str
 

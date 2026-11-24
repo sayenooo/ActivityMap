@@ -46,7 +46,7 @@ test('Send key keeps focus and visible Send button uses the same action',()=>{
   const send=chat.slice(chat.indexOf('function sendSelectedReply()'),
     chat.indexOf('async function reactToMessage('));
   assert.ok(send.includes('onSend(content, replyToId)'));
-  assert.ok(send.includes("onDraftChange('')"));
+  assert.ok(send.includes('setHiddenSubmittedDraft243(submittedDraft243)'));
   assert.ok(!send.includes('Keyboard.dismiss('), 'sending must not close the keyboard');
   assert.ok(!send.includes('.blur('), 'sending must not blur the text field');
   assert.ok(send.includes('submitGuard.current === content) return;'));
@@ -57,7 +57,10 @@ test('single chat implementation covers activity details, My Events and Chats in
   assert.ok(app.includes('? <ChatScreen'));
   assert.ok(app.includes('onSend={sendChatMessage}'));
   assert.ok(joined.includes('<ChatScreen'));
-  assert.ok(joined.includes('onDraftChange={setDraft} onSend={send}'));
+  assert.ok(joined.includes('onDraftChange={setDraft}'));
+  assert.ok(joined.includes('draftReady250={draftReady250} draftError250={draftError250}'));
+  assert.ok(joined.includes('onRetryDraft250={retryDraft250}'));
+  assert.ok(joined.includes('onSend={send} onReact={react}'));
   assert.ok(chat.includes('keyboardShouldPersistTaps="handled"'));
 });
 

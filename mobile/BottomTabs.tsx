@@ -15,27 +15,31 @@ const TABS: { key: MainTab; title: string; glyph: string }[] = [
 
 type Props = { active: MainTab; onSelect: (tab: MainTab) => void;
   joinedUnread?: number; organizerUnread?: number; totalUnread?: number;
-  profileRequests?: number | null };
+  profileRequests?: number | null; dark178?: boolean };
 
 export default function BottomTabs({ active, onSelect, joinedUnread = 0, organizerUnread = 0,
-  totalUnread = 0, profileRequests = null }: Props) {
-  return <View style={styles.bar} accessibilityRole="tablist">
+  totalUnread = 0, profileRequests = null, dark178 = false }: Props) {
+  return <View style={[styles.bar,dark178&&styles.darkBar178]} accessibilityRole="tablist">
     {TABS.map(tab => <Pressable
       key={tab.key}
       accessibilityRole="tab"
       accessibilityLabel={tab.title}
       accessibilityState={{ selected: active === tab.key }}
       onPress={() => onSelect(tab.key)}
-      style={[styles.tab, active === tab.key && styles.activeTab]}>
-      <View style={[styles.activeRail107, active !== tab.key&&styles.inactiveRail107]}/>
+      style={[styles.tab, active === tab.key && styles.activeTab,
+        dark178&&styles.darkTab178,dark178&&active===tab.key&&styles.darkActiveTab178]}>
+      <View style={[styles.activeRail107,active !== tab.key&&styles.inactiveRail107,
+        dark178&&styles.darkRail178]}/>
       <View style={[styles.glyphRow,
         tab.key==='organize'&&styles.createGlyphFrame108,
         tab.key==='organize'&&active===tab.key&&styles.createGlyphActive108]}>
-        <Text style={[styles.glyph, active === tab.key && styles.activeLabel,
-          tab.key==='organize'&&styles.createGlyphText108]}>{tab.glyph}</Text>
+        <Text style={[styles.glyph,active === tab.key&&styles.activeLabel,
+          tab.key==='organize'&&styles.createGlyphText108,
+          dark178&&styles.darkLabel178,dark178&&active===tab.key&&styles.darkActiveLabel178,
+          dark178&&tab.key==='organize'&&styles.createGlyphText108]}>{tab.glyph}</Text>
         {((tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : tab.key === 'chats' ? totalUnread : 0) > 0 ||
           (tab.key === 'profile' && friendRequestBadge(profileRequests) !== null)) &&
-          <View style={styles.unreadBadge}>
+          <View style={[styles.unreadBadge,dark178&&styles.darkUnreadBadge178]}>
             <Text style={styles.badgeText}>
               {tab.key === 'profile' ? friendRequestBadge(profileRequests) :
                 (tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : totalUnread) > 99 ? '99+' :
@@ -43,7 +47,8 @@ export default function BottomTabs({ active, onSelect, joinedUnread = 0, organiz
             </Text>
           </View>}
       </View>
-      <Text style={[styles.label, active === tab.key && styles.activeLabel]} numberOfLines={1}>{tab.title}</Text>
+      <Text style={[styles.label,active === tab.key&&styles.activeLabel,
+        dark178&&styles.darkLabel178,dark178&&active===tab.key&&styles.darkActiveLabel178]} numberOfLines={1}>{tab.title}</Text>
     </Pressable>)}
   </View>;
 }
@@ -70,4 +75,11 @@ const styles = StyleSheet.create({
   glyph: {color:'#687c93',fontSize:22,lineHeight:27,fontWeight:'700'},
   label: {color:'#687c93',fontSize:10,fontWeight:'700'},
   activeLabel:{color:AM108.primaryDark,fontWeight:'900'},
+  darkBar178:{backgroundColor:'#1D1D22',borderColor:'#303037',shadowColor:'#000',shadowOpacity:0.18},
+  darkTab178:{borderColor:'transparent'},
+  darkActiveTab178:{backgroundColor:'#31303B',borderColor:'#31303B'},
+  darkRail178:{backgroundColor:'#C5A5FF'},
+  darkLabel178:{color:'#9C9DA7'},
+  darkActiveLabel178:{color:'#E1C9FF',fontWeight:'900'},
+  darkUnreadBadge178:{backgroundColor:'#B99AEE'},
 });

@@ -67,16 +67,18 @@ test('v135 DM layout reanchors to latest after keyboard height change only when 
  assert.ok(list.includes('if(!searchOpen&&followLatest.current)scroll.current?.scrollToEnd'));
  assert.ok(list.includes("keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'}"));
 });
-test('v135 DM composer focus scrolls only from latest and blur clears focus style',()=>{
- const start=direct.indexOf('<TextInput style={[styles.input,inputFocused135&&styles.inputFocused135]}');
- const end=direct.indexOf('<Pressable style={[styles.send,',start);
+test('v135/v280 DM composer focus scrolls only from latest and blur clears focus style',()=>{
+ const start=direct.indexOf('function handleDirectComposerFocus280(');
+ const end=direct.indexOf('  // v274: old rendered outbox actions',start);
  assert.ok(start>=0&&end>start);
- const input=direct.slice(start,end);
- assert.ok(input.includes('setInputFocused135(true)'));
- assert.ok(input.includes('if(shouldFollowComposer135(searchOpen,followLatest.current))'));
- assert.ok(input.includes('onBlur={()=>setInputFocused135(false)}'));
- assert.ok(input.includes('value={composerValue131}'));
- assert.ok(input.includes('onChangeText={changePrivateDraft130}'));
+ const focus=direct.slice(start,end);
+ assert.ok(focus.includes('cancelPendingVirtualJump159();'));
+ assert.ok(focus.includes('setInputFocused135(true)'));
+ assert.ok(focus.includes('if(follow&&shouldFollowComposer135(searchOpen,followLatest.current))'));
+ assert.ok(direct.includes('onFocus={()=>handleDirectComposerFocus280(true)}'));
+ assert.ok(direct.includes('onBlur={()=>setInputFocused135(false)}'));
+ assert.ok(direct.includes('value={composerValue131}'));
+ assert.ok(direct.includes('onChangeText={changePrivateDraft130}'));
 });
 test('v135 manual DM search and reply navigation stay intact',()=>{
  assert.ok(direct.includes('setSearchText(value.slice(0,100))'));
@@ -96,7 +98,7 @@ test('v135 group list remains virtualized with server-supplied visible history',
  assert.ok(group.includes('<FlatList<ChatViewMessage>'));
  assert.ok(group.includes('data={visibleMessages}'));
  assert.ok(group.includes('keyExtractor={item => item.id}'));
- assert.ok(group.includes('visibleChatMessages<ChatViewMessage>(messages, outbox)'));
+ assert.ok(group.includes('visibleChatMessages<ChatViewMessage>(messages, scopedOutbox202)'));
 });
 test('v135 group preserves original 90pt boundary but only sets latest on transition',()=>{
  const start=group.indexOf('onScroll={event => {',group.indexOf('<FlatList<ChatViewMessage>'));
@@ -108,17 +110,19 @@ test('v135 group preserves original 90pt boundary but only sets latest on transi
  assert.ok(handler.includes('nearBottom.current = atBottom;'));
  assert.ok(handler.includes('setShowJumpToLatest(messages.length > 5 && !atBottom)'));
 });
-test('v135 group composer keyboard focus closes attachment tray and follows only latest',()=>{
- // Use stable single-line anchors: Windows checkouts may convert LF to CRLF.
- const start=group.indexOf('style={[styles.messageInput,inputFocused135&&styles.inputFocused135]}');
- const end=group.indexOf('accessibilityLabel="Send message"',start);
+test('v135/v280 group composer focus cancels stale jumps and follows only latest',()=>{
+ const start=group.indexOf('function handleGroupComposerFocus280(');
+ const end=group.indexOf('  function jumpToLatest() {',start);
  assert.ok(start>=0&&end>start);
- const input=group.slice(start,end);
- assert.ok(input.includes('setMediaToolsOpen121(false);setMediaPanel(null);'));
- assert.ok(input.includes('setInputFocused135(true)'));
- assert.ok(input.includes('if(shouldFollowComposer135(searchOpen,nearBottom.current))'));
- assert.ok(input.includes('list.current?.scrollToEnd({animated:false})'));
- assert.ok(input.includes('onBlur={()=>setInputFocused135(false)}'));
+ const focus=group.slice(start,end);
+ assert.ok(focus.includes('cancelGroupSearchJump145();'));
+ assert.ok(focus.includes('cancelGroupReplyJump266();'));
+ assert.ok(focus.includes('setMediaToolsOpen121(false);setMediaPanel(null);'));
+ assert.ok(focus.includes('setInputFocused135(true)'));
+ assert.ok(focus.includes('if(shouldFollowComposer135(searchOpen,nearBottom.current))'));
+ assert.ok(focus.includes('list.current?.scrollToEnd({animated:false})'));
+ assert.ok(group.includes('onFocus={()=>handleGroupComposerFocus280(true)}'));
+ assert.ok(group.includes('onBlur={()=>setInputFocused135(false)}'));
 });
 test('v135 group continues native iOS keyboard overlap handling',()=>{
  for(const mark of ['chatRootRef.current?.measureInWindow',
@@ -164,7 +168,7 @@ test('v135 group 20h closure and access permissions are unchanged',()=>{
  assert.ok(group.includes('onDeleteMessage'));
 });
 test('v135 preserves v131-v134 visual message behavior and no phantom sends',()=>{
- assert.ok(direct.includes('visibleDirectMessages131(messages,pendingDirect131)'));
+ assert.ok(direct.includes('visibleDirectMessages131(messages,scopedPending275)'));
  assert.ok(direct.includes('chatBubbleGrouping134(messages)'));
  assert.ok(group.includes('chatBubbleGrouping134(visibleMessages)'));
  assert.ok(direct.includes('setMessages(before=>reconcileDirectPoll133(before,rows))'));

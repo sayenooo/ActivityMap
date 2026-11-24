@@ -88,8 +88,13 @@ test('v122 one-handed attachment and GIF panels close on explicit taps',()=>{
  assert.ok(group.includes('if(shouldFollowComposer135(searchOpen,nearBottom.current))'));
 });
 test('v122 successful GIF or sticker shares close panels; failed sends do not claim success',()=>{
- assert.ok(group.includes("if (success) { setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl(''); }"));
- assert.ok(group.includes('finally { setMediaBusy(false); }'));
+ const action=group.slice(group.indexOf('async function sendMedia(content: string)'),
+   group.indexOf('return <View ref={chatRootRef}',group.indexOf('async function sendMedia(content: string)')));
+ assert.ok(action.includes('if(!currentGroupSend202(startedRevision211,mediaOwner211.current))return;'));
+ assert.ok(action.includes("if(success){\n        setMediaPanel(null);setMediaToolsOpen121(false);setGifUrl('');"));
+ assert.ok(action.includes('If not confirmed, keep the user'));
+ assert.ok(action.includes('setMediaBusyRevision211(null);'));
+ assert.ok(!action.includes('void onSendMedia(content);'),'do not duplicate a media request');
  assert.ok(group.includes('disabled={!isSafeGifUrl(gifUrl) || mediaBusy || busy}'));
 });
 test('v122 chat submission and failure safety stay unchanged',()=>{
@@ -97,7 +102,7 @@ test('v122 chat submission and failure safety stay unchanged',()=>{
  assert.ok(group.includes('submitGuard.current === content) return;'));
  assert.ok(group.includes('submitGuard.current = content;'));
  assert.ok(group.includes("onDraftChange('')"));
- assert.ok(group.includes("setOutbox(previous => previous.map(message => message.id === localId"));
+ assert.ok(group.includes('message.id === localId && message.ownerRevision202 === startedRevision202'));
  assert.ok(group.includes("Not confirmed. Check the chat before sending again."));
  assert.ok(group.includes('!membersOpen && (writable'));
  assert.ok(group.includes('keyboardInset > 0 ? { paddingBottom: keyboardInset } : undefined'));

@@ -91,8 +91,8 @@ test('v104 search-bar toggle is accessible with 44pt touch surface',()=>{
  assert.ok(panel.includes('densityButton104:{minHeight:44,minWidth:62'));
 });
 test('v104 Compact preserves 60pt chat and 44pt action touch targets',()=>{
- assert.ok(panel.includes('compactConversation104:{minHeight:60}'));
- assert.ok(panel.includes('compactOpenArea104:{paddingVertical:6,minHeight:60'));
+ assert.ok(panel.includes('compactConversation104:{minHeight:66}'));
+ assert.ok(panel.includes('compactOpenArea104:{paddingVertical:5,minHeight:66'));
  assert.ok(panel.includes('compactPin104:{minWidth:44,minHeight:44'));
  assert.ok(panel.includes('onPress={()=>open(row)} onLongPress={()=>showActions(row)}'));
 });
