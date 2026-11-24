@@ -8,7 +8,7 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8').replace(/\r\
 const source=read('../chatUnreadShortcut168.ts');
 const ui=read('../UnifiedChatsPanel.tsx');
 const start=ui.indexOf('    {unreadQuickTarget!==null&&<Pressable');
-const end=ui.indexOf('    <View style={styles.searchWrap}>',start);
+const end=ui.indexOf('    </Pressable>}',start)+'    </Pressable>}'.length;
 const action=ui.slice(start,end);
 
 test('v168 no unread chats means no distracting shortcut in All',()=>{
@@ -75,8 +75,10 @@ test('v168 UI derives unread count only from nonarchived authorized rows',()=>{
  assert.ok(ui.includes('const activeUnread=activeRows.filter(row=>row.unread>0).length;'));
  assert.ok(ui.includes('const unreadQuickTarget=unreadQuickTarget168(folder,activeUnread);'));
 });
-test('v168 shortcut is visible above the search input and independent of hidden folders',()=>{
- assert.ok(start>ui.indexOf('<Text accessibilityRole="header" style={styles.title}>Chats</Text>'));
+test('v292 unread shortcut stays available within expanded display tools and not in core search',()=>{
+ assert.ok(start>ui.indexOf('    {toolsOpen290&&<View style={styles.toolsPanel290}'));
+ assert.ok(start>ui.indexOf('    <View style={styles.searchWrap}>'));
+ assert.ok(ui.includes('{toolsOpen290&&<View style={styles.toolsPanel290}'));
  assert.ok(end>start);
  assert.ok(action.includes('unreadQuickTarget!==null&&<Pressable'));
 });
