@@ -62,7 +62,7 @@ export default function MessageActionPopover180({
 }
 const styles=StyleSheet.create({
   cover:{flex:1},
-  scrim:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,0.54)'},
+  scrim:{...StyleSheet.absoluteFill,backgroundColor:'rgba(0,0,0,0.54)'},
   menu:{position:'absolute',backgroundColor:'#29282F',borderRadius:19,
     borderWidth:1,borderColor:'#49434E',overflow:'hidden',
     shadowColor:'#000',shadowOpacity:0.36,shadowRadius:18,

@@ -99,7 +99,7 @@ const styles=StyleSheet.create({
     paddingVertical:5,paddingHorizontal:9,borderRadius:99,
     backgroundColor:'rgba(20,17,28,0.76)'},
   albumCountText188:{color:'#F4EBFA',fontWeight:'800',fontSize:11},
-  photoOverlay:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(12,12,16,0.48)',
+  photoOverlay:{...StyleSheet.absoluteFill,backgroundColor:'rgba(12,12,16,0.48)',
     justifyContent:'center',alignItems:'center'},
   photoUnavailable:{fontSize:12,fontWeight:'700',color:'#ECE8F2'},
   photoBadge:{position:'absolute',right:8,bottom:8,borderRadius:99,

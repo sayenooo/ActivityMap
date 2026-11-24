@@ -3,7 +3,7 @@
  * These guards are pure and consume only committed, scope-owned data.
  */
 export type FailedActionRow274={
-  id:unknown; content:unknown; delivery:unknown;
+  id:unknown; content:unknown; delivery?:unknown;
 };
 export type FailedActionTicket274={
   scope:string; id:string; content:string;

@@ -264,8 +264,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const [editingMessage,setEditingMessage]=useState<DirectMessage|null>(null);
   const [editingText,setEditingText]=useState('');
   const editTypingEpoch288=useRef(0);
-  const editComposerRef181=useRef<TextInput>(null);
-  const replyComposerRef183=useRef<TextInput>(null);
+  const editComposerRef181=useRef<React.ComponentRef<typeof TextInput>>(null);
+  const replyComposerRef183=useRef<React.ComponentRef<typeof TextInput>>(null);
   const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
   // A delayed Edit ACK must not close a newer Edit or reopen another peer's
   // keyboard after Cancel Edit/Reply or account switching.
@@ -1522,6 +1522,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
             directScope156,latestDirectScope167.current,
             committedFailedOutbox274.current.scope,
             failedPending130,committedFailedOutbox274.current.notice))return;
+          if(typeof failedPending130!=='string')return;
           void Clipboard.setStringAsync(failedPending130);
         }}>
         <Text style={styles.failedSendCopyText130}>Copy unsent text</Text>

@@ -126,7 +126,7 @@ export default function NewMessagePicker291({
 
 const styles=StyleSheet.create({
   overlay:{flex:1,justifyContent:'flex-end'},
-  backdrop:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(0,0,0,0.58)'},
+  backdrop:{...StyleSheet.absoluteFill,backgroundColor:'rgba(0,0,0,0.58)'},
   sheet:{maxHeight:'80%',minHeight:300,backgroundColor:'#17171E',
     borderTopLeftRadius:26,borderTopRightRadius:26,
     paddingTop:19,paddingHorizontal:18,paddingBottom:30,gap:12},

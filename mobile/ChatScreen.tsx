@@ -106,7 +106,7 @@ import { findMessageMatches, highlightSegments, navigateMatchIndex, normalizedSe
 import { REACTION_EMOJIS, STICKER_PACK, isSafeGifUrl } from './chatMedia';
 import {reactionChoice139} from './reactionChoice139';
 import {messageSwipe128,quickHeartAllowed128} from './messageGestures128';
-import {CHAT_TEXT_LIMIT130,composerLimitHint130} from './messageComposer130';
+import {CHAT_TEXT_LIMIT130,composerLimitHint130,shouldClearConfirmedDraft130} from './messageComposer130';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import {copyableMessage,forwardableMessage} from './messageForward';
@@ -1329,8 +1329,8 @@ export default function ChatScreen({
     if(currentGroupSend202(revision,mutationOwner207.current))
       setGroupMutationBusyRevision216(null);
   }
-  const editComposerRef181=useRef<TextInput>(null);
-  const replyComposerRef183=useRef<TextInput>(null);
+  const editComposerRef181=useRef<React.ComponentRef<typeof TextInput>>(null);
+  const replyComposerRef183=useRef<React.ComponentRef<typeof TextInput>>(null);
   const cancelEditFocus268=useRef<CancelEditFocusTicket268|null>(null);
   // An explicit new Edit or Cancel owns a fresh epoch: late Save ACKs from
   // an earlier edit must not close the new edit or steal its keyboard.
@@ -3823,9 +3823,9 @@ const styles = StyleSheet.create({
     paddingBottom:12,paddingHorizontal:12},
   // Overlay is in the same native view as the group chat, avoiding iOS
   // presentation races when a group-photo modal opens from these options.
-  groupOptionsOverlay197:{...StyleSheet.absoluteFillObject,zIndex:100,elevation:30,
+  groupOptionsOverlay197:{...StyleSheet.absoluteFill,zIndex:100,elevation:30,
     justifyContent:'flex-end'},
-  groupOptionsBackdrop197:{...StyleSheet.absoluteFillObject,
+  groupOptionsBackdrop197:{...StyleSheet.absoluteFill,
     backgroundColor:'rgba(0,0,0,0.66)'},
   groupOptionsHandle197:{width:42,height:4,borderRadius:3,alignSelf:'center',
     backgroundColor:'#66687B',marginBottom:10},
