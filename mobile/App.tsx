@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { ActivityIndicator, Alert, AppState, Button, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { ScrollViewInstance } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -35,7 +35,6 @@ import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
-import DiscoverHero108 from './DiscoverHero108';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import {categoryCounts109,categoryCountText109} from './categoryCounts109';
 import type { MainTab } from './BottomTabs';
@@ -102,6 +101,8 @@ export default function App() {
   const [username, setUsername] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+  const [guestExplore298,setGuestExplore298]=useState(false);
+  const [passwordVisible298,setPasswordVisible298]=useState(false);
   const [quickEmails, setQuickEmails] = useState<string[]>([]);
   const [switchingAccount, setSwitchingAccount] = useState(false);
   const [token, setToken] = useState<string>();
@@ -129,7 +130,7 @@ export default function App() {
   const [directInboxRefreshTick, setDirectInboxRefreshTick] = useState(0);
   const [category, setCategory] = useState('');
   const [search, setSearch] = useState('');
-  const [exploreMode, setExploreMode] = useState<'map' | 'list'>('map');
+  const [exploreMode, setExploreMode] = useState<'map' | 'list'>('list');
   const [mapFocusId, setMapFocusId] = useState<string | null>(null);
   const [mapIsReady, setMapIsReady] = useState(false);
   // v94: hide the large optional pin picker until explicitly requested.
@@ -349,6 +350,7 @@ export default function App() {
       // Release its busy lock here, otherwise the old action's finally ignores it.
       actionInFlight.current = false;
       setBusy(false);
+      setGuestExplore298(false);setPasswordVisible298(false);
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
       setJoinedChatActivity(null);setGroupChatReturn99(null);
@@ -943,6 +945,7 @@ export default function App() {
     setJoinedChatOrigin('joined'); setOrganizedChats([]); setInboxError('');
     setCalendarCreateIntent55(null);
     setAuthMode('signin');
+    setGuestExplore298(false);setPasswordVisible298(false);setRegistrationUsername('');
     setScreen('explore');
   }
 
@@ -1450,6 +1453,99 @@ export default function App() {
     });
   }
 
+  // Auth and public discovery are separate journeys; a guest explicitly opts in.
+  if(restoringSession||switchingAccount||(!token&&!guestExplore298))return (
+    <SafeAreaView style={styles.authSafe298}>
+      <KeyboardAvoidingView style={styles.scroll} behavior={Platform.OS==='ios'?'padding':undefined}>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.authContent298}>
+          <View style={styles.authBrand298}>
+            <View style={styles.authLogo298}><Text style={styles.authLogoText298}>A</Text><View style={styles.authLogoDot298}/></View>
+            <Text style={styles.authWordmark298}>ActivityMap</Text>
+            <Text style={styles.authTagline298}>Find your people. Make plans together.</Text>
+          </View>
+        {restoringSession || switchingAccount ? <View style={styles.authLoading298}>
+          <ActivityIndicator />
+          <Text style={styles.muted}>Restoring your secure sign-in…</Text>
+        </View> : !token ? <View style={styles.authForm298}>
+          <Text style={styles.authTitle298}>{authMode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
+          {authMode === 'register' && <TextInput style={styles.authInput298}
+            placeholder="Display name" accessibilityLabel="Display name" placeholderTextColor="#66758A" value={name} onChangeText={setName}
+            autoCapitalize="words" autoComplete="name" />}
+          {authMode === 'register' && <TextInput style={styles.authInput298}
+            placeholder="Choose username (e.g. sayenooo)" accessibilityLabel="Choose username" placeholderTextColor="#66758A" value={registrationUsername}
+            onChangeText={setRegistrationUsername} autoCapitalize="none"
+            autoCorrect={false} maxLength={30} />}
+          <TextInput style={styles.authInput298}
+            accessibilityLabel={authMode === 'signin' ? 'Email or username' : 'Email'} placeholderTextColor="#66758A"
+            placeholder={authMode === 'signin' ? 'Email or username' : 'Email'}
+            autoCapitalize="none"
+            keyboardType="default" autoCorrect={false}
+            autoComplete="email" textContentType="username"
+            value={email} onChangeText={setEmail} />
+          <View style={styles.authPasswordRow298}>
+          <TextInput style={[styles.authInput298,styles.authPasswordInput298]} placeholder="Password" accessibilityLabel="Password" placeholderTextColor="#66758A" secureTextEntry={!passwordVisible298}
+            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+            textContentType={authMode === 'register' ? 'newPassword' : 'password'}
+            value={password} onChangeText={setPassword} />
+          <Pressable accessibilityRole="button" accessibilityLabel={passwordVisible298?'Hide password':'Show password'} onPress={()=>setPasswordVisible298(v=>!v)} style={styles.authPasswordToggle298}>
+            <Text style={styles.authLinkText298}>{passwordVisible298?'Hide':'Show'}</Text>
+          </Pressable></View>
+          {authMode === 'signin' ? <View style={styles.authActions298}>
+            <AuthButton298 title="Sign in" disabled={busy||!email.trim()||!password} onPress={() => void action(async () => {
+              const normalizedEmail = email.trim();
+              const result = await api<AuthSession>('/auth/login', undefined, 'POST',
+                { identifier: normalizedEmail, password });
+              acceptSession(result, true, result.email ?? normalizedEmail); setPassword('');setPasswordVisible298(false);
+            })} />
+            <AuthButton298 title="Forgot password?" tone="link" disabled={busy} onPress={() => void action(async () => {
+              if (!email.trim()) throw new Error('Enter your account email above first.');
+              if (email.trim().startsWith('@') || !email.includes('@')) {
+                throw new Error('For password recovery, enter your email address rather than username.');
+              }
+              await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
+              Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
+            })} />
+            <AuthButton298 title="Create account" tone="outline" disabled={busy} onPress={() => {
+              setAuthMode('register'); setPassword('');setPasswordVisible298(false);
+            }} />
+          </View> : <View style={styles.authActions298}>
+            <AuthButton298 title="Register" disabled={busy||!name.trim()||!registrationUsername.trim()||!email.trim()||!password} onPress={() => void action(async () => {
+              const requestedHandle = registrationUsername.trim().toLowerCase().replace(/^@/, '');
+              if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
+                throw new Error('Username must have 3–30 letters, numbers or underscores.');
+              }
+              await api('/auth/register', undefined, 'POST', {
+                display_name: name, email: email.trim(), password, username: requestedHandle,
+              });
+              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
+              setAuthMode('signin'); setPassword('');setPasswordVisible298(false);
+            })} />
+            <AuthButton298 title="Back to sign in" tone="link" disabled={busy} onPress={() => {
+              setAuthMode('signin'); setPassword('');setPasswordVisible298(false);
+            }} />
+          </View>}
+          {authMode === 'signin' && quickEmails.length > 0 && <View style={styles.quickAccounts}>
+            <Text style={styles.quickTitle}>Saved accounts on this device</Text>
+            <Text style={styles.muted}>Choose an account to continue.</Text>
+            {quickEmails.map(savedEmail => <Pressable key={savedEmail}
+              accessibilityRole="button" accessibilityLabel={`Sign in as ${savedEmail}`}
+              style={styles.quickAccount} disabled={busy}
+              onPress={() => signInWithSavedAccount(savedEmail)}>
+              <Text style={styles.quickAccountEmail} numberOfLines={1}>{savedEmail}</Text>
+              <Text style={styles.quickAccountArrow}>›</Text>
+            </Pressable>)}
+          </View>}
+          {authMode==='register'&&<Text style={styles.authHint298}>Your @username must be unique. Use 3–30 letters, numbers or underscores, starting with a letter.</Text>}
+          {busy&&<ActivityIndicator color="#244FE8"/>}
+          {!!connection&&connection!=='Unable to load activities. Tap Refresh.'&&<Text accessibilityLiveRegion="polite" style={styles.authHint298}>{connection}</Text>}
+          {authMode==='signin'&&<AuthButton298 title="Explore as guest" tone="link" disabled={busy} onPress={()=>{setPassword('');setPasswordVisible298(false);setSelected(null);setScreen('explore');setGuestExplore298(true);}}/>}
+        </View> : null}
+          <Text style={styles.authFooter298}>Discover. Connect. Belong.</Text>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+
   return (
     <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178]}>
       {directPeer && token && userId
@@ -1692,10 +1788,8 @@ export default function App() {
                 onRefresh={refreshChats292} tintColor="#C9B5FA" colors={['#8D76DF']}/>
             :undefined}
           keyboardShouldPersistTaps="handled">
-        {screen!=='chats'&&<>
-          <Text style={styles.heading}>ActivityMap</Text>
-          <Text style={styles.muted}>Discover campus activities. Join and meet up.</Text>
-        </>}
+        {screen!=='chats'&&screen!=='explore'&&<Text style={styles.heading}>ActivityMap</Text>}
+        {!token&&guestExplore298&&<Pressable accessibilityRole="button" accessibilityLabel="Sign in from guest Explore" style={styles.guestSignIn298} onPress={()=>{setSelected(null);setGuestExplore298(false);}}><Text style={styles.authLinkText298}>Sign in →</Text></Pressable>}
         {token && userId && newDirectMessage && screen !== 'chats' &&
           <Pressable accessibilityRole="button"
             accessibilityLabel="View new private messages" style={styles.unreadBanner}
@@ -1725,85 +1819,16 @@ export default function App() {
           })}>
           <Text style={styles.unreadBannerText}>🔔 {bannerGroupUnread > 99 ? '99+' : bannerGroupUnread} new group messages · View</Text>
         </Pressable>}
-        {restoringSession || switchingAccount ? <View style={styles.section}>
-          <ActivityIndicator />
-          <Text style={styles.muted}>Restoring your secure sign-in…</Text>
-        </View> : !token ? <View style={styles.section}>
-          <Text style={styles.subtitle}>{authMode === 'signin' ? 'Welcome back' : 'Create an account'}</Text>
-          {authMode === 'signin' && quickEmails.length > 0 && <View style={styles.quickAccounts}>
-            <Text style={styles.quickTitle}>Saved test accounts</Text>
-            <Text style={styles.muted}>Choose a saved account to sign in without a password.</Text>
-            {quickEmails.map(savedEmail => <Pressable key={savedEmail}
-              accessibilityRole="button" accessibilityLabel={`Sign in as ${savedEmail}`}
-              style={styles.quickAccount} disabled={busy}
-              onPress={() => signInWithSavedAccount(savedEmail)}>
-              <Text style={styles.quickAccountEmail} numberOfLines={1}>{savedEmail}</Text>
-              <Text style={styles.quickAccountArrow}>›</Text>
-            </Pressable>)}
-          </View>}
-          {authMode === 'register' && <TextInput style={styles.input}
-            placeholder="Display name for registration" value={name} onChangeText={setName}
-            autoCapitalize="words" autoComplete="name" />}
-          {authMode === 'register' && <TextInput style={styles.input}
-            placeholder="Choose username (e.g. sayenooo)" value={registrationUsername}
-            onChangeText={setRegistrationUsername} autoCapitalize="none"
-            autoCorrect={false} maxLength={30} />}
-          <TextInput style={styles.input}
-            placeholder={authMode === 'signin' ? 'Email or username' : 'Email'}
-            autoCapitalize="none"
-            keyboardType="default" autoCorrect={false}
-            autoComplete="email" textContentType="username"
-            value={email} onChangeText={setEmail} />
-          <TextInput style={styles.input} placeholder="Password" secureTextEntry
-            autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-            textContentType={authMode === 'register' ? 'newPassword' : 'password'}
-            value={password} onChangeText={setPassword} />
-          {authMode === 'signin' ? <View style={styles.buttons}>
-            <Button title="Sign in" disabled={busy} onPress={() => void action(async () => {
-              const normalizedEmail = email.trim();
-              const result = await api<AuthSession>('/auth/login', undefined, 'POST',
-                { identifier: normalizedEmail, password });
-              acceptSession(result, true, result.email ?? normalizedEmail); setPassword('');
-            })} />
-            <Button title="Forgot password?" disabled={busy} onPress={() => void action(async () => {
-              if (!email.trim()) throw new Error('Enter your account email above first.');
-              if (email.trim().startsWith('@') || !email.includes('@')) {
-                throw new Error('For password recovery, enter your email address rather than username.');
-              }
-              await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
-              Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
-            })} />
-            <Button title="Create account" disabled={busy} onPress={() => {
-              setAuthMode('register'); setPassword('');
-            }} />
-          </View> : <View style={styles.buttons}>
-            <Button title="Register" disabled={busy} onPress={() => void action(async () => {
-              const requestedHandle = registrationUsername.trim().toLowerCase().replace(/^@/, '');
-              if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
-                throw new Error('Username must have 3–30 letters, numbers or underscores.');
-              }
-              await api('/auth/register', undefined, 'POST', {
-                display_name: name, email: email.trim(), password, username: requestedHandle,
-              });
-              Alert.alert('Registration requested', 'Check your email if verification is enabled.');
-              setAuthMode('signin'); setPassword('');
-            })} />
-            <Button title="Back to sign in" disabled={busy} onPress={() => {
-              setAuthMode('signin'); setPassword('');
-            }} />
-          </View>}
-          <Text style={styles.muted}>Only refresh tokens are saved in iPhone secure storage, never passwords. Use Switch account in Profile to change test accounts without typing again.</Text>
-        </View> : null}
         {busy && <ActivityIndicator />}
 
         {(!token || screen === 'explore') && <View style={styles.exploreSection}
           onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
-              <Text style={styles.exploreHeading}>Explore activities</Text>
+              <Text style={styles.exploreHeading}>Explore</Text>
               {/* Launcher compatibility markers belong in source, not on a small phone screen:
                   Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0 */}
-              <Text style={styles.exploreSubheading}>Discover activities, people and places.</Text>
+              <Text style={styles.exploreSubheading}>Find something to do near you.</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1812,9 +1837,18 @@ export default function App() {
             </Pressable>
           </View>
 
-          {!favoritesOnly&&<DiscoverHero108 total={exploreResults.length}
-            mode={exploreMode} onMap={()=>setExploreMode('map')}
-            onList={()=>{setExploreMode('list');setVisibleLimit(20);}}/>}
+          <View style={styles.exploreSearchRow}>
+            <Text style={styles.searchGlyph}>⌕</Text>
+            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places" placeholderTextColor="#66758A"
+              accessibilityLabel="Search activities or places" value={search}
+              onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
+              autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
+            {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
+              onPress={() => { setSearch(''); setVisibleLimit(20); }} style={styles.clearSearch}>
+              <Text style={styles.clearSearchText}>✕</Text>
+            </Pressable>}
+          </View>
+
           {token&&userId&&<View style={styles.favoriteTabs} accessibilityRole="tablist">
             <Pressable accessibilityRole="tab" accessibilityLabel="All explore activities"
               accessibilityState={{selected:!favoritesOnly}}
@@ -1843,18 +1877,6 @@ export default function App() {
               <Text style={styles.favoriteNoticeAction}>Clear unavailable</Text>
             </Pressable>
           </View>}
-
-          <View style={styles.exploreSearchRow}>
-            <Text style={styles.searchGlyph}>⌕</Text>
-            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places"
-              accessibilityLabel="Search activities or places" value={search}
-              onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
-              autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
-            {!!search && <Pressable accessibilityRole="button" accessibilityLabel="Clear search"
-              onPress={() => { setSearch(''); setVisibleLimit(20); }} style={styles.clearSearch}>
-              <Text style={styles.clearSearchText}>✕</Text>
-            </Pressable>}
-          </View>
 
           {/* v90 Quick Discover: one-tap local filters, backed by the SAME public list. */}
           <View style={styles.quickDiscover90}>
@@ -2291,10 +2313,10 @@ export default function App() {
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
             <Text style={styles.emptyEmoji}>🧭</Text>
-            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':'No activities match these filters'}</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
             <Text style={styles.emptyDescription}>{favoritesOnly
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
-              :'Try a different category, date or search phrase.'}</Text>
+              :connection==='Unable to load activities. Tap Refresh.'?'Check your connection and tap Refresh.':liveDiscoverable.length===0?'Check back later or refresh for new activities.':'Try a different category, date or search phrase.'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
               onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setRegistrationOpenOnly(false); setExploreSortMode('relevance'); setVisibleLimit(20); setFiltersExpanded(false); }}
               style={styles.resetFilters}>
@@ -2570,12 +2592,43 @@ export default function App() {
   );
 }
 
+function AuthButton298({title,onPress,disabled=false,tone='primary'}:{title:string;onPress:()=>void;disabled?:boolean;tone?:'primary'|'outline'|'link'}){
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{disabled}} disabled={disabled} onPress={onPress}
+    style={[tone==='primary'?styles.authPrimary298:tone==='outline'?styles.authOutline298:styles.authLink298,disabled&&styles.authDisabled298]}>
+    <Text style={tone==='primary'?styles.authPrimaryText298:styles.authLinkText298}>{title}</Text>
+  </Pressable>;
+}
+
 const styles = StyleSheet.create({
+  authSafe298:{flex:1,backgroundColor:'#F2F5FC'},
+  authContent298:{flexGrow:1,justifyContent:'center',paddingHorizontal:24,paddingVertical:28,gap:26},
+  authBrand298:{alignItems:'center',gap:9,marginTop:12},
+  authLogo298:{width:74,height:74,borderRadius:24,backgroundColor:'#244FE8',alignItems:'center',justifyContent:'center'},
+  authLogoText298:{fontSize:44,fontWeight:'900',color:'#FFFFFF'},
+  authLogoDot298:{position:'absolute',right:10,bottom:11,width:13,height:13,borderRadius:7,backgroundColor:'#D5F962'},
+  authWordmark298:{fontSize:30,fontWeight:'900',letterSpacing:-1,color:'#141B32'},
+  authTagline298:{fontSize:14,color:'#52617A',textAlign:'center'},
+  authForm298:{gap:12},authLoading298:{alignItems:'center',gap:12,padding:20},
+  authTitle298:{fontSize:24,fontWeight:'800',color:'#141B32',marginBottom:2},
+  authInput298:{minHeight:56,borderWidth:1,borderColor:'#CBD5E4',backgroundColor:'#FFFFFF',borderRadius:13,paddingHorizontal:15,paddingVertical:12,fontSize:16,color:'#141B32'},
+  authPasswordRow298:{flexDirection:'row',alignItems:'center',backgroundColor:'#FFFFFF',borderRadius:13,borderWidth:1,borderColor:'#CBD5E4'},
+  authPasswordInput298:{flex:1,borderWidth:0,backgroundColor:'transparent'},
+  authPasswordToggle298:{minHeight:48,minWidth:64,justifyContent:'center',alignItems:'center'},
+  authActions298:{gap:8,marginTop:4},
+  authPrimary298:{minHeight:52,borderRadius:26,alignItems:'center',justifyContent:'center',backgroundColor:'#244FE8',paddingHorizontal:18},
+  authOutline298:{minHeight:50,borderRadius:25,borderWidth:1,borderColor:'#244FE8',alignItems:'center',justifyContent:'center',paddingHorizontal:18},
+  authLink298:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:10},
+  authPrimaryText298:{color:'#FFFFFF',fontSize:16,fontWeight:'800'},
+  authLinkText298:{color:'#2447C7',fontSize:15,fontWeight:'700'},
+  authDisabled298:{opacity:0.45},
+  authHint298:{color:'#52617A',fontSize:13,lineHeight:19},
+  authFooter298:{color:'#718098',fontSize:12,textAlign:'center',marginTop:8},
+  guestSignIn298:{alignSelf:'flex-end',minHeight:44,justifyContent:'center',paddingHorizontal:12},
   container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
   chatsSafe178:{backgroundColor:'#141518'},
   chatsScroll178:{backgroundColor:'#141518'},
   chatsContent178:{backgroundColor:'#141518',padding:0,gap:0,paddingBottom:14},
-  exploreSection: { gap:16,paddingHorizontal:2,paddingVertical:8 },
+  exploreSection: { gap:12,paddingHorizontal:2,paddingVertical:8 },
   favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
   favoriteTab:{backgroundColor:'#EFF2F8',paddingVertical:11,
     paddingHorizontal:16,borderRadius:22,minHeight:44,justifyContent:'center'},
@@ -2644,15 +2697,14 @@ const styles = StyleSheet.create({
     shadowColor:'#24466e',shadowOpacity:0.04,shadowOffset:{width:0,height:3},
     shadowRadius:6,elevation:1 },
   searchGlyph: { fontSize: 25, color: '#6d84a0' },
-  exploreSearchInput: { flex: 1, fontSize: 14, color: '#1a2c45', paddingVertical: 10 },
+  exploreSearchInput: { flex: 1, fontSize: 16, color: '#1a2c45', paddingVertical: 12 },
   clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
-  quickDiscover90:{gap:11,backgroundColor:AM108.surface,borderRadius:20,
-    borderWidth:1,borderColor:AM108.border,paddingVertical:14,paddingHorizontal:13},
+  quickDiscover90:{gap:7,paddingVertical:3},
   quickDiscoverHeading90:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
   quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:'#25496e'},
   quickDiscoverCount90:{fontSize:11,color:'#607994',flexShrink:1},
   quickDiscoverChips90:{gap:7,alignItems:'center',paddingVertical:2,paddingRight:4},
-  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:14,
+  quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:12,
     borderRadius:22,borderWidth:1,borderColor:AM108.border,backgroundColor:'#F6F8FC'},
   quickDiscoverChipActive90:{backgroundColor:AM108.primarySoft,borderColor:'#A5B7FF'},
   quickDiscoverChipText90:{fontSize:12,color:'#53718d',fontWeight:'700'},

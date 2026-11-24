@@ -7,7 +7,7 @@ const card = readFileSync(new URL('../ExploreActivityCard.tsx', import.meta.url)
 const filters = readFileSync(new URL('../exploreFilters.ts', import.meta.url), 'utf8');
 
 test('Explore defaults to Map but can toggle to an accessible List', () => {
-  assert.ok(app.includes("useState<'map' | 'list'>('map')"));
+  assert.ok(app.includes("useState<'map' | 'list'>('list')"));
   assert.ok(app.includes('accessibilityLabel="Map view"'));
   assert.ok(app.includes('accessibilityLabel="List view"'));
   assert.ok(app.includes("exploreMode === 'map' && <View"));
