@@ -47,6 +47,8 @@ import { incomingFriendRequestCount } from './friendRequests38';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
+import {advanceManualInboxRefresh293} from './manualInboxRefresh293';
+import type {ManualInboxRefresh293} from './manualInboxRefresh293';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
 import type {GroupHistoryClock221,GroupHistoryTicket221} from './groupHistoryClock221';
@@ -208,11 +210,32 @@ export default function App() {
   const [incomingFriendRequests, setIncomingFriendRequests] = useState<number | null>(null);
   const [friendRequestsRefreshTick, setFriendRequestsRefreshTick] = useState(0);
   const [isForeground, setIsForeground] = useState(AppState.currentState !== 'background');
-  // Native inbox pull-to-refresh and the legacy Refresh button share
-  // one authenticated action. No new network path or extra requests.
+  const [manualRefresh293,setManualRefresh293]=useState<ManualInboxRefresh293|null>(null);
+  const manualRefreshing293=!!manualRefresh293&&manualRefresh293.accountId===userId&&
+    manualRefresh293.sessionEpoch===sessionEpoch.current.snapshot()&&
+    screen==='chats'&&!!token&&isForeground&&!switchingAccount;
+  // The two inbox requests are independent, so a manual indicator finishes
+  // only after both have started and completed; background polls cannot open it.
+  useEffect(()=>{
+    setManualRefresh293(current=>advanceManualInboxRefresh293(current,
+      userId??null,sessionEpoch.current.snapshot(),
+      screen==='chats'&&!!token&&isForeground&&!switchingAccount,
+      inboxLoading,directInboxLoading));
+  },[userId,token,screen,isForeground,switchingAccount,inboxLoading,directInboxLoading]);
+  // A stalled or aborted request must never leave RefreshControl spinning forever.
+  useEffect(()=>{
+    if(!manualRefresh293)return;
+    const stale=manualRefresh293;
+    const timeout=setTimeout(()=>setManualRefresh293(current=>current===stale?null:current),30000);
+    return()=>clearTimeout(timeout);
+  },[manualRefresh293]);
+  // Native pull-to-refresh and the existing Refresh button share one authorized
+  // action; each is gated against duplicate requests and prior account sessions.
   function refreshChats292(){
     if(screen!=='chats'||!token||!userId||!isForeground||switchingAccount||
-       inboxLoading||directInboxLoading)return;
+       inboxLoading||directInboxLoading||manualRefreshing293)return;
+    setManualRefresh293({accountId:userId,sessionEpoch:sessionEpoch.current.snapshot(),
+      groupSeen:false,directSeen:false});
     setInboxRefreshTick(value => value + 1);
     setDirectInboxRefreshTick(value => value + 1);
   }
@@ -1665,7 +1688,7 @@ export default function App() {
         <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}
           contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178]}
           refreshControl={screen==='chats'&&!!token&&!!userId
-            ?<RefreshControl refreshing={isForeground&&(inboxLoading||directInboxLoading)}
+            ?<RefreshControl refreshing={manualRefreshing293}
                 onRefresh={refreshChats292} tintColor="#C9B5FA" colors={['#8D76DF']}/>
             :undefined}
           keyboardShouldPersistTaps="handled">
