@@ -64,3 +64,6 @@ At 789d8434ce65a3d2c038a5fd808e6ac78036bd07, repository tree contains 347 mobile
 
 ## v330.1 — first Windows acceptance evidence
 User supplied Windows runner output: Python 3.12.10, Node 22.23.5, npm 10.9.9; mobile syntax 347/347 PASS, smoke 4/5 PASS. Failing exact multiline joined read-position assertion is present in the GitHub LF source; simulated CRLF source reproduces the failure, normalization restores the match. Added LF checkout attributes for source/tests and normalized smoke source reads without relaxing the authorization assertion. The user's actual checkout line endings were not directly inspected; rerun on fresh checkout required. No native changes. Later acceptance gates not reached.
+
+## v330.2 — Windows baseline fixture repair
+User Windows run after v330.1: syntax 347/347, smoke 5/5, lockfile READY, npm installs and backend dependency installation successful. Baseline PGlite 3/4; SQLSTATE 42601 in auth.uid fixture at single dollar delimiter, before schema execution. Corrected all four single-dollar delimiters in schema.test.mjs using literal replacements. Added dependency-free guard for all five SQL fixture modules. No production SQL change; rerun actual database tests on Windows. Later gates remain pending.

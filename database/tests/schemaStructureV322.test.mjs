@@ -19,3 +19,11 @@ test('v322 username and member definitions preserve restricted callable surface'
  assert.ok(schema.includes("raise exception 'unauthorized lookup'"));
  assert.ok(schema.includes('revoke all on function private.record_signup_username() from public, anon, authenticated'));
 });
+
+test('SQL test auth fixtures use valid dollar-quoted function bodies',()=>{
+ for(const name of ['schema.test.mjs','proposalLifecycleV300.test.mjs','proposalAttendanceAuditV302.test.mjs','proposalCardLifecycleV303.test.mjs','proposalIntegrationV323.test.mjs']){
+  const source=readFileSync(new URL('./'+name,import.meta.url),'utf8');
+  assert.ok(!/\bas \$(?:\s|$)|\s\$;/.test(source),name+' contains a single-dollar SQL delimiter');
+  assert.ok(/create function auth\.uid\(\) returns uuid language sql stable as \$\$/.test(source),name+' lacks valid auth.uid fixture');
+ }
+});
