@@ -163,7 +163,7 @@ export default function OrganizerPanel({
     });
   }
   const statePrompt310=useRef<object|null>(null);
-  useEffect(()=>{statePrompt310.current=null;return()=>{statePrompt310.current=null;};},[token,accountId,isForeground,selectedId]);
+  useEffect(()=>{statePrompt310.current=null;pendingArrivalRef.current=null;return()=>{statePrompt310.current=null;pendingArrivalRef.current=null;};},[token,accountId,isForeground,selectedId]);
   // Organizer List v30.0 only refines /me/organized; it never asks for other users' events.
   const matchingOrganized = filterOrganizedEvents(organized, organizedQuery, organizedFilter, clock);
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
@@ -282,7 +282,7 @@ export default function OrganizerPanel({
       });
     return ()=>{active=false;};
   },[token,request]);
-  useEffect(() => () => { detailsRequestId.current += 1; managementEpoch314.current+=1; }, []);
+  useEffect(() => () => { detailsRequestId.current += 1; }, []);
 
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
