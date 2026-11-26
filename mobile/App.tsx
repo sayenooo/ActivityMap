@@ -1220,6 +1220,7 @@ export default function App() {
     const activity = organizedChats.find(item => item.id === row.activity.id) ??
       mine.find(item => item.activity_id === row.activity.id)?.activity;
     if (!activity) return;
+    if (!token || !userId || !isForeground || !chatWindowOpen119(activity, Date.now())) return;
     setJoinedChatOrigin('chats');
     setJoinedChatActivity(activity);
   }
@@ -1731,12 +1732,12 @@ export default function App() {
               const returning99=groupChatReturn99?.accountId===userId&&
                 groupChatReturn99?.activityId===selected.id?groupChatReturn99:null;
               setGroupChatReturn99(null);
-              if(returning99?.source==='details'&&token&&chat){
+              if(returning99?.source==='details'&&token&&chat&&isForeground&&chatWindowOpen119(selected,Date.now())){
                 setScreen(returning99.origin);
                 openExploreChat227();
                 return;
               }
-              if(returning99?.source==='standalone'&&token){
+              if(returning99?.source==='standalone'&&token&&isForeground&&chatWindowOpen119(returning99.activity,Date.now())){
                 setSelected(null);
                 setJoinedChatOrigin(returning99.origin);
                 setJoinedChatActivity(returning99.activity);
@@ -1770,8 +1771,8 @@ export default function App() {
             onOpenMembers67={() => {
               // A People shortcut must never grant membership, discover a
               // private roster or bypass the authenticated chat-access guard.
-              if(!selected||!token||!userId||busy||!membershipReady||!chat)return;
-              const isMember=membership!==null&&membership.left_at===null;
+              if(!selected||!token||!userId||busy||!membershipReady||!chat||!isForeground||!chatWindowOpen119(selected,Date.now()))return;
+              const isMember=membership!==null&&membership.activity_id===selected.id&&membership.left_at===null;
               const isOrganizer=selected.organizer_id===userId;
               if(!isMember&&!isOrganizer)return;
               setChatMembersIntent67(true);
@@ -1823,7 +1824,7 @@ export default function App() {
               mine.find(row => row.activity_id === id)?.activity ??
               items.find(row => row.id === id);
             const activity = known ?? await api<Activity>(`/activities/${id}`, token);
-            if (!sessionEpoch.current.isCurrent(generation)) return;
+            if (!sessionEpoch.current.isCurrent(generation) || !chatWindowOpen119(activity, Date.now())) return;
             setJoinedChatOrigin('chats');
             setScreen('chats');
             setJoinedChatActivity(activity);
@@ -2428,6 +2429,7 @@ export default function App() {
           }}
           onOpenChat={p => {
             if (!userId || busy || p.left_at !== null) return;
+             if (!token || !isForeground || !chatWindowOpen119(p.activity, Date.now())) return;
             setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity);
           }}
           onOpenDetails={p => {
@@ -2580,6 +2582,7 @@ export default function App() {
           onManagementOpen={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
           onOpenMessages={activity => {
+             if (!isForeground || !chatWindowOpen119(activity, Date.now())) return;
             setJoinedChatOrigin('organize'); setJoinedChatActivity(activity);
           }}
           onSaved={async (activity, openAfterSave = true) => {

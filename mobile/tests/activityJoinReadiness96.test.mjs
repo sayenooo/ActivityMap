@@ -164,7 +164,7 @@ test('v96 sticky footer explains outcome without replacing original Join button'
  assert.ok(actions.includes('disabled={busy || (joined ? !canLeave : !canJoin)}'));
  assert.ok(actions.includes('readiness96.footerHint'));
  assert.ok(actions.includes('accessibilityLiveRegion="polite"'));
- assert.ok(actions.includes('onPress={onOpenChat}'));
+ assert.ok(actions.includes('onPress={openCurrentChat307}'));
 });
 test('v96 original departure dialog and server-authorized join remain unchanged',()=>{
  for(const value of ["if (busy || !token || !userId || !membershipReady || organizer) return;",
@@ -188,7 +188,7 @@ test('v96 existing hero, navigation, share, calendar, check-in and chat are reta
  for(const value of ['overview66.dateLabel','overview66.durationLabel',
   'Quick directions to activity','Add activity to Google Calendar',
   'Share activity invitation','Open activity chat','Arrival confirmed',
-  'membership?.attendance_status','canShowChat(joined, organizer, chat !== null)'])
+  'membership?.attendance_status','canShowChat(joined, organizer, chat?.status===\'ACTIVE\') && chatWindowOpen300'])
   assert.ok(panel.includes(value),value);
 });
 test('v96 helper and detail panel still parse as TS/TSX',()=>{
