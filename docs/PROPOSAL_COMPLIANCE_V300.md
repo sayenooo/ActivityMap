@@ -1,0 +1,18 @@
+# v300 — Proposal compliance: lifecycle (candidate, not release)
+Source of truth: ActivityMap Project Proposal, revised 15 October 2026, §§4, 5, 6, 7. Base 34b6d499c4da796b41c08c7b9ceda70c8f2cd210.
+
+## Draft
+- SQL candidate restricts participant Join and voluntary Leave to before scheduled start. Existing row locks, capacity and duplicate membership checks retained.
+- Membership-protected chat available only while activity ACTIVE and before scheduled end. Cancellation/early completion closes access immediately. Treating COMPLETED as terminal is an explicit interpretation of the proposal's completion workflow.
+- Isolated PostgreSQL test fixture covers positive, boundary and negative cases. Tests not yet run. It does not test actual deployed schema, all storage policies, API, mobile cache or hardware.
+- No migration applied, no main/Render change, no change to legacy baseline/tests. File intentionally outside auto-run migration directories. Do not run on shared staging yet.
+
+## Verify
+From repository root: cd database; npm ci; node --test tests/proposalLifecycleV300.test.mjs
+Full existing tests intentionally still reflect v298. Before integration, reconcile actual live RPC signatures and definitions, all chat/media/read/write policies, triggers and grants; migrate baseline and legacy regression expectations; align mobile eligibility/copy, expiry timers and cached/private data handling. Test role isolation, organizer removal and rejoin permissions, cancellation during pending messages, boundaries and storage access. Isolated database first, then backed-up ActivityMap staging only after review. Never use Linko.
+
+## Remaining gates
+P0: attendance corrections with audit reason and actor; one active card per user + unlink/revoke; station last_seen/status; distinct firmware responses; physical card enrollment, station assignment/reuse and scan flow; duplicate/invalid/network failure tests; measure API acceptance to app display (target <=5s).
+P0: backend/mobile/DB deployment alignment, full tests and real two-account iPhone walkthrough.
+P1: unified UI and attendance status UX; review SRS/UML/ERD/WBS and final documentation.
+No public reliability penalties or feature expansion. Preserve demo cards, manual fallback and optional hardware per event. One working physical station remains a semester deliverable.
