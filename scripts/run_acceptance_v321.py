@@ -34,7 +34,8 @@ def build_plan(root, npm, python, install):
     venv = backend / '.venv'
     backend_python = venv / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     steps = [('mobile syntax', [npm, 'run', 'test:syntax'], mobile),
-             ('mobile smoke', [npm, 'run', 'test:smoke'], mobile)]
+             ('mobile smoke', [npm, 'run', 'test:smoke'], mobile),
+             ('mobile lockfile', ['node', str(root / 'scripts' / 'verify_mobile_lockfile_v120.cjs'), '--strict'], root)]
     if install:
         for label, cwd in [('database', db), ('mobile', mobile)]:
             steps.append((f'{label} dependencies', [npm, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], cwd))

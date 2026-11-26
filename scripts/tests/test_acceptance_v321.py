@@ -30,14 +30,17 @@ class AcceptanceTests(unittest.TestCase):
 
     def test_no_install_plan_has_all_required_offline_gates(self):
         plan = acceptance.build_plan(Path('/repo'), 'npm', 'python', False)
-        self.assertEqual([step[0] for step in plan], ['mobile syntax', 'mobile smoke', 'database baseline', 'database proposal', 'mobile typecheck', 'mobile regression', 'backend regression', 'offline routing'])
+        self.assertEqual([step[0] for step in plan], ['mobile syntax', 'mobile smoke', 'mobile lockfile', 'database baseline', 'database proposal', 'mobile typecheck', 'mobile regression', 'backend regression', 'offline routing'])
         self.assertFalse(any('ci' in command or 'install' in command for _, command, _ in plan))
 
     def test_install_plan_orders_dependencies_before_tests(self):
         plan = acceptance.build_plan(Path('/repo'), 'npm', 'python', True)
         names = [step[0] for step in plan]
         self.assertLess(names.index('database dependencies'), names.index('database proposal'))
+        self.assertLess(names.index('mobile lockfile'), names.index('mobile dependencies'))
         self.assertLess(names.index('mobile dependencies'), names.index('mobile typecheck'))
+        lock_step=plan[names.index('mobile lockfile')]
+        self.assertEqual(lock_step[1][-1], '--strict')
         self.assertLess(names.index('backend venv'), names.index('backend dependencies'))
         self.assertLess(names.index('backend dependencies'), names.index('backend regression'))
 
