@@ -34,6 +34,8 @@ import {findPublicInvitedActivity74} from './activityInvitation74';
 import MyEventsPanel from './MyEventsPanel';
 import {prepareMyEventInvite87} from './myEventsInvite87';
 import {canReturnToPrivateChat88} from './eventChatNavigation88';
+import {profileChatBack329} from './profileNavigation329';
+import type {ProfileChatOrigin329} from './profileNavigation329';
 import type {PrivateChatReturn88} from './eventChatNavigation88';
 import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
@@ -182,6 +184,7 @@ export default function App() {
     {accountId:string;activityId:string;source:'standalone';
       origin:'joined'|'chats'|'organize'|'calendar';activity:Activity}|null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
+  const profileChatOrigin329=useRef<ProfileChatOrigin329|null>(null);
   const [directReturn88,setDirectReturn88]=useState<PrivateChatReturn88|null>(null);
   const eventOpenRequest88=useRef(0);
   const [inviteIntent70,setInviteIntent70]=useState<{
@@ -200,6 +203,7 @@ export default function App() {
   const muteQueue=useRef<Promise<void>>(Promise.resolve());
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize' | 'calendar'>('joined');
   useEffect(() => {
+    profileChatOrigin329.current=null;
     setDirectPeer(null);setForwardText(null);setSavedOpen(false);
     setInviteIntent70(null);setDirectReturn88(null);setGroupChatReturn99(null);
     eventOpenRequest88.current++;
@@ -416,6 +420,7 @@ export default function App() {
     });
   }
   function clearPrivateSurfaces311(){
+    profileChatOrigin329.current=null;
     setForwardText(null);setSavedOpen(false);setInviteIntent70(null);setDirectReturn88(null);
     setGroupChatReturn99(null);eventOpenRequest88.current++;
     setMembershipReady(false);setChatMembersIntent67(false);
@@ -1707,10 +1712,13 @@ export default function App() {
               setInviteIntent70(null);
               eventOpenRequest88.current++;
               setDirectPeer(null);
-              setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');
+              const profileBack=profileChatBack329(profileChatOrigin329.current,userId,directPeer.user_id);
+              profileChatOrigin329.current=null;
+              setScreen(returnToMyEvents?'joined':returnToDetails?'explore':profileBack);
               setDirectInboxRefreshTick(value => value + 1);
             }}
             onFindActivity72={title=>{
+              profileChatOrigin329.current=null;
               // Invitations contain only public search text, never a trusted event ID.
               // Explore still verifies its own visible active events and Join policy.
               if(typeof title!=='string'||!title.trim()||title.length>120)return;
@@ -1803,6 +1811,7 @@ export default function App() {
               setScreen('explore');
             }}
             onOpenDirectMessage={peer => {
+              profileChatOrigin329.current=null;
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
         : chatOpen && selected && verifiedChat229 && token && groupWindowOpen309
@@ -1827,6 +1836,7 @@ export default function App() {
             onForwardText={setForwardText}
             onSendMedia={sendChatMedia} onUploadMedia={uploadChatMedia}
             onOpenDirectMessage={peer => {
+              profileChatOrigin329.current=null;
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');
             }}
             onBack={() => setChatOpen(false)}
@@ -1882,7 +1892,7 @@ export default function App() {
               setDirectReturn88(null);
               setSelected(null);
               if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}
-              else setScreen(detailsOrigin);
+              else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}
             }}
             onJoinLeave={()=>joinLeaveSelectedActivity('join',selected.id,participationRevision310,renderedGeneration)}
             onLeaveConfirmed={eventId => joinLeaveSelectedActivity('leave',eventId,participationRevision310,renderedGeneration)}
@@ -1918,6 +1928,7 @@ export default function App() {
               try{text=buildActivityInvitation(selected,Date.now());}
               catch{return;}
               if(!text||text.length>2000)return;
+              profileChatOrigin329.current=null;
               setInviteIntent70({accountId:userId,peerId:peer.user_id,
                 activityId:selected.id,text,origin:'details'});
               setDirectPeer(peer);
@@ -1937,6 +1948,7 @@ export default function App() {
           <Pressable accessibilityRole="button"
             accessibilityLabel="View new private messages" style={styles.unreadBanner}
             onPress={() => {
+              profileChatOrigin329.current=null;
               setDirectPeer({user_id: newDirectMessage.user_id,
                 display_name: newDirectMessage.display_name});
               setScreen('chats');
@@ -2577,6 +2589,7 @@ export default function App() {
               return;
             }
             // Only a local unsent composer preview. Sender still taps Send.
+            profileChatOrigin329.current=null;
             setInviteIntent70(prepared);
             setSelected(null);
             setDirectPeer(peer);
@@ -2676,7 +2689,7 @@ export default function App() {
           isForeground={isForeground}
           onRefresh={refreshChats292}
           onOpenGroup={openChatFromInbox}
-          onOpenPrivate={peer => setDirectPeer(peer)}
+          onOpenPrivate={peer => {profileChatOrigin329.current=null;setDirectPeer(peer);}}
           onOpenSaved={()=>setSavedOpen(true)}
           onScrollToTop170={()=>mainScrollRef.current?.scrollTo({y:0,animated:true})}
           mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}
@@ -2703,7 +2716,11 @@ export default function App() {
           onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username}
           socialProfile={socialProfile} onSaveSocial={saveSocialProfile} authToken={token}
           onUploadAvatar={uploadProfilePhoto} onDeleteAvatar={deleteProfilePhoto}
-          onOpenDirectMessage={peer => {setDirectPeer(peer);setScreen('chats');}}
+          onOpenDirectMessage={peer => {
+            if(!userId||!token||!sessionEpoch.current.isCurrent(renderedGeneration))return;
+            profileChatOrigin329.current={accountId:userId,peerId:peer.user_id};
+            setInviteIntent70(null);setDirectPeer(peer);setScreen('chats');
+          }}
           onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && userId && screen === 'organize' && <OrganizerPanel key={userId} token={token} accountId={userId}
@@ -2739,7 +2756,7 @@ export default function App() {
           }} />}
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
-      {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}
+      {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}
         dark178={screen==='chats'}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
         profileRequests={incomingFriendRequests} />}

@@ -79,6 +79,12 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     if(photoGate318.current.release(ticket))setSocialBusy318(false);
   }
 
+  function closeAccountSettings329(){
+    if(saving||savingHandle)return;
+    setAccountSettingsOpen(false);setEditing(false);setEditingHandle(false);
+    setError('');setHandleError('');
+  }
+
   function startEditing() {
     setDraft(preferredName);
     setError('');
@@ -346,10 +352,11 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     </View>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
-      accessibilityState={{ expanded: accountSettingsOpen }}
+      accessibilityState={{ expanded: accountSettingsOpen, disabled: saving||savingHandle }}
+      disabled={saving||savingHandle}
       onPress={() => {
-        setAccountSettingsOpen(value => !value);
-        setEditing(false); setEditingHandle(false); setError(''); setHandleError('');
+        if(accountSettingsOpen)closeAccountSettings329();
+        else setAccountSettingsOpen(true);
       }} style={styles.settingsToggle}>
       <Text style={styles.settingsToggleText}>Edit profile & account</Text>
       <Text style={styles.settingsToggleArrow}>{accountSettingsOpen ? '⌃' : '⌄'}</Text>
@@ -405,6 +412,11 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       </Pressable>}
     </View>
     <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close account settings"
+      disabled={saving||savingHandle} onPress={closeAccountSettings329}
+      style={[styles.editButton,(saving||savingHandle)&&styles.disabled]}>
+      <Text style={styles.editButtonText}>Done · Back to profile</Text>
+    </Pressable>
     </View>}
     {authToken&&userId&&<MyRfidCard306 key={userId} token={authToken}/>}
     <View style={styles.sessionSection}>

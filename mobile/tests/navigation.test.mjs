@@ -13,7 +13,7 @@ test('five accessible bottom tabs include a dedicated Chats inbox', () => {
   assert.ok(tabs.includes('accessibilityRole="tab"'));
   assert.ok(tabs.includes('accessibilityState={{ selected: active === tab.key }}'));
   // The Calendar subroute keeps the five real tabs and highlights My Events.
-  assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}"));
+  assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen} onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}"));
   assert.ok(!tabs.includes("key: 'calendar'"));
   assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
   assert.ok(tabs.includes('unreadBadge'));
