@@ -117,3 +117,5 @@ Added database/tests/proposalIntegrationV323.test.mjs to compose the repaired fr
 
 ## v324 — organizer details read ownership (draft)
 Roster, optional member names and station reads now share the management epoch and request ID; writes require a current details epoch. Token/account/foreground changes clear old details and refresh the selected event when foregrounded. Closing management invalidates its details epoch. Three focused regression tests added; legacy assertions aligned with current guards. Full Expo build and regression not executed; latest v323 CI runs 45839731197/45839731193 failed and direct clone DNS remains unavailable. No live database, main merge or QR.
+
+v324 evidence: Node 22.16.0 ran three focused helper tests (3/3 passed); strict no-emit TypeScript check of managementRead324.ts passed. Both local files matched Git blob hashes 756865ea964f25ce50a2c733eb1e33ab4fbc7056 and 5b1fcfb7603fdf3d5ce6619e2fa8c392d0419809. Six source-wiring checks passed on the committed panel. Full React Native regression and builds remain unverified.
