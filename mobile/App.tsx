@@ -72,6 +72,7 @@ import {nextNotificationPollDelay117,verifiedIncomingNotifications117} from './n
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
 import {ExploreReadEpoch312,nextDiscoveryDelay312} from './exploreRefresh312';
+import {ProfileWriteGate318} from './profileWriteGate318';
 import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
 import { filterExploreTime, sortExploreActivities, rankExploreSearch, filterExploreJoinable, sortExploreResults } from './exploreFilters';
 import type { ExploreTimeFilter, ExploreSortMode } from './exploreFilters';
@@ -163,6 +164,8 @@ export default function App() {
   const [draft, setDraft, draftReady250, draftError250, retryDraft250] =
     useChatDraft(userId ?? '', 'group', selected?.id ?? '');
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
+  const socialRead318=useRef(new ExploreReadEpoch312());
+  const profileWrite318=useRef(new ProfileWriteGate318());
   const [chatOpen, setChatOpen] = useState(false);
   // User-initiated retry invalidates any in-flight poll and immediately
   // starts the same authenticated access + history verification path.
@@ -559,12 +562,13 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const generation = sessionEpoch.current.snapshot();
+    const ticket318=socialRead318.current.begin();
     if (!token || !userId) { setSocialProfile(null); return; }
     void api<SocialProfile>('/me/social-profile', token)
       .then(profile => {
-        if (active && sessionEpoch.current.isCurrent(generation)) setSocialProfile(profile);
+        if (active && sessionEpoch.current.isCurrent(generation) && socialRead318.current.isCurrent(ticket318)) setSocialProfile(profile);
       }).catch(() => {
-        if (active && sessionEpoch.current.isCurrent(generation)) {
+        if (active && sessionEpoch.current.isCurrent(generation) && socialRead318.current.isCurrent(ticket318)) {
           setConnection('Unable to load About me. Check the social profile service.');
         }
       });
@@ -1209,6 +1213,7 @@ export default function App() {
   const renderedGeneration = sessionEpoch.current.snapshot();
 
   async function saveProfileName(value: string): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !refreshToken || !userId) throw new Error('Sign in before updating your profile.');
     if (actionInFlight.current) throw new Error('Finish the current action and retry.');
     const generation = sessionEpoch.current.snapshot();
@@ -1239,6 +1244,7 @@ export default function App() {
   }
 
   async function saveUsername(value: string): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in to set your username.');
     const generation = sessionEpoch.current.snapshot();
     const result = await api<{username: string}>('/me/username', token, 'PUT',
@@ -1248,39 +1254,57 @@ export default function App() {
   }
 
   async function saveSocialProfile(value: SocialProfileUpdate): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in before changing About me.');
     const generation = sessionEpoch.current.snapshot();
-    const saved = await api<SocialProfile>('/me/social-profile', token, 'PUT', value);
-    if (!sessionEpoch.current.isCurrent(generation)) {
-      throw new Error('Account changed. Reopen your profile.');
-    }
-    setSocialProfile(saved);
+    const ticket=profileWrite318.current.acquire(generation);
+    if(!ticket)throw Error('Finish the current profile update first.');
+    try{
+      const saved = await api<SocialProfile>('/me/social-profile', token, 'PUT', value);
+      if (!sessionEpoch.current.isCurrent(generation)) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      socialRead318.current.begin();
+      setSocialProfile(saved);
+    }finally{profileWrite318.current.release(ticket);}
   }
 
   async function uploadProfilePhoto(base64: string): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in before uploading a photo.');
     const generation = sessionEpoch.current.snapshot();
-    const saved = await api<{ avatar_version: number; avatar_is_shared: boolean }>(
-      '/me/avatar', token, 'POST', { base64 });
-    if (!sessionEpoch.current.isCurrent(generation)) {
-      throw new Error('Account changed. Reopen your profile.');
-    }
-    setSocialProfile(previous => previous ? {
-      ...previous, avatar_version: saved.avatar_version,
-      avatar_is_shared: saved.avatar_is_shared,
-    } : null);
+    const ticket=profileWrite318.current.acquire(generation);
+    if(!ticket)throw Error('Finish the current profile update first.');
+    try{
+      const saved = await api<{ avatar_version: number; avatar_is_shared: boolean }>(
+        '/me/avatar', token, 'POST', { base64 });
+      if (!sessionEpoch.current.isCurrent(generation)) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      socialRead318.current.begin();
+      setSocialProfile(previous => previous ? {
+        ...previous, avatar_version: saved.avatar_version,
+        avatar_is_shared: saved.avatar_is_shared,
+      } : null);
+    }finally{profileWrite318.current.release(ticket);}
   }
 
   async function deleteProfilePhoto(): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in before removing a photo.');
     const generation = sessionEpoch.current.snapshot();
-    await api('/me/avatar', token, 'DELETE');
-    if (!sessionEpoch.current.isCurrent(generation)) {
-      throw new Error('Account changed. Reopen your profile.');
-    }
-    setSocialProfile(previous => previous ? {
-      ...previous, avatar_version: 0, avatar_is_shared: false,
-    } : null);
+    const ticket=profileWrite318.current.acquire(generation);
+    if(!ticket)throw Error('Finish the current profile update first.');
+    try{
+      await api('/me/avatar', token, 'DELETE');
+      if (!sessionEpoch.current.isCurrent(generation)) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      socialRead318.current.begin();
+      setSocialProfile(previous => previous ? {
+        ...previous, avatar_version: 0, avatar_is_shared: false,
+      } : null);
+    }finally{profileWrite318.current.release(ticket);}
   }
 
   function openChatFromInbox(row: InboxRow) {
@@ -2647,7 +2671,7 @@ export default function App() {
           onScrollToTop170={()=>mainScrollRef.current?.scrollTo({y:0,animated:true})}
           mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}
           muteError={muteError} onToggleMute={toggleChatMute} />}
-        {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
+        {token && screen === 'profile' && <ProfilePanel key={userId??'unverified'} email={email} displayName={displayName} userId={userId}
           incomingRequests={incomingFriendRequests}
           onFriendsChanged={() => setFriendRequestsRefreshTick(current => current + 1)}
           onScrollToRequests={sectionY => mainScrollRef.current?.scrollTo({

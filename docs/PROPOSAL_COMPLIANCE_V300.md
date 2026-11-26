@@ -93,3 +93,6 @@ FriendsPanel now synchronously serializes relationship mutations and validates c
 
 ### v317.1 — render and direct-chat shortcut ownership
 Mask old relationship and blocked-list rows until the loaded generation matches the current list generation; check latest confirmed friendship before opening a direct chat from either shortcut. Both lists reset their readiness after a mutation. Node 22.16.0 ran all four v317 helper tests successfully (4/4); local helper and test copies matched Git blobs ae5b64e90ee2f7d6ab8dee99448e79896e77ec7c and 89749a8c6105610aa0ace50e8d58c39f75b5a13c. Full React Native typecheck, full suite and integration are not confirmed.
+
+## v318 — profile social settings ownership (draft)
+Serialize About me, avatar privacy, upload and removal within ProfilePanel and across panel remounts in App for the same account generation. An obsolete native picker completion cannot submit after panel unmount, and all five parent profile callbacks reject obsolete rendered account generations before network calls. Confirmed social writes invalidate earlier profile GET responses. ProfilePanel is keyed by verified user ID; bio controls freeze during save. Existing API, design and server authorization unchanged. Four focused helper tests added; no full typecheck, device or server integration claimed. No QR, deployment, main merge or live database changes.
