@@ -71,6 +71,7 @@ import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
 import {nextNotificationPollDelay117,verifiedIncomingNotifications117} from './notificationResilience117';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
+import {ExploreReadEpoch312,nextDiscoveryDelay312} from './exploreRefresh312';
 import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
 import { filterExploreTime, sortExploreActivities, rankExploreSearch, filterExploreJoinable, sortExploreResults } from './exploreFilters';
 import type { ExploreTimeFilter, ExploreSortMode } from './exploreFilters';
@@ -116,6 +117,7 @@ export default function App() {
   const [refreshToken, setRefreshToken] = useState<string>();
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
   const [items, setItems] = useState<Activity[]>([]);
+  const exploreRead312=useRef(new ExploreReadEpoch312());
   const [mine, setMine] = useState<Participation[]>([]);
   const [organizedChats, setOrganizedChats] = useState<Activity[]>([]);
   const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
@@ -295,10 +297,13 @@ export default function App() {
   // Do not schedule a timer while the app is in the background.
   useEffect(() => {
     if (!isForeground) return;
-    setDiscoveryNow(Date.now());
-    const interval = setInterval(() => setDiscoveryNow(Date.now()), 30_000);
-    return () => clearInterval(interval);
-  }, [isForeground]);
+    let timer:ReturnType<typeof setTimeout>;
+    function tick(){
+      const now=Date.now();setDiscoveryNow(now);
+      timer=setTimeout(tick,nextDiscoveryDelay312(items,now));
+    }
+    tick();return()=>clearTimeout(timer);
+  }, [isForeground,items]);
 
   // The picker reveals only saved account email labels; refresh credentials
   // are retrieved from encrypted SecureStore only on explicit user tap.
@@ -477,7 +482,12 @@ export default function App() {
       }},
     ]);
   }
-  async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
+  async function loadActivities() {
+    const ticket=exploreRead312.current.begin();
+    const rows=await api<Activity[]>('/activities');
+    if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
+    if(exploreRead312.current.isCurrent(ticket))setItems(rows);
+  }
   async function loadMine() {
     if (!token) return;
     const generation = sessionEpoch.current.snapshot();
@@ -507,14 +517,16 @@ export default function App() {
   useEffect(() => {
     if (!isForeground) return;
     let active = true;
+    const ticket=exploreRead312.current.begin();
     void api<Activity[]>('/activities')
       .then(rows => {
-        if (!active) return;
+        if (!active||!exploreRead312.current.isCurrent(ticket)) return;
+        if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
         setItems(rows);
         setConnection(previous => previous === 'Unable to load activities. Tap Refresh.' ? '' : previous);
       })
       .catch(() => {
-        if (active) setConnection('Unable to load activities. Tap Refresh.');
+        if (active&&exploreRead312.current.isCurrent(ticket)) setConnection('Unable to load activities. Tap Refresh.');
       });
     return () => { active = false; };
   }, [isForeground]);
@@ -1693,10 +1705,12 @@ export default function App() {
               const generation=sessionEpoch.current.snapshot();
               // A chat message is untrusted. Resolve a public UUID from a FRESH
               // discoverable list, not from a private endpoint or cached invite.
+              const exploreTicket312=exploreRead312.current.begin();
               void api<Activity[]>('/activities').then(rows=>{
                 if(!sessionEpoch.current.isCurrent(generation)||
                   eventOpenRequest88.current!==requestId88)return;
                 if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
+                if(!exploreRead312.current.isCurrent(exploreTicket312))throw Error('Activities changed. Open the invitation again.');
                 const now=Date.now();
                 const publicEvents=filterDiscoverableActivities(rows,'','',now);
                 const found=findPublicInvitedActivity74(publicEvents,invitation.activityId,now);
@@ -2671,6 +2685,13 @@ export default function App() {
           onSaved={async (activity, openAfterSave = true) => {
             if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
             const generation = renderedGeneration;
+            // Confirmed terminal state must hide the event even if refresh fails.
+            if(activity.status==='CANCELLED'||activity.status==='COMPLETED'){
+              exploreRead312.current.begin();
+              setItems(previous=>previous.filter(item=>item.id!==activity.id));
+              setOrganizedChats(previous=>previous.map(item=>item.id===activity.id?{...item,status:activity.status,registration_open:false}:item));
+              setMine(previous=>previous.map(row=>row.activity?.id===activity.id?{...row,activity:{...row.activity,status:activity.status,registration_open:false}}:row));
+            }
             const refreshes = await Promise.allSettled([loadActivities(), loadMine()]);
             if (!sessionEpoch.current.isCurrent(generation)) return;
             if (refreshes.some(result => result.status === 'rejected')) {
