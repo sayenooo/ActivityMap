@@ -50,6 +50,7 @@ import { incomingFriendRequestCount } from './friendRequests38';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
+import {RefreshFlight311,validAuthSession311} from './sessionRefresh311';
 import {advanceManualInboxRefresh293} from './manualInboxRefresh293';
 import type {ManualInboxRefresh293} from './manualInboxRefresh293';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
@@ -209,6 +210,8 @@ export default function App() {
   const pendingMapScroll = useRef(false);
   const pendingListScroll93 = useRef(false);
   const sessionEpoch = useRef(new SessionEpoch());
+  const refreshFlight311=useRef(new RefreshFlight311());
+  const activeRefresh311=useRef<{generation:number;refreshToken:string;email:string}|null>(null);
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<AppScreen63>('explore');
@@ -348,6 +351,7 @@ export default function App() {
 
   // A fresh login changes the account generation; routine token rotation does not.
   function acceptSession(session: AuthSession, freshLogin = false, sessionEmail = email) {
+    if(!validAuthSession311(session))throw Error('Invalid sign-in response. Please try again.');
     if (freshLogin) {
       sessionEpoch.current.invalidate();
       // Login intentionally advances the generation while inside action().
@@ -355,6 +359,7 @@ export default function App() {
       actionInFlight.current = false;
       setBusy(false);
       setGuestExplore298(false);setPasswordVisible298(false);
+      clearPrivateSurfaces311();
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
       setJoinedChatActivity(null);setGroupChatReturn99(null);
@@ -363,6 +368,7 @@ export default function App() {
       setJoinedChatOrigin('joined');
       setOrganizedChats([]); setInboxError('');
     }
+    activeRefresh311.current={generation:sessionEpoch.current.snapshot(),refreshToken:session.refresh_token,email:sessionEmail.trim()};
     if (sessionEmail.trim()) setEmail(sessionEmail.trim());
     setRefreshToken(session.refresh_token);
     setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
@@ -386,6 +392,25 @@ export default function App() {
         }
       });
     }
+  }
+  // Timer and profile rename share one refresh request per active credential.
+  function rotateActiveSession311(generation:number):Promise<void>{
+    const captured=activeRefresh311.current;
+    if(!captured||captured.generation!==generation||!sessionEpoch.current.isCurrent(generation))return Promise.resolve();
+    return refreshFlight311.current.run(generation,captured.refreshToken,async()=>{
+      const session=await api<AuthSession>('/auth/refresh', undefined, 'POST', {refresh_token:captured.refreshToken});
+      if(sessionEpoch.current.isCurrent(generation)&&activeRefresh311.current===captured)
+        acceptSession(session,false,captured.email);
+    });
+  }
+  function clearPrivateSurfaces311(){
+    setForwardText(null);setSavedOpen(false);setInviteIntent70(null);setDirectReturn88(null);
+    setGroupChatReturn99(null);eventOpenRequest88.current++;
+    setMembershipReady(false);setChatMembersIntent67(false);
+    setReadMarkers(null);setIncomingEvents([]);setIncomingFriendRequests(null);
+    setCalendarOrganizedFor(null);setCalendarDay63(null);setCalendarCreateIntent55(null);
+    setFavoriteLoadedFor(null);setFavoriteIds([]);setFavoritesOnly(false);
+    setManualRefresh293(null);
   }
   // Cloud-synced favorites. Never display saved IDs until loaded for this user.
   useEffect(()=>{
@@ -740,17 +765,14 @@ export default function App() {
     let cancelled = false;
     const generation = sessionEpoch.current.snapshot();
     const delay = Math.max(10_000, sessionExpiresAt - Date.now() - 90_000);
+    const captured=activeRefresh311.current;
     const timeout = setTimeout(() => {
-      void api<AuthSession>('/auth/refresh', undefined, 'POST', { refresh_token: refreshToken })
-        .then(session => {
-          if (!cancelled && sessionEpoch.current.isCurrent(generation)) {
-            acceptSession(session); setConnection('');
-          }
-        })
+      if(cancelled||activeRefresh311.current!==captured)return;
+      void rotateActiveSession311(generation)
         .catch(reason => {
-          if (cancelled || !sessionEpoch.current.isCurrent(generation)) return;
+          if (cancelled || !sessionEpoch.current.isCurrent(generation) || activeRefresh311.current!==captured) return;
           if (reason instanceof Error && reason.message === 'Please sign in again.') {
-            void expireSession(email);
+            void expireSession(captured?.email??email);
             Alert.alert('Session ended', 'Your saved login expired. Choose another saved account or sign in with your password.');
           } else {
             setConnection('Connection unavailable; retrying session refresh shortly.');
@@ -964,6 +986,8 @@ export default function App() {
 
   function clearLiveAccount() {
     sessionEpoch.current.invalidate();
+    activeRefresh311.current=null;
+    clearPrivateSurfaces311();
     revokeHistory223();
     actionInFlight.current = false;
     setBusy(false);
@@ -1033,18 +1057,23 @@ export default function App() {
   }
 
   function signInWithSavedAccount(savedEmail: string) {
+    const generation=sessionEpoch.current.snapshot();
     void action(async () => {
       const saved = await quickVault.current.get(savedEmail);
+      if(!sessionEpoch.current.isCurrent(generation))return;
       if (!saved) throw new Error('This account is no longer saved on this device.');
       setEmail(saved.email);
       try {
         const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
           { refresh_token: saved.refreshToken });
+        if(!sessionEpoch.current.isCurrent(generation))return;
         acceptSession(renewed, true, saved.email);
         setPassword('');
       } catch (reason) {
+        if(!sessionEpoch.current.isCurrent(generation))return;
         if (reason instanceof Error && reason.message === 'Please sign in again.') {
           const emails = await quickVault.current.forget(saved.email);
+          if(!sessionEpoch.current.isCurrent(generation))return;
           setQuickEmails(emails);
           throw new Error('This saved login expired. Use your password once to sign in again.');
         }
@@ -1183,12 +1212,7 @@ export default function App() {
       // New sender names are snapshotted from JWT user_metadata at send time.
       // Rotate after editing to update that claim without requiring re-login.
       try {
-        const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
-          { refresh_token: refreshToken });
-        if (sessionEpoch.current.isCurrent(generation)) {
-          acceptSession(renewed);
-          setConnection('');
-        }
+        await rotateActiveSession311(generation);
       } catch {
         if (sessionEpoch.current.isCurrent(generation)) {
           setConnection('Name saved. Sign in again if the chat still shows your previous name.');
@@ -1560,8 +1584,10 @@ export default function App() {
           {authMode === 'signin' ? <View style={styles.authActions298}>
             <AuthButton298 title="Sign in" disabled={busy||!email.trim()||!password} onPress={() => void action(async () => {
               const normalizedEmail = email.trim();
+              const generation=sessionEpoch.current.snapshot();
               const result = await api<AuthSession>('/auth/login', undefined, 'POST',
                 { identifier: normalizedEmail, password });
+              if(!sessionEpoch.current.isCurrent(generation))return;
               acceptSession(result, true, result.email ?? normalizedEmail); setPassword('');setPasswordVisible298(false);
             })} />
             <AuthButton298 title="Forgot password?" tone="link" disabled={busy} onPress={() => void action(async () => {
@@ -1569,7 +1595,9 @@ export default function App() {
               if (email.trim().startsWith('@') || !email.includes('@')) {
                 throw new Error('For password recovery, enter your email address rather than username.');
               }
+              const generation=sessionEpoch.current.snapshot();
               await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
+              if(!sessionEpoch.current.isCurrent(generation))return;
               Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
             })} />
             <AuthButton298 title="Create account" tone="outline" disabled={busy} onPress={() => {
@@ -1581,9 +1609,11 @@ export default function App() {
               if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
                 throw new Error('Username must have 3–30 letters, numbers or underscores.');
               }
+              const generation=sessionEpoch.current.snapshot();
               await api('/auth/register', undefined, 'POST', {
                 display_name: name, email: email.trim(), password, username: requestedHandle,
               });
+              if(!sessionEpoch.current.isCurrent(generation))return;
               Alert.alert('Registration requested', 'Check your email if verification is enabled.');
               setAuthMode('signin'); setPassword('');setPasswordVisible298(false);
             })} />
