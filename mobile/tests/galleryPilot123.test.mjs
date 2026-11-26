@@ -134,7 +134,7 @@ test('v123 beta gallery never advertises permissions the server has not granted'
  assert.ok(group.includes('galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos'));
  assert.ok(group.includes('chat.status!==\'ACTIVE\''));
  assert.ok(group.includes('disabled={uploadBusy||busy||!groupSettings}'));
- assert.ok(group.includes('await onUploadMedia(item.asset)'));
+ assert.ok(group.includes('await onUploadMedia(item.asset,stillAuthorized327)'));
  assert.ok(group.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
 });
 test('v123 repo keeps private authenticated raw uploads and no public asset URLs',()=>{

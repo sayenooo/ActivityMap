@@ -53,7 +53,7 @@ test('v182 a second explicit Send is locked before upload begins',()=>{
   assert.ok(send.includes('uploadLockedNow212()||uploadBusy||busy'));
   assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
   assert.ok(send.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};')<
-    send.indexOf('await onUploadMedia(item.asset)'));
+    send.indexOf('await onUploadMedia(item.asset,stillAuthorized327)'));
   assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:false};'));
 });
 test('v182 permissions and authenticated chat are rechecked at Send time',()=>{

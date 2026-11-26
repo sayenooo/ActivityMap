@@ -5,6 +5,7 @@ import {fetch as expoFetch} from 'expo/fetch';
 import {BASE_URL} from './api';
 import {galleryAssetKind,galleryVideoMime,sourcePhotoMime,sizeWithinLimit} from './groupMediaValidation';
 import {confirmedGroupUpload123} from './galleryPilot123';
+import {dispatchPreparedMedia327} from './mediaDispatch327';
 
 type ReadyMedia = {file:File; mime:string;kind:'photo'|'video'};
 async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<ReadyMedia>{
@@ -51,11 +52,11 @@ async function prepareGalleryMedia(asset:ImagePicker.ImagePickerAsset):Promise<R
 }
 
 export async function uploadGroupMedia<T>(
- activityId:string,token:string,asset:ImagePicker.ImagePickerAsset,
+ activityId:string,token:string,asset:ImagePicker.ImagePickerAsset,stillAuthorized:()=>boolean,
 ):Promise<T>{
  // A raw file request uses Expo's native File/Blob implementation instead of
  // FormData, avoiding the iOS "Unsupported FormDataPart implementation" failure.
- const media=await prepareGalleryMedia(asset);
+ return dispatchPreparedMedia327(()=>prepareGalleryMedia(asset),stillAuthorized,async media=>{
  const controller=new AbortController();
  const timer=setTimeout(()=>controller.abort(),120000);
  try{
@@ -82,4 +83,5 @@ export async function uploadGroupMedia<T>(
      throw Error('Upload response was not confirmed. Check the chat before trying again.');
    return result as T;
  }finally{clearTimeout(timer);}
+ });
 }

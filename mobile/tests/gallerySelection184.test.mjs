@@ -94,11 +94,11 @@ test('v184 Send uploads only after confirmation, sequentially and with revalidat
  assert.ok(send.includes('if(!isCurrent184())return;'));
  assert.ok(send.includes("galleryRuntime184.current.status!=='ACTIVE'"));
  assert.ok(send.includes('galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos'));
- assert.ok(send.includes('await onUploadMedia(item.asset)'));
+ assert.ok(send.includes('await onUploadMedia(item.asset,stillAuthorized327)'));
  assert.ok(send.includes('confirmed184+=1;'));
  assert.ok(send.includes('if(isCurrent184())setGalleryProgress184(confirmed184)'));
  assert.ok(send.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};')<
-  send.indexOf('await onUploadMedia(item.asset)'));
+  send.indexOf('await onUploadMedia(item.asset,stillAuthorized327)'));
 });
 
 test('v184 ambiguous partial sends stop without blind reupload or retry',()=>{

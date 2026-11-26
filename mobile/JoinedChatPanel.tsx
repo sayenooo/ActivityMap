@@ -240,11 +240,14 @@ export default function JoinedChatPanel({
     }
     return saved;
   }
-  async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+  async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset,stillAuthorized:()=>boolean): Promise<void> {
     if(!joinedWritesVerified230())throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
     const startedHistoryRevision223=historyClock221.current.revision;
-    const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
+    const canDispatch327=()=>stillAuthorized()&&currentWindow309()&&
+      currentGroupSend202(startedRevision204,currentOwner204.current)&&
+      historyClock221.current.revision===startedHistoryRevision223&&joinedWritesVerified230();
+    const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset,canDispatch327);
     if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)){
       if(historyClock221.current.revision===startedHistoryRevision223){
         noteHistoryWrite221();

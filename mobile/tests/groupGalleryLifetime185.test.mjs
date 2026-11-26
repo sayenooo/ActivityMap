@@ -63,9 +63,9 @@ test('v185 permissions and group closure are rechecked after the picker and befo
  assert.ok(picker.includes('galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos'));
  assert.ok(queue.includes("galleryRuntime184.current.status!=='ACTIVE'"));
  assert.ok(queue.includes('galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos'));
- assert.ok(queue.includes('await onUploadMedia(item.asset)'));
+ assert.ok(queue.includes('await onUploadMedia(item.asset,stillAuthorized327)'));
  assert.ok(queue.indexOf('if(!isCurrent184())return;')<
-   queue.indexOf('await onUploadMedia(item.asset)'));
+   queue.indexOf('await onUploadMedia(item.asset,stillAuthorized327)'));
  assert.ok(queue.includes('Remaining attachments were not sent'));
 });
 

@@ -1390,12 +1390,16 @@ export default function App() {
     }
     return saved;
   }
-  async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+  async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset,stillAuthorized:()=>boolean): Promise<void> {
     if(!token||!userId||!selected||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id;
     const generation=sessionEpoch.current.snapshot();
     const historyRevision221=historyClock221.current.revision;
-    const saved=await uploadGroupMedia<Message>(activityId,token,asset);
+    const revision327=chatMediaOwner211.current.revision;
+    const canDispatch327=()=>stillAuthorized()&&sessionEpoch.current.isCurrent(generation)&&
+      currentGroupSend202(revision327,chatMediaOwner211.current)&&selectedEventId.current===activityId&&
+      historyClock221.current.revision===historyRevision221&&canWriteCurrentGroup229();
+    const saved=await uploadGroupMedia<Message>(activityId,token,asset,canDispatch327);
     if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId&&
        historyClock221.current.revision===historyRevision221){
       noteHistoryWrite221();
