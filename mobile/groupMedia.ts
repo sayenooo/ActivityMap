@@ -3,17 +3,24 @@ import {ImageManipulator, SaveFormat} from 'expo-image-manipulator';
 import {File} from 'expo-file-system';
 import {fetch as expoFetch} from 'expo/fetch';
 import {BASE_URL} from './api';
-import {galleryAssetKind,galleryVideoMime,sourcePhotoMime,sizeWithinLimit} from './groupMediaValidation';
+import {galleryAssetKind,galleryVideoMime,sizeWithinLimit} from './groupMediaValidation';
+import {photoHeaderMime328,videoHeaderMime328} from './mediaHeader328';
 import {confirmedGroupUpload123} from './galleryPilot123';
 import {dispatchPreparedMedia327} from './mediaDispatch327';
 
 type ReadyMedia = {file:File; mime:string;kind:'photo'|'video'};
+async function readHeader328(file:File):Promise<Uint8Array>{
+ try{
+   const handle=file.open();
+   try{return await handle.readBytes(64);}finally{handle.close();}
+ }catch{throw Error('The selected file could not be read. Choose it again from Photos.');}
+}
 async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<ReadyMedia>{
  const input=new File(asset.uri);
  if(!input.exists||input.size<128)throw Error('The selected photo is not available on this device.');
  // Normal JPEG, PNG and WebP files can be sent directly. This avoids depending
  // on iOS image conversion for every gallery image, and keeps source quality.
- const nativeMime=sourcePhotoMime(asset.mimeType,asset.fileName,asset.uri);
+ const nativeMime=photoHeaderMime328(await readHeader328(input));
  if(nativeMime){
    if(!sizeWithinLimit(input.size,'photo'))
      throw Error('This photo exceeds 40 MB. Choose a smaller photo.');
@@ -29,7 +36,7 @@ async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<R
      format:SaveFormat.JPEG,compress:0.94,
    });
    const converted=new File(output.uri);
-   if(!converted.exists||converted.size<128)throw Error('Converted image was empty.');
+   if(!converted.exists||converted.size<128||photoHeaderMime328(await readHeader328(converted))!=='image/jpeg')throw Error('Converted image was invalid.');
    if(!sizeWithinLimit(converted.size,'photo'))
      throw Error('This photo exceeds 40 MB after conversion. Choose a smaller photo.');
    return {file:converted,mime:'image/jpeg',kind:'photo'};
@@ -42,10 +49,10 @@ async function prepareGalleryPhoto(asset:ImagePicker.ImagePickerAsset):Promise<R
 async function prepareGalleryMedia(asset:ImagePicker.ImagePickerAsset):Promise<ReadyMedia>{
  const kind=galleryAssetKind(asset.type,asset.mimeType,asset.fileName,asset.uri);
  if(kind==='photo')return prepareGalleryPhoto(asset);
- const mime=galleryVideoMime(asset.mimeType,asset.fileName,asset.uri);
- if(!mime)throw Error('Only MOV and MP4 gallery videos are supported.');
  const file=new File(asset.uri);
  if(!file.exists||file.size<128)throw Error('Selected video is not available on this device.');
+ const mime=videoHeaderMime328(await readHeader328(file),galleryVideoMime(asset.mimeType,asset.fileName,asset.uri));
+ if(!mime)throw Error('Only valid MOV and MP4 gallery videos are supported.');
  if(!sizeWithinLimit(file.size,'video'))
    throw Error('This video is over 15 MB. Select a shorter clip.');
  return {file,mime,kind:'video'};
