@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import AttendanceCorrection306 from './AttendanceCorrection306';
+import {stationLabel306,validRevision306} from './attendanceUi306';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -48,6 +50,7 @@ type Attendee = {
   attendance_status: 'JOINED' | 'CHECKED_IN';
   checked_in_at: string | null;
   check_in_method: 'RFID' | 'MANUAL' | null;
+  attendance_revision?: number;
 };
 
 type Station = {
@@ -55,6 +58,7 @@ type Station = {
   label: string;
   activity_id: string | null;
   available: boolean;
+  last_seen?: string | null;
 };
 
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -706,8 +710,8 @@ export default function OrganizerPanel({
   function changeState(status: 'COMPLETED' | 'CANCELLED') {
     if (!selected) return;
     Alert.alert(status === 'CANCELLED' ? 'Cancel activity?' : 'Complete activity?',
-      status === 'CANCELLED' ? 'Registration stops immediately. The chat becomes read-only.' :
-        'Registration and check-in stop. The chat follows its scheduled closing time.',
+      status === 'CANCELLED' ? 'Registration and chat access stop immediately.' :
+        'Registration, check-in and event chat access stop.',
       [{ text: 'Keep activity', style: 'cancel' }, { text: 'Confirm', style: 'destructive', onPress: () => {
         void run(async () => {
           await request('/activities/' + selected.id + '/state', token, 'PATCH', { status });
@@ -944,6 +948,16 @@ export default function OrganizerPanel({
               onPress={() => confirmArrival(person)}>
               <Text style={styles.quickConfirmText}>✓ Confirm present</Text>
             </Pressable>}
+          {isForeground&&validRevision306(person.attendance_revision)&&
+            <AttendanceCorrection306 key={accountId+':'+selected.id+':'+person.user_id+':'+person.attendance_revision}
+              activityId={selected.id} userId={person.user_id} token={token}
+              revision={person.attendance_revision} status={person.attendance_status}
+              disabled={busy||loadingDetails}
+              canCorrect={person.left_at===null&&(person.attendance_status==='CHECKED_IN'||canConfirmArrival(selected,person,clock))}
+              canConfirmNow={()=>canConfirmArrival(selected,person,Date.now())}
+              request={request} onChanged={()=>{void showDetails(selected);}}/>}
+          {!validRevision306(person.attendance_revision)&&
+            <Text style={styles.hint}>Correction history unavailable on this server version.</Text>}
         </View>)}
         {visibleAttendance.length < matchedRoster.matches.length &&
           <Pressable accessibilityRole="button" accessibilityLabel="Show more participants"
@@ -973,7 +987,10 @@ export default function OrganizerPanel({
         {stationsLoaded && stations.length === 0 &&
           <Text style={styles.hint}>No enabled stations are configured.</Text>}
         {stations.map(station => <View key={station.id} style={styles.item}>
-          <Text>{station.label}</Text>
+          <Text style={styles.stationTitle306}>{station.label}</Text>
+          <Text style={styles.stationStatus306}>{stationLabel306(station.last_seen,clock)}</Text>
+          {typeof station.last_seen==='string'&&Number.isFinite(Date.parse(station.last_seen))&&
+            <Text style={styles.hint}>Last seen: {displayEventTime(station.last_seen)} · Refresh for latest status</Text>}
           <Text style={styles.hint}>{station.activity_id === selected.id ? 'Assigned to this event' :
             station.available ? 'Available' : 'In use by another activity'}</Text>
           {selected.status === 'ACTIVE' && (station.available || station.activity_id === selected.id) &&
@@ -1445,6 +1462,8 @@ const styles = StyleSheet.create({
     alignItems: 'center' },
   managementRefreshText: { color: '#2e658f', fontSize: 12, fontWeight: '800' },
   managementStations: { gap: 9 },
+  stationTitle306:{fontSize:15,fontWeight:'800',color:AM108.ink},
+  stationStatus306:{fontSize:13,fontWeight:'700',color:AM108.primaryDark},
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
   organizedCard:{backgroundColor:AM108.surface,borderRadius:20,borderWidth:1,
     borderColor:AM108.border,paddingHorizontal:16,paddingVertical:15,gap:9},

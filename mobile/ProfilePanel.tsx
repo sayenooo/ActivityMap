@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {AM108} from './activityMapTheme108';
+import MyRfidCard306 from './MyRfidCard306';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { BASE_URL } from './api';
@@ -386,6 +387,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     </View>
     <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
     </View>}
+    {authToken&&userId&&<MyRfidCard306 key={userId} token={authToken}/>}
     <View style={styles.sessionSection}>
       <Text style={styles.sectionTitle}>Account & security</Text>
     <Pressable style={styles.switchAccount} accessibilityRole="button"
