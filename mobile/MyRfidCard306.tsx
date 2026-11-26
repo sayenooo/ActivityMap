@@ -6,6 +6,12 @@ import {cardStatus306} from './attendanceUi306';
 import {displayEventTime} from './timeUI';
 
 export default function MyRfidCard306({token}:{token:string}){
+ const scope=useRef({token,epoch:0});
+ if(scope.current.token!==token)scope.current={token,epoch:scope.current.epoch+1};
+ const epoch=scope.current.epoch;
+ return <CardSession306 key={epoch} token={token} sessionCurrent={()=>scope.current.epoch===epoch}/>;
+}
+function CardSession306({token,sessionCurrent}:{token:string;sessionCurrent:()=>boolean}){
  const [status,setStatus]=useState<ReturnType<typeof cardStatus306>>(null);
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
@@ -13,9 +19,9 @@ export default function MyRfidCard306({token}:{token:string}){
  const currentToken=useRef(token);currentToken.current=token;
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  useEffect(()=>{setStatus(null);setNotice('');},[token]);
- const current=()=>live.current&&currentToken.current===token;
+ const current=()=>live.current&&sessionCurrent()&&currentToken.current===token;
  async function refresh(){
-  if(inFlight.current)return;
+  if(!current()||inFlight.current)return;
   inFlight.current=true;setBusy(true);setStatus(null);setNotice('');
   try{
    const result=cardStatus306(await api<unknown>('/me/card',token));

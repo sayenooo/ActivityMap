@@ -11,8 +11,15 @@ type History={revision:number;actor_id:string|null;action:'ARRIVAL'|'CORRECTION'
 type Props={activityId:string;userId:string;token:string;revision:number;status:AttendanceState306;
  canCorrect:boolean;canConfirmNow:()=>boolean;disabled:boolean;request:Request;onChanged:()=>void};
 
-export default function AttendanceCorrection306({activityId,userId,token,revision,status,canCorrect,
- canConfirmNow,disabled,request,onChanged}:Props){
+export default function AttendanceCorrection306(props:Props){
+ const scope=useRef({token:props.token,epoch:0});
+ if(scope.current.token!==props.token)scope.current={token:props.token,epoch:scope.current.epoch+1};
+ const epoch=scope.current.epoch;
+ return <AttendanceSession306 key={epoch} {...props} sessionCurrent={()=>scope.current.epoch===epoch}/>;
+}
+
+function AttendanceSession306({activityId,userId,token,revision,status,canCorrect,
+ canConfirmNow,disabled,request,onChanged,sessionCurrent}:Props&{sessionCurrent:()=>boolean}){
  const [open,setOpen]=useState(false);
  const [reason,setReason]=useState('');
  const [rows,setRows]=useState<History[]>([]);
@@ -23,10 +30,12 @@ export default function AttendanceCorrection306({activityId,userId,token,revisio
  const [saved,setSaved]=useState(false);
  const live=useRef(false);
  const inFlight=useRef(false);
+ const latest=useRef({disabled,canCorrect,canConfirmNow,saved});
+ latest.current={disabled,canCorrect,canConfirmNow,saved};
  const scope=useRef({activityId,userId,token,revision});
  scope.current={activityId,userId,token,revision};
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
- const current=(snapshot:typeof scope.current)=>live.current&&scope.current.activityId===snapshot.activityId&&
+ const current=(snapshot:typeof scope.current)=>live.current&&sessionCurrent()&&scope.current.activityId===snapshot.activityId&&
    scope.current.userId===snapshot.userId&&scope.current.token===snapshot.token&&scope.current.revision===snapshot.revision;
  const path='/activities/'+encodeURIComponent(activityId)+'/attendance/'+encodeURIComponent(userId);
  const target=status==='CHECKED_IN'?'JOINED':'CHECKED_IN';
@@ -60,8 +69,8 @@ export default function AttendanceCorrection306({activityId,userId,token,revisio
   ]);
  }
  async function save(snapshot:typeof scope.current,why:string){
-  if(!current(snapshot)||inFlight.current||disabled||saved||!canCorrect||
-    (target==='CHECKED_IN'&&!canConfirmNow()))return;
+  if(!current(snapshot)||inFlight.current||latest.current.disabled||latest.current.saved||!latest.current.canCorrect||
+    (target==='CHECKED_IN'&&!latest.current.canConfirmNow()))return;
   inFlight.current=true;setBusy(true);setNotice('');
   try{
    const r=await request<{activity_id:string;user_id:string;attendance_status:string;attendance_revision:number}>(
@@ -69,8 +78,8 @@ export default function AttendanceCorrection306({activityId,userId,token,revisio
    if(!current(snapshot))return;
    if(!r||r.activity_id!==activityId||r.user_id!==userId||r.attendance_status!==target||
       r.attendance_revision!==revision+1)throw Error('Unverified result');
-   setSaved(true);setReason('');onChanged();
-  }catch{if(current(snapshot)){setSaved(true);setNotice('Correction not confirmed here. Refresh the roster before retrying.');}}
+   latest.current.saved=true;setSaved(true);setReason('');onChanged();
+  }catch{if(current(snapshot)){latest.current.saved=true;setSaved(true);setNotice('Correction not confirmed here. Refresh the roster before retrying.');}}
   finally{inFlight.current=false;if(current(snapshot))setBusy(false);}
  }
  return <View style={styles.root}>

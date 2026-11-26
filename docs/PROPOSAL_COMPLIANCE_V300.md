@@ -45,3 +45,6 @@ Shared spacing/type tokens, original blue/ink/lime identity, compact branded aut
 
 ## v306 attendance and RFID mobile UI (draft)
 Organizer roster now exposes private history and revision-checked correction via v302 endpoints, with reason, explicit confirmation, pagination and server-confirmed refresh. Missing revisions on legacy API disable correction. Manual check-in retained. Station heartbeat shows recent/stale/unknown based on last_seen and device clock (not proof of connectivity). Profile has explicit own-card status refresh and confirmed unlink via v303. Supervised admin enrollment remains via authenticated API/Swagger. No automatic enrollment or UID storage. Correction UI unmounts with roster/event/account and on background; pending network results scoped to current component. Must verify token refresh/switch race, concurrent operations, full typecheck/tests and real two-account acceptance before merge. APIs are not deployed; no hardware or phone test claimed.
+
+### v306.1 session hardening
+Both new private UI panels remount on token epoch change without putting credentials in React keys. Old alert/network callbacks check the current epoch; correction confirmation rechecks current disabled/eligibility/saved state. Tests and actual runtime acceptance remain pending. No main merge or backend deployment.
