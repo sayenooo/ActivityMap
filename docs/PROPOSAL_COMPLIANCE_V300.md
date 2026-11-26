@@ -142,3 +142,5 @@ v328 evidence: Node 22.16.0 ran five focused tests (5/5 PASS); strict no-emit Ty
 
 ## v329 — Profile return navigation (draft)
 Private chat opened from Profile remembers an ephemeral account/peer-scoped return route. DM Back preserves existing invitation routes, otherwise returns to Profile only on an exact match. Other direct entry points, explicit tab changes and account teardown clear this route; activity-invitation detail roundtrip retains the matching origin. Added an explicit Done/Back to profile action within account settings and blocked collapsing settings while a name/handle save is pending. Updated affected source assertions. Added focused route tests; no full native navigation acceptance. No deployment, live DB or main merge.
+
+v329 evidence: Node 22.16.0 executed two focused tests (2/2 PASS), and TypeScript 5.8.3 strict no-emit check of profileNavigation329.ts passed. Local helper and test matched Git blob hashes 5c0630016b8e6efdf1e128df0e5db1deebfb557e and f17807ea4421f50c17e59742a2b454ecf7fb0eed. Eight committed source checks passed. No full mobile suite, native back navigation or Expo build verified.
