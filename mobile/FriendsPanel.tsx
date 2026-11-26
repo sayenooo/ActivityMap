@@ -10,6 +10,7 @@ import { friendsHub69 } from './friendsHub69';
 import type { ConnectionView } from './friendConnections37';
 import { isBlockedMember } from './blocks';
 import type { BlockedMember } from './blocks';
+import {FriendActionGate317,friendActionAllowed317} from './friendActionGate317';
 
 type Props = { token: string; userId?: string; onMessage: (peer: DirectPeer) => void;
   initialView?: ConnectionView; focusRequestsTick?: number; onChanged?: () => void };
@@ -31,9 +32,27 @@ export default function FriendsPanel({ token, userId, onMessage,
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const generation = useRef(0);
+  const gate317=useRef(new FriendActionGate317());
+  const scope317=useRef({token,userId});
+  if(scope317.current.token!==token||scope317.current.userId!==userId){
+    scope317.current={token,userId};
+    generation.current+=1;
+    gate317.current.invalidate();
+  }
+  const renderGeneration317=generation.current;
+  const view317=useRef({rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed});
+  view317.current={rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed};
+  function allowed317(peerId:string,action:FriendAction|'block'|'unblock',ticket:number){
+    const view=view317.current;
+    return ticket===generation.current&&peerId!==userId&&friendActionAllowed317(action,
+      view.rows.find(row=>row.user_id===peerId)?.status??null,
+      view.blocked.some(row=>row.user_id===peerId),
+      !view.loading&&!view.friendsLoadFailed,view.blockedLoaded&&!view.blockedLoadFailed);
+  }
 
   useEffect(() => {
     const current = ++generation.current;
+    gate317.current.invalidate();setWorkingId(null);
     setRows([]); setBlocked([]); setBlockedLoaded(false); setLoading(true); setError('');
     setFriendsLoadFailed(false); setBlockedLoadFailed(false);
     void api<unknown>('/me/friends', token).then(result => {
@@ -68,63 +87,73 @@ export default function FriendsPanel({ token, userId, onMessage,
     }).finally(() => {
       if (generation.current === current) setBlockedLoaded(true);
     });
-    return () => { generation.current += 1; };
+    return () => { generation.current += 1; gate317.current.invalidate(); };
   }, [token, userId, refresh]);
 
-  async function performAction(peerId: string, action: FriendAction) {
-    if (workingId) return;
+  async function performAction(peerId: string, action: FriendAction, current=renderGeneration317) {
+    if(!allowed317(peerId,action,current))return;
+    const ticket=gate317.current.acquire();if(!ticket)return;
     setWorkingId(peerId); setError('');
-    const current = generation.current;
     try {
       await api<Friendship>('/me/friends/action', token, 'POST', {
         target_id: peerId, action,
       });
-      if (current === generation.current) {
+      if (current === generation.current&&gate317.current.owns(ticket)) {
+        generation.current+=1; // Reject stale alerts and earlier reads before refresh.
+        setRows(previous=>previous.filter(row=>row.user_id!==peerId));
+        setLoading(true);
         setRefresh(value => value + 1);
         onChanged?.();
       }
     } catch (reason) {
-      if (current === generation.current) {
+      if (current === generation.current&&gate317.current.owns(ticket)) {
         setError(reason instanceof Error ? reason.message : 'Could not update friendship.');
       }
     } finally {
-      if (current === generation.current) setWorkingId(null);
+      if(gate317.current.release(ticket))setWorkingId(null);
     }
   }
 
-  async function performBlock(peerId: string, action: 'block' | 'unblock') {
-    if (workingId) return;
+  async function performBlock(peerId: string, action: 'block' | 'unblock', current=renderGeneration317) {
+    if(!allowed317(peerId,action,current))return;
+    const ticket=gate317.current.acquire();if(!ticket)return;
     setWorkingId(peerId); setError('');
-    const current = generation.current;
     try {
-      await api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST', {
+      const saved=await api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST', {
         target_id: peerId, action,
       });
-      if (current === generation.current) {
+      if(saved?.status!==(action==='block'?'blocked':'none'))throw Error('Block status was not confirmed. Refresh to retry.');
+      if (current === generation.current&&gate317.current.owns(ticket)) {
+        generation.current+=1;
+        setRows(previous=>previous.filter(row=>row.user_id!==peerId));
+        setBlocked(previous=>previous.filter(row=>row.user_id!==peerId));
+        setLoading(true);setBlockedLoaded(false);
         setRefresh(value => value + 1);
         onChanged?.();
       }
     } catch (reason) {
-      if (current === generation.current)
+      if (current === generation.current&&gate317.current.owns(ticket))
         setError(reason instanceof Error ? reason.message : 'Unable to update block.');
     } finally {
-      if (current === generation.current) setWorkingId(null);
+      if(gate317.current.release(ticket))setWorkingId(null);
     }
   }
 
   function confirmBlock(peerId: string, name: string) {
+    if(!allowed317(peerId,'block',renderGeneration317))return;
     Alert.alert('Block this person?',
       `${name} will not be able to send you friend requests or direct messages. Your friendship will end. Existing group chats remain unchanged.`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Block', style: 'destructive', onPress: () => { void performBlock(peerId, 'block'); } },
+      { text: 'Block', style: 'destructive', onPress: () => { void performBlock(peerId, 'block',renderGeneration317); } },
     ]);
   }
 
   function confirmAction(peerId: string, action: FriendAction) {
+    if(!allowed317(peerId,action,renderGeneration317))return;
     if (action !== 'remove') { void performAction(peerId, action); return; }
     Alert.alert('Remove friend?', 'You can send another request later.', [
       { text: 'Keep friend', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => { void performAction(peerId, 'remove'); } },
+      { text: 'Remove', style: 'destructive', onPress: () => { void performAction(peerId, 'remove',renderGeneration317); } },
     ]);
   }
 
@@ -187,8 +216,8 @@ export default function FriendsPanel({ token, userId, onMessage,
         <Text style={styles.hint}>Connect with people you meet in activities. Requests require approval.</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh friends and requests"
-        disabled={loading} style={styles.refresh}
-        onPress={() => setRefresh(value => value + 1)}>
+        disabled={loading||!!workingId} style={styles.refresh}
+        onPress={() => {if(!gate317.current.busy()&&renderGeneration317===generation.current){generation.current+=1;setLoading(true);setBlockedLoaded(false);setRefresh(value => value + 1);}}}>
         <Text style={styles.refreshText}>Refresh</Text>
       </Pressable>
     </View>
