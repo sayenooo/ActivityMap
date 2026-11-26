@@ -48,3 +48,6 @@ Organizer roster now exposes private history and revision-checked correction via
 
 ### v306.1 session hardening
 Both new private UI panels remount on token epoch change without putting credentials in React keys. Old alert/network callbacks check the current epoch; correction confirmation rechecks current disabled/eligibility/saved state. Tests and actual runtime acceptance remain pending. No main merge or backend deployment.
+
+## v307 Map & Activity Details (draft)
+Map-first layout inside existing Explore map mode; real filtered pin count, selected event category/title and accessible Details/Save controls. Existing provider, coordinates, marker filter, list navigation, attribution and callbacks retained. Details cover made more compact; shared typography and spacing; local one-second time refresh and tap-time active-only chat gate so expired event chat is not advertised while staying on screen. Existing server authorization still required; live status changes and already-open chat/cache require separate acceptance. Updated relevant legacy visual assertions and added map ordering/time guards. No packages, backend deployment, database migration or physical-device verification. Full suite/typecheck and map behavior on actual phone pending.

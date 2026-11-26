@@ -2130,6 +2130,26 @@ export default function App() {
                 mainScrollRef.current?.scrollTo({ y, animated: true });
               }
             }}>
+            <View style={styles.mapHeader307}>
+              <View style={styles.mapHeaderCopy307}>
+                <Text style={styles.mapHeaderTitle307}>Explore the map</Text>
+                <Text style={styles.mapHeaderHint307}>Select a pin to view the activity.</Text>
+              </View>
+              <Text style={styles.mapPinCount307}>{quickMapPage91.total} pins</Text>
+            </View>
+            <MapView ref={exploreMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+              style={styles.exploreMap}
+              mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
+              onMapReady={() => setMapIsReady(true)}
+              initialRegion={focusedMapRegion}>
+              {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
+              {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
+                coordinate={{ latitude: a.latitude, longitude: a.longitude }}
+                pinColor={focusedMapActivity?.id === a.id ? AM108.primary : undefined}
+                title={a.title} description={a.location_name}
+                onPress={() => setMapFocusId(a.id)} />)}
+            </MapView>
+            {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
             {mapIsReady && quickMapPage91.total > 0 && <Pressable
               accessibilityRole="button"
               accessibilityLabel="Toggle map event strip"
@@ -2205,7 +2225,8 @@ export default function App() {
                   Pin {focusedPinPosition.index + 1} of {focusedPinPosition.total}
                   {' · '}{focusedMapFacts93?.statusLabel ?? 'Registration unavailable'}
                 </Text>
-                <Text style={styles.mapFocusTitle} numberOfLines={2}>📍 {focusedMapActivity.title}</Text>
+                <Text style={styles.mapFocusCategory307}>{focusedMapActivity.category}</Text>
+                <Text style={styles.mapFocusTitle} numberOfLines={2}>{focusedMapActivity.title}</Text>
                 <Text style={styles.mapFocusLocation} numberOfLines={1}>{focusedMapActivity.location_name}</Text>
                 <Text style={styles.mapFocusLocation} numberOfLines={1}>
                   📅 {displayEventTime(focusedMapActivity.start_at)}
@@ -2269,19 +2290,7 @@ export default function App() {
                 <Text style={styles.mapPinBrowseText}>Next ›</Text>
               </Pressable>
             </View>}
-            <MapView ref={exploreMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-              style={styles.exploreMap}
-              mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
-              onMapReady={() => setMapIsReady(true)}
-              initialRegion={focusedMapRegion}>
-              {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
-              {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
-                coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-                pinColor={focusedMapActivity?.id === a.id ? '#1769c2' : undefined}
-                title={a.title} description={a.location_name}
-                onPress={() => setMapFocusId(a.id)} />)}
-            </MapView>
-            {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+
           </View>}
 
           {exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}
@@ -2807,9 +2816,15 @@ const styles = StyleSheet.create({
   mapShowAllText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   mapContainer:{backgroundColor:AM108.surface,borderRadius:22,overflow:'hidden',
     borderWidth:1,borderColor:AM108.border},
+  mapHeader307:{padding:AM108.spacing.md,flexDirection:'row',alignItems:'center',gap:8},
+  mapHeaderCopy307:{flex:1,gap:3},
+  mapHeaderTitle307:{fontSize:AM108.type.title,fontWeight:'800',color:AM108.ink},
+  mapHeaderHint307:{fontSize:12,lineHeight:18,color:AM108.textSecondary},
+  mapPinCount307:{color:AM108.primaryDark,fontSize:12,fontWeight:'700',backgroundColor:AM108.primarySoft,
+    borderRadius:12,paddingHorizontal:10,paddingVertical:7,flexShrink:1},
   exploreMap: { height: 315, width: '100%' },
-  mapFocusBanner: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#eef5ff', borderBottomWidth: 1, borderColor: '#d5e5f8' },
+  mapFocusBanner: { padding: AM108.spacing.lg, flexDirection: 'row', flexWrap:'wrap',alignItems: 'center', gap: 12,
+    backgroundColor: AM108.surface, borderTopWidth:1,borderBottomWidth: 1, borderColor: AM108.border },
   mapFocusCounter: { fontSize: 11, fontWeight: '700', color: '#28649a' },
   mapPinBrowseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     backgroundColor: '#f8fbff', paddingHorizontal: 10, paddingVertical: 5, gap: 6 },
@@ -2817,14 +2832,15 @@ const styles = StyleSheet.create({
     borderRadius: 9, backgroundColor: '#e6f0ff' },
   mapPinBrowseText: { fontSize: 12, fontWeight: '800', color: '#1769c2' },
   mapPinBrowseHint: { flex: 1, textAlign: 'center', fontSize: 10, color: '#6b8199' },
-  mapFocusCopy: { flex: 1, gap: 3 },
-  mapFocusTitle: { fontSize: 13, fontWeight: '800', color: '#193a62' },
+  mapFocusCopy: { flex: 1,minWidth:120,gap: 4 },
+  mapFocusCategory307:{fontSize:11,fontWeight:'700',color:AM108.primaryDark},
+  mapFocusTitle: { fontSize: 17,lineHeight:23,fontWeight: '800', color: AM108.ink },
   mapFocusLocation: { fontSize: 11, color: '#5b7694' },
   mapFocusActions: { gap: 7, alignItems: 'stretch' },
-  mapFocusOpen: { backgroundColor: '#1769c2', borderRadius: 9,
-    paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },
+  mapFocusOpen: { backgroundColor: AM108.primary, borderRadius: 12,minHeight:44,
+    paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center',justifyContent:'center' },
   mapFocusSave: { backgroundColor: '#fff', borderRadius: 9,
-    borderWidth: 1, borderColor: '#b5cdec', minHeight: 41,
+    borderWidth: 1, borderColor: AM108.line, minHeight: 44,
     paddingHorizontal: 9, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
   mapFocusSaveText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
   mapFocusOpenText: { color: '#fff', fontSize: 12, fontWeight: '700' },
