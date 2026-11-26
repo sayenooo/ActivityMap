@@ -1346,6 +1346,31 @@ def enroll_card(payload: CardEnrollment, user: Identity = Depends(authenticated_
     return rpc('enroll_card', {'p_user_id': str(payload.user_id), 'p_card_uid': payload.card_uid}, user.token)
 
 
+@app.get('/api/v1/me/card')
+def my_card_v303(response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('my_card_v303', {}, user.token)
+
+
+@app.delete('/api/v1/me/card/{link_id}')
+def unlink_my_card_v303(link_id: UUID, response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('revoke_card_v303', {'p_user_id': user.id, 'p_link_id': str(link_id)}, user.token)
+
+
+@app.get('/api/v1/admin/cards/{user_id}')
+def admin_card_v303(user_id: UUID, response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('admin_card_v303', {'p_user_id': str(user_id)}, user.token)
+
+
+@app.delete('/api/v1/admin/cards/{user_id}/{link_id}')
+def revoke_admin_card_v303(user_id: UUID, link_id: UUID, response: Response,
+                           user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('revoke_card_v303', {'p_user_id': str(user_id), 'p_link_id': str(link_id)}, user.token)
+
+
 @app.delete('/api/v1/admin/activities/{activity_id}')
 def hide_activity(activity_id: UUID, user: Identity = Depends(authenticated_user)):
     return rpc('hide_activity', {'p_activity_id': str(activity_id)}, user.token)
