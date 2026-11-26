@@ -98,8 +98,8 @@ test('v111 local calendar date and time selection continue to be separate contro
 
 test('v111 map pin requires user interaction; no automatic GPS or fake place names',()=>{
  assert.ok(organizer.includes("onPress={event => {"));
- assert.ok(organizer.includes("change('latitude', String(latitude))"));
- assert.ok(organizer.includes("change('longitude', String(longitude))"));
+ assert.ok(organizer.includes('if(!validCoordinatePair313(latitude,longitude))return;'));
+ assert.ok(organizer.includes('setDraft(previous=>previous?{...previous,latitude:String(latitude),longitude:String(longitude)}:previous)'));
  assert.ok(organizer.includes('accessibilityLabel="Activity location name"'));
  assert.ok(!organizer.includes('requestForegroundPermissionsAsync'));
  assert.ok(!organizer.includes('getCurrentPositionAsync'));

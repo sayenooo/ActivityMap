@@ -23,7 +23,7 @@ test('existing accounts preserve a verified email and rotate saved sessions',()=
   assert.ok(models.includes('email: EmailStr | None = None'));
 });
 test('new registration requests unique username but existing accounts can claim one later',()=>{
-  assert.ok(app.includes('Choose username (e.g. sayenooo)'));
+  assert.ok(app.includes('accessibilityLabel="Choose username"'));
   assert.ok(app.includes('username: requestedHandle'));
   assert.ok(models.includes('username: str | None = None'));
   assert.ok(app.includes("api<{username: string}>('/me/username', token, 'PUT'"));

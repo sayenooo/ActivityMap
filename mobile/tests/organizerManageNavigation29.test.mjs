@@ -20,7 +20,7 @@ test('Manage click scrolls the app to the beginning of Organize, not to roster b
   assert.ok(organizer.includes('onManagementOpen?: () => void'));
   assert.ok(organizer.includes('onManagementOpen?.(); void showDetails(activity);'));
   assert.ok(app.includes('onManagementOpen={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}'));
-  assert.ok(app.includes('ref={mainScrollRef} style={styles.scroll}'));
+  assert.ok(app.includes('ref={mainScrollRef} style={[styles.scroll,'));
   assert.ok(organizer.includes('onEditorStepChange?.()'));
 });
 
