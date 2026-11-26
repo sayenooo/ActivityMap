@@ -77,8 +77,11 @@ begin
   v_station := private.station_for_key(p_device_key);
   -- Lock and recheck the current assignment after waiting for any concurrent reassignment.
   select * into v_station from public.stations where id=v_station.id for update;
-  if not found or not v_station.enabled or p_activity_id is null or v_station.activity_id is distinct from p_activity_id then raise exception 'stale assignment'; end if;
-  if v_station.device_secret_hash <> encode(extensions.digest(p_device_key,'sha256'),'hex') then raise exception 'device denied' using errcode='42501'; end if;
+  if not found or v_station.enabled is distinct from true or p_device_key is null or
+     v_station.device_secret_hash is distinct from encode(extensions.digest(p_device_key,'sha256'),'hex') then
+    raise exception 'device denied' using errcode='42501';
+  end if;
+  if p_activity_id is null or v_station.activity_id is distinct from p_activity_id then raise exception 'stale assignment'; end if;
   if p_card_uid is null or upper(p_card_uid) !~ '^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$' then raise exception 'invalid UID' using errcode='22023'; end if;
   perform 1 from public.activities where id=p_activity_id for update;
   select user_id into v_user_id from public.card_links where card_hash=encode(extensions.digest(upper(p_card_uid),'sha256'),'hex') and revoked_at is null for share;
@@ -121,5 +124,9 @@ revoke execute on function public.enroll_card(uuid,text),public.my_card_v303(),
   from public,anon,authenticated;
 grant execute on function public.enroll_card(uuid,text),public.my_card_v303(),
   public.revoke_card_v303(uuid,uuid),public.admin_card_v303(uuid) to authenticated;
--- Existing hardware RPC grants and device-key authorization are unchanged.
+-- v319: explicitly preserve baseline grants, including on a fresh fixture.
+revoke execute on function public.hardware_assignment(text),public.hardware_check_in(uuid,text,text),
+  public.available_stations() from public,anon,authenticated;
+grant execute on function public.hardware_assignment(text),public.hardware_check_in(uuid,text,text) to anon;
+grant execute on function public.available_stations() to authenticated;
 commit;

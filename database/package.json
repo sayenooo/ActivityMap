@@ -1,1 +1,1 @@
-{"name":"activitymap-database-checks","version":"0.2.0","private":true,"type":"module","scripts":{"test":"node --test tests/schema.test.mjs"},"devDependencies":{"@electric-sql/pglite":"0.5.10"}}
+{"name":"activitymap-database-checks","version":"0.2.0","private":true,"type":"module","scripts":{"test":"node --test tests/schema.test.mjs","test:proposal":"node --test tests/proposal*.test.mjs"},"devDependencies":{"@electric-sql/pglite":"0.5.10"}}

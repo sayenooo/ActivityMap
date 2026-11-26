@@ -48,6 +48,25 @@ test('v302 attendance audit, correction and duplicate protection',async t=>{
    insert into public.participations(user_id,activity_id) values ('${member}','${event}');
   `);
   await db.exec(await readFile(new URL('../proposal/attendance_audit_v302.sql',import.meta.url),'utf8'));
+  await t.test('v319 missing check-in boundaries fail closed',async()=>{
+   for(const column of ['check_in_opens_at','check_in_closes_at']){
+    await sudo(`update public.activities set ${column}=null where id='${event}'`);
+    await assert.rejects(scan(),/check-in window is closed/);
+    await as(owner);assert.equal((await history()).length,0);
+    await sudo(`update public.activities set check_in_opens_at=now()-interval '5 minutes',
+      check_in_closes_at=now()+interval '25 minutes' where id='${event}'`);
+   }
+  });
+  await t.test('v319 expired window rejects a scan in an older transaction',async()=>{
+   await sudo(`update public.activities set check_in_closes_at=clock_timestamp()+interval '1 second' where id='${event}'`);
+   await db.exec('begin');
+   try{
+    await db.query('select pg_sleep(1.1)');
+    await assert.rejects(scan(),/check-in window is closed/);
+   }finally{await db.exec('rollback');}
+   await as(owner);assert.equal((await history()).length,0);
+   await sudo(`update public.activities set check_in_closes_at=now()+interval '25 minutes' where id='${event}'`);
+  });
   await t.test('first RFID scan logged once; duplicate keeps original timestamp',async()=>{
    const first=await scan(),repeat=await scan();
    assert.equal(first.checked_in,true);

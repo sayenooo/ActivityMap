@@ -83,6 +83,16 @@ test('v303 card and station lifecycle',async t=>{
    assert.equal((await call('my_card_v303')).link_id,newLink);
    await as(owner);assert.equal((await call('revoke_card_v303',[alice,newLink])).revoked,true);
   });
+  await t.test('v319 station RPC grants and invalid credentials',async()=>{
+   await as(alice);
+   await assert.rejects(call('hardware_assignment',[key]),/permission denied/);
+   await assert.rejects(call('hardware_check_in',[event,key,card]),/permission denied/);
+   await as(null,'anon');
+   await assert.rejects(call('available_stations'),/permission denied/);
+   await assert.rejects(call('hardware_check_in',[event,null,card]),/device denied/);
+   await assert.rejects(call('hardware_check_in',[event,'invalid',card]),/device denied/);
+   await assert.rejects(call('hardware_check_in',[null,key,card]),/stale assignment/);
+  });
   await t.test('authenticated station poll records last seen; invalid key denied',async()=>{
    await as(null,'anon');
    await assert.rejects(call('hardware_assignment',['invalid']),/device denied/);

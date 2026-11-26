@@ -34,22 +34,28 @@ revoke all on sequence private.attendance_audit_v302_id_seq from public, anon, a
 create or replace function private.record_arrival(p_activity_id uuid, p_user_id uuid, p_method text, p_station_id uuid)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_act public.activities%rowtype; v_p public.participations%rowtype; v_duplicate boolean;
+  v_now timestamptz;
 begin
-  select * into v_act from public.activities where id=p_activity_id;
-  if not found or v_act.hidden_at is not null or v_act.status <> 'ACTIVE' or not v_act.attendance_enabled
-     or now() < v_act.check_in_opens_at or now() >= v_act.check_in_closes_at or now() >= v_act.end_at
-     -- Enforce the campus pilot window even for pre-existing legacy rows.
-     or now() < v_act.start_at - interval '15 minutes'
-     or now() >= v_act.start_at + interval '30 minutes' then
+  -- v319: lock activity before participation, as in correction/manual check-in.
+  select * into v_act from public.activities where id=p_activity_id for update;
+  if not found or v_act.hidden_at is not null or v_act.status is distinct from 'ACTIVE'
+     or v_act.attendance_enabled is distinct from true or v_act.start_at is null or v_act.end_at is null
+     or v_act.check_in_opens_at is null or v_act.check_in_closes_at is null then
     raise exception 'check-in window is closed';
   end if;
   select * into v_p from public.participations where activity_id=p_activity_id and user_id=p_user_id for update;
   if not found or v_p.left_at is not null then raise exception 'active membership required'; end if;
+  v_now := clock_timestamp();
+  if v_now < v_act.check_in_opens_at or v_now >= v_act.check_in_closes_at or v_now >= v_act.end_at
+     or v_now < v_act.start_at - interval '15 minutes'
+     or v_now >= v_act.start_at + interval '30 minutes' then
+    raise exception 'check-in window is closed';
+  end if;
   v_duplicate := v_p.attendance_status='CHECKED_IN';
   if not v_duplicate then
-    update public.participations set attendance_status='CHECKED_IN',checked_in_at=now(),check_in_method=p_method,
+    update public.participations set attendance_status='CHECKED_IN',checked_in_at=v_now,check_in_method=p_method,
       station_id=p_station_id,confirmed_by=case when p_method='MANUAL' then auth.uid() else null end,
-      attendance_revision=attendance_revision+1, attendance_updated_at=clock_timestamp()
+      attendance_revision=attendance_revision+1, attendance_updated_at=v_now
       where activity_id=p_activity_id and user_id=p_user_id returning * into v_p;
     insert into private.attendance_audit_v302(activity_id,user_id,revision,actor_id,action,reason,previous_status,new_status,previous_checked_in_at,new_checked_in_at,method,station_id)
     values(p_activity_id,p_user_id,v_p.attendance_revision,
