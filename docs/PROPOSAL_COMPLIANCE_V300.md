@@ -122,3 +122,5 @@ v324 evidence: Node 22.16.0 ran three focused helper tests (3/3 passed); strict 
 
 ## v325 — auth transport failure classification (draft)
 Login, refresh and bearer validation now use a shared status classifier to distinguish explicit transport failures/provider 5xx (503), rate limiting (429) and invalid credentials (401). Preserve existing FastAPI HTTPException responses, including missing DB configuration on login; reject empty bearer before calling Auth. Never return provider detail strings. Added 18 parameterized backend cases covering classifier and endpoints. Full pytest unavailable locally (Supabase/PostgREST packages missing); no full backend PASS. No deployment, production DB mutation or QR.
+
+v325 evidence: nine offline assertions against the exact helper (Git blob 822aacaaa32d8c27086c45fbe1121c89b4f82b1a) passed under Python 3.13.5 with installed httpx; six classifier cases plus three HTTPStatusError variants. Four source-wiring checks passed on committed db.py/main.py. API TestClient tests and full backend suite not executed (Supabase/PostgREST missing).
