@@ -36,3 +36,6 @@ Isolated v303 fixture: `cd database`, `npm ci`, `node --test tests/proposalCardL
 
 ## v304 firmware feedback candidate
 Hardware-only exact SQL error allowlist and Serial feedback mapping added, with fail-closed assignment validation and strict successful check-in payload validation. Revoked/unknown tag intentionally share one response; no private identifier or SQL detail returned. Failed/uncertain POST clears local assignment confirmation. Serial RTT is not the proposal's API-to-display latency; hardware README documents measured acceptance scenarios and reporting protocol. API tests and host C++ feedback test prepared; actual execution and board compile not yet confirmed. No migration, deployment or hardware flash performed. Need correct ActivityMap Supabase access, integrated SQL review/tests, real ESP32 and two-account phone before release.
+
+### v304 host verification
+Executed the host C++ feedback mapping test with g++ -std=c++11 -Wall -Wextra -pedantic. Both test/header Git blob hashes matched the committed files (bb9de0644748af54403e8a753fded0abbbff915e and 274557fd35a53403aaf2b39af98466cbcd2908ee). Exit code 0, all nine assertions passed. This is a host-only mapping test, not firmware compilation or API/DB/physical validation. Arduino CLI unavailable and direct GitHub clone DNS failed in this environment.
