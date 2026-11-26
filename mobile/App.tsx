@@ -1461,20 +1461,29 @@ export default function App() {
       <KeyboardAvoidingView style={styles.scroll} behavior={Platform.OS==='ios'?'padding':undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.authContent298}>
           <View style={styles.authBrand298}>
-            <View style={styles.authLogo298}><Text style={styles.authLogoText298}>A</Text><View style={styles.authLogoDot298}/></View>
-            <Text style={styles.authWordmark298}>ActivityMap</Text>
-            <Text style={styles.authTagline298}>Find your people. Make plans together.</Text>
+            <View pointerEvents="none" style={styles.authOrbit305}/>
+            <View pointerEvents="none" style={styles.authOrbitInner305}/>
+            <View style={styles.authBrandRow305}>
+              <View style={styles.authLogo298}><Text style={styles.authLogoText298}>A</Text><View style={styles.authLogoDot298}/></View>
+              <Text style={styles.authWordmark298}>ActivityMap</Text>
+            </View>
+            <Text style={styles.authEyebrow305}>MAKE TIME FOR REAL LIFE</Text>
+            <Text style={styles.authDisplay305}>Find your people.</Text>
+            <Text style={styles.authTagline298}>Discover activities, make plans, and meet in person.</Text>
           </View>
         {restoringSession || switchingAccount ? <View style={styles.authLoading298}>
           <ActivityIndicator />
           <Text style={styles.muted}>Restoring your secure sign-in…</Text>
         </View> : !token ? <View style={styles.authForm298}>
           <Text style={styles.authTitle298}>{authMode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
+          <Text style={styles.authIntro305}>{authMode === 'signin'
+            ? 'Sign in to join activities and keep track of your plans.'
+            : 'Create a profile to start exploring and joining activities.'}</Text>
           {authMode === 'register' && <TextInput style={styles.authInput298}
             placeholder="Display name" accessibilityLabel="Display name" placeholderTextColor="#66758A" value={name} onChangeText={setName}
             autoCapitalize="words" autoComplete="name" />}
           {authMode === 'register' && <TextInput style={styles.authInput298}
-            placeholder="Choose username (e.g. sayenooo)" accessibilityLabel="Choose username" placeholderTextColor="#66758A" value={registrationUsername}
+            placeholder="Choose a username" accessibilityLabel="Choose username" placeholderTextColor="#66758A" value={registrationUsername}
             onChangeText={setRegistrationUsername} autoCapitalize="none"
             autoCorrect={false} maxLength={30} />}
           <TextInput style={styles.authInput298}
@@ -1827,10 +1836,11 @@ export default function App() {
           onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
+              <Text style={styles.exploreEyebrow305}>ACTIVITYMAP / DISCOVER</Text>
               <Text style={styles.exploreHeading}>Explore</Text>
               {/* Launcher compatibility markers belong in source, not on a small phone screen:
                   Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0 */}
-              <Text style={styles.exploreSubheading}>Find something to do near you.</Text>
+              <Text style={styles.exploreSubheading}>Find your next plan.</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -2602,29 +2612,45 @@ function AuthButton298({title,onPress,disabled=false,tone='primary'}:{title:stri
 }
 
 const styles = StyleSheet.create({
-  authSafe298:{flex:1,backgroundColor:'#F2F5FC'},
-  authContent298:{flexGrow:1,justifyContent:'center',paddingHorizontal:24,paddingVertical:28,gap:26},
-  authBrand298:{alignItems:'center',gap:9,marginTop:12},
-  authLogo298:{width:74,height:74,borderRadius:24,backgroundColor:'#244FE8',alignItems:'center',justifyContent:'center'},
-  authLogoText298:{fontSize:44,fontWeight:'900',color:'#FFFFFF'},
-  authLogoDot298:{position:'absolute',right:10,bottom:11,width:13,height:13,borderRadius:7,backgroundColor:'#D5F962'},
-  authWordmark298:{fontSize:30,fontWeight:'900',letterSpacing:-1,color:'#141B32'},
-  authTagline298:{fontSize:14,color:'#52617A',textAlign:'center'},
-  authForm298:{gap:12},authLoading298:{alignItems:'center',gap:12,padding:20},
-  authTitle298:{fontSize:24,fontWeight:'800',color:'#141B32',marginBottom:2},
-  authInput298:{minHeight:56,borderWidth:1,borderColor:'#CBD5E4',backgroundColor:'#FFFFFF',borderRadius:13,paddingHorizontal:15,paddingVertical:12,fontSize:16,color:'#141B32'},
-  authPasswordRow298:{flexDirection:'row',alignItems:'center',backgroundColor:'#FFFFFF',borderRadius:13,borderWidth:1,borderColor:'#CBD5E4'},
+  authSafe298:{flex:1,backgroundColor:AM108.canvas},
+  authContent298:{flexGrow:1,justifyContent:'center',paddingHorizontal:AM108.spacing.lg,paddingVertical:AM108.spacing.xl,gap:AM108.spacing.lg},
+  authBrand298:{position:'relative',overflow:'hidden',alignItems:'flex-start',gap:10,
+    backgroundColor:AM108.ink,borderRadius:AM108.radius.card,padding:AM108.spacing.xl},
+  authOrbit305:{position:'absolute',width:210,height:210,borderRadius:105,
+    right:-105,top:-105,backgroundColor:AM108.primary,opacity:0.65},
+  authOrbitInner305:{position:'absolute',width:92,height:92,borderRadius:46,
+    right:-36,top:11,borderWidth:1,borderColor:AM108.lime,opacity:0.5},
+  authBrandRow305:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:10},
+  authLogo298:{width:42,height:42,borderRadius:13,backgroundColor:AM108.primary,
+    alignItems:'center',justifyContent:'center'},
+  authLogoText298:{fontSize:25,fontWeight:'900',color:AM108.surface},
+  authLogoDot298:{position:'absolute',right:5,bottom:6,width:8,height:8,borderRadius:4,backgroundColor:AM108.lime},
+  authWordmark298:{fontSize:20,fontWeight:'800',letterSpacing:-0.6,color:AM108.surface,flexShrink:1},
+  authEyebrow305:{fontSize:10,fontWeight:'800',letterSpacing:1.5,color:AM108.lime},
+  authDisplay305:{fontSize:AM108.type.display,lineHeight:40,fontWeight:'800',letterSpacing:-1.2,color:AM108.surface},
+  authTagline298:{fontSize:AM108.type.body,lineHeight:22,color:'#D6E0F6',maxWidth:'95%'},
+  authForm298:{gap:12,backgroundColor:AM108.surface,borderRadius:AM108.radius.card,
+    borderWidth:1,borderColor:AM108.border,padding:AM108.spacing.lg},
+  authLoading298:{alignItems:'center',gap:12,padding:20},
+  authTitle298:{fontSize:25,fontWeight:'800',color:AM108.ink,letterSpacing:-0.7},
+  authIntro305:{fontSize:14,lineHeight:20,color:AM108.textSecondary,marginBottom:4},
+  authInput298:{minHeight:56,borderWidth:1,borderColor:AM108.line,backgroundColor:AM108.canvas,
+    borderRadius:AM108.radius.button,paddingHorizontal:15,paddingVertical:12,fontSize:16,color:AM108.ink},
+  authPasswordRow298:{flexDirection:'row',alignItems:'center',backgroundColor:AM108.canvas,
+    borderRadius:AM108.radius.button,borderWidth:1,borderColor:AM108.line},
   authPasswordInput298:{flex:1,borderWidth:0,backgroundColor:'transparent'},
   authPasswordToggle298:{minHeight:48,minWidth:64,justifyContent:'center',alignItems:'center'},
   authActions298:{gap:8,marginTop:4},
-  authPrimary298:{minHeight:52,borderRadius:26,alignItems:'center',justifyContent:'center',backgroundColor:'#244FE8',paddingHorizontal:18},
-  authOutline298:{minHeight:50,borderRadius:25,borderWidth:1,borderColor:'#244FE8',alignItems:'center',justifyContent:'center',paddingHorizontal:18},
+  authPrimary298:{minHeight:54,borderRadius:AM108.radius.button,alignItems:'center',justifyContent:'center',
+    backgroundColor:AM108.primary,paddingHorizontal:18},
+  authOutline298:{minHeight:50,borderRadius:AM108.radius.button,borderWidth:1,borderColor:AM108.primary,
+    alignItems:'center',justifyContent:'center',paddingHorizontal:18},
   authLink298:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:10},
-  authPrimaryText298:{color:'#FFFFFF',fontSize:16,fontWeight:'800'},
-  authLinkText298:{color:'#2447C7',fontSize:15,fontWeight:'700'},
+  authPrimaryText298:{color:AM108.surface,fontSize:16,fontWeight:'800',textAlign:'center'},
+  authLinkText298:{color:AM108.primaryDark,fontSize:15,fontWeight:'700',textAlign:'center'},
   authDisabled298:{opacity:0.45},
-  authHint298:{color:'#52617A',fontSize:13,lineHeight:19},
-  authFooter298:{color:'#718098',fontSize:12,textAlign:'center',marginTop:8},
+  authHint298:{color:AM108.textSecondary,fontSize:13,lineHeight:19},
+  authFooter298:{color:AM108.textSecondary,fontSize:12,textAlign:'center',marginTop:4},
   guestSignIn298:{alignSelf:'flex-end',minHeight:44,justifyContent:'center',paddingHorizontal:12},
   container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
   chatsSafe178:{backgroundColor:'#141518'},
@@ -2642,9 +2668,10 @@ const styles = StyleSheet.create({
   favoriteNoticeAction:{color:'#1d6bb5',fontSize:12,fontWeight:'800'},
   exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   exploreIntro: { flex: 1, gap: 3 },
-  exploreHeading: {fontSize:27,fontWeight:'900',color:AM108.ink,letterSpacing:-0.8},
-  exploreSubheading: {fontSize:12,color:AM108.muted,lineHeight:18},
-  refreshButton: { width: 39, height: 39, backgroundColor: '#edf5ff',
+  exploreEyebrow305:{fontSize:10,fontWeight:'800',letterSpacing:1.4,color:AM108.primaryDark},
+  exploreHeading: {fontSize:AM108.type.display,fontWeight:'800',color:AM108.ink,letterSpacing:-1.2},
+  exploreSubheading: {fontSize:14,color:AM108.textSecondary,lineHeight:20},
+  refreshButton: { width: 44, height: 44, backgroundColor: AM108.primarySoft,
     alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   refreshDisabled: { opacity: 0.45 },
   refreshText: { fontSize: 27, color: '#1769c2', lineHeight: 30 },
@@ -2694,8 +2721,8 @@ const styles = StyleSheet.create({
   mapQuickPageDisabled92:{opacity:0.4},
   mapQuickPageText92:{fontSize:11,fontWeight:'800',color:'#1769c2'},
   exploreSearchRow: { flexDirection:'row',alignItems:'center',
-    backgroundColor:'#fff',borderRadius:16,borderWidth:1,
-    borderColor:'#d9e6f4',minHeight:52,paddingHorizontal:13,gap:8,
+    backgroundColor:AM108.surface,borderRadius:AM108.radius.button,borderWidth:1,
+    borderColor:AM108.line,minHeight:54,paddingHorizontal:14,gap:8,
     shadowColor:'#24466e',shadowOpacity:0.04,shadowOffset:{width:0,height:3},
     shadowRadius:6,elevation:1 },
   searchGlyph: { fontSize: 25, color: '#6d84a0' },

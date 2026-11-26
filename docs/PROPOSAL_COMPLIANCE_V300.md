@@ -39,3 +39,6 @@ Hardware-only exact SQL error allowlist and Serial feedback mapping added, with 
 
 ### v304 host verification
 Executed the host C++ feedback mapping test with g++ -std=c++11 -Wall -Wextra -pedantic. Both test/header Git blob hashes matched the committed files (bb9de0644748af54403e8a753fded0abbbff915e and 274557fd35a53403aaf2b39af98466cbcd2908ee). Exit code 0, all nine assertions passed. This is a host-only mapping test, not firmware compilation or API/DB/physical validation. Arduino CLI unavailable and direct GitHub clone DNS failed in this environment.
+
+## v305 UI foundation (draft)
+Shared spacing/type tokens, original blue/ink/lime identity, compact branded auth hero, form surfaces, search-first Explore header, native-view tab icons and cleaner cards. No new packages, auth flow changes, backend edits or invented event content. Retains five tabs, real activity facts, existing accessibility labels, guest/sign-in/recovery and unread badges. The dark chat theme is only adjusted at the tab bar in this stage. Full typecheck, regression run, small-screen/dynamic type and real iPhone visual acceptance pending; no screenshot or device test claimed. Next: attendance/card/station management UI and remaining screens.
