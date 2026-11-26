@@ -51,6 +51,7 @@ import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
 import {RefreshFlight311,validAuthSession311} from './sessionRefresh311';
+import {isSessionRejected326,refreshRetryDelay326,nextRefreshDelay326} from './sessionRecovery326';
 import {advanceManualInboxRefresh293} from './manualInboxRefresh293';
 import type {ManualInboxRefresh293} from './manualInboxRefresh293';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
@@ -117,6 +118,8 @@ export default function App() {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string>();
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
+  const [sessionRetryAt326,setSessionRetryAt326]=useState<number>();
+  const sessionFailures326=useRef(0);
   const [items, setItems] = useState<Activity[]>([]);
   const exploreRead312=useRef(new ExploreReadEpoch312());
   const [mine, setMine] = useState<Participation[]>([]);
@@ -337,7 +340,7 @@ export default function App() {
           setConnection('');
         } catch (reason) {
           if (!active || !sessionEpoch.current.isCurrent(generation)) return;
-          if (reason instanceof Error && reason.message === 'Please sign in again.') {
+          if (isSessionRejected326(reason)) {
             await sessionVault.current.clear();
             const emails = await quickVault.current.forget(saved.email);
             if (active && sessionEpoch.current.isCurrent(generation)) setQuickEmails(emails);
@@ -379,7 +382,8 @@ export default function App() {
     activeRefresh311.current={generation:sessionEpoch.current.snapshot(),refreshToken:session.refresh_token,email:sessionEmail.trim()};
     if (sessionEmail.trim()) setEmail(sessionEmail.trim());
     setRefreshToken(session.refresh_token);
-    setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
+    sessionFailures326.current=0;setSessionRetryAt326(undefined);
+    setSessionExpiresAt(Date.now() + session.expires_in * 1000);
     setToken(session.access_token);
     setConnection('');
     if (sessionEmail.trim()) {
@@ -777,27 +781,28 @@ export default function App() {
   // each new refresh token replaces the previous one in native secure storage.
   // Offline refresh failures are retried without deleting saved credentials.
   useEffect(() => {
-    if (!token || !refreshToken || !sessionExpiresAt) return;
+    if (!token || !refreshToken || !sessionExpiresAt || !isForeground) return;
     let cancelled = false;
     const generation = sessionEpoch.current.snapshot();
-    const delay = Math.max(10_000, sessionExpiresAt - Date.now() - 90_000);
+    const delay=nextRefreshDelay326(Date.now(),sessionExpiresAt,sessionRetryAt326);
     const captured=activeRefresh311.current;
     const timeout = setTimeout(() => {
       if(cancelled||activeRefresh311.current!==captured)return;
       void rotateActiveSession311(generation)
         .catch(reason => {
           if (cancelled || !sessionEpoch.current.isCurrent(generation) || activeRefresh311.current!==captured) return;
-          if (reason instanceof Error && reason.message === 'Please sign in again.') {
+          if (isSessionRejected326(reason)) {
             void expireSession(captured?.email??email);
             Alert.alert('Session ended', 'Your saved login expired. Choose another saved account or sign in with your password.');
           } else {
             setConnection('Connection unavailable; retrying session refresh shortly.');
-            setSessionExpiresAt(Date.now() + 25_000);
+            sessionFailures326.current+=1;
+            setSessionRetryAt326(Date.now()+refreshRetryDelay326(sessionFailures326.current,reason));
           }
         });
     }, delay);
     return () => { cancelled = true; clearTimeout(timeout); };
-  }, [token, refreshToken, sessionExpiresAt]);
+  }, [token, refreshToken, sessionExpiresAt,sessionRetryAt326,isForeground]);
 
   // A refreshed JWT is still the same user's session. Keep an in-progress
   // chat message through refresh and temporary navigation to Organize.
@@ -1003,6 +1008,7 @@ export default function App() {
   function clearLiveAccount() {
     sessionEpoch.current.invalidate();
     activeRefresh311.current=null;
+    sessionFailures326.current=0;setSessionRetryAt326(undefined);
     clearPrivateSurfaces311();
     revokeHistory223();
     actionInFlight.current = false;
@@ -1087,7 +1093,7 @@ export default function App() {
         setPassword('');
       } catch (reason) {
         if(!sessionEpoch.current.isCurrent(generation))return;
-        if (reason instanceof Error && reason.message === 'Please sign in again.') {
+        if (isSessionRejected326(reason)) {
           const emails = await quickVault.current.forget(saved.email);
           if(!sessionEpoch.current.isCurrent(generation))return;
           setQuickEmails(emails);
