@@ -1127,14 +1127,14 @@ export default function App() {
     if (mapFocusId && !focusedMapActivity) {
       setMapFocusId(null);
       // Filters may remove the selected pin while the map stays mounted.
-      if (exploreMode === 'map') exploreMapRef.current?.animateToRegion(CAMPUS_MAP_REGION, 350);
+      if (exploreMode === 'map' && mapIsReady) exploreMapRef.current?.animateToRegion(CAMPUS_MAP_REGION, 350);
     }
-  }, [mapFocusId, focusedMapActivity, exploreMode]);
+  }, [mapFocusId, focusedMapActivity, exploreMode, mapIsReady]);
   useEffect(() => {
-    if (exploreMode !== 'map' || !focusedMapActivity) return;
+    if (exploreMode !== 'map' || !mapIsReady || !focusedMapActivity) return;
     const target = regionForActivity(focusedMapActivity);
     if (target) exploreMapRef.current?.animateToRegion(target, 350);
-  }, [exploreMode, focusedMapActivity?.id, focusedMapActivity?.latitude, focusedMapActivity?.longitude]);
+  }, [exploreMode, mapIsReady, focusedMapActivity?.id, focusedMapActivity?.latitude, focusedMapActivity?.longitude]);
   function showActivityOnMap(activity: Activity) {
     if (!findVisibleMapFocus(exploreResults, activity.id)) {
       Alert.alert('Map unavailable', 'This activity has no valid map location.');
@@ -1178,8 +1178,8 @@ export default function App() {
     }
   }
   useEffect(() => {
-    if (exploreMode !== 'map') setMapIsReady(false);
-  }, [exploreMode]);
+    if (exploreMode !== 'map' || screen !== 'explore' || selected || directPeer || joinedChatActivity || chatOpen) setMapIsReady(false);
+  }, [exploreMode,screen,selected?.id,directPeer?.user_id,joinedChatActivity?.id,chatOpen]);
   const availableCategories = Array.from(new Map(
     filterDiscoverableActivities(items, '', '', discoveryNow)
       .map(activity => activity.category.trim())

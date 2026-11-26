@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import AttendanceCorrection306 from './AttendanceCorrection306';
 import {stationLabel306,validRevision306} from './attendanceUi306';
+import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -160,9 +161,8 @@ export default function OrganizerPanel({
   // Organizer Roster v33.0: local ID/name search, filters and manageable paging.
   const matchedRoster = searchOrganizerRoster(attendance, attendanceView, rosterQuery, rosterNames);
   const visibleAttendance = rosterPage(matchedRoster.matches, rosterLimit);
-  const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
-  const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
-    Number.isFinite(coordinate.longitude) && Math.abs(coordinate.latitude) <= 90 && Math.abs(coordinate.longitude) <= 180;
+  const coordinate = draft ? parseCoordinatePair313(draft.latitude,draft.longitude) : null;
+  const validCoordinate = coordinate!==null;
   // v52: this is advisory only; submit still runs validateActivityDraft.
   let reviewSchedule:{start:string;end:string}|null=null;
   if(draft&&timeInputs){
@@ -1158,13 +1158,13 @@ export default function OrganizerPanel({
           style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
           key={editing?.id ?? 'new'}
           initialRegion={{
-            latitude: editing?.latitude ?? 37.5503, longitude: editing?.longitude ?? 127.0731,
+            latitude: coordinate?.latitude ?? 37.5503, longitude: coordinate?.longitude ?? 127.0731,
             latitudeDelta: 0.02, longitudeDelta: 0.02,
           }}
           onPress={event => {
             const { latitude, longitude } = event.nativeEvent.coordinate;
-            change('latitude', String(latitude));
-            change('longitude', String(longitude));
+            if(!validCoordinatePair313(latitude,longitude))return;
+            setDraft(previous=>previous?{...previous,latitude:String(latitude),longitude:String(longitude)}:previous);
           }}>
           {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
           {validCoordinate && coordinate && <Marker coordinate={coordinate} />}
@@ -1182,6 +1182,7 @@ export default function OrganizerPanel({
             accessibilityLabel="Longitude" keyboardType="numbers-and-punctuation"
             value={draft.longitude} onChangeText={value => change('longitude', value)} />
         </View>}
+        {!validCoordinate&&<Text accessibilityLiveRegion="polite" style={styles.hint}>Choose a valid map location or enter latitude and longitude.</Text>}
 
         {!editing && <Pressable accessibilityRole="button"
           accessibilityLabel="Quick test: event starts in 10 min"
