@@ -9,7 +9,8 @@ import OrganizerPanel from './OrganizerPanel';
 import {calendarCreateDraft55} from './calendarCreate55';
 import {calendarChatEligible64} from './calendarChatShortcut64';
 import ChatScreen from './ChatScreen';
-import {canLeaveActivity} from './activityDetails';
+import {participationMethod310} from './participationIntent310';
+import type {ParticipationIntent310} from './participationIntent310';
 import {chatWindowOpen119} from './chatWindow119';
 import {useGroupWindow309} from './useGroupWindow309';
 import {uploadGroupMedia} from './groupMedia';
@@ -768,6 +769,13 @@ export default function App() {
   }, [selected?.id]);
 
   selectedEventId.current = selected?.id ?? null;
+  const participationScope310=[selected?.id??'',userId??'',token??'',screen,isForeground?'foreground':'background'].join('|');
+  const participationOwner310=useRef({scope:participationScope310,revision:0});
+  participationOwner310.current=nextGroupSendOwner202(participationOwner310.current,participationScope310);
+  const participationRevision310=participationOwner310.current.revision;
+  const participationContext310=useRef({selected,membership,membershipReady,token,userId,isForeground});
+  participationContext310.current={selected,membership,membershipReady,token,userId,isForeground};
+  const participationPending310=useRef<{eventId:string;generation:number}|null>(null);
   const groupWindowOpen309=useGroupWindow309(selected,isForeground);
   const joinedWindowOpen309=useGroupWindow309(joinedChatActivity,isForeground);
   // Group sticker/GIF sends can resolve after closing and reopening the
@@ -885,7 +893,7 @@ export default function App() {
       }
     }
     async function refresh() {
-      if (inFlight) return;
+      if (inFlight || (participationPending310.current?.eventId===id && participationPending310.current.generation===generation)) return;
       inFlight = true;
       const historyRevision226=historyClock221.current.revision;
       try {
@@ -1456,26 +1464,50 @@ export default function App() {
     setSelected(activity);
   }
 
-  function joinLeaveSelectedActivity() {
-    if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;
-    const wasJoined = membership !== null && membership.left_at === null;
-    if (!canLeaveActivity(selected, Date.now()) ||
-        (!wasJoined && selected.registration_open !== true)) return;
+  function joinLeaveSelectedActivity(intent:ParticipationIntent310,eventId:string,revision:number,generation:number) {
+    // Native confirmation callbacks can outlive a render, token or event.
+    if (!sessionEpoch.current.isCurrent(generation) ||
+        !currentGroupSend202(revision,participationOwner310.current) ||
+        actionInFlight.current) return;
+    const current=participationContext310.current;
+    if(!current.token||!current.userId||!current.isForeground||
+       current.selected?.id!==eventId||!current.membershipReady)return;
+    const method=participationMethod310(intent,current.selected,current.membership,current.userId,Date.now());
+    if(!method)return;
+    const requestToken=current.token;
+    const pending={eventId,generation};
     void action(async () => {
-      const eventId = selected.id;
-      const generation = sessionEpoch.current.snapshot();
-      await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST');
-      if (!sessionEpoch.current.isCurrent(generation)) return;
-      if (wasJoined && selectedEventId.current === eventId) {
-        revokeHistory223();
-        setChat(null); setMessages([]); setChatOpen(false);
+      participationPending310.current=pending;
+      // Old GET responses must not overwrite the result of this mutation.
+      revokeHistory223();
+      setMembershipReady(false);
+      const sameView=()=>sessionEpoch.current.isCurrent(generation)&&
+        currentGroupSend202(revision,participationOwner310.current)&&
+        selectedEventId.current===eventId;
+      try {
+        await api(`/activities/${eventId}/join`, requestToken, method);
+        if (!sessionEpoch.current.isCurrent(generation)) return;
+        if (sameView() && intent==='leave') {
+          revokeHistory223();
+          setMembership(null);setChat(null);setMessages([]);setChatOpen(false);setForwardText(null);
+        }
+        // A committed mutation is not a failed mutation just because a GET
+        // fails afterwards. Leave participation unverified and refresh.
+        try {
+          const updated=await api<Participation | null>(`/activities/${eventId}/participation`,requestToken);
+          if(updated!==null&&updated.activity_id!==eventId)throw Error('Invalid participation response.');
+          if(sameView()){setMembership(updated);setMembershipReady(true);}
+        } catch {
+          if(sameView())setConnection('Participation changed. Checking current status…');
+        }
+        if(sessionEpoch.current.isCurrent(generation)){
+          try{await loadMine();}
+          catch{if(sessionEpoch.current.isCurrent(generation))setConnection('Participation changed. Refresh My Events to update the list.');}
+        }
+      } finally {
+        if(participationPending310.current===pending)participationPending310.current=null;
+        if(sameView())setChatRetryTick242(value=>value+1);
       }
-      const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
-      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
-        setMembership(updated);
-        setMembershipReady(true);
-      }
-      await loadMine();
     });
   }
 
@@ -1774,10 +1806,8 @@ export default function App() {
               if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}
               else setScreen(detailsOrigin);
             }}
-            onJoinLeave={joinLeaveSelectedActivity}
-            onLeaveConfirmed={eventId => {
-              if (selectedEventId.current === eventId) joinLeaveSelectedActivity();
-            }}
+            onJoinLeave={()=>joinLeaveSelectedActivity('join',selected.id,participationRevision310,renderedGeneration)}
+            onLeaveConfirmed={eventId => joinLeaveSelectedActivity('leave',eventId,participationRevision310,renderedGeneration)}
             isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
             favoriteBusy={favoriteBusy||!favoriteReady}
             onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}

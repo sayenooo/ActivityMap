@@ -141,6 +141,10 @@ export default function OrganizerPanel({
   }, [isForeground]);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
+  const stateContext310=useRef({token,accountId,isForeground,selected});
+  stateContext310.current={token,accountId,isForeground,selected};
+  const statePrompt310=useRef<object|null>(null);
+  useEffect(()=>{statePrompt310.current=null;return()=>{statePrompt310.current=null;};},[token,accountId,isForeground,selectedId]);
   // Organizer List v30.0 only refines /me/organized; it never asks for other users' events.
   const matchingOrganized = filterOrganizedEvents(organized, organizedQuery, organizedFilter, clock);
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
@@ -642,6 +646,7 @@ export default function OrganizerPanel({
   // Organizer Navigation v29.0: one close path also invalidates in-flight roster requests.
   function closeManagement() {
     detailsRequestId.current += 1;
+    statePrompt310.current=null;
     pendingArrivalRef.current = null;
     setCheckInNotice('');
     setSelectedId(null);
@@ -708,21 +713,34 @@ export default function OrganizerPanel({
   }
 
   function changeState(status: 'COMPLETED' | 'CANCELLED') {
-    if (!selected) return;
+    if (!selected || selected.status!=='ACTIVE' || !isForeground ||
+        actionInFlight.current || statePrompt310.current) return;
+    const activityId=selected.id, requestId=detailsRequestId.current;
+    const prompt={};statePrompt310.current=prompt;
+    const clearPrompt=()=>{if(statePrompt310.current===prompt)statePrompt310.current=null;};
+    const sameSession=()=>stateContext310.current.token===token&&
+      stateContext310.current.accountId===accountId&&stateContext310.current.isForeground;
+    const sameView=()=>sameSession()&&detailsRequestId.current===requestId&&
+      stateContext310.current.selected?.id===activityId;
     Alert.alert(status === 'CANCELLED' ? 'Cancel activity?' : 'Complete activity?',
       status === 'CANCELLED' ? 'Registration and chat access stop immediately.' :
         'Registration, check-in and event chat access stop.',
-      [{ text: 'Keep activity', style: 'cancel' }, { text: 'Confirm', style: 'destructive', onPress: () => {
-        void run(async () => {
-          await request('/activities/' + selected.id + '/state', token, 'PATCH', { status });
-          // A successful state RPC is authoritative. Avoid a second GET that
-          // could fail and falsely suggest the cancellation/completion failed.
-          const changed: ManagedActivity = { ...selected, status, registration_open: false };
-          setOrganized(previous => previous.map(item => item.id === changed.id ? changed : item));
-          await onSaved(changed, false);
-          await showDetails(changed);
-        });
-      } }]);
+      [{ text: 'Keep activity', style: 'cancel', onPress:clearPrompt },
+        { text: 'Confirm', style: 'destructive', onPress: () => {
+          if(statePrompt310.current!==prompt||!sameView()||actionInFlight.current||
+             stateContext310.current.selected?.status!=='ACTIVE'){clearPrompt();return;}
+          clearPrompt();
+          void run(async () => {
+            await request('/activities/' + activityId + '/state', token, 'PATCH', { status });
+            if(!sameSession())return;
+            // Preserve other current event fields; never reopen a departed view.
+            const changed:ManagedActivity={...selected,status,registration_open:false};
+            setOrganized(previous=>previous.map(item=>item.id===activityId?{...item,status,registration_open:false}:item));
+            await onSaved(changed,false);
+            if(sameView())await showDetails(changed);
+          });
+        } }],
+      {cancelable:true,onDismiss:clearPrompt});
   }
 
   function confirmArrival(person: Attendee) {

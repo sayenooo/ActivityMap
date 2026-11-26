@@ -172,7 +172,7 @@ test('v96 original departure dialog and server-authorized join remain unchanged'
   "onJoinLeave();","Alert.alert('Leave this activity?'",
   "onPress: () => onLeaveConfirmed(activity.id)"])
   assert.ok(panel.includes(value),value);
- assert.ok(app.includes("await api(\`/activities/\${eventId}/join\`, token, wasJoined ? 'DELETE' : 'POST')"));
+ assert.ok(app.includes("await api(\`/activities/\${eventId}/join\`, requestToken, method)"));
 });
 test('v96 no new fetch, credentials, permission or backend mutation',()=>{
  for(const bad of ['fetch(', 'api(', 'axios','SecureStore','AsyncStorage',
