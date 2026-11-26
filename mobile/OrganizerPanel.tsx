@@ -4,6 +4,7 @@ import AttendanceCorrection306 from './AttendanceCorrection306';
 import {stationLabel306,validRevision306} from './attendanceUi306';
 import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
 import {managementActionCurrent314} from './managementAction314';
+import {managementReadCurrent324} from './managementRead324';
 import {ExploreReadEpoch312} from './exploreRefresh312';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
@@ -152,6 +153,7 @@ export default function OrganizerPanel({
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
   const stateContext310=useRef({token,accountId,isForeground,selected});
   const managementEpoch314=useRef(0);
+  const detailsEpoch324=useRef(-1);
   const previousScope314=stateContext310.current;
   if(previousScope314.token!==token||previousScope314.accountId!==accountId||previousScope314.isForeground!==isForeground)
     managementEpoch314.current+=1;
@@ -164,7 +166,7 @@ export default function OrganizerPanel({
   }
   function currentManagement314(ticket:ReturnType<typeof captureManagement314>){
     const context=stateContext310.current;
-    return managementActionCurrent314(ticket,{
+    return detailsEpoch324.current===managementEpoch314.current&&managementActionCurrent314(ticket,{
       epoch:managementEpoch314.current,requestId:detailsRequestId.current,
       eventId:context.selected?.id??null,isForeground:context.isForeground,status:context.selected?.status??null,
     });
@@ -626,7 +628,14 @@ export default function OrganizerPanel({
   }
 
   async function showDetails(activity: ManagedActivity) {
+    if(!isForeground||renderedEpoch314!==managementEpoch314.current)return;
     const requestId = ++detailsRequestId.current;
+    const epoch=renderedEpoch314;
+    detailsEpoch324.current=epoch;
+    const current324=()=>managementReadCurrent324({epoch,requestId},{
+      epoch:managementEpoch314.current,requestId:detailsRequestId.current,
+      isForeground:stateContext310.current.isForeground,
+    });
     if (selectedId !== activity.id) {
       pendingArrivalRef.current = null;
       setCheckInNotice('');
@@ -649,13 +658,13 @@ export default function OrganizerPanel({
     // A late reply after event switch/close is ignored by request ID.
     void request<unknown>('/activities/' + activity.id + '/members', token)
       .then(rows => {
-        if (detailsRequestId.current !== requestId) return;
+        if (!current324()) return;
         const ok = Array.isArray(rows);
         setRosterDirectory(ok ? rows : null);
         setRosterNamesAvailable(ok);
       })
       .catch(() => {
-        if (detailsRequestId.current !== requestId) return;
+        if (!current324()) return;
         setRosterDirectory(null);
         setRosterNamesAvailable(false);
       });
@@ -666,7 +675,7 @@ export default function OrganizerPanel({
         request<Attendee[]>('/activities/' + activity.id + '/attendance', token),
         request<Station[]>('/stations', token),
       ]);
-      if (detailsRequestId.current !== requestId) return;
+      if (!current324()) return;
       const attendanceOk = attendeeResult.status === 'fulfilled' && Array.isArray(attendeeResult.value);
       const stationsOk = stationResult.status === 'fulfilled' && Array.isArray(stationResult.value);
       setAttendance(attendanceOk ? attendeeResult.value : []);
@@ -676,12 +685,25 @@ export default function OrganizerPanel({
       if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
       }
-    } finally { if (detailsRequestId.current === requestId) setLoadingDetails(false); }
+    } finally { if (current324()) setLoadingDetails(false); }
   }
+
+  // v324: on a token/foreground change, old reads are already invalidated by
+  // the render epoch. Refresh the current selection using the new scope.
+  useEffect(()=>{
+    detailsRequestId.current+=1;
+    detailsEpoch324.current=-1;
+    setAttendance([]);setStations([]);setAttendanceLoaded(false);setStationsLoaded(false);
+    setRosterDirectory(null);setRosterNamesAvailable(false);setLoadingDetails(false);
+    setCheckInNotice('');
+    const activity=stateContext310.current.selected;
+    if(isForeground&&activity)void showDetails(activity);
+  },[token,accountId,isForeground]);
 
   // Organizer Navigation v29.0: one close path also invalidates in-flight roster requests.
   function closeManagement() {
     detailsRequestId.current += 1;
+    detailsEpoch324.current=-1;
     statePrompt310.current=null;
     pendingArrivalRef.current = null;
     setCheckInNotice('');

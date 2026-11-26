@@ -90,7 +90,7 @@ test('manual check-in is deliberate, revalidates upon confirmation and rejects d
   assert.ok(confirm.includes("text: 'Confirm arrival', onPress: () =>"));
   assert.ok(confirm.includes('pendingArrivalRef.current !== confirmation'));
   assert.ok(confirm.includes('detailsRequestId.current !== requestId'));
-  assert.ok(confirm.includes('!canConfirmArrival(activity, person, Date.now())'));
+  assert.ok(confirm.includes('!canConfirmArrival(stateContext310.current.selected, latestPerson, Date.now())'));
   assert.ok(confirm.includes("request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST')"));
   assert.ok(confirm.includes('await showDetails(stateContext310.current.selected!)'));
   assert.ok(confirm.includes('canConfirmArrival(stateContext310.current.selected, latestPerson, Date.now())'));
