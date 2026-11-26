@@ -11,6 +11,7 @@ import {calendarChatEligible64} from './calendarChatShortcut64';
 import ChatScreen from './ChatScreen';
 import {canLeaveActivity} from './activityDetails';
 import {chatWindowOpen119} from './chatWindow119';
+import {useGroupWindow309} from './useGroupWindow309';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
@@ -767,11 +768,13 @@ export default function App() {
   }, [selected?.id]);
 
   selectedEventId.current = selected?.id ?? null;
+  const groupWindowOpen309=useGroupWindow309(selected,isForeground);
+  const joinedWindowOpen309=useGroupWindow309(joinedChatActivity,isForeground);
   // Group sticker/GIF sends can resolve after closing and reopening the
   // same activity. The session revision distinguishes even A -> closed -> A.
   const chatMediaScope211=[
     selected?.id??'',userId??'',token??'',chatOpen?'open':'closed',
-    isForeground?'foreground':'background',chat?.status??'',
+    isForeground?'foreground':'background',chat?.status??'',groupWindowOpen309?'live':'expired',
   ].join('|');
   const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
   chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
@@ -779,14 +782,14 @@ export default function App() {
   // An A-B-A transition or app background invalidates its preflight.
   const joinedForwardScope231=[
     joinedChatActivity?.id??'',userId??'',token??'',
-    isForeground?'foreground':'background',
+    isForeground?'foreground':'background',joinedWindowOpen309?'live':'expired',
   ].join('|');
   const joinedForwardOwner231=useRef({scope:joinedForwardScope231,revision:0});
   joinedForwardOwner231.current=nextGroupSendOwner202(joinedForwardOwner231.current,joinedForwardScope231);
   // Closing and reopening the SAME activity is a new chat authorization
   // session, not a continuation of the previous history GET.
   const historyScope221=[selected?.id??'',userId??'',token??'',screen,
-    chatOpen?'open':'closed',isForeground?'foreground':'background'].join('|');
+    chatOpen?'open':'closed',isForeground?'foreground':'background',groupWindowOpen309?'live':'expired'].join('|');
   const historyClock221=useRef<GroupHistoryClock221>({
     scope:historyScope221,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0,
   });
@@ -804,7 +807,7 @@ export default function App() {
   const verifiedGroupRows277=verifiedGroupMessages277(
     messages,verifiedGroupHistoryRevision229.current,
     historyClock221.current.revision,
-    !!token&&!!userId&&!!selected&&chatOpen&&isForeground);
+    !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&groupWindowOpen309);
   function canWriteCurrentGroup229():boolean{
     return !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&
       chatWindowOpen119(selected,Date.now())&&chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
@@ -827,6 +830,18 @@ export default function App() {
     historyClock221.current=revokeGroupHistory223(historyClock221.current);
     verifiedGroupHistoryRevision229.current=null;
   }
+  // Mask expired history during render; invalidate callbacks and clear the
+  // in-memory timeline before returning to the activity details screen.
+  useEffect(()=>{
+    if(!selected||groupWindowOpen309)return;
+    revokeHistory223();
+    setMessages([]);setChat(null);setChatOpen(false);
+    setChatMembersIntent67(false);
+    if(chatOpen)setForwardText(null);
+  },[selected?.id,groupWindowOpen309]);
+  useEffect(()=>{
+    if(joinedChatActivity&&!joinedWindowOpen309)setForwardText(null);
+  },[joinedChatActivity?.id,joinedWindowOpen309]);
   function openExploreChat227(){
     if(!selected||!token||!userId||!chat||!isForeground||!chatWindowOpen119(selected,Date.now()))return;
     // A previous ACTIVE status is never authority to SEND after reopening.
@@ -884,18 +899,26 @@ export default function App() {
         setMembership(p); setMembershipReady(true); setSelected(details); setConnection('');
         // Keep the Explore list in sync with changes observed in a selected event.
         setItems(previous => previous.map(item => item.id === details.id ? details : item));
+        // Use the refreshed event, not a stale card, before requesting history.
+        if(!chatWindowOpen119(details,Date.now())){
+          revokeHistory223();setChat(null);setMessages([]);setChatOpen(false);
+          if(chatOpen)setForwardText(null);
+          return;
+        }
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
           if (!active || !sessionEpoch.current.isCurrent(generation) ||
               selectedEventId.current!==id ||
               historyClock221.current.revision!==historyRevision226) return;
+          if(!chatWindowOpen119(details,Date.now()))return;
           const ticket221=startHistoryRead221();
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
           if(!access||!['ACTIVE','READ_ONLY'].includes(access.status)||!Array.isArray(rows))
             throw Error('Invalid verified chat response.');
           if (active && sessionEpoch.current.isCurrent(generation) &&
               selectedEventId.current===id &&
-              historyClock221.current.revision===historyRevision226) {
+              historyClock221.current.revision===historyRevision226 &&
+              chatWindowOpen119(details,Date.now())) {
             // Mark the verified epoch only after BOTH responses were validated.
             // Message GET ordering is independent, but permission must belong
             // to the current open/foreground chat before enabling composer.
@@ -1672,7 +1695,7 @@ export default function App() {
             onOpenDirectMessage={peer => {
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
-        : chatOpen && selected && verifiedChat229 && token
+        : chatOpen && selected && verifiedChat229 && token && groupWindowOpen309
         ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={verifiedChat229} messages={verifiedGroupRows277}
             historyReadSeq248={historyClock221.current.lastApplied}
             historyWriteBarrier248={()=>historyClock221.current.writeBarrier}
@@ -2609,7 +2632,7 @@ export default function App() {
       {token&&userId&&savedOpen&&<SavedMessagesPanel
         key={userId} token={token} accountId={userId}
         onClose={()=>setSavedOpen(false)}/>}
-      {token&&userId&&forwardText!==null&&<ForwardMessagePicker
+      {token&&userId&&forwardText!==null&&(!chatOpen||groupWindowOpen309)&&(!joinedChatActivity||joinedWindowOpen309)&&<ForwardMessagePicker
         key={userId} text={forwardText} groups={inboxRows} directs={directInboxRows}
         onClose={()=>setForwardText(null)} onSend={sendForwardText}/>}
     </SafeAreaView>
