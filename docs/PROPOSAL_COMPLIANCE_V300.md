@@ -132,3 +132,5 @@ v326 evidence: Node 22.16.0 executed all four focused recovery/adapter tests (4/
 
 ## v327 — group gallery dispatch ownership (draft)
 Native photo/video preparation can outlive the chat session. Require a live gallery callback from ChatScreen through both group surfaces to the native uploader. Check scope/permissions before preparing and again immediately before POST, plus parent authorization/epoch checks. No automatic transport retry. Existing media size, MIME, picker and server permission policies unchanged. Four focused helper tests and aligned source assertions added. Native HEIC conversion, actual uploads, full mobile regression and builds remain unverified. No live deployment, DB change or QR.
+
+v327 evidence: four focused Node 22.16.0 tests executed locally and passed (4/4), strict no-emit TypeScript 5.8.3 for mediaDispatch327.ts passed. Reconstructed helper and test matched Git blobs 28f60a867fb7caf3edbf4540e1d8035cb04d8dde and e78bbe9105b3e28877e6f2cd1a01ad06c62ca581. Seven committed source-wiring checks passed. Actual native preparation/transport, full Expo typecheck and integration remain unverified.
