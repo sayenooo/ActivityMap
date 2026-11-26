@@ -107,7 +107,7 @@ test('v96 registration closed explains disabled Join clearly',()=>{
 });
 test('v96 event end is exclusive; no join request at end instant',()=>{
  const e=event(),end=Date.parse(e.end_at);
- assert.equal(model(e,null,true,true,false,false,end-1).title,'Ready to request a place');
+ assert.equal(model(e,null,true,true,false,false,end-1).title,'Event started');
  assert.equal(model(e,null,true,true,false,false,end).title,'Event ended');
  assert.equal(model(e,null,true,true,false,false,end+1).title,'Event ended');
 });
@@ -161,7 +161,7 @@ test('v96 sticky footer explains outcome without replacing original Join button'
  const end=panel.indexOf('  </View>;',start);
  const actions=panel.slice(start,end);
  assert.ok(actions.includes('onPress={joinOrConfirmLeave}'));
- assert.ok(actions.includes('disabled={busy || (!joined && !canJoin)}'));
+ assert.ok(actions.includes('disabled={busy || (joined ? !canLeave : !canJoin)}'));
  assert.ok(actions.includes('readiness96.footerHint'));
  assert.ok(actions.includes('accessibilityLiveRegion="polite"'));
  assert.ok(actions.includes('onPress={onOpenChat}'));

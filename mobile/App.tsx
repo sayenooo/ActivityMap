@@ -9,6 +9,8 @@ import OrganizerPanel from './OrganizerPanel';
 import {calendarCreateDraft55} from './calendarCreate55';
 import {calendarChatEligible64} from './calendarChatShortcut64';
 import ChatScreen from './ChatScreen';
+import {canLeaveActivity} from './activityDetails';
+import {chatWindowOpen119} from './chatWindow119';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
@@ -805,7 +807,7 @@ export default function App() {
     !!token&&!!userId&&!!selected&&chatOpen&&isForeground);
   function canWriteCurrentGroup229():boolean{
     return !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&
-      chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
+      chatWindowOpen119(selected,Date.now())&&chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
         verifiedGroupHistoryRevision229.current,historyClock221.current.revision);
   }
   function startHistoryRead221():GroupHistoryTicket221{
@@ -826,7 +828,7 @@ export default function App() {
     verifiedGroupHistoryRevision229.current=null;
   }
   function openExploreChat227(){
-    if(!selected||!token||!userId||!chat||!isForeground)return;
+    if(!selected||!token||!userId||!chat||!isForeground||!chatWindowOpen119(selected,Date.now()))return;
     // A previous ACTIVE status is never authority to SEND after reopening.
     // Preserve previously verified bubbles as read-only while a fresh
     // authenticated access check is dispatched immediately.
@@ -1433,8 +1435,8 @@ export default function App() {
   function joinLeaveSelectedActivity() {
     if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;
     const wasJoined = membership !== null && membership.left_at === null;
-    if (!wasJoined && (selected.status !== 'ACTIVE' || !selected.registration_open ||
-        Date.parse(selected.end_at) <= Date.now())) return;
+    if (!canLeaveActivity(selected, Date.now()) ||
+        (!wasJoined && selected.registration_open !== true)) return;
     void action(async () => {
       const eventId = selected.id;
       const generation = sessionEpoch.current.snapshot();

@@ -16,3 +16,6 @@ P0: attendance corrections with audit reason and actor; one active card per user
 P0: backend/mobile/DB deployment alignment, full tests and real two-account iPhone walkthrough.
 P1: unified UI and attendance status UX; review SRS/UML/ERD/WBS and final documentation.
 No public reliability penalties or feature expansion. Preserve demo cards, manual fallback and optional hardware per event. One working physical station remains a semester deliverable.
+
+## v301 mobile alignment (draft)
+Client entry points now use scheduled-start Join/Leave and active-only chat eligibility; shared helper covers inbox, My Events, Organizer and Calendar. Activity details and App request guards updated. Changed direct regression expectations for these helpers. Remaining: audit all legacy assertions and any separate event discovery filters, open group history expiry and cached/media cleanup; full TypeScript, mobile, SQL and live two-account test runs. Until SQL is deployed on the correct verified project the client/server policies differ. Do not release the branch yet.

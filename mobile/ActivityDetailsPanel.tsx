@@ -5,7 +5,8 @@ import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
 import { displayEventTime } from './timeUI';
 import { buildActivityInvitation, canShareActivity } from './activityShare';
-import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import { activityAvailability, canJoinActivity, canLeaveActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import {chatWindowOpen119} from './chatWindow119';
 import { activityJoinJourney } from './activityJoinJourney39';
 import { activityOverview66 } from './activityOverview66';
 import { activityJoinReadiness96 } from './activityJoinReadiness96';
@@ -50,14 +51,16 @@ export default function ActivityDetailsPanel({
   const joined = isJoinedToActivity(membership);
   const organizer = !!userId && activity.organizer_id === userId;
   const canJoin = canJoinActivity(activity, Date.now());
-  const chatAvailable = canShowChat(joined, organizer, chat !== null);
+  const canLeave = canLeaveActivity(activity, Date.now());
+  const chatWindowOpen300 = chatWindowOpen119(activity, Date.now());
+  const chatAvailable = canShowChat(joined, organizer, chat !== null) && chatWindowOpen300;
   // Joining Journey v39.0: only verified membership can claim attendance.
   const journey = activityJoinJourney(activity, membership, membershipReady,
     !!token, organizer, Date.now());
   const overview66 = activityOverview66(activity,journey.status,Date.now());
   const readiness96 = activityJoinReadiness96(activity,journey,busy,Date.now());
   const postJoin97 = postJoinChat97(activity.id,membership,membershipReady,
-    !!token&&!!userId,organizer,chat,busy);
+    !!token&&!!userId,organizer,chatWindowOpen300?chat:null,busy);
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
@@ -100,6 +103,10 @@ export default function ActivityDetailsPanel({
         return;
       }
       onJoinLeave();
+      return;
+    }
+    if (!canLeaveActivity(activity, Date.now())) {
+      Alert.alert('Leaving unavailable', 'You can leave an active event only before it starts.');
       return;
     }
     Alert.alert('Leave this activity?',
@@ -200,7 +207,7 @@ export default function ActivityDetailsPanel({
         </View>
         {/* v97: this shortcut is visible only after server-confirmed membership.
             A missing chat-access response never produces a clickable chat. */}
-        {postJoin97.kind!=='hidden' && <View style={styles.postJoinCard97}>
+        {chatWindowOpen300 && postJoin97.kind!=='hidden' && <View style={styles.postJoinCard97}>
           <Text style={styles.postJoinTitle97}>{postJoin97.title}</Text>
           <Text style={styles.postJoinDescription97}>{postJoin97.description}</Text>
           <View style={styles.postJoinActions97}>
@@ -388,9 +395,9 @@ export default function ActivityDetailsPanel({
         </Pressable>}
       {!!token && !!userId && membershipReady && !organizer &&
         <Pressable accessibilityRole="button" accessibilityLabel={joined ? 'Leave activity' : 'Join activity'}
-          onPress={joinOrConfirmLeave} disabled={busy || (!joined && !canJoin)}
+          onPress={joinOrConfirmLeave} disabled={busy || (joined ? !canLeave : !canJoin)}
           style={[styles.primaryButton, joined && styles.leaveSecondaryButton,
-            (busy || (!joined && !canJoin)) && styles.disabledButton]}>
+            (busy || (joined ? !canLeave : !canJoin)) && styles.disabledButton]}>
           <Text style={[styles.primaryText, joined && styles.leaveSecondaryText]}>
             {busy ? 'Working…' : joined ? 'Leave activity' : 'Join activity'}
           </Text>

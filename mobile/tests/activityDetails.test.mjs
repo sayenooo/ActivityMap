@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from '../activityDetails.ts';
+import { activityAvailability, canJoinActivity, canLeaveActivity, canShowChat, isJoinedToActivity } from '../activityDetails.ts';
 
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const details = readFileSync(new URL('../ActivityDetailsPanel.tsx', import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ const event = (overrides = {}) => ({
   registration_open: true, attendance_enabled: false, ...overrides,
 });
 
-test('registration is allowed only for an active open event before its end', () => {
+test('registration is allowed only for an active open event before its start', () => {
   assert.equal(canJoinActivity(event(), now), true);
   assert.equal(canJoinActivity(event({ status: 'CANCELLED' }), now), false);
   assert.equal(canJoinActivity(event({ status: 'COMPLETED' }), now), false);
@@ -104,7 +104,7 @@ test('details include start/end, location pin, arrival status and a guest-safe v
   assert.ok(details.includes('<Marker coordinate='));
   assert.ok(details.includes("membership?.attendance_status === 'CHECKED_IN'"));
   assert.ok(details.includes("Sign in to join this activity."));
-  assert.ok(details.includes('disabled={busy || (!joined && !canJoin)}'));
+  assert.ok(details.includes('disabled={busy || (joined ? !canLeave : !canJoin)}'));
 });
 
 test('v96 malformed open flags and invalid clocks never enable Join', () => {
@@ -124,4 +124,18 @@ test('v96 active exact boolean flag remains compatible with open and closed UI',
   assert.equal(canJoinActivity(event({ registration_open: false }), now), false);
   assert.equal(activityAvailability(event({ registration_open: false }), now), 'Registration closed');
   assert.equal(activityAvailability(event({ status: 'UNKNOWN' }), now), 'Registration unavailable');
+});
+
+test('v301 Join and voluntary Leave close at start, including exact boundary',()=>{
+ const start=Date.parse(event().start_at);
+ for(const action of [canJoinActivity,canLeaveActivity]){
+  assert.equal(action(event(),start-1),true);
+  assert.equal(action(event(),start),false);
+  assert.equal(action(event(),start+1),false);
+  assert.equal(action(event({start_at:'bad'}),now),false);
+  assert.equal(action(event({status:'CANCELLED'}),now),false);
+ }
+ assert.equal(canLeaveActivity(event({registration_open:false}),now),true);
+ assert.equal(canJoinActivity(event({registration_open:false}),now),false);
+ assert.equal(activityAvailability(event(),start),'Registration closed');
 });
