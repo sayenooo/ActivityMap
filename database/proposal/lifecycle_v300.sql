@@ -51,11 +51,15 @@ create or replace function public.chat_access(p_activity_id uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare v_act public.activities%rowtype; v_chat_id uuid;
 begin
-  if not private.chat_readable(p_activity_id) then
+  -- Serialize access metadata with terminal state changes and membership changes.
+  select * into v_act from public.activities where id=p_activity_id for share;
+  if not found or auth.uid() is null or v_act.hidden_at is not null
+     or v_act.status is distinct from 'ACTIVE' or v_act.end_at <= clock_timestamp()
+     or not (v_act.organizer_id=auth.uid() or private.is_member(p_activity_id)) then
     raise exception 'chat unavailable' using errcode='42501';
   end if;
-  select * into v_act from public.activities where id=p_activity_id;
   select id into v_chat_id from public.chats where activity_id=p_activity_id;
+  if not found then raise exception 'chat unavailable' using errcode='42501'; end if;
   return jsonb_build_object('chat_id',v_chat_id,'status','ACTIVE',
     'closes_at',v_act.end_at,'notice',null);
 end $$;
