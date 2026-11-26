@@ -42,20 +42,33 @@ test('proposal rules and database access', async t => {
   const call = async (name,args=[]) => (await db.query(`select public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) as value`,args)).rows[0].value;
   try {
     await db.exec(`create role anon; create role authenticated; create schema auth;
-      create table auth.users(id uuid primary key);
+      create table auth.users(id uuid primary key, email text, raw_user_meta_data jsonb not null default '{}'::jsonb);
       create function auth.uid() returns uuid language sql stable as $ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $;
       create function auth.jwt() returns jsonb language sql stable as $
         select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $;
       grant usage on schema auth to anon,authenticated;
       grant execute on function auth.uid(), auth.jwt() to anon,authenticated;`);
     await db.exec(await readFile(new URL('../schema.sql', import.meta.url),'utf8'));
-    await db.exec(`insert into auth.users values ('${owner}'),('${alice}'),('${bob}'),('${admin}');
+    await db.exec(`insert into auth.users(id) values ('${owner}'),('${alice}'),('${bob}'),('${admin}');
       insert into private.admins values ('${admin}');
       insert into public.stations(id,label,device_secret_hash) values ('${station}','Station 01',encode(extensions.digest('${key}','sha256'),'hex'));`);
     await as(owner);
     const event = await call('save_activity',[null,details()]);
     const second = await call('save_activity',[null,details({title:'Second activity'})]);
 
+    await t.test('fresh username schema keeps account ownership and private lookup', async () => {
+      await as(alice);
+      assert.equal(await call('claim_username',['alice_01']),'alice_01');
+      assert.equal(await call('my_username'),'alice_01');
+      await assert.rejects(db.query('select * from public.account_usernames'));
+      await as(bob);
+      assert.equal(await call('my_username'),null);
+      await assert.rejects(call('claim_username',['alice_01']));
+      await as(null,'anon');
+      await assert.rejects(call('claim_username',['anon_01']));
+      await assert.rejects(call('login_email_for_username',['alice_01','invalid']),/unauthorized lookup/);
+      await as(owner);
+    });
     await t.test('publication and rescheduling enforce 14 days', async () => {
       await assert.rejects(call('save_activity',[null,details({start_at:iso(15*24*60),end_at:iso(16*24*60)})]));
       await assert.rejects(call('save_activity',[event.id,details({start_at:iso(-60)})]));
@@ -145,7 +158,7 @@ test('proposal rules and database access', async t => {
       await as(alice);
       const sent = await call('send_message',[event.id,'See you there']);
       assert.equal(sent.sender_name,'Alice', 'sender nickname must be snapshotted from JWT user metadata');
-      await as(bob);
+      await as(admin);
       await assert.rejects(call('send_message',[event.id,'Not a member']));
       await as(alice);
       const chat = await call('chat_access',[event.id]); assert.equal(chat.status,'ACTIVE');
