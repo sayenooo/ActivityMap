@@ -4,6 +4,7 @@ import AttendanceCorrection306 from './AttendanceCorrection306';
 import {stationLabel306,validRevision306} from './attendanceUi306';
 import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
 import {managementActionCurrent314} from './managementAction314';
+import {ExploreReadEpoch312} from './exploreRefresh312';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -133,6 +134,12 @@ export default function OrganizerPanel({
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
   const detailsRequestId = useRef(0);
+  const organizedReads315=useRef(new ExploreReadEpoch312());
+  const organizedScope315=useRef({token,accountId,request});
+  if(organizedScope315.current.token!==token||organizedScope315.current.accountId!==accountId||organizedScope315.current.request!==request){
+    organizedReads315.current.begin();
+    organizedScope315.current={token,accountId,request};
+  }
   const actionInFlight = useRef(false);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
@@ -245,19 +252,20 @@ export default function OrganizerPanel({
   // list without destroying an open form or a selected activity.
   useEffect(() => {
     let active = true;
-    setOrganized([]); setOrganizedLoaded(false); setOrganizedLoadFailed(false);
+    const ticket=organizedReads315.current.begin();
+    setOrganizedLoaded(false); setOrganizedLoadFailed(false); setScheduleAcknowledged(false);
     void request<ManagedActivity[]>('/me/organized', token)
       .then(rows => {
-        if (!active) return;
+        if (!active||!organizedReads315.current.isCurrent(ticket)) return;
         if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
         setOrganized(rows);
         setOrganizedLoaded(true);
         setOrganizedLoadFailed(false);
         setScheduleAcknowledged(false);
       })
-      .catch(() => { if (active) { setOrganizedLoadFailed(true); setError('Could not refresh organized activities.'); } });
+      .catch(() => { if (active&&organizedReads315.current.isCurrent(ticket)) { setOrganizedLoaded(false); setOrganizedLoadFailed(true); setScheduleAcknowledged(false); setError('Could not refresh organized activities.'); } });
     return () => { active = false; };
-  }, [token, request]);
+  }, [token, accountId, request]);
   useEffect(() => {
     let active=true;
     setJoinedSchedules([]);
@@ -282,7 +290,7 @@ export default function OrganizerPanel({
       });
     return ()=>{active=false;};
   },[token,request]);
-  useEffect(() => () => { detailsRequestId.current += 1; }, []);
+  useEffect(() => () => { detailsRequestId.current += 1; organizedReads315.current.begin(); }, []);
 
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
@@ -599,12 +607,22 @@ export default function OrganizerPanel({
   }
 
   async function refreshOrganized() {
-    const rows=await request<ManagedActivity[]>('/me/organized', token);
-    if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
-    setOrganized(rows);
-    setOrganizedLoaded(true);
-    setOrganizedLoadFailed(false);
-    setScheduleAcknowledged(false);
+    const scope=organizedScope315.current;
+    if(scope.token!==token||scope.accountId!==accountId||scope.request!==request)return;
+    const ticket=organizedReads315.current.begin();
+    setOrganizedLoaded(false);setOrganizedLoadFailed(false);setScheduleAcknowledged(false);
+    try{
+      const rows=await request<ManagedActivity[]>('/me/organized', token);
+      if(!organizedReads315.current.isCurrent(ticket))return;
+      if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
+      setOrganized(rows);
+      setOrganizedLoaded(true);
+      setOrganizedLoadFailed(false);
+    }catch(reason){
+      if(!organizedReads315.current.isCurrent(ticket))return;
+      setOrganizedLoaded(false);setOrganizedLoadFailed(true);
+      setError(reason instanceof Error?reason.message:'Could not refresh organized activities.');
+    }
   }
 
   async function showDetails(activity: ManagedActivity) {
@@ -715,6 +733,9 @@ export default function OrganizerPanel({
       // A temporary discovery-network error must not invite a duplicate publish.
       draftWriteSuppressedRef.current=true;
       draftSnapshotRef.current=null;
+      // A read started before this confirmed mutation must not undo it.
+      organizedReads315.current.begin();
+      setScheduleAcknowledged(false);
       setOrganized(previous => [saved, ...previous.filter(item => item.id !== saved.id)]
         .sort((left, right) => left.start_at.localeCompare(right.start_at)));
       setRecoverableDraft(null);
@@ -753,6 +774,8 @@ export default function OrganizerPanel({
             if(!sameSession())return;
             // Preserve other current event fields; never reopen a departed view.
             const changed:ManagedActivity={...selected,status,registration_open:false};
+            organizedReads315.current.begin();
+            setScheduleAcknowledged(false);
             setOrganized(previous=>previous.map(item=>item.id===activityId?{...item,status,registration_open:false}:item));
             await onSaved(changed,false);
             if(sameView())await showDetails(changed);
