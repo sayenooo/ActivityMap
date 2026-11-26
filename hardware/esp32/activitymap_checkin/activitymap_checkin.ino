@@ -10,6 +10,7 @@
 #include <ArduinoJson.h>
 #include <time.h>
 #include "config.h"
+#include "device_feedback_v304.h"
 
 constexpr int SS_PIN = 5;
 constexpr int RST_PIN = 22;
@@ -47,31 +48,56 @@ bool connectWiFi() {
   return secureClockReady();
 }
 
+// Request returns true only for a parsed JSON object in a successful HTTP
+// response. No request/response body, device key or card UID is logged here.
 bool request(const char* path, const String* body, JsonDocument& result) {
   if (!String(API_BASE_URL).startsWith("https://") || !connectWiFi()) return false;
   WiFiClientSecure secure;
-  secure.setCACert(ROOT_CA); // Do not replace with setInsecure().
+  secure.setCACert(ROOT_CA);
   HTTPClient http;
   http.setTimeout(5000);
-  if (!http.begin(secure, String(API_BASE_URL) + path)) return false;
+  http.setConnectTimeout(5000);
+  if (!http.begin(secure, String(API_BASE_URL) + path)) {
+    Serial.println("HTTPS unavailable. Arrival NOT confirmed.");
+    return false;
+  }
   http.addHeader("X-Device-Key", DEVICE_KEY);
   http.addHeader("Content-Type", "application/json");
-  int status = body ? http.POST(*body) : http.GET();
-  bool ok = status >= 200 && status < 300;
-  if (ok) ok = !deserializeJson(result, http.getString());
-  if (!ok) {
-    Serial.print("Request failed (HTTP "); Serial.print(status);
-    Serial.println("). Arrival NOT confirmed.");
+  const unsigned long started = millis();
+  const int status = body ? http.POST(*body) : http.GET();
+  const unsigned long elapsed = millis() - started;
+  bool ok = false;
+  if (status > 0) {
+    const bool parsed = !deserializeJson(result, http.getString()) && result.is<JsonObject>();
+    ok = status >= 200 && status < 300 && parsed;
+    if (!ok) {
+      const char* code = parsed && result["detail"].is<const char*>()
+          ? result["detail"].as<const char*>() : "";
+      Serial.println(deviceFeedbackV304(status, code));
+    }
+  } else {
+    // A timeout can happen after the database committed. Never claim rejection
+    // or success; refresh in app or retap to retrieve the idempotent result.
+    Serial.println("Network/TLS failure. Arrival NOT confirmed by station; check app or retry.");
   }
   http.end();
+  if (body) {
+    Serial.print("Check-in HTTP request duration (ms): "); Serial.println(elapsed);
+  }
   return ok;
 }
 
 bool refreshAssignment() {
   JsonDocument result;
-  if (!request("/api/v1/hardware/assignment", nullptr, result)) return false;
-  String next = result["activity_id"].as<String>();
-  if (result["activity_id"].isNull()) next = "";
+  if (!request("/api/v1/hardware/assignment", nullptr, result) ||
+      !result["check_in_open"].is<bool>() ||
+      !result.containsKey("activity_id") ||
+      !(result["activity_id"].isNull() || result["activity_id"].is<const char*>())) {
+    // No stale confirmation survives loss of connectivity or malformed data.
+    assignedActivity = ""; confirmed = false;
+    return false;
+  }
+  String next = result["activity_id"].isNull() ? "" : result["activity_id"].as<String>();
   if (next != assignedActivity) {
     assignedActivity = next;
     confirmed = false;
@@ -79,7 +105,8 @@ bool refreshAssignment() {
     Serial.print("Event ID: "); Serial.println(assignedActivity);
     if (assignedActivity.length()) Serial.println("Organizer: verify this event, then type y.");
   }
-  return confirmed && assignedActivity.length() && (result["check_in_open"] | false);
+  if (!assignedActivity.length()) return false;
+  return confirmed && result["check_in_open"].as<bool>();
 }
 
 String readUid() {
@@ -118,11 +145,26 @@ void loop() {
     String body;
     serializeJson(payload, body);
     JsonDocument result;
-    if (request("/api/v1/hardware/check-in", &body, result) && (result["checked_in"] | false)) {
-      Serial.println((result["duplicate"] | false) ? "Already checked in." : "Checked in.");
+    if (request("/api/v1/hardware/check-in", &body, result)) {
+      const bool verified = result["checked_in"].is<bool>() && result["checked_in"].as<bool>() &&
+        result["duplicate"].is<bool>() &&
+        result["activity_id"].is<const char*>() &&
+        result["activity_id"].as<String>() == assignedActivity &&
+        result["attendance_status"].is<const char*>() &&
+        result["attendance_status"].as<String>() == "CHECKED_IN" &&
+        result["checked_in_at"].is<const char*>() &&
+        result["checked_in_at"].as<String>().length() > 0;
+      if (verified) {
+        Serial.println(result["duplicate"].as<bool>() ? "Already checked in." : "Checked in.");
+      } else {
+        Serial.println("Unexpected server response. Arrival NOT confirmed by station; check app.");
+      }
+    } else {
+      // On any uncertain/failed POST, require a fresh assignment confirmation.
+      assignedActivity = ""; confirmed = false;
     }
   } else {
-    Serial.println("Check-in unavailable or event unconfirmed. Ask the organizer.");
+    Serial.println("Check-in window closed, assignment unconfirmed or connection unavailable. Ask the organizer.");
   }
   reader.PICC_HaltA();
   reader.PCD_StopCrypto1();

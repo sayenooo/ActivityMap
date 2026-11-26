@@ -47,6 +47,17 @@ def device_key(x_device_key: str | None = Header(default=None, alias='X-Device-K
     return x_device_key
 
 
+# Exact allowlist for the two device RPCs. Never expose SQL message/details/hint.
+_HARDWARE_ERRORS_V304 = {
+    ('42501', 'device denied'): (403, 'DEVICE_DENIED'),
+    ('P0001', 'stale assignment'): (409, 'STALE_ASSIGNMENT'),
+    ('P0001', 'unknown card'): (409, 'CARD_NOT_LINKED'),
+    ('P0001', 'active membership required'): (409, 'NOT_JOINED'),
+    ('P0001', 'check-in window is closed'): (409, 'WINDOW_CLOSED'),
+    ('22023', 'invalid UID'): (422, 'INVALID_CARD'),
+}
+
+
 def rpc(name: str, params: dict, token: str | None = None):
     try:
         return new_client(token).rpc(name, params).execute().data
@@ -55,6 +66,12 @@ def rpc(name: str, params: dict, token: str | None = None):
     except APIError as exc:
         # SQL uses explicit, non-sensitive errors. Never echo SQL details or secrets.
         status = {'42501': 403, 'P0002': 404, '23505': 409, '23514': 422, '22023': 422, 'P0001': 409}.get(exc.code)
+        if name in ('hardware_assignment', 'hardware_check_in'):
+            # A compromised/unknown device never learns a card status before
+            # station authentication, as enforced by the SQL RPC.
+            device_error = _HARDWARE_ERRORS_V304.get((exc.code, exc.message))
+            if device_error:
+                raise HTTPException(*device_error) from None
         if status:
             raise HTTPException(status, 'Operation rejected; check permissions, event rules and current state') from None
         raise HTTPException(503, 'Database service unavailable') from None
