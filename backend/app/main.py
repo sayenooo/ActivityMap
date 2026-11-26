@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, AttendanceCorrectionV302, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, QuickHeartInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -898,6 +898,30 @@ def attendance(activity_id: UUID, user: Identity = Depends(authenticated_user)):
 @app.post('/api/v1/activities/{activity_id}/attendance/{user_id}')
 def manual_check_in(activity_id: UUID, user_id: UUID, user: Identity = Depends(authenticated_user)):
     return rpc('manual_check_in', {'p_activity_id': str(activity_id), 'p_user_id': str(user_id)}, user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/attendance/{user_id}/correction')
+def correct_attendance_v302(activity_id: UUID, user_id: UUID, payload: AttendanceCorrectionV302,
+                            response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('correct_attendance_v302', {
+        'p_activity_id': str(activity_id), 'p_user_id': str(user_id),
+        'p_expected_revision': payload.expected_revision,
+        'p_new_status': payload.new_status, 'p_reason': payload.reason,
+    }, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/attendance/{user_id}/history')
+def attendance_history_v302(activity_id: UUID, user_id: UUID, response: Response,
+                            before_revision: int | None = None,
+                            user: Identity = Depends(authenticated_user)):
+    if before_revision is not None and not 1 <= before_revision <= 9007199254740991:
+        raise HTTPException(422, 'Invalid revision')
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('attendance_history_v302', {
+        'p_activity_id': str(activity_id), 'p_user_id': str(user_id),
+        'p_before_revision': before_revision,
+    }, user.token)
 
 
 @app.get('/api/v1/activities/{activity_id}/chat-access')
