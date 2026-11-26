@@ -32,6 +32,7 @@ export default function FriendsPanel({ token, userId, onMessage,
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const generation = useRef(0);
+  const [loadedGeneration317,setLoadedGeneration317]=useState(-1);
   const gate317=useRef(new FriendActionGate317());
   const scope317=useRef({token,userId});
   if(scope317.current.token!==token||scope317.current.userId!==userId){
@@ -40,11 +41,12 @@ export default function FriendsPanel({ token, userId, onMessage,
     gate317.current.invalidate();
   }
   const renderGeneration317=generation.current;
-  const view317=useRef({rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed});
-  view317.current={rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed};
+  const currentList317=loadedGeneration317===renderGeneration317;
+  const view317=useRef({rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed,loadedGeneration317});
+  view317.current={rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed,loadedGeneration317};
   function allowed317(peerId:string,action:FriendAction|'block'|'unblock',ticket:number){
     const view=view317.current;
-    return ticket===generation.current&&peerId!==userId&&friendActionAllowed317(action,
+    return ticket===generation.current&&view.loadedGeneration317===ticket&&peerId!==userId&&friendActionAllowed317(action,
       view.rows.find(row=>row.user_id===peerId)?.status??null,
       view.blocked.some(row=>row.user_id===peerId),
       !view.loading&&!view.friendsLoadFailed,view.blockedLoaded&&!view.blockedLoadFailed);
@@ -52,7 +54,7 @@ export default function FriendsPanel({ token, userId, onMessage,
 
   useEffect(() => {
     const current = ++generation.current;
-    gate317.current.invalidate();setWorkingId(null);
+    gate317.current.invalidate();setWorkingId(null);setLoadedGeneration317(current);
     setRows([]); setBlocked([]); setBlockedLoaded(false); setLoading(true); setError('');
     setFriendsLoadFailed(false); setBlockedLoadFailed(false);
     void api<unknown>('/me/friends', token).then(result => {
@@ -101,7 +103,7 @@ export default function FriendsPanel({ token, userId, onMessage,
       if (current === generation.current&&gate317.current.owns(ticket)) {
         generation.current+=1; // Reject stale alerts and earlier reads before refresh.
         setRows(previous=>previous.filter(row=>row.user_id!==peerId));
-        setLoading(true);
+        setLoading(true);setBlockedLoaded(false);
         setRefresh(value => value + 1);
         onChanged?.();
       }
@@ -157,6 +159,12 @@ export default function FriendsPanel({ token, userId, onMessage,
     ]);
   }
 
+  function openMessage317(peerId:string){
+    if(gate317.current.busy()||!allowed317(peerId,'remove',renderGeneration317))return;
+    const entry=view317.current.rows.find(row=>row.user_id===peerId);
+    if(entry)onMessage({user_id:entry.user_id,display_name:entry.display_name});
+  }
+
   // Social Connections v37.0. Only filter verified /me/friends entries.
   // No public name search, profiles lookup or inference from chat members.
   const counts = connectionCounts(rows);
@@ -183,7 +191,7 @@ export default function FriendsPanel({ token, userId, onMessage,
               {entry.status === 'friends' && <Pressable accessibilityRole="button"
                 accessibilityLabel={`Message ${entry.display_name}`}
                 disabled={!!workingId}
-                onPress={() => onMessage({user_id:entry.user_id,display_name:entry.display_name})}
+                onPress={() => openMessage317(entry.user_id)}
                 style={[styles.action,styles.primary,!!workingId&&styles.disabled]}>
                 <Text style={styles.primaryText}>Message</Text>
               </Pressable>}
@@ -223,7 +231,7 @@ export default function FriendsPanel({ token, userId, onMessage,
     </View>
     {loading && <ActivityIndicator size="small" />}
     {!!error && <Text style={styles.error}>{error}</Text>}
-    {!loading && !friendsLoadFailed && <>
+    {currentList317&&!loading && !friendsLoadFailed && <>
       <View style={styles.connectionMetrics}>
         <View style={styles.connectionMetric}>
           <Text style={styles.connectionNumber}>{counts.friends}</Text>
@@ -311,7 +319,7 @@ export default function FriendsPanel({ token, userId, onMessage,
               <Pressable accessibilityRole="button"
                 accessibilityLabel={`Message ${entry.display_name} from quick connections`}
                 disabled={!!workingId}
-                onPress={()=>onMessage({user_id:entry.user_id,display_name:entry.display_name})}
+                onPress={()=>openMessage317(entry.user_id)}
                 style={[styles.quickHubAction69,styles.quickHubPrimary69,
                   !!workingId&&styles.disabled]}>
                 <Text style={styles.quickHubPrimaryText69}>Message</Text>
@@ -364,12 +372,12 @@ export default function FriendsPanel({ token, userId, onMessage,
       <Pressable accessibilityRole="button" accessibilityLabel="Toggle blocked users"
         accessibilityState={{ expanded: showBlocked }} style={styles.blockedToggle}
         onPress={() => setShowBlocked(open => !open)}>
-        <Text style={styles.groupTitle}>Blocked users {blockedLoadFailed ? '(unavailable)' : blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
+        <Text style={styles.groupTitle}>Blocked users {!currentList317?'(loading)':blockedLoadFailed ? '(unavailable)' : blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
         <Text style={styles.toggleArrow}>{showBlocked ? '⌃' : '⌄'}</Text>
       </Pressable>
-      {showBlocked && !blockedLoaded && <ActivityIndicator size="small" />}
-      {showBlocked && blockedLoadFailed && <Text style={styles.empty}>Blocked members unavailable. Refresh to retry.</Text>}
-      {showBlocked && blockedLoaded && !blockedLoadFailed && (blocked.length === 0
+      {showBlocked && (!currentList317||!blockedLoaded) && <ActivityIndicator size="small" />}
+      {showBlocked && currentList317&&blockedLoadFailed && <Text style={styles.empty}>Blocked members unavailable. Refresh to retry.</Text>}
+      {showBlocked && currentList317&&blockedLoaded && !blockedLoadFailed && (blocked.length === 0
         ? <Text style={styles.empty}>No blocked users.</Text>
         : blocked.map(member => <View key={member.user_id} style={styles.person}>
           <View style={styles.avatar}>
