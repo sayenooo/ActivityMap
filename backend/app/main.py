@@ -19,6 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
+from .auth_failure_v325 import auth_failure_status
 from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, AttendanceCorrectionV302, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, QuickHeartInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
@@ -230,9 +231,12 @@ def login(payload: Login, response: Response):
         return {'access_token': result.session.access_token, 'refresh_token': result.session.refresh_token,
                 'expires_in': result.session.expires_in, 'token_type': 'bearer',
                 'email': verified_email}
-    except Exception:
+    except HTTPException:
+        raise
+    except Exception as exc:
         # Neither wrong password nor unknown handle reveals the account email.
-        raise HTTPException(401, 'Invalid credentials') from None
+        status, message = auth_failure_status(exc, 'Invalid credentials')
+        raise HTTPException(status, message) from None
 
 
 @app.post('/api/v1/auth/refresh')
@@ -248,8 +252,9 @@ def refresh_session(payload: Refresh, response: Response):
                 'expires_in': result.session.expires_in, 'token_type': 'bearer'}
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(401, 'Session expired; please sign in again') from None
+    except Exception as exc:
+        status, message = auth_failure_status(exc, 'Session expired; please sign in again')
+        raise HTTPException(status, message) from None
 
 
 @app.get('/api/v1/activities')

@@ -6,6 +6,7 @@ from postgrest.exceptions import APIError
 from supabase import create_client
 
 from .schemas import Identity
+from .auth_failure_v325 import auth_failure_status
 
 
 def new_client(jwt: str | None = None):
@@ -22,6 +23,8 @@ def authenticated_user(authorization: str | None = Header(default=None)) -> Iden
     if not authorization or not authorization.startswith('Bearer '):
         raise HTTPException(401, 'Sign in required')
     token = authorization.removeprefix('Bearer ').strip()
+    if not token:
+        raise HTTPException(401, 'Sign in required')
     try:
         result = new_client().auth.get_user(token)
         if not result.user:
@@ -37,8 +40,9 @@ def authenticated_user(authorization: str | None = Header(default=None)) -> Iden
         return Identity(id=str(result.user.id), token=token, display_name=nickname)
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(401, 'Invalid or expired session') from None
+    except Exception as exc:
+        status, message = auth_failure_status(exc, 'Invalid or expired session')
+        raise HTTPException(status, message) from None
 
 
 def device_key(x_device_key: str | None = Header(default=None, alias='X-Device-Key')):
