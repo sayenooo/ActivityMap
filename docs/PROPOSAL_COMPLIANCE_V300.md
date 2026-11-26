@@ -127,3 +127,5 @@ v325 evidence: nine offline assertions against the exact helper (Git blob 822aac
 
 ## v326 — mobile session recovery (draft)
 Preserve typed HTTP 401/429/5xx in the API adapter with sanitized messages. All three credential-removal branches require an actual ApiHttpError 401. Refresh retries use separate retry deadlines and capped exponential backoff (429 minimum 60s), not a fabricated JWT expiry. Timer runs only in foreground, reevaluates on resume, and successful rotation/account teardown resets retry state. Four focused regression tests added; full native behavior, expired rotating refresh tokens after ambiguous network failure and actual server integration remain unverified. No deployment, main merge or live DB mutation.
+
+v326 evidence: Node 22.16.0 executed all four focused recovery/adapter tests (4/4 PASS). Local reconstructed files matched Git blobs 535efce74c5f8ffdf6bdd2190bf19067cd098923, 37c9f33e2150a95fa094bcde4c71380cc59a0824, 6bc463d7c4772b68351d76cd3111776a0953b418 and 72cc693ae9fe82c211ff60cf5bb2b26c26a508ab. Six source-wiring checks passed against committed App.tsx. No full Expo typecheck, native test or live service validation.
