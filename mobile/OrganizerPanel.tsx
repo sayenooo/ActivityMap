@@ -3,6 +3,7 @@ import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import AttendanceCorrection306 from './AttendanceCorrection306';
 import {stationLabel306,validRevision306} from './attendanceUi306';
 import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
+import {managementActionCurrent314} from './managementAction314';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -143,7 +144,24 @@ export default function OrganizerPanel({
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
   const stateContext310=useRef({token,accountId,isForeground,selected});
+  const managementEpoch314=useRef(0);
+  const previousScope314=stateContext310.current;
+  if(previousScope314.token!==token||previousScope314.accountId!==accountId||previousScope314.isForeground!==isForeground)
+    managementEpoch314.current+=1;
+  const renderedEpoch314=managementEpoch314.current;
   stateContext310.current={token,accountId,isForeground,selected};
+  const latestRoster314=useRef({attendance,attendanceLoaded,stations,stationsLoaded});
+  latestRoster314.current={attendance,attendanceLoaded,stations,stationsLoaded};
+  function captureManagement314(eventId:string){
+    return {epoch:renderedEpoch314,requestId:detailsRequestId.current,eventId};
+  }
+  function currentManagement314(ticket:ReturnType<typeof captureManagement314>){
+    const context=stateContext310.current;
+    return managementActionCurrent314(ticket,{
+      epoch:managementEpoch314.current,requestId:detailsRequestId.current,
+      eventId:context.selected?.id??null,isForeground:context.isForeground,status:context.selected?.status??null,
+    });
+  }
   const statePrompt310=useRef<object|null>(null);
   useEffect(()=>{statePrompt310.current=null;return()=>{statePrompt310.current=null;};},[token,accountId,isForeground,selectedId]);
   // Organizer List v30.0 only refines /me/organized; it never asks for other users' events.
@@ -264,7 +282,7 @@ export default function OrganizerPanel({
       });
     return ()=>{active=false;};
   },[token,request]);
-  useEffect(() => () => { detailsRequestId.current += 1; }, []);
+  useEffect(() => () => { detailsRequestId.current += 1; managementEpoch314.current+=1; }, []);
 
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
@@ -570,13 +588,13 @@ export default function OrganizerPanel({
     setDraft(previous => previous ? { ...previous, [key]: value } : previous);
   }
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, acceptError:()=>boolean=()=>true) {
     // Prevent duplicate publishes and lifecycle requests before a rerender.
     if (actionInFlight.current) return;
     actionInFlight.current = true;
     setBusy(true); setError('');
     try { await work(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Request failed. Please retry.'); }
+    catch (reason) { if(acceptError())setError(reason instanceof Error ? reason.message : 'Request failed. Please retry.'); }
     finally { actionInFlight.current = false; setBusy(false); }
   }
 
@@ -750,6 +768,8 @@ export default function OrganizerPanel({
     const activity = selected;
     if (!activity || !canConfirmArrival(activity, person, Date.now()) ||
         actionInFlight.current || pendingArrivalRef.current) return;
+    const ticket=captureManagement314(activity.id);
+    if(!currentManagement314(ticket)||!latestRoster314.current.attendanceLoaded)return;
     const requestId = detailsRequestId.current;
     const confirmation = { activityId: activity.id, userId: person.user_id, requestId };
     pendingArrivalRef.current = confirmation;
@@ -763,9 +783,11 @@ export default function OrganizerPanel({
     Alert.alert('Confirm arrival?', `Is ${label} physically present? This action is recorded.`,
       [{ text: 'Not yet', style: 'cancel', onPress: clearPrompt },
         { text: 'Confirm arrival', onPress: () => {
+          const roster=latestRoster314.current;
+          const latestPerson=roster.attendance.find(row=>row.user_id===person.user_id);
           if (pendingArrivalRef.current !== confirmation ||
-              detailsRequestId.current !== requestId ||
-              !canConfirmArrival(activity, person, Date.now()) || actionInFlight.current) {
+              detailsRequestId.current !== requestId || !currentManagement314(ticket) ||
+              !roster.attendanceLoaded || !canConfirmArrival(stateContext310.current.selected, latestPerson, Date.now()) || actionInFlight.current) {
             clearPrompt();
             return;
           }
@@ -773,21 +795,27 @@ export default function OrganizerPanel({
           void run(async () => {
             await request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST');
             // A closed/switching panel must not reopen the old event.
-            if (detailsRequestId.current !== requestId) return;
+            if (!currentManagement314(ticket)) return;
             setCheckInNotice(`Arrival recorded for ${label}.`);
-            await showDetails(activity);
-          }).finally(clearPrompt);
+            await showDetails(stateContext310.current.selected!);
+          },()=>currentManagement314(ticket)).finally(clearPrompt);
         } }],
       { cancelable: true, onDismiss: clearPrompt });
   }
 
   async function assignStation(station: Station) {
     if (!selected) return;
+    const activityId=selected.id,ticket=captureManagement314(activityId);
+    const current=latestRoster314.current;
+    const latestStation=current.stations.find(row=>row.id===station.id);
+    if(!currentManagement314(ticket)||!stateContext310.current.selected?.attendance_enabled||
+       !current.stationsLoaded||!latestStation||(!latestStation.available&&latestStation.activity_id!==activityId))return;
     await run(async () => {
-      await request('/stations/' + station.id + '/assignment', token, 'PUT', { activity_id: selected.id });
-      await showDetails(selected);
+      await request('/stations/' + station.id + '/assignment', token, 'PUT', { activity_id: activityId });
+      if(!currentManagement314(ticket))return;
       Alert.alert('Station assigned', 'Check the station screen confirms the correct event before scans.');
-    });
+      await showDetails(stateContext310.current.selected!);
+    },()=>currentManagement314(ticket));
   }
 
   const canCheckIn = organizerCheckInOpen(selected, clock);
