@@ -102,7 +102,7 @@ test('v97 chat action is gated by confirmed authorization',()=>{
  const end=panel.indexOf('<View style={styles.heroShortcuts66}>',start);
  const actions=panel.slice(start,end);
  assert.ok(actions.includes('postJoin97.canOpen && <Pressable'));
- assert.ok(actions.includes('onPress={onOpenChat}'));
+ assert.ok(actions.includes('onPress={openCurrentChat307}'));
  assert.ok(actions.includes('postJoin97.buttonLabel'));
  assert.ok(actions.includes('postJoin97.description'));
 });
@@ -127,8 +127,8 @@ test('v97 My Events navigation verifies current account and event membership',()
  assert.ok(!actions.includes('/join'));
 });
 test('v97 existing sticky Chat and Join/Leave remain intact',()=>{
- for(const value of ['chatAvailable = canShowChat(joined, organizer, chat !== null)',
-  'accessibilityLabel="Open activity chat"','onPress={onOpenChat} disabled={busy}',
+ for(const value of ["chatAvailable = canShowChat(joined, organizer, chat?.status==='ACTIVE') && chatWindowOpen300",
+  'accessibilityLabel="Open activity chat"','onPress={openCurrentChat307} disabled={busy}',
   'onPress={joinOrConfirmLeave}',"Alert.alert('Leave this activity?'"])
   assert.ok(panel.includes(value),value);
  assert.ok(app.includes('onOpenChat={openExploreChat227}'));

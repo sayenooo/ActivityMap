@@ -11,8 +11,8 @@ test('v175 main is the preferred verified demo branch',()=>{
 test('v175 legacy organizer branch stays supported for old local demos',()=>{
  assert.ok(launcher.includes("$expectedBranch = 'feat/mobile-organizer-workflow-20261116'"));
 });
-test('v175 allowlist consists only of main and legacy organizer branch',()=>{
- assert.ok(launcher.includes('$allowedBranches175 = @($preferredBranch, $expectedBranch)'));
+test('v175 allowlist consists only of main, legacy organizer and exact chat feature branch',()=>{
+ assert.ok(launcher.includes('$allowedBranches175 = @($preferredBranch, $expectedBranch, $chatFeatureBranch192)'));
 });
 test('v175 current branch is determined by git and trimmed',()=>{
  assert.ok(launcher.includes('$actualBranch = (& git -C $root branch --show-current 2>$null)'));
@@ -31,9 +31,8 @@ test('v175 branch gate happens before source reads and npm checks',()=>{
  const tests=launcher.indexOf('& npm run typecheck');
  assert.ok(gate>0&&code>gate&&tests>code);
 });
-test('v175 wrong branch message recommends safe explicit main switch and pull',()=>{
- assert.ok(launcher.includes('Check \'git status\' before \'git switch main\''));
- assert.ok(launcher.includes('git pull --ff-only origin main'));
+test('v175 wrong branch message recommends inspecting status without automatic branch changes',()=>{
+ assert.ok(launcher.includes("Run 'git branch --show-current' and 'git status --short'. Do not switch branches with uncommitted changes."));
 });
 test('v175 legacy branch warning never falsely labels old demo as latest',()=>{
  assert.ok(launcher.includes('if ($actualBranchName175 -eq $expectedBranch)'));
@@ -122,7 +121,7 @@ test('v175 no new credentials or secrets embedded in launcher',()=>{
  assert.ok(!launcher.includes('EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL=https://user:password'));
 });
 test('v175 explicit allowed branch policy can be reasoned independently',()=>{
- const accepted=['main','feat/mobile-organizer-workflow-20261116'];
+ const accepted=['main','feat/mobile-organizer-workflow-20261116','feat/telegram-inspired-chat-v178-20261122'];
  for(const branch of accepted)assert.equal(accepted.includes(branch),true);
  for(const branch of ['','HEAD','feature/test','other-user-branch','main-extra','refs/heads/main'])
   assert.equal(accepted.includes(branch),false,branch);
