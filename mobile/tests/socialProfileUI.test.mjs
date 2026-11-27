@@ -37,7 +37,7 @@ test('private social profile data belongs to the currently authenticated account
 
 test('chat fetches social information only after checking the member directory',()=>{
  assert.ok(chat.includes('verifiedMemberFromDirectory(members, selectedMemberId)'));
- assert.ok(chat.includes('const verifiedId = membersOpen ? selectedMember?.user_id : null;'));
+ assert.ok(chat.includes('const verifiedId=membersOpen?selectedMember?.user_id:null;'));
  assert.ok(chat.includes('socialLoader.current(verifiedId)'));
  assert.ok(chat.includes('<MemberProfileCard member={selectedMember}'));
  assert.ok(chat.includes('socialProfile={sharedSocial} loadingBio={sharedBioLoading}'));
