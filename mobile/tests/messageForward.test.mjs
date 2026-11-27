@@ -88,12 +88,12 @@ test('both group entry points and private chat support long-press forward and cl
  assert.ok(group.includes('{groupHeader98.subtitle}'),
     'the group header displays live chat status instead of an obsolete version label');
  assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
- assert.ok(dm.includes('onForwardText(selectedMessage.content)'));
- assert.ok(group.includes('Clipboard.setStringAsync(message.content'));
- assert.ok(dm.includes('Clipboard.setStringAsync(message.content'));
+ assert.ok(dm.includes('onForwardText(currentRow284.content)'));
+ assert.ok(group.includes('Clipboard.setStringAsync(canonical285.content'));
+ assert.ok(dm.includes('Clipboard.setStringAsync(currentRow284.content'));
  assert.ok(group.includes("android:{isSensitive:true}"));
  assert.ok(dm.includes("android:{isSensitive:true}"));
- assert.ok(dm.includes('if(!message.deleted_at)setSelectedMessage(message);'));
+ assert.ok(dm.includes('if(!message.deleted_at&&isForeground&&'));
  assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
 });
 

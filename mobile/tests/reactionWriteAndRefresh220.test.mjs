@@ -105,7 +105,7 @@ test('v220 My Events path uses the same acknowledged-write semantics',()=>{
 test('v220 group UI continues to lock rapid taps, pending state and stale group menus',()=>{
  assert.ok(group.includes('reactionLock128.current={revision:revision203,messageId};'));
  assert.ok(group.includes('groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision)'));
- assert.ok(group.includes('const actionMessage=visibleGroupMenu218('));
+ assert.ok(group.includes('const actionMessageSnapshot281=visibleGroupMenu218('));
  assert.ok(group.includes('const replyTo=visibleGroupReply217('));
 });
 test('v220 never retries or sends a second toggle without user intent',()=>{

@@ -66,7 +66,7 @@ test('v128 group gestures cannot override a long press or cause edit on release'
  assert.ok(group.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
 });
 test('v128 group quick heart is only possible through writable, verified server messages',()=>{
- assert.ok(group.includes('writable&&!!onReact&&!reactionLocked218&&quickHeartAllowed128(item)'));
+ assert.ok(group.includes('writable&&!!onReact&&!reactionLocked218&&quickHeartReady240&&'));
  assert.ok(group.includes('messagesById.get(messageId)'));
  assert.ok(group.includes('groupReactionEnabled206(chat.status,isForeground,authenticatedReact206,'));
  assert.ok(group.includes('reactionLock128.current={revision:revision203,messageId};'));
@@ -77,10 +77,10 @@ test('v128 group quick heart is only possible through writable, verified server 
 test('v128 reaction failure never creates a fake optimistic count',()=>{
  assert.ok(!helper.includes('fetch('));
  assert.ok(!helper.includes('api('));
- assert.ok(group.includes('const success=await onReact(messageId,emoji)'));
+ assert.ok(group.includes('const success=await onReact(messageId,emoji,quickAdd240)'));
  assert.ok(!group.includes('setOutbox(previous => previous.map(message => message.id === messageId'));
  assert.ok(dm.includes('safeDirectReactions(saved.reactions)'));
- assert.ok(dm.includes("saved?.message_id!==message.id"));
+ assert.ok(dm.includes("saved?.message_id!==target282.id"));
 });
 test('v128 DM left swipe reuses the authenticated reaction API and guards edit',()=>{
  assert.ok(dm.includes('const gesture=messageSwipe128(dx,dy,!message.deleted_at,'));
@@ -105,7 +105,7 @@ test('v128 controls explain gesture and show correct accessibility state',()=>{
 test('v128 preserves existing six supported reactions and account isolation',()=>{
  assert.ok(group.includes('REACTION_EMOJIS.map(emoji =>'));
  assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>'));
- assert.ok(group.includes('reactionBusyId128!==null'));
+ assert.ok(group.includes('groupReactionLocked218(reactionLock128.current,reactionOwner218.current.revision)'));
  assert.ok(dm.includes('reactionLock.current=true;'));
  assert.ok(group.includes('},[activityId,userId,authToken]);'));
  assert.ok(dm.includes('const current=instance.current;'));
