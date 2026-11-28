@@ -62,7 +62,7 @@ test('Activity Details shows a truthful path from Explore to Join to chat', () =
   assert.ok(panel.includes('journey.status === \'joined\''));
   assert.ok(panel.includes('Group chat access is being checked.'));
   assert.ok(panel.includes('chatAvailable ?'));
-  assert.ok(panel.includes('chatAvailable = canShowChat(joined, organizer, chat !== null)'));
+  assert.ok(panel.includes('chatAvailable = canShowChat(joined, organizer, chat?.status===\'ACTIVE\') && chatWindowOpen300'));
   assert.ok(panel.includes('!userId || !membershipReady'));
   assert.ok(panel.includes('Sign in to join this activity.'));
 });
@@ -76,6 +76,7 @@ test('safe departure requires a deliberate dialog; Chat is the first post-join a
   assert.ok(fn.includes('if (busy || !token || !userId || !membershipReady || organizer) return;'));
   assert.ok(fn.includes('!canJoinActivity(activity, Date.now())'));
   assert.ok(fn.includes('onJoinLeave();'));
+  assert.ok(fn.includes('!canLeaveActivity(activity, Date.now())'));
   assert.ok(fn.includes("Alert.alert('Leave this activity?'"));
   assert.ok(fn.includes("text: 'Stay joined', style: 'cancel'"));
   assert.ok(fn.includes("text: 'Leave activity', style: 'destructive'"));
@@ -83,17 +84,20 @@ test('safe departure requires a deliberate dialog; Chat is the first post-join a
   assert.ok(actions.indexOf('accessibilityLabel="Open activity chat"') <
     actions.indexOf("accessibilityLabel={joined ? 'Leave activity' : 'Join activity'}"));
   assert.ok(actions.includes('onPress={joinOrConfirmLeave}'));
-  assert.ok(actions.includes('disabled={busy || (!joined && !canJoin)}'));
+  assert.ok(actions.includes('disabled={busy || (joined ? !canLeave : !canJoin)}'));
   assert.ok(actions.includes('joined && styles.leaveSecondaryButton'));
 });
 
 test('an outdated confirmation cannot silently leave a different activity', () => {
   assert.ok(panel.includes('onLeaveConfirmed: (activityId: string) => void'));
-  assert.ok(app.includes('onLeaveConfirmed={eventId => {'));
-  assert.ok(app.includes('if (selectedEventId.current === eventId) joinLeaveSelectedActivity();'));
-  assert.ok(app.includes('onJoinLeave={joinLeaveSelectedActivity}'));
-  assert.ok(app.includes("await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST')"));
-  assert.ok(app.includes('if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;'));
+  assert.ok(app.includes("onLeaveConfirmed={eventId => joinLeaveSelectedActivity('leave',eventId,participationRevision310,renderedGeneration)}"));
+  assert.ok(app.includes('current.selected?.id!==eventId||!current.membershipReady)return;'));
+  assert.ok(app.includes('!sessionEpoch.current.isCurrent(generation) ||'));
+  assert.ok(app.includes('!currentGroupSend202(revision,participationOwner310.current) ||'));
+  assert.ok(app.includes('const method=participationMethod310(intent,current.selected,current.membership,current.userId,Date.now());'));
+  assert.ok(app.includes("onJoinLeave={()=>joinLeaveSelectedActivity('join',selected.id,participationRevision310,renderedGeneration)}"));
+  assert.ok(app.includes("await api(`/activities/${eventId}/join`, requestToken, method)"));
+  assert.ok(app.includes('actionInFlight.current) return;'));
   assert.ok(app.includes('setMembership(updated)'));
 });
 
@@ -104,7 +108,7 @@ test('existing share, maps, favorites, check-in and original chat permissions re
     'Save activity to favorites', 'Arrival confirmed',
     'Open group chat', 'unreadCount > 0', 'onOpenChat', 'onJoinLeave',
   ]) assert.ok(panel.includes(text),text);
-  assert.ok(panel.includes('canShowChat(joined, organizer, chat !== null)'));
+  assert.ok(panel.includes('canShowChat(joined, organizer, chat?.status===\'ACTIVE\') && chatWindowOpen300'));
   assert.ok(!panel.includes('axios'));
   assert.ok(!panel.includes('createChat('));
   const helper = read('../activityJoinJourney39.ts');

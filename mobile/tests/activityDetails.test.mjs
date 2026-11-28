@@ -67,11 +67,11 @@ test('Back respects origin, and switching events resets old chat and participati
   assert.ok(app.includes('onBack={() => {'));
   assert.ok(app.includes('canReturnToPrivateChat88(directReturn88,userId,selected.id)'));
   assert.ok(app.includes("if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}"));
-  assert.ok(app.includes('else setScreen(detailsOrigin);'));
+  assert.ok(app.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
   assert.ok(app.includes('setDirectReturn88(null);'));
   assert.ok(app.includes("detailsOrigin === 'joined' ? 'Back to My Events'"));
   assert.ok(app.includes("detailsOrigin === 'organize' ? 'Back to Organize'"));
-  const opening = app.slice(app.indexOf('function openActivityDetails('), app.indexOf('function joinLeaveSelectedActivity()'));
+  const opening = app.slice(app.indexOf('function openActivityDetails('), app.indexOf('function joinLeaveSelectedActivity('));
   assert.ok(opening.includes('setMembership(null)'));
   assert.ok(opening.includes('setMembershipReady(false)'));
   assert.ok(opening.includes('setChat(null)'));
@@ -85,14 +85,14 @@ test('Back respects origin, and switching events resets old chat and participati
 });
 
 test('Join/Leave use the existing authenticated endpoint, and unread chat remains a direct action', () => {
-  assert.ok(app.includes("await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST')"));
-  assert.ok(app.includes("if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;"));
-  assert.ok(app.includes("onJoinLeave={joinLeaveSelectedActivity}"));
+  assert.ok(app.includes("await api(`/activities/${eventId}/join`, requestToken, method)"));
+  assert.ok(app.includes("current.selected?.id!==eventId||!current.membershipReady)return;"));
+  assert.ok(app.includes("onJoinLeave={()=>joinLeaveSelectedActivity('join',selected.id,participationRevision310,renderedGeneration)}"));
   assert.ok(app.includes("onOpenChat={openExploreChat227}"));
   assert.ok(details.includes("onJoinLeave: () => void"));
   assert.ok(details.includes("onOpenChat: () => void"));
   assert.ok(details.includes("!userId || !membershipReady"));
-  assert.ok(details.includes("chatAvailable = canShowChat(joined, organizer, chat !== null)"));
+  assert.ok(details.includes("chatAvailable = canShowChat(joined, organizer, chat?.status==='ACTIVE') && chatWindowOpen300"));
   assert.ok(details.includes("Open group chat"));
   assert.ok(details.includes("unreadCount > 0"));
 });
