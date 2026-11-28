@@ -1490,6 +1490,11 @@ export default function App() {
         if(!freshAccess231||freshAccess231.status!=='ACTIVE'||!Array.isArray(freshRows231))
           throw Error('This group is read-only until access is verified.');
       }
+      // A Joined access preflight can cross the scheduled end. Recheck at
+      // dispatch time, and again before applying a late ACK to visible history.
+      const destinationWindowOpen330=()=>inboxRows.some(row=>row.activity.id===target.id&&
+        forwardGroupWritable233(row.activity,Date.now()));
+      if(!destinationWindowOpen330())throw Error('This activity chat is no longer available.');
       // Capture both view and history lifetimes BEFORE the network request.
       // A -> B -> A, closing/reopening a chat, losing access or backgrounding
       // must not re-insert an old response into a newly authorized timeline.
@@ -1503,7 +1508,7 @@ export default function App() {
         `/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content});
       if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
         throw Error('Forward status is unknown. Check the destination chat first.');
-      if(mayApplyGroupForward224(forwardStarted224,{
+      if(destinationWindowOpen330()&&mayApplyGroupForward224(forwardStarted224,{
         destinationId:target.id,visibleId:selectedEventId.current,
         chatOpen:visibleGroupForward231(
           joinedChatActivity?.id??null,selectedEventId.current,chatOpen)?.kind==='explore'&&chatOpen,

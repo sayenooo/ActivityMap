@@ -33,5 +33,5 @@ test('v308 group chat entry callbacks have tap-time closure checks',()=>{
 test('v308 expired return to group chat falls through to normal Details back navigation',()=>{
  assert.ok(app.includes("returning99?.source==='details'&&token&&chat&&isForeground&&chatWindowOpen119(selected,Date.now())"));
  assert.ok(app.includes("returning99?.source==='standalone'&&token&&isForeground&&chatWindowOpen119(returning99.activity,Date.now())"));
- assert.ok(app.includes('else setScreen(detailsOrigin)'));
+ assert.ok(app.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
 });
