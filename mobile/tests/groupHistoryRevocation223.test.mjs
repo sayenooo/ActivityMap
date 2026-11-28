@@ -64,7 +64,7 @@ test('v223 all four My Events writes capture current history revision',()=>{
 });
 test('v223 all four My Events acknowledgements use real braced guards',()=>{
  for(const fn of joinedScopes){
-  const ifPos=fn.indexOf('if(currentGroupSend202(startedRevision204,currentOwner204.current)){');
+  const ifPos=fn.indexOf('if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)){');
   const revisionPos=fn.indexOf('if(historyClock221.current.revision===startedHistoryRevision223){');
   const writePos=fn.indexOf('noteHistoryWrite221();');
   const statePos=fn.indexOf('setMessages(');
@@ -95,8 +95,10 @@ test('v223 Explore permission loss revokes private history, unlike a transient o
 });
 test('v223 switching away from group and leaving activity invalidates old UI',()=>{
  assert.ok(app.includes('function openActivityDetails(activity: Activity, origin: AppScreen63) {\n    revokeHistory223();'));
- assert.ok(app.includes('if (wasJoined && selectedEventId.current === eventId) {\n        revokeHistory223();'));
+ assert.ok(app.includes('if (sameView() && intent===\'leave\') {\n          revokeHistory223();'));
  assert.ok(app.includes('sessionEpoch.current.invalidate();\n    revokeHistory223();'));
+ assert.ok(app.includes('const sameView=()=>sessionEpoch.current.isCurrent(generation)&&'));
+ assert.ok(app.includes('currentGroupSend202(revision,participationOwner310.current)&&'));
 });
 test('v223 late joined reaction error cannot show another private group',()=>{
  const reaction=joined.slice(joined.indexOf('async function react(messageId: string'),joined.indexOf('const verifiedChat118 ='));
@@ -138,6 +140,7 @@ test('v223 TypeScript AST proves every setMessages write lives inside BOTH brace
    ts.isIfStatement(statement)&&statement.expression.getText(tree).includes(
     'currentGroupSend202(startedRevision204,currentOwner204.current)'));
   assert.ok(outer&&ts.isBlock(outer.thenStatement),name+' outer guard must have braces');
+  assert.ok(outer.expression.getText(tree).includes('currentWindow309()'),name+' scheduled expiry gate');
   const inner=outer.thenStatement.statements.find(statement=>
    ts.isIfStatement(statement)&&statement.expression.getText(tree).includes(
     'historyClock221.current.revision===startedHistoryRevision223'));
