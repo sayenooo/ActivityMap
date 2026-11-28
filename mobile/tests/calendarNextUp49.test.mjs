@@ -106,7 +106,7 @@ test('Next Up uses local verified rows, on-tap event details and existing foregr
   assert.ok(panel.includes('onPress={()=>onOpen(nextConfirmed.entry.activity.id)}'));
   assert.ok(panel.includes('No confirmed upcoming events'));
   assert.ok(app.includes('const [discoveryNow, setDiscoveryNow] = useState(Date.now())'));
-  assert.ok(app.includes('setInterval(() => setDiscoveryNow(Date.now()), 30_000)'));
+  assert.match(app,/if \(!isForeground\) return;\s*let timer:ReturnType<typeof setTimeout>;\s*function tick\(\)\{\s*const now=Date\.now\(\);setDiscoveryNow\(now\);\s*timer=setTimeout\(tick,nextDiscoveryDelay312\(items,now\)\);\s*\}\s*tick\(\);return\(\)=>clearTimeout\(timer\);/);
 });
 
 test('v49 is in-app only with no push, location, calendar permission or new backend API',()=>{

@@ -153,7 +153,7 @@ test('v80 filter changes reset paging and empty state offers explicit Clear filt
 
 test('v80 resets private search on peer/account change and retains all older chat actions',()=>{
   assert.ok(chat.includes("setInvitationSearch80('');setInvitationDirection80('all');"));
-  assert.ok(chat.includes('},[peerId,userId]);'));
+  assert.ok(chat.includes('},[peerId,userId,token]);'));
   assert.ok(chat.includes('focusInvitation79(item)'));
   assert.ok(chat.includes('onPress={jumpToInvitation77}'));
   assert.ok(chat.includes('navigateChatInvitation78(invitationCards78,focusedInvitationId77,direction)'));

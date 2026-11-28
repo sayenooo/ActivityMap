@@ -59,7 +59,10 @@ test('v249 stale SecureStore load cannot be accepted after revisiting A',()=>{
 });
 test('v249 helper retains only scope and epoch, never private draft content',()=>{
  assert.deepEqual(Object.keys(next(A,'account|group|B')).sort(),['revision','scope']);
- assert.ok(!helper.includes('SecureStore'));
+ const executable=helper.replace(/\/\*[\s\S]*?\*\//g,'').replace(/^\s*\/\/.*$/gm,'');
+ assert.ok(!executable.includes('SecureStore'));
+ assert.ok(!executable.includes('getItemAsync'));
+ assert.ok(!executable.includes('setItemAsync'));
  assert.ok(!helper.includes('onDraftChange'));
 });
 test('v249 hook snapshots a revision during render before generating callbacks',()=>{

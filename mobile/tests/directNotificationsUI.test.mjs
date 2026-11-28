@@ -64,7 +64,9 @@ test('read receipts refresh global badges without remount loops',()=>{
  const dmBack=app.slice(app.indexOf('onBack={() => {',app.indexOf('<DirectChatPanel')),
     app.indexOf('onRead=',app.indexOf('<DirectChatPanel')));
  assert.ok(dmBack.includes('setDirectInboxRefreshTick(value => value + 1);'));
- assert.ok(dmBack.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');"));
+ assert.ok(dmBack.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':profileBack);"));
+ assert.ok(dmBack.includes('const profileBack=profileChatBack329(profileChatOrigin329.current,userId,directPeer.user_id);'));
+ assert.ok(dmBack.includes('profileChatOrigin329.current=null;'));
  assert.ok(dmBack.includes('setInviteIntent70(null);'));
  assert.ok(dmBack.includes('setDirectPeer(null);'));
  assert.ok(chat.includes('if(instance.current===current) onReadRef.current?.();'));

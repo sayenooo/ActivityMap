@@ -77,7 +77,8 @@ test('archive controls are not destructive, do not alter backend permissions or 
  assert.ok(panel.includes('const activeUnread=activeRows.filter(row=>row.unread>0).length'));
  assert.ok(panel.includes('onPress={()=>showActions(row)}'));
  assert.ok(panel.includes('inboxActionLabel263(row.title,row.pinned,archivedSet.has(row.key))'));
- assert.ok(panel.includes("v15.0"));
+ assert.ok(panel.includes("{text:isArchived?'Unarchive chat':'Archive chat',"));
+ assert.ok(panel.includes('archiveStore.save(accountId,next)'));
  assert.ok(!panel.includes('delete_message'));
  assert.ok(!panel.includes('block_user'));
 });

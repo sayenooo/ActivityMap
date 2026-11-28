@@ -60,7 +60,7 @@ test('v84 invalid query values cannot appear as private summary text',()=>{
 test('v84 folding starts false and state is scoped to peer/account',()=>{
   assert.ok(chat.includes('const [invitationAdvanced84,setInvitationAdvanced84]=useState(false)'));
   assert.ok(chat.includes("setInvitationGroup83('all');setInvitationAdvanced84(false);"));
-  assert.ok(chat.includes('},[peerId,userId]);'));
+  assert.ok(chat.includes('},[peerId,userId,token]);'));
 });
 
 test('v84 advanced disclosure is a real accessible toggle, not just styling',()=>{

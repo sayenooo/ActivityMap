@@ -100,7 +100,7 @@ test('v169 no further server load is required to display another batch',()=>{
   assert.ok(!source.includes(forbidden),forbidden);
 });
 test('v169 App already supplies parent vertical ScrollView',()=>{
- assert.ok(app.includes('<ScrollView ref={mainScrollRef} style={styles.scroll}'));
+ assert.ok(app.includes("<ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}"));
  assert.ok(app.includes("<UnifiedChatsPanel key={userId}"));
 });
 test('v169 inbox does not add a nested vertical FlatList',()=>{

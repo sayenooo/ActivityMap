@@ -97,7 +97,7 @@ test('v77 captures the unread candidate before existing read receipt POST',()=>{
   const update=chat.indexOf('setUnreadInvitationId77(unreadInvite77);',start);
   const post=chat.indexOf("token,'POST');",start);
   assert.ok(start>0&&update>start&&post>update);
-  assert.ok(chat.includes('if(instance.current!==current)return;'));
+  assert.match(chat,/if\(instance\.current!==current\|\|latestDirectScope167\.current!==directScope156\|\|\s*!directHistory316\.current\.isCurrent\(historyTicket316\)\)return;/);
   assert.ok(chat.includes('onReadRef.current?.()'));
   assert.ok(!chat.includes('api<unknown>(\`/me/direct-messages/invitations'));
 });
