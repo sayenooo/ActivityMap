@@ -27,7 +27,8 @@ test('v311 rejection releases its own slot for explicit retry',async()=>{
 test('v311 malformed successful auth payloads fail closed',()=>{
  const good={access_token:'a'.repeat(40),refresh_token:'b'.repeat(32),expires_in:3600,token_type:'bearer'};
  assert.equal(validAuthSession311(good),true);
- for(const value of [null,{}, {...good,access_token:''},{...good,refresh_token:'x'},{...good,expires_in:NaN},{...good,expires_in:0},{...good,token_type:'wrong'}])
+ assert.equal(validAuthSession311({...good,refresh_token:'abc123def456'}),true);
+ for(const value of [null,{}, {...good,access_token:''},{...good,refresh_token:''},{...good,refresh_token:'  '},{...good,refresh_token:'abc def'},{...good,refresh_token:'x'.repeat(2049)},{...good,expires_in:NaN},{...good,expires_in:0},{...good,token_type:'wrong'}])
   assert.equal(validAuthSession311(value),false);
 });
 test('v311 active rotation uses one owner and explicit account cleanup',()=>{

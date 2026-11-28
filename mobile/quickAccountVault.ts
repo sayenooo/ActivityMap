@@ -6,6 +6,8 @@
  * All reads/writes are serialized to prevent a delayed token rotation from
  * overwriting a newer one or recreating a removed account.
  */
+import {validRefreshToken311} from './sessionRefresh311.ts';
+
 export type QuickAccount = { email: string; refreshToken: string };
 type Storage = {
   getItemAsync(key: string): Promise<string | null>;
@@ -20,8 +22,7 @@ function valid(entry: unknown): entry is QuickAccount {
   const obj = entry as Record<string, unknown>;
   return typeof obj.email === 'string' &&
     obj.email.length <= 254 && obj.email.includes('@') &&
-    typeof obj.refreshToken === 'string' &&
-    obj.refreshToken.length >= 20 && obj.refreshToken.length <= 2048;
+    validRefreshToken311(obj.refreshToken);
 }
 function parse(raw: string | null): QuickAccount[] {
   if (!raw) return [];

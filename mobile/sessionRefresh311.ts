@@ -14,12 +14,17 @@ export class RefreshFlight311 {
   }
 }
 
+/** Provider refresh tokens are opaque; validate shape, not an assumed entropy or length. */
+export function validRefreshToken311(value:unknown):value is string{
+ return typeof value==='string'&&value.length>0&&value.length<=2048&&!/[\s\x00-\x1f\x7f]/.test(value);
+}
+
 /** Reject malformed successful auth responses before changing live identity. */
 export function validAuthSession311(value:unknown):boolean{
  if(!value||typeof value!=='object')return false;
  const session=value as Record<string,unknown>;
  return typeof session.access_token==='string'&&session.access_token.trim().length>=20&&
-  typeof session.refresh_token==='string'&&session.refresh_token.length>=20&&session.refresh_token.length<=2048&&
+  validRefreshToken311(session.refresh_token)&&
   typeof session.expires_in==='number'&&Number.isFinite(session.expires_in)&&session.expires_in>0&&
   typeof session.token_type==='string'&&session.token_type.toLowerCase()==='bearer';
 }

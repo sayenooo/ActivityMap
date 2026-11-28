@@ -33,6 +33,7 @@ def test_classifier(error, status):
 @pytest.mark.parametrize('path,body', [
     ('/api/v1/auth/login', {'email': 'test@example.com', 'password': 'example-password'}),
     ('/api/v1/auth/refresh', {'refresh_token': 'x' * 32}),
+    ('/api/v1/auth/refresh', {'refresh_token': 'abc123def456'}),
 ])
 @pytest.mark.parametrize('error,status', [
     (httpx.ConnectError('private-provider-detail'), 503),
@@ -72,3 +73,11 @@ def test_empty_bearer_never_calls_provider(monkeypatch):
     with pytest.raises(HTTPException) as error:
         db.authenticated_user('Bearer   ')
     assert error.value.status_code == 401
+
+
+@pytest.mark.parametrize('token', ['', '  ', 'abc def'])
+def test_malformed_refresh_never_reaches_provider(monkeypatch, token):
+    def forbidden():
+        pytest.fail('malformed refresh token reached Auth')
+    monkeypatch.setattr(main, 'new_client', forbidden)
+    assert client.post('/api/v1/auth/refresh', json={'refresh_token': token}).status_code == 422

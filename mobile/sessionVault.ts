@@ -6,6 +6,8 @@
  * All mutations are serialized: a slow login/refresh write cannot recreate
  * a session after a later sign-out has deleted it.
  */
+import {validRefreshToken311} from './sessionRefresh311.ts';
+
 export type StoredSession = { email: string; refreshToken: string };
 
 type Storage = {
@@ -33,7 +35,7 @@ export class SessionVault {
           'email' in value && 'refreshToken' in value &&
           typeof value.email === 'string' && typeof value.refreshToken === 'string' &&
           value.email.includes('@') && value.email.length <= 254 &&
-          value.refreshToken.length >= 20 && value.refreshToken.length <= 2048) {
+          validRefreshToken311(value.refreshToken)) {
         return { email: value.email, refreshToken: value.refreshToken };
       }
     } catch { /* malformed storage is not a valid session */ }
@@ -50,7 +52,7 @@ export class SessionVault {
   }
 
   remember(value: StoredSession): Promise<void> {
-    if (!value.email.includes('@') || !value.refreshToken) {
+    if (!value.email.includes('@') || !validRefreshToken311(value.refreshToken)) {
       return Promise.reject(new Error('Invalid session cannot be stored.'));
     }
     return this.enqueue(() => this.storage.setItemAsync(KEY, JSON.stringify(value)));
