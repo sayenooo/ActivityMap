@@ -42,7 +42,7 @@ test('v182 a gallery selection is staged, never silently sent to the group',()=>
   assert.ok(beforePreview.includes('ImagePicker.launchImageLibraryAsync({'));
   assert.ok(beforePreview.includes('if(picked.canceled||!picked.assets?.[0])return;'));
   assert.ok(beforePreview.includes('gallerySelection184(picked.assets,'));
-  assert.ok(beforePreview.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
+  assert.match(beforePreview,/setStagedGallery182\(\{\.\.\.owner123,sessionRevision212:startedRevision212,\s*asset:first\.asset,kind:first\.kind,items:preflight184\.items\}\)/);
   assert.ok(!beforePreview.includes('await onUploadMedia('));
   assert.ok(screen.includes('visible={stagedGalleryVisible182}'));
   assert.ok(screen.includes('accessibilityLabel="Cancel selected attachment"'));

@@ -178,8 +178,8 @@ test('v180 bubble grouping retains rounded corners within the night palette',()=
  for(const value of ['ownTopJoined134','otherTopJoined134',
   'ownTailHidden134','otherTailHidden134','messageFollowing134'])
   assert.ok(group.includes('styles.'+value),value);
- assert.ok(group.includes("ownBubble:{backgroundColor:'#625179'"));
- assert.ok(direct.includes("backgroundColor:'#625179',borderBottomRightRadius:6"));
+ assert.ok(group.includes("ownBubble:{backgroundColor:'#5754D9'"));
+ assert.ok(direct.includes("backgroundColor:'#525BE7',borderBottomRightRadius:6"));
 });
 test('v134 contains no network access, authorization shortcuts or automatic messages',()=>{
  for(const forbidden of ['fetch(', 'api(', 'setMessages(', 'setDraft(', 'onSend(',

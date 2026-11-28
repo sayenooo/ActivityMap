@@ -89,11 +89,11 @@ test('v121 pinned strip has separate tap target and 44pt Unpin sibling',()=>{
  assert.ok(pinned.includes('groupSettings?.can_manage'));
 });
 test('v121 group composer exposes one default attachment toggle and opt-in media tray',()=>{
- assert.ok(group.includes('const [mediaToolsOpen121,setMediaToolsOpen121]=useState(false)'));
+ assert.ok(group.includes('const mediaToolsOpen121=scopedMediaValue211(photoScope124,mediaToolsState211,false);'));
  assert.ok(group.includes('accessibilityState={{expanded:mediaToolsOpen121}}'));
  assert.ok(group.includes("'Show chat attachments'"));
  assert.ok(group.includes("'Hide chat attachments'"));
- const start=group.indexOf('{mediaToolsOpen121 && attachments122.available');
+ const start=group.indexOf('{!editingMessage && mediaToolsOpen121 && attachments122.available');
  const end=group.indexOf('<View style={styles.composer}>',start);
  assert.ok(start>=0&&end>start);
  const tray=group.slice(start,end);
@@ -102,7 +102,7 @@ test('v121 group composer exposes one default attachment toggle and opt-in media
  assert.ok(!group.includes('setMediaToolsOpen121(true);void sendSelectedReply()'));
 });
 test('v121 composer keeps guarded send, authenticated uploads and multiline keyboard',()=>{
- for(const feature of ['disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}','onPress={sendSelectedReply}',
+ for(const feature of ['disabled={!draftReady250 || draftError250 || busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}','onPress={sendSelectedReply}',
     'submitBehavior="newline"','onPress={()=>void chooseGroupUpload()}',
     'mediaPanel === \'gif\'','mediaPanel === \'stickers\'']){
   assert.ok(group.includes(feature),feature);
@@ -122,7 +122,7 @@ test('v121 direct chat groups verified loaded messages by calendar date',()=>{
 test('v178 both message screens keep v121 avatar affordances within new night surfaces',()=>{
  for(const source of [group,direct]){
   assert.ok(source.includes("root:{flex:1,backgroundColor:'#121315'}"));
-  assert.ok(source.includes("backgroundColor:'#101114'"));
+  assert.ok(source.includes(source===group?"list:{flex:1,backgroundColor:'#101116'}":"list:{flex:1,backgroundColor:'#101114'}"));
   assert.ok(source.includes('chatAvatar121:'));
   assert.ok(source.includes('chatAvatarText121:'));
  }
@@ -131,7 +131,7 @@ test('v178 both message screens keep v121 avatar affordances within new night su
 });
 test('v121 direct chat still uses existing member-only APIs and never guesses statuses',()=>{
  assert.ok(direct.includes('privateChatSubtitle85(messages.length,loading)'));
- assert.ok(direct.includes('disabled={!draft.trim()||sending||'));
+ assert.match(direct,/disabled=\{!draftReady70\|\|draftLoadError70\|\|!draft\.trim\(\)\|\|sending\|\|\s*draft\.trim\(\)\.length>CHAT_TEXT_LIMIT130\|\|replyUnavailable165\}/);
   assert.ok(direct.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
   assert.ok(direct.includes('const replyUnavailable165=!!replyTo&&!replyPreviewTarget163;'));
  assert.ok(direct.includes('sendLock.current=true'));

@@ -149,10 +149,10 @@ test('v99 fresh details route cannot inherit previous chat return',()=>{
 test('v99 preserves member directory, chat search, send and old Back route',()=>{
  for(const v of ['onLoadMembers && <Pressable','onPress={sendSelectedReply}',
   'accessibilityLabel="Send message"','accessibilityLabel="Group settings"',
-  "membersOpen ? 'Chat' : 'Members'"])
+  "membersOpen?'Back to chat':'Members'"])
   assert.ok(screen.includes(v),v);
  assert.ok(app.includes('onOpenChat={openExploreChat227}'));
- assert.ok(app.includes('else setScreen(detailsOrigin);'));
+ assert.ok(app.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
 });
 test('v99 Typescript return guards never dereference a nullable route',()=>{
  const detail=app.slice(app.indexOf('backLabel={groupChatReturn99?.accountId'),

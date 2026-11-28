@@ -28,7 +28,7 @@ test('v185 only mounted, foreground, same-chat authenticated batches may continu
 });
 
 test('v185 both group entry points supply the real foreground state',()=>{
- assert.ok(app.includes('userId={userId} isForeground={isForeground} chat={chat}'));
+ assert.ok(app.includes('userId={userId} isForeground={isForeground} chat={verifiedChat229}'));
  assert.ok(joined.includes('userId={userId} isForeground={isForeground} chat={verifiedChat118}'));
  assert.ok(group.includes('isForeground: boolean;'));
  assert.ok(group.includes('title, userId, isForeground, chat, messages'));
@@ -53,7 +53,7 @@ test('v185 leaving foreground prevents opening and continuing photo selection',(
  assert.ok(picker.includes("chat.status!=='ACTIVE'||!isForeground||"));
  assert.ok(picker.includes('!galleryMounted185.current||'));
  assert.ok(picker.includes('!currentGroupSend202(startedRevision212,gallerySession212.current)'));
- assert.ok(queue.includes("chat.status!=='ACTIVE'||!isForeground)return;"));
+ assert.match(queue,/chat\.status!=='ACTIVE'\|\|!isForeground\|\|\s*selection\.sessionRevision212!==gallerySession212\.current\.revision\)return;/);
  assert.ok(queue.includes('foreground:galleryRuntime184.current.foreground'));
  assert.ok(group.includes('const stagedGalleryVisible182=isForeground&&!!stagedGallery182'));
 });

@@ -131,7 +131,7 @@ test('v68 closing People restores default All and blanks search',()=>{
 test('v68 applying filters preserves profile and chat back behavior',()=>{
   assert.ok(screen.includes('if (profileFromMessage) closeMembers();'));
   assert.ok(screen.includes('else setSelectedMemberId(null);'));
-  assert.ok(screen.includes("membersOpen ? 'Chat' : 'Members'"));
+  assert.ok(screen.includes("membersOpen?'Back to chat':'Members'"));
   assert.ok(app.includes('initialMembersOpen67={chatMembersIntent67}'));
 });
 test('v68 loading, network-denied and empty states remain honest',()=>{
