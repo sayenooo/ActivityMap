@@ -63,11 +63,13 @@ test('map JSX closes cleanly after attribution with no orphan closing brace', ()
     'stray standalone closing brace after map JSX would break TypeScript');
 });
 
-test('selected card shows actual time, venue, registration and visible position above map', () => {
+test('selected card shows actual time, venue, registration and visible position below map', () => {
   const preview=app.indexOf('    {focusedMapActivity && <View style={styles.mapFocusBanner}>');
   const nativeMap=app.indexOf('            <MapView ref={exploreMapRef}');
-  assert.ok(preview>=0 && nativeMap>preview, 'preview must be visible above the native map');
-  const ui=app.slice(preview,nativeMap);
+  const endMap=app.indexOf('</MapView>',nativeMap);
+  const endPreview=app.indexOf('{focusedMapActivity && focusedPinPosition.total > 1',preview);
+  assert.ok(nativeMap>=0 && endMap>nativeMap && preview>endMap && endPreview>preview, 'v307 preview must follow the native map');
+  const ui=app.slice(preview,endPreview);
   assert.ok(ui.includes('Pin {focusedPinPosition.index + 1} of {focusedPinPosition.total}'));
   assert.ok(ui.includes('focusedMapFacts93?.statusLabel'));
   assert.ok(ui.includes('focusedMapFacts93?.durationLabel'));
