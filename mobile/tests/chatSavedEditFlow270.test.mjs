@@ -106,7 +106,7 @@ test('v270 group only hands focus off on success, not failed Save or manual Canc
  assert.ok(group.includes('editIntentRevision270.current+=1;\n                cancelEditFocus268.current='));
 });
 test('v270 private Save validates matching server ID before merging',()=>{
- assert.ok(privateSave.includes("if(!validDirectMessage(saved)||saved.id!==editTarget270)"));
+ assert.match(privateSave,/if\(!validDirectMessage\(saved\)\|\|saved\.id!==editTarget270\|\|\s*saved\.sender_id!==editingMessage\.sender_id\|\|\s*saved\.sent_at!==editingMessage\.sent_at\|\|!!saved\.deleted_at\)/);
  assert.ok(privateSave.includes("throw Error('Message edit not confirmed.')"));
  assert.ok(privateSave.includes('latestDirectScope167.current===directScope156'));
  assert.ok(privateSave.includes('setMessages(before=>chatEditAck288(editingMessage,saved,'));
@@ -114,7 +114,10 @@ test('v270 private Save validates matching server ID before merging',()=>{
 });
 test('v270 private late ACK updates history but cannot close a newer Edit intent',()=>{
  const idx=privateSave.indexOf('setMessages(before=>chatEditAck288(editingMessage,saved,');
- const conditional=privateSave.indexOf('if(editIntentRevision270.current===savedEditTicket270.editIntent)');
+ const conditional=privateSave.indexOf('if(editIntentRevision270.current===savedEditTicket270.editIntent)',idx);
+ const typing=privateSave.indexOf('if(editTypingEpoch288.current!==submittedTypingEpoch288)',conditional);
+ assert.ok(typing>conditional);
+ assert.ok(privateSave.includes('setEditingMessage(saved); // Rebase unsent typing onto confirmed edit.'));
  const reset=privateSave.indexOf("setEditingMessage(null);setEditingText('');setSelectedMessage(null);");
  assert.ok(idx>=0&&conditional>idx&&reset>conditional);
  assert.ok(privateSave.includes('allowSavedEditReturn270('));
