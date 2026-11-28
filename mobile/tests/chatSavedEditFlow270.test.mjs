@@ -151,8 +151,10 @@ test('v270 existing cancelled-edit focus, Reply, and message Send remain separat
 test('v270 attachment gallery still stages files and requires explicit Send',()=>{
  assert.ok(group.includes("mediaTypes:['images','videos']"));
  assert.ok(group.includes('setStagedGallery182({...owner123,sessionRevision212:startedRevision212,'));
- assert.ok(group.includes('await onUploadMedia(item.asset)'));
+ assert.ok(group.includes('await onUploadMedia(item.asset,stillAuthorized327)'));
  assert.ok(group.includes('accessibilityLabel="Send selected attachment"'));
+ assert.ok(group.includes('onPress={()=>void sendStagedGallery182()}'));
+ assert.ok(group.includes("const stillAuthorized327=()=>isCurrent184()&&galleryRuntime184.current.status==='ACTIVE'"));
  assert.ok(group.includes("MEDIA_UPLOADS_PAUSED && !!onUploadMedia"));
 });
 test('v270 multiline keyboard, search handoff and stale viewport guards stay enabled',()=>{

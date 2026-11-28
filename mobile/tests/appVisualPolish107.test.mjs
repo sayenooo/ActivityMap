@@ -40,7 +40,7 @@ test('v107 Explore design harmonizes with chat moderation cards',()=>{
 });
 test('v107 original BottomTabs account-scoped render stays in App',()=>{
  assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen}"));
- assert.ok(app.includes('onSelect={setScreen}'));
+ assert.ok(app.includes('onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}'));
  assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
  assert.ok(app.includes('profileRequests={incomingFriendRequests}'));
 });
