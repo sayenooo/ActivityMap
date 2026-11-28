@@ -96,7 +96,8 @@ test('v223 Explore permission loss revokes private history, unlike a transient o
 test('v223 switching away from group and leaving activity invalidates old UI',()=>{
  assert.ok(app.includes('function openActivityDetails(activity: Activity, origin: AppScreen63) {\n    revokeHistory223();'));
  assert.ok(app.includes('if (sameView() && intent===\'leave\') {\n          revokeHistory223();'));
- assert.ok(app.includes('sessionEpoch.current.invalidate();\n    revokeHistory223();'));
+ const clear=app.slice(app.indexOf('function clearLiveAccount()'));
+ assert.match(clear,/sessionEpoch\.current\.invalidate\(\);\s*activeRefresh311\.current=null;\s*sessionFailures326\.current=0;setSessionRetryAt326\(undefined\);\s*clearPrivateSurfaces311\(\);\s*revokeHistory223\(\);/);
  assert.ok(app.includes('const sameView=()=>sessionEpoch.current.isCurrent(generation)&&'));
  assert.ok(app.includes('currentGroupSend202(revision,participationOwner310.current)&&'));
 });

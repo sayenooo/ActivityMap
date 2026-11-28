@@ -59,7 +59,7 @@ test('v277 App binds group history to a verified view for exact auth epoch',()=>
  assert.ok(app.includes('const verifiedGroupRows277=verifiedGroupMessages277('));
  assert.ok(app.includes('messages,verifiedGroupHistoryRevision229.current,'));
  assert.ok(app.includes('historyClock221.current.revision,'));
- assert.ok(app.includes('!!token&&!!userId&&!!selected&&chatOpen&&isForeground);'));
+ assert.ok(app.includes('!!token&&!!userId&&!!selected&&chatOpen&&isForeground&&groupWindowOpen309);'));
  assert.ok(app.includes('chat={verifiedChat229} messages={verifiedGroupRows277}'));
 });
 test('v277 only an actually accepted authenticated history read grants visibility',()=>{

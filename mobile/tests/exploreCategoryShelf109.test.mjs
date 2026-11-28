@@ -113,9 +113,9 @@ test('v109 shelf supports a narrow iPhone with horizontal scrolling and bounded 
 });
 
 test('v109 existing map/List switching, search and details are untouched',()=>{
- assert.ok(app.includes("<DiscoverHero108 total={exploreResults.length}"));
- assert.ok(app.includes("onMap={()=>setExploreMode('map')}"));
- assert.ok(app.includes("onList={()=>{setExploreMode('list');setVisibleLimit(20);}}"));
+ assert.ok(app.includes('{exploreResults.length} matching {exploreResults.length===1?\'activity\':\'activities\'}'));
+ assert.match(app,/accessibilityLabel="Map view"\s+accessibilityState=\{\{ selected: exploreMode === 'map' \}\}\s+onPress=\{\(\) => setExploreMode\('map'\)\}/);
+ assert.match(app,/accessibilityLabel="List view"\s+accessibilityState=\{\{ selected: exploreMode === 'list' \}\}\s+onPress=\{\(\) => setExploreMode\('list'\)\}/);
  assert.ok(app.includes('onPress={() => openActivityDetails(activity, \'explore\')}'));
  assert.ok(app.includes('onChangeText={value => { setSearch(value); setVisibleLimit(20); }}'));
  assert.ok(app.includes("onPress={() => setCategory('')}"));

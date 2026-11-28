@@ -34,11 +34,14 @@ test('v207 edit success closes only its own message and current session',()=>{
     'const startedRevision207=mutationOwner207.current.revision;',
     'const targetId207=editingMessage.id;',
     'await onEditMessage(targetId207,text);',
-    'if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;',
+    'if(!currentGroupSend202(startedRevision207,mutationOwner207.current)||',
     'setEditingMessage(current=>current?.id===targetId207?null:current);',
     "setEditingText('');",
     'setActionMessage(current=>current?.id===targetId207?null:current);',
-  ])assert.ok(editBody.includes(required),required);
+  ] )assert.ok(editBody.includes(required),required);
+  assert.match(editBody,/if\(!currentGroupSend202\(startedRevision207,mutationOwner207\.current\)\|\|\s*!currentGroupSend202\(replyRevision217,sendOwner202\.current\)\)return;/);
+  assert.ok(editBody.includes("if(ack288==='conflict')"));
+  assert.ok(editBody.includes('if(editTypingEpoch288.current!==submittedTypingEpoch288)'));
 });
 
 test('v207 edit error and busy cleanup cannot affect a different group',()=>{
@@ -51,13 +54,13 @@ test('v207 edit error and busy cleanup cannot affect a different group',()=>{
 test('v207 delete confirmation from an old group cannot dispatch a request',()=>{
   assert.ok(deleteBody.includes('const startedRevision207=mutationOwner207.current.revision;'));
   const handler=deleteBody.slice(deleteBody.indexOf("onPress:()=>{"));
-  assert.ok(handler.indexOf('if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;')<
+  assert.ok(handler.indexOf('if(!currentGroupSend202(startedRevision207,mutationOwner207.current)||')<
     handler.indexOf('void onDeleteMessage(message.id)'));
 });
 
 test('v207 delete completion cannot close the new group action menu or edit composer',()=>{
   for(const required of [
-    'if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;',
+    'if(!currentGroupSend202(startedRevision207,mutationOwner207.current)||',
     'setActionMessage(current=>current?.id===message.id?null:current);',
     'setEditingMessage(current=>current?.id===message.id?null:current);',
   ])assert.ok(deleteBody.includes(required),required);
@@ -77,7 +80,7 @@ test('v207 group switches mask edit UI immediately and expire the mutation busy 
   assert.ok(scope.includes('setEditingMessage(null);setEditingText(\'\');'));
   assert.ok(scope.includes('visibleGroupEdit216('));
   assert.ok(scope.includes('const editBusy=groupMutationBusyRevision216===mutationOwner207.current.revision'));
-  assert.ok(scope.includes('focusReplyAfterMenu183.current=false;'));
+  assert.ok(scope.includes('menuFocus269.current=null;'));
   assert.ok(scope.includes('},[activityId,userId,authToken]);'));
 });
 
