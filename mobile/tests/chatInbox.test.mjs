@@ -51,14 +51,14 @@ test('empty and malformed input does not fabricate chats',()=>{
     [event('1','ghost','garbage')],{},now),[]);
 });
 
-test('v119 cancelled group disappears 20 hours from cancellation, not future scheduled end',()=>{
+test('v300 cancelled group is unavailable immediately, regardless of scheduled end',()=>{
  const cancelled={...a,id:'cancelled',status:'CANCELLED',
    cancelled_at:'2026-11-15T10:00:00Z',
    end_at:'2026-11-21T13:00:00Z'};
- const justBefore=Date.parse(cancelled.cancelled_at)+20*3600_000-1;
- const atClose=justBefore+1;
+ const atClose=Date.parse(cancelled.cancelled_at);
+ const later=atClose+20*3600_000-1;
  const member={activity_id:'cancelled',left_at:null,activity:cancelled};
- assert.deepEqual(buildChatInbox([member],[],[],{},justBefore).map(x=>x.activity.id),['cancelled']);
- assert.deepEqual(buildChatInbox([member],[cancelled],[],{},atClose),[]);
- assert.deepEqual(buildChatInbox([{...member,activity:{...cancelled,cancelled_at:null}}],[],[],{},justBefore),[]);
+ assert.deepEqual(buildChatInbox([member],[],[],{},atClose),[]);
+ assert.deepEqual(buildChatInbox([member],[cancelled],[],{},later),[]);
+ assert.deepEqual(buildChatInbox([{...member,activity:{...cancelled,cancelled_at:null}}],[],[],{},atClose),[]);
 });

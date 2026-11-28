@@ -19,22 +19,24 @@ const event=(id,status='ACTIVE')=>({
   end_at:'2026-11-18T13:00:00Z',
   location_name:'Sejong',
 });
-const eligible=(kind,activity,at=END)=>calendarChatEligible64(kind,activity,at);
+const eligible=(kind,activity,at=END-1)=>calendarChatEligible64(kind,activity,at);
 
 test('v64 confirmed joined activity has visible chat action while chat is in window',()=>{
-  assert.equal(eligible('joined',event('j'),END),true);
-  assert.equal(eligible('joined',event('j'),END+60_000),true);
+  assert.equal(eligible('joined',event('j'),END-1),true);
+  assert.equal(eligible('joined',event('j'),END),false);
+  assert.equal(eligible('joined',event('j'),END+60_000),false);
 });
 test('v64 organizer can open a verified own event chat without joining own event',()=>{
-  assert.equal(eligible('organized',event('o'),END),true);
-  assert.equal(eligible('organized',event('o'),END+19*3600_000),true);
+  assert.equal(eligible('organized',event('o'),END-1),true);
+  assert.equal(eligible('organized',event('o'),END),false);
+  assert.equal(eligible('organized',event('o'),END+19*3600_000),false);
 });
 test('v64 unregistered Saved star cannot get chat access even while future',()=>{
   assert.equal(eligible('saved',event('s'),END-3600_000),false);
   assert.equal(eligible('saved',event('s'),END+3600_000),false);
 });
-test('v64 20-hour cutoff is exclusive and exact, with no expiry rounding',()=>{
-  const expiry=END+20*3600_000;
+test('v300 scheduled end cutoff is exclusive and exact, with no expiry rounding',()=>{
+  const expiry=END;
   assert.equal(eligible('joined',event('a'),expiry-1),true);
   assert.equal(eligible('joined',event('a'),expiry),false);
   assert.equal(eligible('organized',event('a'),expiry+1),false);
@@ -42,16 +44,17 @@ test('v64 20-hour cutoff is exclusive and exact, with no expiry rounding',()=>{
 test('v64 future joined event remains eligible if group chat is server-authorized',()=>{
   assert.equal(eligible('joined',event('a'),Date.parse('2026-11-18T09:00:00Z')),true);
 });
-test('v119 calendar respects backend completed and cancelled read-only access window',()=>{
-  assert.equal(eligible('joined',event('a','COMPLETED')),true,
-    'completed chat remains readable for 20 hours after end');
+test('v300 calendar rejects terminal events immediately',()=>{
+  assert.equal(eligible('joined',event('a','COMPLETED')),false,
+    'terminal status closes chat even before scheduled end');
   assert.equal(eligible('organized',event('a','COMPLETED'),END+20*3600_000),false);
   assert.equal(eligible('joined',event('a','CANCELLED')),false,
     'missing cancellation timestamp cannot imply chat availability');
   assert.equal(eligible('joined',event('a','wrong')),false);
   const cancellationTime=Date.parse('2026-11-17T08:00:00Z');
   const cancelled={...event('a','CANCELLED'),cancelled_at:new Date(cancellationTime).toISOString()};
-  assert.equal(eligible('organized',cancelled,cancellationTime+20*3600_000-1),true);
+  assert.equal(eligible('organized',cancelled,cancellationTime),false);
+  assert.equal(eligible('organized',cancelled,cancellationTime+20*3600_000-1),false);
   assert.equal(eligible('organized',cancelled,cancellationTime+20*3600_000),false);
 });
 test('v64 invalid and reversed timestamps never advertise chat access',()=>{
@@ -74,8 +77,8 @@ test('v64 timezones compare absolute instants and do not assume Korean wall cloc
     start_at:'2026-11-18T19:00:00+09:00',
     end_at:'2026-11-18T22:00:00+09:00',
   };
-  assert.equal(eligible('organized',seoul,END+19*3600_000),true);
-  assert.equal(eligible('organized',seoul,END+20*3600_000),false);
+  assert.equal(eligible('organized',seoul,END-1),true);
+  assert.equal(eligible('organized',seoul,END),false);
 });
 test('v64 source merging never promotes saved event over a verified joined row',()=>{
   const rows=calendarEntries([event('j')],[event('o')],[event('j'),event('s')]);
