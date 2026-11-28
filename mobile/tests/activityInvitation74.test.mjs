@@ -128,7 +128,8 @@ test('v74 never changes the stored DM text or sends a message by pressing View',
   // v132 parses verified message previews in the cached presentation helper.
   assert.ok(chrome132.includes('invitation:message.deleted_at?null:parseActivityInvitation72(message.content)'));
   assert.ok(chat.includes('const invitation72=rowChrome132?.invitation??null;'));
-  assert.ok(chat.includes('Clipboard.setStringAsync(message.content'));
+  assert.ok(chat.includes('Clipboard.setStringAsync(currentRow284.content'));
+  assert.ok(chat.includes('const currentRow284=resolveDirectMenuAction284(message)'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
   assert.ok(!chat.includes('joinLeaveSelectedActivity(invitation72'));
   assert.ok(share.includes('if(isPublicActivityId74(activity.id))'));

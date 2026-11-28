@@ -112,7 +112,7 @@ test('v142 account changes reset invitation browsing state and filters',()=>{
  assert.ok(dm.includes("setInvitationSearch80('');setInvitationDirection80('all');"));
  assert.ok(dm.includes("setInvitationSort82('recent');setInvitationWindow82('all');"));
  assert.ok(dm.includes("setInvitationGroup83('all');"));
- assert.ok(dm.includes('},[peerId,userId]);'));
+ assert.ok(dm.includes('},[peerId,userId,token]);'));
 });
 test('v142 opt-in invitation mini list and sender filters are unchanged',()=>{
  assert.ok(dm.includes('!searchOpen&&invitationCards78.length>1&&invitationListOpen79'));
