@@ -17,7 +17,7 @@ test('v206 active authenticated foreground group permits an existing message rea
 
 test('v206 closed/read-only groups retain history but cannot add/remove reactions',()=>{
   for(const status of ['READ_ONLY','CLOSED','EXPIRED','',null,undefined]){
-    assert.equal(allowed(status),false,String(status));
+    assert.equal(groupReactionEnabled206(status,true,true,false,confirmed),false,String(status));
   }
   assert.equal(group.includes('!!item.reactions?.length'),true,
     'reaction history must remain visible');
@@ -25,13 +25,13 @@ test('v206 closed/read-only groups retain history but cannot add/remove reaction
 
 test('v206 background and hidden group screens cannot perform emoji writes',()=>{
   assert.equal(allowed('ACTIVE',false),false);
-  assert.equal(allowed('ACTIVE',undefined),false);
+  assert.equal(groupReactionEnabled206('ACTIVE',undefined,true,false,confirmed),false);
 });
 
 test('v206 authenticated group sender is required for every reaction action',()=>{
   assert.equal(allowed('ACTIVE',true,false),false);
   assert.equal(allowed('ACTIVE',true,null),false);
-  assert.equal(allowed('ACTIVE',true,undefined),false);
+  assert.equal(groupReactionEnabled206('ACTIVE',true,undefined,false,confirmed),false);
 });
 
 test('v206 pending reaction requests lock all additional reaction taps',()=>{
@@ -44,7 +44,7 @@ test('v206 missing, deleted and optimistic local rows cannot dispatch',()=>{
     null,undefined,{id:''},{id:'local-1'},
     {...confirmed,deleted_at:'2026-11-22T20:00:00Z'},
     {...confirmed,id:'x'.repeat(129)},
-  ])assert.equal(allowed('ACTIVE',true,true,false,message),false);
+  ])assert.equal(groupReactionEnabled206('ACTIVE',true,true,false,message),false);
 });
 
 test('v206 reaction API callback independently checks status, foreground and real message',()=>{
