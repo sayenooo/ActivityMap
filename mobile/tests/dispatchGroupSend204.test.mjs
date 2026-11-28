@@ -80,14 +80,14 @@ test('v204 My Events group history and pending actions are scoped to the verifie
   for(const required of [
     "import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';",
     'const currentScope204=[activity.id,userId,token,',
-    "isForeground?'foreground':'background'].join('|');",
+    "isForeground?'foreground':'background',windowOpen309?'live':'expired'].join('|');",
     'currentOwner204.current=nextGroupSendOwner202(currentOwner204.current,currentScope204);',
     'const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);',
-    'if (!active || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;',
+    'if (!active || !currentWindow309() || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;',
     'setVerifiedRevision204(startedRevision204);',
     'setVerifiedRevision204(null);',
     'currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)',
-    'if(currentGroupSend202(startedRevision204,currentOwner204.current))',
+    'if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current))',
   ])assert.ok(joined.includes(required),required);
   assert.ok(joined.includes('setMessages(rows);'));
   assert.ok(joined.includes('return saved;'));
@@ -100,7 +100,7 @@ test('v204 background-to-foreground must require a new verified group session',(
   assert.equal(currentGroupSend202(before.revision,resumed),false);
   assert.equal(currentGroupSend202(hidden.revision,resumed),false);
   assert.equal(currentGroupSend202(resumed.revision,resumed),true);
-  assert.ok(joined.includes("isForeground?'foreground':'background'].join('|')"));
+  assert.ok(joined.includes("isForeground?'foreground':'background',windowOpen309?'live':'expired'].join('|')"));
   assert.ok(joined.includes(
     'currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)'));
   assert.ok(joined.includes('setVerifiedRevision204(startedRevision204)'));
@@ -112,7 +112,7 @@ test('v204 stale A -> B -> A reaction response cannot overwrite the new group',(
   assert.ok(react.includes('const startedRevision204=currentOwner204.current.revision;'));
   assert.ok(react.includes('return await reactionWriteAndRefresh220('));
   assert.ok(react.includes('applyHistoryRead221(snapshot.ticket,snapshot.rows)'));
-  assert.ok(react.includes('const stillCurrent=()=>currentGroupSend202(startedRevision204,currentOwner204.current)&&'));
+  assert.ok(react.includes('const stillCurrent=()=>currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)&&'));
   assert.ok(react.includes('if(stillCurrent())'));
   assert.ok(react.includes('Reaction could not be saved. Please retry.'));
 });
