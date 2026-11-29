@@ -1,5 +1,7 @@
 # Project documentation
 
+**Current entry point (29 November 2026):** [Night Edition v339 release candidate](RELEASE_CANDIDATE_V339.md). Start there for tested commits, demo instructions and remaining gates. The older implementation notes below are historical; their status and 20-hour chat references may not match the current candidate.
+
 The [five-page proposal](proposal/ActivityMap_Project_Proposal.pdf), revised 15 October 2026, is the product baseline.
 
 | Read | Contains |
