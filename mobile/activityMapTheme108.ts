@@ -22,6 +22,12 @@ export const AM108={
 export type ActivityCategoryVisual108={accent:string;tint:string;symbol:string};
 export function activityCategoryVisual108(raw:string):ActivityCategoryVisual108{
  const value=(typeof raw==='string'?raw:'').toLowerCase();
+ if(value==='technology')return {accent:AM108.violet,tint:'#F0E9FF',symbol:'💻'};
+ if(value==='music')return {accent:'#D7528D',tint:'#FDE8F2',symbol:'🎵'};
+ if(value==='food & drink')return {accent:'#C47738',tint:'#FFF0DF',symbol:'🍜'};
+ if(value==='gaming')return {accent:AM108.primary,tint:'#E7EEFF',symbol:'🎮'};
+ if(value==='volunteering')return {accent:AM108.teal,tint:'#E3F8F2',symbol:'🤝'};
+ if(value==='career')return {accent:AM108.violet,tint:'#F0E9FF',symbol:'💼'};
  if(/sport|fit|gym|soccer|basket|run|lacrosse|yoga|tennis/.test(value))
    return {accent:AM108.primary,tint:'#E7EEFF',symbol:'🏃'};
  if(/study|learn|tech|cod|workshop|education/.test(value))
@@ -34,3 +40,11 @@ export function activityCategoryVisual108(raw:string):ActivityCategoryVisual108{
    return {accent:'#C47738',tint:'#FFF0DF',symbol:'☕'};
  return {accent:AM108.primaryDark,tint:'#EDF1FF',symbol:'✦'};
 }
+
+/** Chats-inspired night surfaces, opt-in by screen. No state or API changes. */
+export const NIGHT334={
+  canvas:'#101014',surface:'#19191F',control:'#28292D',search:'#0B0C0F',
+  border:'#35353E',text:'#F4F3F7',muted:'#B2B0BB',accent:'#D1B3FF',onAccent:'#21182C',
+  greenSurface:'#20392F',greenText:'#A6E6C5',notice:'#3C3024',noticeText:'#F0D0A0',
+  selection:'#40334F',dangerSurface:'#492B35',dangerText:'#FFC1C8',
+} as const;

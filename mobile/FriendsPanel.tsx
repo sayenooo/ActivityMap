@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from './api';
@@ -229,7 +230,7 @@ export default function FriendsPanel({ token, userId, onMessage,
         <Text style={styles.refreshText}>Refresh</Text>
       </Pressable>
     </View>
-    {loading && <ActivityIndicator size="small" />}
+    {loading && <ActivityIndicator color={NIGHT334.accent} size="small" />}
     {!!error && <Text style={styles.error}>{error}</Text>}
     {currentList317&&!loading && !friendsLoadFailed && <>
       <View style={styles.connectionMetrics}>
@@ -352,7 +353,7 @@ export default function FriendsPanel({ token, userId, onMessage,
         <TextInput accessibilityLabel="Search my friends and requests"
           placeholder="Search friends and requests by name"
           style={styles.friendSearchInput} autoCorrect={false}
-          value={friendSearch} maxLength={80} onChangeText={setFriendSearch}/>
+          value={friendSearch} maxLength={80} onChangeText={setFriendSearch} placeholderTextColor={NIGHT334.muted} />
         {!!friendSearch && <Pressable accessibilityRole="button"
           accessibilityLabel="Clear friends search" style={styles.friendSearchClear}
           onPress={() => setFriendSearch('')}>
@@ -375,7 +376,7 @@ export default function FriendsPanel({ token, userId, onMessage,
         <Text style={styles.groupTitle}>Blocked users {!currentList317?'(loading)':blockedLoadFailed ? '(unavailable)' : blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
         <Text style={styles.toggleArrow}>{showBlocked ? '⌃' : '⌄'}</Text>
       </Pressable>
-      {showBlocked && (!currentList317||!blockedLoaded) && <ActivityIndicator size="small" />}
+      {showBlocked && (!currentList317||!blockedLoaded) && <ActivityIndicator color={NIGHT334.accent} size="small" />}
       {showBlocked && currentList317&&blockedLoadFailed && <Text style={styles.empty}>Blocked members unavailable. Refresh to retry.</Text>}
       {showBlocked && currentList317&&blockedLoaded && !blockedLoadFailed && (blocked.length === 0
         ? <Text style={styles.empty}>No blocked users.</Text>
@@ -400,7 +401,7 @@ export default function FriendsPanel({ token, userId, onMessage,
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles337=StyleSheet.create({
   card: { borderWidth: 1, borderColor: '#dbe6f2', borderRadius: 16, padding: 15, gap: 14 },
   header: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   heading: { flex: 1, gap: 6 }, title: { color: '#1c304b', fontSize: 17, fontWeight: '800' },
@@ -478,3 +479,55 @@ const styles = StyleSheet.create({
   dangerText: { color: '#b53b4e', fontSize: 11, fontWeight: '700' },
   foot: { color: '#74869b', fontSize: 11, lineHeight: 16 },
 });
+
+// v337: shared night presentation, no account or friendship behavior changes.
+const styles={...baseStyles337,...StyleSheet.create({
+  card:{...baseStyles337.card,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  title:{...baseStyles337.title,color:NIGHT334.text},
+  hint:{...baseStyles337.hint,color:NIGHT334.muted},
+  refresh:{...baseStyles337.refresh,backgroundColor:NIGHT334.control,minHeight:44,justifyContent:'center'},
+  refreshText:{...baseStyles337.refreshText,color:NIGHT334.accent},
+  connectionMetric:{...baseStyles337.connectionMetric,backgroundColor:NIGHT334.control},
+  connectionNumber:{...baseStyles337.connectionNumber,color:NIGHT334.accent},
+  connectionMetricLabel:{...baseStyles337.connectionMetricLabel,color:NIGHT334.muted},
+  quickHub69:{...baseStyles337.quickHub69,backgroundColor:NIGHT334.canvas,borderColor:NIGHT334.border,borderRadius:16},
+  quickHubHeading69:{...baseStyles337.quickHubHeading69,color:NIGHT334.text},
+  quickHubHint69:{...baseStyles337.quickHubHint69,color:NIGHT334.muted},
+  quickHubSectionTitle69:{...baseStyles337.quickHubSectionTitle69,color:NIGHT334.text},
+  quickHubCount69:{...baseStyles337.quickHubCount69,color:NIGHT334.muted},
+  quickHubPerson69:{...baseStyles337.quickHubPerson69,backgroundColor:NIGHT334.surface},
+  quickHubAvatar69:{...baseStyles337.quickHubAvatar69,backgroundColor:NIGHT334.selection},
+  quickHubAvatarText69:{...baseStyles337.quickHubAvatarText69,color:NIGHT334.accent},
+  quickHubName69:{...baseStyles337.quickHubName69,color:NIGHT334.text},
+  quickHubSub69:{...baseStyles337.quickHubSub69,color:NIGHT334.muted},
+  quickHubAction69:{...baseStyles337.quickHubAction69,backgroundColor:NIGHT334.control},
+  quickHubPrimary69:{...baseStyles337.quickHubPrimary69,backgroundColor:NIGHT334.accent},
+  quickHubPrimaryText69:{...baseStyles337.quickHubPrimaryText69,color:NIGHT334.onAccent},
+  quickHubActionText69:{...baseStyles337.quickHubActionText69,color:NIGHT334.accent},
+  quickHubMoreText69:{...baseStyles337.quickHubMoreText69,color:NIGHT334.accent},
+  quickHubChatRow69:{...baseStyles337.quickHubChatRow69,backgroundColor:NIGHT334.surface},
+  connectionTab:{...baseStyles337.connectionTab,backgroundColor:NIGHT334.control,borderRadius:99},
+  connectionTabActive:{...baseStyles337.connectionTabActive,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  connectionTabText:{...baseStyles337.connectionTabText,color:NIGHT334.muted},
+  connectionTabTextActive:{...baseStyles337.connectionTabTextActive,color:NIGHT334.onAccent},
+  friendSearchRow:{...baseStyles337.friendSearchRow,borderColor:NIGHT334.border,backgroundColor:NIGHT334.search,borderRadius:19},
+  friendSearchInput:{...baseStyles337.friendSearchInput,color:NIGHT334.text},
+  friendSearchClearText:{...baseStyles337.friendSearchClearText,color:NIGHT334.accent},
+  connectionStatus:{...baseStyles337.connectionStatus,color:NIGHT334.muted},
+  blockedToggle:{...baseStyles337.blockedToggle,backgroundColor:NIGHT334.control},
+  toggleArrow:{...baseStyles337.toggleArrow,color:NIGHT334.accent},
+  groupTitle:{...baseStyles337.groupTitle,color:NIGHT334.text},
+  empty:{...baseStyles337.empty,color:NIGHT334.muted},
+  person:{...baseStyles337.person,borderBottomColor:NIGHT334.border},
+  avatar:{...baseStyles337.avatar,backgroundColor:NIGHT334.selection},
+  avatarText:{...baseStyles337.avatarText,color:NIGHT334.accent},
+  personName:{...baseStyles337.personName,color:NIGHT334.text},
+  personStatus:{...baseStyles337.personStatus,color:NIGHT334.muted},
+  action:{...baseStyles337.action,backgroundColor:NIGHT334.control,minHeight:44,justifyContent:'center'},
+  actionText:{...baseStyles337.actionText,color:NIGHT334.accent},
+  primary:{...baseStyles337.primary,backgroundColor:NIGHT334.accent},
+  primaryText:{...baseStyles337.primaryText,color:NIGHT334.onAccent},
+  error:{...baseStyles337.error,color:NIGHT334.dangerText},
+  dangerText:{...baseStyles337.dangerText,color:NIGHT334.dangerText},
+  foot:{...baseStyles337.foot,color:NIGHT334.muted},
+})};

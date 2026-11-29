@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { friendRequestBadge } from './friendRequests38';
 import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 
 export type MainTab = 'explore' | 'joined' | 'chats' | 'organize' | 'profile';
 
@@ -59,9 +60,10 @@ export default function BottomTabs({ active, onSelect, joinedUnread = 0, organiz
         dark178&&styles.darkRail178]}/>
       <View style={[styles.glyphRow,
         tab.key==='organize'&&styles.createGlyphFrame108,
-        tab.key==='organize'&&active===tab.key&&styles.createGlyphActive108]}>
-        <TabIcon305 tab={tab.key} color={tab.key==='organize'?AM108.surface:
-          dark178?(active===tab.key?AM108.darkAccent:'#A9AFBC'):
+        tab.key==='organize'&&active===tab.key&&styles.createGlyphActive108,
+        dark178&&tab.key==='organize'&&styles.nightCreate339]}>
+        <TabIcon305 tab={tab.key} color={tab.key==='organize'?(dark178?NIGHT334.onAccent:AM108.surface):
+          dark178?(active===tab.key?NIGHT334.accent:NIGHT334.muted):
           active===tab.key?AM108.primaryDark:AM108.textSecondary}/>
         {((tab.key === 'joined' ? joinedUnread : tab.key === 'organize' ? organizerUnread : tab.key === 'chats' ? totalUnread : 0) > 0 ||
           (tab.key === 'profile' && friendRequestBadge(profileRequests) !== null)) &&
@@ -116,9 +118,10 @@ const styles = StyleSheet.create({
   activeLabel:{color:AM108.primaryDark,fontWeight:'900'},
   darkBar178:{backgroundColor:'#1D1D22',borderColor:'#303037',shadowColor:'#000',shadowOpacity:0.18},
   darkTab178:{borderColor:'transparent'},
-  darkActiveTab178:{backgroundColor:AM108.darkSelection,borderColor:'transparent'},
-  darkRail178:{backgroundColor:AM108.darkAccent},
-  darkLabel178:{color:'#A9AFBC'},
-  darkActiveLabel178:{color:AM108.darkAccent,fontWeight:'800'},
+  darkActiveTab178:{backgroundColor:NIGHT334.selection,borderColor:'transparent'},
+  nightCreate339:{backgroundColor:NIGHT334.accent},
+  darkRail178:{backgroundColor:NIGHT334.accent},
+  darkLabel178:{color:NIGHT334.muted},
+  darkActiveLabel178:{color:NIGHT334.accent,fontWeight:'800'},
   darkUnreadBadge178:{backgroundColor:'#B7415C'},
 });

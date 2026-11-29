@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
 import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import {correctionReason306,validRevision306} from './attendanceUi306';
 import type {AttendanceState306} from './attendanceUi306';
 import {displayEventTime} from './timeUI';
@@ -90,7 +91,7 @@ function AttendanceSession306({activityId,userId,token,revision,status,canCorrec
   </Pressable>
   {open&&<View style={styles.panel}>
     <Text style={styles.title}>Attendance history</Text>
-    {busy&&<ActivityIndicator color={AM108.primary}/>}
+    {busy&&<ActivityIndicator color={NIGHT334.accent}/>}
     {loaded&&rows.length===0&&<Text style={styles.hint}>No audit entries recorded. Older records may predate auditing.</Text>}
     {rows.map(row=><View key={row.revision} style={styles.entry}>
       <Text style={styles.title}>{row.previous_status} → {row.new_status}</Text>
@@ -107,7 +108,7 @@ function AttendanceSession306({activityId,userId,token,revision,status,canCorrec
       <Text style={styles.title}>{target==='JOINED'?'Undo mistaken check-in':'Correct to checked in'}</Text>
       <Text style={styles.hint}>This changes the arrival status, not membership. A reason is required.</Text>
       <TextInput accessibilityLabel="Attendance correction reason" placeholder="Reason for correction"
-       placeholderTextColor={AM108.textSecondary} value={reason} onChangeText={setReason}
+       placeholderTextColor={NIGHT334.muted} value={reason} onChangeText={setReason}
        maxLength={500} multiline editable={!busy&&!disabled} style={styles.input}/>
       <Pressable accessibilityRole="button" disabled={!clean||busy||disabled}
        onPress={confirm} style={[styles.primary,(!clean||busy||disabled)&&styles.disabled]}>
@@ -117,7 +118,7 @@ function AttendanceSession306({activityId,userId,token,revision,status,canCorrec
   </View>}
  </View>;
 }
-const styles=StyleSheet.create({
+const baseStyles336=StyleSheet.create({
  root:{gap:8},panel:{gap:10,padding:12,borderRadius:AM108.radius.button,backgroundColor:AM108.surface,
   borderWidth:1,borderColor:AM108.border},entry:{gap:4,borderBottomWidth:1,borderColor:AM108.border,paddingBottom:8},
  title:{fontSize:14,fontWeight:'700',color:AM108.ink},hint:{fontSize:12,lineHeight:18,color:AM108.textSecondary},
@@ -128,3 +129,15 @@ const styles=StyleSheet.create({
   justifyContent:'center',borderRadius:12,backgroundColor:AM108.primary},primaryText:{color:AM108.surface,fontWeight:'700'},
  disabled:{opacity:0.45},
 });
+
+const styles={...baseStyles336,...StyleSheet.create({
+ panel:{...baseStyles336.panel,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+ entry:{...baseStyles336.entry,borderColor:NIGHT334.border},
+ title:{...baseStyles336.title,color:NIGHT334.text},
+ hint:{...baseStyles336.hint,color:NIGHT334.muted},
+ input:{...baseStyles336.input,color:NIGHT334.text,backgroundColor:NIGHT334.search,borderColor:NIGHT334.border},
+ secondary:{...baseStyles336.secondary,backgroundColor:NIGHT334.control},
+ link:{...baseStyles336.link,color:NIGHT334.accent},
+ primary:{...baseStyles336.primary,backgroundColor:NIGHT334.accent},
+ primaryText:{...baseStyles336.primaryText,color:NIGHT334.onAccent},
+})};

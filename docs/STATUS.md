@@ -1,5 +1,9 @@
 # Implementation status
 
+## Current candidate — 29 November 2026
+
+Night Edition v339: [release candidate record](RELEASE_CANDIDATE_V339.md). Mobile source `83df5c8`: local TypeScript and 4,675/4,675 regression tests passed, team-confirmed iPhone interface. GitHub Actions, comprehensive live two-account and physical RFID acceptance remain open. Entries below are historical development notes.
+
 ## Social 7.0 — user blocking and safety controls (17 November 2026)
 
 - Working, iPhone-confirmed Social 6.0 backed up as

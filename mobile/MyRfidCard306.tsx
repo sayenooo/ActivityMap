@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Pressable,StyleSheet,Text,View} from 'react-native';
 import {api} from './api';
 import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import {cardStatus306} from './attendanceUi306';
 import {displayEventTime} from './timeUI';
 
@@ -53,7 +54,7 @@ function CardSession306({token,sessionCurrent}:{token:string;sessionCurrent:()=>
   <Text style={styles.status}>{status===null?'Status not verified':status.linked?'Linked to your account':'No active card'}</Text>
   {status?.linked&&status.linked_at&&<Text style={styles.hint}>Linked {displayEventTime(status.linked_at)}</Text>}
   <Text style={styles.hint}>Card enrollment is supervised by the team administrator. No card is needed for events without RFID attendance.</Text>
-  {busy&&<ActivityIndicator color={AM108.primary}/>}
+  {busy&&<ActivityIndicator color={NIGHT334.accent}/>}
   {!!notice&&<Text accessibilityLiveRegion="polite" style={styles.hint}>{notice}</Text>}
   <Pressable accessibilityRole="button" disabled={busy} onPress={()=>void refresh()} style={styles.button}>
    <Text style={styles.link}>Refresh card status</Text></Pressable>
@@ -61,7 +62,7 @@ function CardSession306({token,sessionCurrent}:{token:string;sessionCurrent:()=>
    <Text style={styles.danger}>Unlink card</Text></Pressable>}
  </View>;
 }
-const styles=StyleSheet.create({
+const baseStyles337=StyleSheet.create({
  card:{gap:9,backgroundColor:AM108.surface,borderWidth:1,borderColor:AM108.border,
   borderRadius:AM108.radius.card,padding:AM108.spacing.lg},
  title:{fontSize:18,fontWeight:'800',color:AM108.ink},
@@ -70,3 +71,8 @@ const styles=StyleSheet.create({
  button:{minHeight:44,justifyContent:'center',alignItems:'center',backgroundColor:AM108.canvas,borderRadius:12},
  link:{fontWeight:'700',color:AM108.primaryDark},danger:{fontWeight:'700',color:'#A12839'},
 });
+
+const styles={...baseStyles337,...StyleSheet.create({
+ card:{...baseStyles337.card,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+ title:{...baseStyles337.title,color:NIGHT334.text},status:{...baseStyles337.status,color:NIGHT334.accent},hint:{...baseStyles337.hint,color:NIGHT334.muted},button:{...baseStyles337.button,backgroundColor:NIGHT334.control},link:{...baseStyles337.link,color:NIGHT334.accent},danger:{...baseStyles337.danger,color:NIGHT334.dangerText},
+})};

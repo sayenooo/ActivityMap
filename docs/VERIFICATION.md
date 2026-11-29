@@ -1,5 +1,7 @@
 # Verification and demonstration
 
+**Current candidate:** [v339 test report and evidence](RELEASE_CANDIDATE_V339.md). The procedures below include historical iterations. For this candidate, Join/Leave close at start and group chat closes at scheduled end or terminal state. The historical smoke script still expects the 20-hour policy: do not run it against the current staging candidate.
+
 ## Automated checks
 
 | Command (from component directory) | Coverage | Limit |
@@ -32,14 +34,14 @@ Use **three test accounts, three linked compatible cards, one station and two ac
 | Cross-account isolation | Open activity/chat as account A, start a slow network call, sign out and sign in as account B, then confirm A's messages, membership, organizer data and pending responses never appear under B |
 | Background polling | Select an event, background the app and verify attendance/chat polling ceases; reopen and verify the selected event refreshes automatically |
 | Publish/reschedule | Past starts and starts beyond 14 days are rejected; exactly 14 days is allowed |
-| Participation | Duplicate join/capacity rejection; joining during an open event works; leaving removes chat access and retains arrival history |
+| Participation | Duplicate join/capacity rejection; joining before the start works; at/after the start it fails; leaving removes chat access and retains arrival history |
 | Enrollment | Authorized admin pairs each test card with the correct account, with participant present |
 | Valid tap | Correct event/user becomes CHECKED_IN; timestamp and method are visible; earliest scan is event start minus 15 minutes, latest is strictly before start plus 30 minutes |
 | Duplicate/invalid tap | Repeated tap adds no attendance; unknown card, nonmember, scans before -15 minutes and scans at/after +30 minutes all fail |
 | Station reuse | First event ends, station is assigned/confirmed for the second; old assignment cannot receive new scans |
 | Connectivity failure | No new success feedback when offline; after connection returns, organizer can confirm manually within the window |
 | Access control | Participant cannot read another person's card link/full attendance list or use organizer/admin actions |
-| Lifecycle | Completion follows scheduled chat expiry; cancellation shows a read-only notice for 20 hours, then denies chat access |
+| Lifecycle | At scheduled end, completion or cancellation, group chat access closes; verify already-open views and late requests |
 
 ## Timing sheet
 

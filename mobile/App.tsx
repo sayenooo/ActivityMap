@@ -41,8 +41,9 @@ import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
-import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {AM108,activityCategoryVisual108,NIGHT334} from './activityMapTheme108';
 import {categoryCounts109,categoryCountText109} from './categoryCounts109';
+import {availableCategories340} from './activityCategories340';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
@@ -1195,12 +1196,7 @@ export default function App() {
   useEffect(() => {
     if (exploreMode !== 'map' || screen !== 'explore' || selected || directPeer || joinedChatActivity || chatOpen) setMapIsReady(false);
   }, [exploreMode,screen,selected?.id,directPeer?.user_id,joinedChatActivity?.id,chatOpen]);
-  const availableCategories = Array.from(new Map(
-    filterDiscoverableActivities(items, '', '', discoveryNow)
-      .map(activity => activity.category.trim())
-      .filter(Boolean)
-      .map(name => [name.toLocaleLowerCase(), name] as const)
-  ).values()).sort((a, b) => a.localeCompare(b));
+  const availableCategories = availableCategories340(liveDiscoverable);
   // v109 category counts are real, public discovery records (before search,
   // date and joinability filters); these are discoverable, not guaranteed spots.
   const categoryTotals109=categoryCounts109(liveDiscoverable);
@@ -1700,7 +1696,7 @@ export default function App() {
   );
 
   return (
-    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178]}>
+    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreSafe334]}>
       {directPeer && token && userId
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
@@ -1940,15 +1936,15 @@ export default function App() {
               setScreen('chats');
             }} />
         : <>
-        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}
-          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178]}
+        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreSafe334]}
+          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreContent334]}
           refreshControl={screen==='chats'&&!!token&&!!userId
             ?<RefreshControl refreshing={manualRefreshing293}
                 onRefresh={refreshChats292} tintColor="#C9B5FA" colors={['#8D76DF']}/>
             :undefined}
           keyboardShouldPersistTaps="handled">
-        {screen!=='chats'&&screen!=='explore'&&<Text style={styles.heading}>ActivityMap</Text>}
-        {!token&&guestExplore298&&<Pressable accessibilityRole="button" accessibilityLabel="Sign in from guest Explore" style={styles.guestSignIn298} onPress={()=>{setSelected(null);setGuestExplore298(false);}}><Text style={styles.authLinkText298}>Sign in →</Text></Pressable>}
+        {screen!=='chats'&&screen!=='explore'&&screen!=='joined'&&screen!=='calendar'&&screen!=='organize'&&screen!=='profile'&&<Text style={styles.heading}>ActivityMap</Text>}
+        {!token&&guestExplore298&&<Pressable accessibilityRole="button" accessibilityLabel="Sign in from guest Explore" style={styles.guestSignIn298} onPress={()=>{setSelected(null);setGuestExplore298(false);}}><Text style={[styles.authLinkText298,{color:NIGHT334.accent}]}>Sign in →</Text></Pressable>}
         {token && userId && newDirectMessage && screen !== 'chats' &&
           <Pressable accessibilityRole="button"
             accessibilityLabel="View new private messages" style={styles.unreadBanner}
@@ -1979,7 +1975,7 @@ export default function App() {
           })}>
           <Text style={styles.unreadBannerText}>🔔 {bannerGroupUnread > 99 ? '99+' : bannerGroupUnread} new group messages · View</Text>
         </Pressable>}
-        {busy && <ActivityIndicator />}
+        {busy && <ActivityIndicator color={NIGHT334.accent} />}
 
         {(!token || screen === 'explore') && <View style={styles.exploreSection}
           onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
@@ -2000,7 +1996,7 @@ export default function App() {
 
           <View style={styles.exploreSearchRow}>
             <Text style={styles.searchGlyph}>⌕</Text>
-            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places" placeholderTextColor="#66758A"
+            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places" placeholderTextColor={NIGHT334.muted}
               accessibilityLabel="Search activities or places" value={search}
               onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
               autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
@@ -2496,7 +2492,7 @@ export default function App() {
             {exploreMode === 'map' && <Text style={styles.previewLabel}>{search.trim() ? 'Best matches' : 'Coming up soon'}</Text>}
             {(exploreMode === 'map' ? exploreResults.slice(0, 3) : exploreResults.slice(0, visibleLimit))
               .map(activity => <ExploreActivityCard key={activity.id}
-                activity={activity} compact={exploreMode === 'map'} now={discoveryNow}
+                activity={activity} compact={exploreMode === 'map'} now={discoveryNow} night334
                 onOpen={() => openActivityDetails(activity, 'explore')}
                 onShowOnMap={exploreMode === 'list' && hasValidActivityCoordinates(activity)
                   ? () => showActivityOnMap(activity) : undefined} />)}
@@ -2759,10 +2755,10 @@ export default function App() {
               setSelected(previous => previous?.id === activity.id ? activity : previous);
             }
           }} />}
-        {!!connection && <Text style={styles.error}>{connection}</Text>}
+        {!!connection && <Text style={[styles.error,{color:NIGHT334.dangerText}]}>{connection}</Text>}
       </ScrollView>
       {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}
-        dark178={screen==='chats'}
+        dark178={screen==='chats'||screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile'}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
         profileRequests={incomingFriendRequests} />}
       </>}
@@ -2828,197 +2824,197 @@ const styles = StyleSheet.create({
   chatsSafe178:{backgroundColor:'#141518'},
   chatsScroll178:{backgroundColor:'#141518'},
   chatsContent178:{backgroundColor:'#141518',padding:0,gap:0,paddingBottom:14},
-  exploreSection: { gap:12,paddingHorizontal:2,paddingVertical:8 },
-  favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
-  favoriteTab:{backgroundColor:'#EFF2F8',paddingVertical:11,
+  exploreSafe334:{backgroundColor:NIGHT334.canvas},
+  exploreContent334:{backgroundColor:NIGHT334.canvas,padding:14,gap:12,paddingBottom:24},
+  exploreSection: { gap:7,paddingHorizontal:2,paddingVertical:4 },
+  favoriteTabs:{flexDirection:'row',gap:7,marginVertical:0},
+  favoriteTab:{backgroundColor:NIGHT334.control,paddingVertical:11,
     paddingHorizontal:16,borderRadius:22,minHeight:44,justifyContent:'center'},
-  favoriteTabActive:{backgroundColor:AM108.primarySoft,borderColor:AM108.primary,borderWidth:1},
-  favoriteTabText:{color:'#526881',fontSize:12,fontWeight:'700'},
-  favoriteTabTextActive:{color:'#176cb7',fontWeight:'800'},
-  favoritesNotice:{flexDirection:'row',gap:9,padding:11,backgroundColor:'#fff6e8',borderRadius:10,alignItems:'center'},
-  favoritesNoticeText:{flex:1,color:'#694f28',fontSize:12},
-  favoriteNoticeAction:{color:'#1d6bb5',fontSize:12,fontWeight:'800'},
+  favoriteTabActive:{backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent,borderWidth:1},
+  favoriteTabText:{color:NIGHT334.muted,fontSize:12,fontWeight:'700'},
+  favoriteTabTextActive:{color:NIGHT334.onAccent,fontWeight:'800'},
+  favoritesNotice:{flexDirection:'row',gap:9,padding:11,backgroundColor:NIGHT334.notice,borderRadius:10,alignItems:'center'},
+  favoritesNoticeText:{flex:1,color:NIGHT334.noticeText,fontSize:12},
+  favoriteNoticeAction:{color:NIGHT334.accent,fontSize:12,fontWeight:'800'},
   exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   exploreIntro: { flex: 1, gap: 3 },
-  exploreEyebrow305:{fontSize:10,fontWeight:'800',letterSpacing:1.4,color:AM108.primaryDark},
-  exploreHeading: {fontSize:AM108.type.display,fontWeight:'800',color:AM108.ink,letterSpacing:-1.2},
-  exploreSubheading: {fontSize:14,color:AM108.textSecondary,lineHeight:20},
-  refreshButton: { width: 44, height: 44, backgroundColor: AM108.primarySoft,
-    alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  exploreEyebrow305:{fontSize:9,fontWeight:'800',letterSpacing:1.2,color:NIGHT334.muted},
+  exploreHeading: {fontSize:AM108.type.display,fontWeight:'800',color:NIGHT334.text,letterSpacing:-1.2},
+  exploreSubheading: {fontSize:14,color:NIGHT334.muted,lineHeight:20},
+  refreshButton: { width: 44, height: 44, backgroundColor:NIGHT334.control,
+    alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
   refreshDisabled: { opacity: 0.45 },
-  refreshText: { fontSize: 27, color: '#1769c2', lineHeight: 30 },
+  refreshText: { fontSize: 27, color:NIGHT334.accent, lineHeight: 30 },
   mapPickerToggle94:{minHeight:44,flexDirection:'row',alignItems:'center',
     justifyContent:'space-between',paddingHorizontal:12,paddingVertical:7,
-    backgroundColor:'#f3f8ff',borderBottomWidth:1,borderColor:'#dfebfa',gap:8},
-  mapPickerToggleTitle94:{fontSize:12,fontWeight:'800',color:'#2b4f73',flex:1},
-  mapPickerToggleSummary94:{fontSize:11,color:'#587b9b',fontWeight:'700'},
-  mapPickerToggleArrow94:{fontSize:20,color:'#3b79b8',minWidth:18,textAlign:'center'},
-  mapQuickPicker91:{padding:10,borderRadius:13,borderColor:'#dce8f5',
-    borderWidth:1,backgroundColor:'#fff',gap:8},
+    backgroundColor:NIGHT334.control,borderBottomWidth:1,borderColor:NIGHT334.border,gap:8},
+  mapPickerToggleTitle94:{fontSize:12,fontWeight:'800',color:NIGHT334.text,flex:1},
+  mapPickerToggleSummary94:{fontSize:11,color:NIGHT334.accent,fontWeight:'700'},
+  mapPickerToggleArrow94:{fontSize:20,color:NIGHT334.accent,minWidth:18,textAlign:'center'},
+  mapQuickPicker91:{padding:10,borderRadius:13,borderColor:NIGHT334.border,
+    borderWidth:1,backgroundColor:NIGHT334.surface,gap:8},
   mapQuickPickerHeader91:{flexDirection:'row',alignItems:'center',
     justifyContent:'space-between',gap:8},
-  mapQuickPickerTitle91:{fontSize:12,fontWeight:'800',color:'#23446c',flexShrink:1},
-  mapQuickPickerCount91:{fontSize:11,fontWeight:'700',color:'#617d99'},
+  mapQuickPickerTitle91:{fontSize:12,fontWeight:'800',color:NIGHT334.text,flexShrink:1},
+  mapQuickPickerCount91:{fontSize:11,fontWeight:'700',color:NIGHT334.muted},
   mapQuickPickerRow91:{gap:8,paddingVertical:2,paddingRight:5},
   mapQuickPickerChip91:{minWidth:142,maxWidth:172,minHeight:58,
     paddingHorizontal:11,paddingVertical:9,borderRadius:11,justifyContent:'center',
-    backgroundColor:'#f4f8fd',borderWidth:1,borderColor:'#e1eaf4',gap:4},
-  mapQuickPickerSelected91:{backgroundColor:'#e1efff',borderColor:'#3488da'},
-  mapQuickPickerName91:{fontSize:12,color:'#34526e',fontWeight:'800'},
-  mapQuickPickerNameSelected91:{color:'#135fa9'},
-  mapQuickPickerPlace91:{fontSize:10,color:'#677e96'},
-  mapQuickPickerHint91:{fontSize:10,color:'#6d8196',textAlign:'center'},
-  mapFocusLocation93:{fontSize:11,color:'#587391',fontWeight:'700'},
+    backgroundColor:NIGHT334.control,borderWidth:1,borderColor:NIGHT334.border,gap:4},
+  mapQuickPickerSelected91:{backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  mapQuickPickerName91:{fontSize:12,color:NIGHT334.text,fontWeight:'800'},
+  mapQuickPickerNameSelected91:{color:NIGHT334.onAccent},
+  mapQuickPickerPlace91:{fontSize:10,color:NIGHT334.muted},
+  mapQuickPickerHint91:{fontSize:10,color:NIGHT334.muted,textAlign:'center'},
+  mapFocusLocation93:{fontSize:11,color:NIGHT334.muted,fontWeight:'700'},
   mapFocusShortcuts93:{flexDirection:'row',alignItems:'center',gap:8,
-    paddingHorizontal:10,paddingVertical:8,backgroundColor:'#f5f9ff'},
+    paddingHorizontal:10,paddingVertical:8,backgroundColor:NIGHT334.surface},
   mapFocusShortcutButton93:{flex:1,minHeight:44,alignItems:'center',
-    justifyContent:'center',backgroundColor:'#e4f0ff',borderRadius:10,
+    justifyContent:'center',backgroundColor:NIGHT334.control,borderRadius:10,
     paddingHorizontal:6},
-  mapFocusShortcutText93:{color:'#1769c2',fontWeight:'800',fontSize:12},
-  mapListReturn93:{backgroundColor:'#eef5ff',borderRadius:13,
-    padding:12,borderWidth:1,borderColor:'#cfe1f7',gap:8},
+  mapFocusShortcutText93:{color:NIGHT334.accent,fontWeight:'800',fontSize:12},
+  mapListReturn93:{backgroundColor:NIGHT334.surface,borderRadius:13,
+    padding:12,borderWidth:1,borderColor:NIGHT334.border,gap:8},
   mapListReturnCopy93:{gap:3},
-  mapListReturnOverline93:{fontSize:10,color:'#4d7ca8',fontWeight:'800'},
-  mapListReturnTitle93:{fontSize:14,color:'#163c66',fontWeight:'800'},
-  mapListReturnMeta93:{fontSize:11,color:'#536f8a'},
+  mapListReturnOverline93:{fontSize:10,color:NIGHT334.muted,fontWeight:'800'},
+  mapListReturnTitle93:{fontSize:14,color:NIGHT334.text,fontWeight:'800'},
+  mapListReturnMeta93:{fontSize:11,color:NIGHT334.muted},
   mapListReturnActions93:{flexDirection:'row',alignItems:'center',gap:8},
   mapListReturnButton93:{flex:1,minHeight:44,justifyContent:'center',
-    alignItems:'center',backgroundColor:'#dcecff',borderRadius:10},
+    alignItems:'center',backgroundColor:NIGHT334.control,borderRadius:10},
   mapListReturnDismiss93:{minWidth:44,minHeight:44,justifyContent:'center',
-    alignItems:'center',backgroundColor:'#e6effa',borderRadius:10},
-  mapListReturnButtonText93:{fontWeight:'800',fontSize:12,color:'#1769c2'},
+    alignItems:'center',backgroundColor:NIGHT334.control,borderRadius:10},
+  mapListReturnButtonText93:{fontWeight:'800',fontSize:12,color:NIGHT334.accent},
   mapQuickPageNav92:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:5},
   mapQuickPageButton92:{minHeight:44,justifyContent:'center',alignItems:'center',
-    paddingHorizontal:10,backgroundColor:'#eaf3ff',borderRadius:10},
+    paddingHorizontal:10,backgroundColor:NIGHT334.control,borderRadius:10},
   mapQuickPageDisabled92:{opacity:0.4},
-  mapQuickPageText92:{fontSize:11,fontWeight:'800',color:'#1769c2'},
+  mapQuickPageText92:{fontSize:11,fontWeight:'800',color:NIGHT334.accent},
   exploreSearchRow: { flexDirection:'row',alignItems:'center',
-    backgroundColor:AM108.surface,borderRadius:AM108.radius.button,borderWidth:1,
-    borderColor:AM108.line,minHeight:54,paddingHorizontal:14,gap:8,
-    shadowColor:'#24466e',shadowOpacity:0.04,shadowOffset:{width:0,height:3},
-    shadowRadius:6,elevation:1 },
-  searchGlyph: { fontSize: 25, color: '#6d84a0' },
-  exploreSearchInput: { flex: 1, fontSize: 16, color: '#1a2c45', paddingVertical: 12 },
-  clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
-  quickDiscover90:{gap:7,paddingVertical:3},
+    backgroundColor:NIGHT334.search,borderRadius:19,borderWidth:1,
+    borderColor:NIGHT334.border,minHeight:50,paddingHorizontal:14,gap:8 },
+  searchGlyph: { fontSize: 25, color:NIGHT334.muted },
+  exploreSearchInput: { flex: 1, fontSize: 16, color:NIGHT334.text, paddingVertical: 12 },
+  clearSearch: { padding: 7 }, clearSearchText: { color:NIGHT334.accent, fontSize: 13 },
+  quickDiscover90:{gap:4,paddingVertical:0},
   quickDiscoverHeading90:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
-  quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:'#25496e'},
-  quickDiscoverCount90:{fontSize:11,color:'#607994',flexShrink:1},
+  quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:NIGHT334.text},
+  quickDiscoverCount90:{fontSize:11,color:NIGHT334.muted,flexShrink:1},
   quickDiscoverChips90:{gap:7,alignItems:'center',paddingVertical:2,paddingRight:4},
   quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:12,
-    borderRadius:22,borderWidth:1,borderColor:AM108.border,backgroundColor:'#F6F8FC'},
-  quickDiscoverChipActive90:{backgroundColor:AM108.primarySoft,borderColor:'#A5B7FF'},
-  quickDiscoverChipText90:{fontSize:12,color:'#53718d',fontWeight:'700'},
-  quickDiscoverChipTextActive90:{color:'#1668ae',fontWeight:'800'},
+    borderRadius:22,borderWidth:1,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  quickDiscoverChipActive90:{backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  quickDiscoverChipText90:{fontSize:12,color:NIGHT334.muted,fontWeight:'700'},
+  quickDiscoverChipTextActive90:{color:NIGHT334.onAccent,fontWeight:'800'},
   quickDiscoverList90:{minHeight:44,alignItems:'center',justifyContent:'center',
-    borderRadius:10,backgroundColor:'#eef5ff',paddingHorizontal:12},
-  quickDiscoverListText90:{fontSize:12,fontWeight:'800',color:'#1769c2'},
-  quickMatches: { backgroundColor: '#fff', borderRadius: 13, padding: 10,
-    borderWidth: 1, borderColor: '#dfebfa', gap: 5 },
-  quickMatchesLabel: { color: '#4a6d94', fontWeight: '700', fontSize: 12, padding: 3 },
+    borderRadius:10,backgroundColor:NIGHT334.control,paddingHorizontal:12},
+  quickDiscoverListText90:{fontSize:12,fontWeight:'800',color:NIGHT334.accent},
+  quickMatches: { backgroundColor:NIGHT334.surface, borderRadius: 13, padding: 10,
+    borderWidth: 1, borderColor:NIGHT334.border, gap: 5 },
+  quickMatchesLabel: { color:NIGHT334.text, fontWeight: '700', fontSize: 12, padding: 3 },
   quickMatchRow: { flexDirection: 'row', alignItems: 'center', gap: 9,
     minHeight: 49, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9,
-    backgroundColor: '#f6f9fe' },
+    backgroundColor:NIGHT334.control },
   quickMatchCopy: { flex: 1, gap: 3 },
-  quickMatchTitle: { color: '#203850', fontWeight: '700', fontSize: 13 },
-  quickMatchLocation: { color: '#677e96', fontSize: 11 },
-  quickMatchArrow: { color: '#487cb2', fontSize: 22 },
+  quickMatchTitle: { color:NIGHT334.text, fontWeight: '700', fontSize: 13 },
+  quickMatchLocation: { color:NIGHT334.muted, fontSize: 11 },
+  quickMatchArrow: { color:NIGHT334.accent, fontSize: 22 },
   compactFiltersHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  compactFiltersToggle: { flex: 1, minHeight: 58, borderRadius: 13,
-    backgroundColor: '#f1f6fe', borderColor: '#dbe8f7', borderWidth: 1,
+  compactFiltersToggle: { flex: 1, minHeight: 48, borderRadius: 16,
+    backgroundColor:NIGHT334.control, borderColor:NIGHT334.border, borderWidth: 1,
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
   compactFiltersCopy: { flex: 1, gap: 2 },
-  compactFiltersTitle: { color: '#1e426c', fontSize: 13, fontWeight: '800' },
-  compactFiltersSummary: { color: '#607895', fontSize: 11 },
-  compactFiltersChevron: { color: '#427dbb', fontSize: 23, paddingLeft: 8 },
+  compactFiltersTitle: { color:NIGHT334.text, fontSize: 13, fontWeight: '800' },
+  compactFiltersSummary: { color:NIGHT334.muted, fontSize: 11 },
+  compactFiltersChevron: { color:NIGHT334.accent, fontSize: 23, paddingLeft: 8 },
   compactFiltersClear: { minHeight: 44, paddingHorizontal: 11,
-    borderRadius: 11, backgroundColor: '#eef3fa', justifyContent: 'center' },
-  compactFiltersClearText: { color: '#356da8', fontSize: 12, fontWeight: '800' },
-  compactFiltersPanel: { backgroundColor: '#f9fbff', borderColor: '#e2ebf7',
+    borderRadius: 11, backgroundColor:NIGHT334.control, justifyContent: 'center' },
+  compactFiltersClearText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  compactFiltersPanel: { backgroundColor:NIGHT334.surface, borderColor:NIGHT334.border,
     borderWidth: 1, borderRadius: 13, padding: 11, gap: 12 },
   timeFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   timeFilter: { paddingHorizontal: 12, paddingVertical: 8,
-    backgroundColor: '#f3f6fb', borderRadius: 11, borderWidth: 1, borderColor: '#e7edf5' },
-  timeFilterActive: { backgroundColor: '#e9f2ff', borderColor: '#c0d8fa' },
-  timeFilterText: { color: '#637890', fontWeight: '600', fontSize: 12 },
-  timeFilterTextActive: { color: '#1769c2', fontWeight: '800' },
+    backgroundColor:NIGHT334.control, borderRadius: 11, borderWidth: 1, borderColor:NIGHT334.border },
+  timeFilterActive: { backgroundColor:NIGHT334.accent, borderColor:NIGHT334.accent },
+  timeFilterText: { color:NIGHT334.muted, fontWeight: '600', fontSize: 12 },
+  timeFilterTextActive: { color:NIGHT334.onAccent, fontWeight: '800' },
   refineControls: { gap: 4 },
   registrationToggle: { alignSelf: 'flex-start', minHeight: 43, justifyContent: 'center',
-    backgroundColor: '#f1f5fb', borderRadius: 12, borderWidth: 1,
-    borderColor: '#dce5f1', paddingVertical: 10, paddingHorizontal: 13 },
-  registrationToggleActive: { backgroundColor: '#e7f5ed', borderColor: '#a4dcc0' },
-  registrationToggleText: { color: '#526982', fontSize: 13, fontWeight: '700' },
-  registrationToggleTextActive: { color: '#17734b' },
-  registrationHint: { color: '#65768b', fontSize: 11 },
+    backgroundColor:NIGHT334.control, borderRadius: 12, borderWidth: 1,
+    borderColor:NIGHT334.border, paddingVertical: 10, paddingHorizontal: 13 },
+  registrationToggleActive: { backgroundColor:NIGHT334.greenSurface, borderColor:NIGHT334.greenText },
+  registrationToggleText: { color:NIGHT334.muted, fontSize: 13, fontWeight: '700' },
+  registrationToggleTextActive: { color:NIGHT334.greenText },
+  registrationHint: { color:NIGHT334.muted, fontSize: 11 },
   sortControls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
-  sortLabel: { fontSize: 12, color: '#657991', fontWeight: '700', marginRight: 3 },
-  sortChip: { backgroundColor: '#f1f5fb', borderRadius: 11,
-    paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: '#e3eaf4' },
-  sortChipActive: { backgroundColor: '#e6f1ff', borderColor: '#a9cbf2' },
-  sortChipText: { fontSize: 12, color: '#5b7087', fontWeight: '700' },
-  sortChipTextActive: { color: '#1769c2', fontWeight: '800' },
+  sortLabel: { fontSize: 12, color:NIGHT334.muted, fontWeight: '700', marginRight: 3 },
+  sortChip: { backgroundColor:NIGHT334.control, borderRadius: 11,
+    paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor:NIGHT334.border },
+  sortChipActive: { backgroundColor:NIGHT334.accent, borderColor:NIGHT334.accent },
+  sortChipText: { fontSize: 12, color:NIGHT334.muted, fontWeight: '700' },
+  sortChipTextActive: { color:NIGHT334.onAccent, fontWeight: '800' },
   resultsHeader: { flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', gap: 10 },
-  resultsLabel:{color:AM108.ink,fontSize:14,fontWeight:'900',flex:1},
+  resultsLabel:{color:NIGHT334.text,fontSize:14,fontWeight:'900',flex:1},
   modeToggle:{flexDirection:'row',padding:4,gap:3,
-    backgroundColor:'#EDF0F6',borderRadius:18},
-  modeButton:{paddingHorizontal:13,paddingVertical:9,minHeight:40,
+    backgroundColor:NIGHT334.control,borderRadius:18},
+  modeButton:{paddingHorizontal:13,paddingVertical:8,minHeight:44,
     justifyContent:'center',borderRadius:14},
-  modeButtonActive:{backgroundColor:AM108.surface},
-  modeText: { color: '#677e99', fontSize: 12, fontWeight: '700' },
-  modeTextActive: { color: '#1769c2' },
+  modeButtonActive:{backgroundColor:NIGHT334.accent},
+  modeText: { color:NIGHT334.muted, fontSize: 12, fontWeight: '700' },
+  modeTextActive: { color:NIGHT334.onAccent },
   mapToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: 9, paddingHorizontal: 3 },
-  mapToolbarSummary: { color: '#617792', fontSize: 12, fontWeight: '700', flex: 1 },
-  mapBrowseStartButton: { backgroundColor: '#e7f5ed', borderRadius: 11,
+  mapToolbarSummary: { color:NIGHT334.muted, fontSize: 12, fontWeight: '700', flex: 1 },
+  mapBrowseStartButton: { backgroundColor:NIGHT334.control, borderRadius: 11,
     paddingHorizontal: 10, minHeight: 41, justifyContent: 'center' },
-  mapBrowseStartText: { color: '#20744d', fontSize: 12, fontWeight: '800' },
-  mapShowAllButton: { backgroundColor: '#e6f0ff', borderRadius: 11,
+  mapBrowseStartText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  mapShowAllButton: { backgroundColor:NIGHT334.control, borderRadius: 11,
     paddingHorizontal: 12, paddingVertical: 10, minHeight: 41, justifyContent: 'center' },
   mapShowAllDisabled: { opacity: 0.45 },
-  mapShowAllText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
-  mapContainer:{backgroundColor:AM108.surface,borderRadius:22,overflow:'hidden',
-    borderWidth:1,borderColor:AM108.border},
+  mapShowAllText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  mapContainer:{backgroundColor:NIGHT334.surface,borderRadius:18,overflow:'hidden',
+    borderWidth:1,borderColor:NIGHT334.border},
   mapHeader307:{padding:AM108.spacing.md,flexDirection:'row',alignItems:'center',gap:8},
   mapHeaderCopy307:{flex:1,gap:3},
-  mapHeaderTitle307:{fontSize:AM108.type.title,fontWeight:'800',color:AM108.ink},
-  mapHeaderHint307:{fontSize:12,lineHeight:18,color:AM108.textSecondary},
-  mapPinCount307:{color:AM108.primaryDark,fontSize:12,fontWeight:'700',backgroundColor:AM108.primarySoft,
+  mapHeaderTitle307:{fontSize:AM108.type.title,fontWeight:'800',color:NIGHT334.text},
+  mapHeaderHint307:{fontSize:12,lineHeight:18,color:NIGHT334.muted},
+  mapPinCount307:{color:NIGHT334.accent,fontSize:12,fontWeight:'700',backgroundColor:NIGHT334.control,
     borderRadius:12,paddingHorizontal:10,paddingVertical:7,flexShrink:1},
   exploreMap: { height: 315, width: '100%' },
   mapFocusBanner: { padding: AM108.spacing.lg, flexDirection: 'row', flexWrap:'wrap',alignItems: 'center', gap: 12,
-    backgroundColor: AM108.surface, borderTopWidth:1,borderBottomWidth: 1, borderColor: AM108.border },
-  mapFocusCounter: { fontSize: 11, fontWeight: '700', color: '#28649a' },
+    backgroundColor:NIGHT334.surface, borderTopWidth:1,borderBottomWidth: 1, borderColor:NIGHT334.border },
+  mapFocusCounter: { fontSize: 11, fontWeight: '700', color:NIGHT334.accent },
   mapPinBrowseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#f8fbff', paddingHorizontal: 10, paddingVertical: 5, gap: 6 },
+    backgroundColor:NIGHT334.surface, paddingHorizontal: 10, paddingVertical: 5, gap: 6 },
   mapPinBrowseButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10,
-    borderRadius: 9, backgroundColor: '#e6f0ff' },
-  mapPinBrowseText: { fontSize: 12, fontWeight: '800', color: '#1769c2' },
-  mapPinBrowseHint: { flex: 1, textAlign: 'center', fontSize: 10, color: '#6b8199' },
+    borderRadius: 9, backgroundColor:NIGHT334.control },
+  mapPinBrowseText: { fontSize: 12, fontWeight: '800', color:NIGHT334.accent },
+  mapPinBrowseHint: { flex: 1, textAlign: 'center', fontSize: 10, color:NIGHT334.muted },
   mapFocusCopy: { flex: 1,minWidth:120,gap: 4 },
-  mapFocusCategory307:{fontSize:11,fontWeight:'700',color:AM108.primaryDark},
-  mapFocusTitle: { fontSize: 17,lineHeight:23,fontWeight: '800', color: AM108.ink },
-  mapFocusLocation: { fontSize: 11, color: '#5b7694' },
+  mapFocusCategory307:{fontSize:11,fontWeight:'700',color:NIGHT334.accent},
+  mapFocusTitle: { fontSize: 17,lineHeight:23,fontWeight: '800', color:NIGHT334.text },
+  mapFocusLocation: { fontSize: 11, color:NIGHT334.muted },
   mapFocusActions: { gap: 7, alignItems: 'stretch' },
-  mapFocusOpen: { backgroundColor: AM108.primary, borderRadius: 12,minHeight:44,
+  mapFocusOpen: { backgroundColor:NIGHT334.accent, borderRadius: 12,minHeight:44,
     paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center',justifyContent:'center' },
-  mapFocusSave: { backgroundColor: '#fff', borderRadius: 9,
-    borderWidth: 1, borderColor: AM108.line, minHeight: 44,
+  mapFocusSave: { backgroundColor:NIGHT334.control, borderRadius: 9,
+    borderWidth: 1, borderColor:NIGHT334.border, minHeight: 44,
     paddingHorizontal: 9, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
-  mapFocusSaveText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
-  mapFocusOpenText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  mapAttribution: { fontSize: 10, padding: 6, color: '#6a7c90' },
-  previewLabel: { fontSize: 16, fontWeight: '800', color: '#1a2c45', marginTop: 2 },
-  exploreEmpty: { backgroundColor: '#fff', alignItems: 'center', gap: 9,
+  mapFocusSaveText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  mapFocusOpenText: { color:NIGHT334.onAccent, fontSize: 12, fontWeight: '700' },
+  mapAttribution: { fontSize: 10, padding: 6, color:NIGHT334.muted },
+  previewLabel: { fontSize: 16, fontWeight: '800', color:NIGHT334.text, marginTop: 2 },
+  exploreEmpty: { backgroundColor:NIGHT334.canvas, alignItems: 'center', gap: 9,
     padding: 25, borderRadius: 16 },
   emptyEmoji: { fontSize: 34 },
-  emptyTitle: { color: '#253a54', fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  emptyDescription: { color: '#637890', textAlign: 'center', fontSize: 13 },
-  resetFilters: { marginTop: 7, backgroundColor: '#eaf3ff', borderRadius: 12,
+  emptyTitle: { color:NIGHT334.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  emptyDescription: { color:NIGHT334.muted, textAlign: 'center', fontSize: 13 },
+  resetFilters: { marginTop: 7, backgroundColor:NIGHT334.control, borderRadius: 12,
     paddingVertical: 11, paddingHorizontal: 17 },
-  resetFiltersText: { color: '#1769c2', fontWeight: '700' },
-  moreButton: { backgroundColor: '#edf5ff', padding: 14, borderRadius: 13, alignItems: 'center' },
-  moreButtonText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
+  resetFiltersText: { color:NIGHT334.accent, fontWeight: '700' },
+  moreButton: { backgroundColor:NIGHT334.control, padding: 14, borderRadius: 13, alignItems: 'center' },
+  moreButtonText: { color:NIGHT334.accent, fontSize: 13, fontWeight: '800' },
   content: { padding: 16, gap: 16, paddingBottom: 28 },
   quickAccounts: { gap: 9, backgroundColor: '#eef5ff', padding: 13,
     borderRadius: 12, borderWidth: 1, borderColor: '#d0e1f5' },
@@ -3035,34 +3031,34 @@ const styles = StyleSheet.create({
   unreadInline: { color: '#fff', backgroundColor: '#c63b57',
     overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12,
     fontSize: 11, fontWeight: '700' },
-  categoryShowcase109:{gap:12,paddingTop:5},
+  categoryShowcase109:{gap:5,paddingTop:0},
   categoryHeadingRow109:{flexDirection:'row',alignItems:'center',gap:9},
   categoryHeadingCopy109:{flex:1,gap:3},
-  categoryHeading109:{fontSize:21,fontWeight:'900',color:AM108.ink,letterSpacing:-0.4},
-  categorySubheading109:{fontSize:12,color:AM108.muted,fontWeight:'600'},
+  categoryHeading109:{fontSize:15,fontWeight:'800',color:NIGHT334.text,letterSpacing:-0.4},
+  categorySubheading109:{fontSize:11,color:NIGHT334.muted,fontWeight:'500'},
   categoryClear109:{minHeight:44,minWidth:64,borderRadius:16,
-    paddingHorizontal:11,backgroundColor:AM108.primarySoft,
+    paddingHorizontal:11,backgroundColor:NIGHT334.control,
     justifyContent:'center',alignItems:'center'},
-  categoryClearText109:{color:AM108.primaryDark,fontSize:12,fontWeight:'800'},
+  categoryClearText109:{color:NIGHT334.accent,fontSize:12,fontWeight:'800'},
   chips:{flexGrow:0},
-  chipContent:{gap:10,paddingRight:12,paddingVertical:4},
-  chip:{backgroundColor:AM108.surface,paddingHorizontal:13,paddingVertical:11,
-    borderRadius:20,borderWidth:1,borderColor:AM108.border},
-  categoryTile109:{width:139,minHeight:130,justifyContent:'space-between',gap:7,
+  chipContent:{gap:7,paddingRight:8,paddingVertical:2},
+  chip:{backgroundColor:NIGHT334.surface,paddingHorizontal:9,paddingVertical:7,
+    borderRadius:20,borderWidth:1,borderColor:NIGHT334.border},
+  categoryTile109:{width:116,minHeight:84,justifyContent:'center',gap:3,
     shadowColor:'#1A3155',shadowOpacity:0.045,shadowRadius:7,
     shadowOffset:{width:0,height:3},elevation:1},
-  activeChip:{backgroundColor:AM108.ink,borderRadius:20,borderColor:AM108.ink},
-  categoryIcon109:{width:43,height:43,borderRadius:15,
-    backgroundColor:AM108.primarySoft,justifyContent:'center',alignItems:'center'},
-  categoryIconSelected109:{backgroundColor:AM108.lime},
-  categoryEmoji109:{fontSize:23},
-  chipLabel:{fontSize:13,fontWeight:'900',color:AM108.ink,minHeight:17},
-  activeChipLabel:{color:'#FFFFFF'},
-  categoryCount109:{color:AM108.muted,fontSize:10,fontWeight:'800'},
-  categoryCountSelected109:{color:'#D7E2F6'},
-  categorySelectedNote109:{backgroundColor:AM108.primarySoft,
+  activeChip:{backgroundColor:NIGHT334.accent,borderRadius:20,borderColor:NIGHT334.accent},
+  categoryIcon109:{width:28,height:28,borderRadius:9,
+    backgroundColor:NIGHT334.control,justifyContent:'center',alignItems:'center'},
+  categoryIconSelected109:{backgroundColor:NIGHT334.accent},
+  categoryEmoji109:{fontSize:17},
+  chipLabel:{fontSize:13,fontWeight:'900',color:NIGHT334.text,minHeight:17},
+  activeChipLabel:{color:NIGHT334.onAccent},
+  categoryCount109:{color:NIGHT334.muted,fontSize:10,fontWeight:'800'},
+  categoryCountSelected109:{color:NIGHT334.onAccent},
+  categorySelectedNote109:{backgroundColor:NIGHT334.control,
     borderRadius:12,paddingVertical:10,paddingHorizontal:13},
-  categorySelectedText109:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  categorySelectedText109:{fontSize:12,fontWeight:'800',color:NIGHT334.accent},
   heading: { fontWeight: '700', fontSize: 28 }, subtitle: { fontWeight: '600', fontSize: 18 },
   section: { gap:10,padding:14,borderWidth:1,borderColor:'#e0e9f3',borderRadius:18,
     backgroundColor:'#fff' },

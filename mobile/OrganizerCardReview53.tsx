@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React from 'react';
 import {StyleSheet,Text,View} from 'react-native';
 import ExploreActivityCard from './ExploreActivityCard';
@@ -27,7 +28,7 @@ export default function OrganizerPublicPreview53({draft,startAt,endAt,editing,no
     </View>
     {preview.activity && (!editing || editing.status==='ACTIVE') ?
       <ExploreActivityCard activity={preview.activity}
-        onOpen={()=>undefined} preview now={now}/> :
+        onOpen={()=>undefined} preview now={now} night334/> :
       <View style={styles.incomplete} accessibilityRole="alert">
         <Text style={styles.incompleteTitle}>
           {editing && editing.status!=='ACTIVE'
@@ -55,7 +56,7 @@ export default function OrganizerPublicPreview53({draft,startAt,endAt,editing,no
   </View>;
 }
 
-const styles=StyleSheet.create({
+const baseStyles336=StyleSheet.create({
   frame:{backgroundColor:'#f2f7fc',borderRadius:17,padding:11,gap:11,
     borderWidth:1,borderColor:'#d8e6f6'},
   header:{flexDirection:'row',alignItems:'center',gap:9},
@@ -74,3 +75,18 @@ const styles=StyleSheet.create({
   note:{fontSize:11,color:'#597088',lineHeight:17},
   disclaimer:{fontSize:11,color:'#6c8097',lineHeight:17},
 });
+
+// v336: presentation-only night palette, existing organizer actions unchanged.
+const styles={...baseStyles336,...StyleSheet.create({
+  frame:{...baseStyles336.frame,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  overline:{...baseStyles336.overline,color:NIGHT334.accent},
+  heading:{...baseStyles336.heading,color:NIGHT334.text},
+  previewFlag:{...baseStyles336.previewFlag,backgroundColor:NIGHT334.control},
+  previewFlagText:{...baseStyles336.previewFlagText,color:NIGHT334.accent},
+  incomplete:{...baseStyles336.incomplete,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  incompleteTitle:{...baseStyles336.incompleteTitle,color:NIGHT334.text},
+  incompleteText:{...baseStyles336.incompleteText,color:NIGHT334.noticeText},
+  duration:{...baseStyles336.duration,color:NIGHT334.accent},
+  note:{...baseStyles336.note,color:NIGHT334.muted},
+  disclaimer:{...baseStyles336.disclaimer,color:NIGHT334.muted},
+})};

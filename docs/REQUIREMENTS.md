@@ -1,6 +1,6 @@
 # ActivityMap requirements
 
-Revised 15 October 2026 to match the [proposal](proposal/ActivityMap_Project_Proposal.pdf). Requirements describe the target; [STATUS.md](STATUS.md) records implementation and verification separately.
+**Candidate SRS — 29 November 2026.** The [15 October proposal](proposal/ActivityMap_Project_Proposal.pdf) remains the course baseline. This document updates the repository's earlier SRS to match the v300–v339 implemented candidate; it is not a fresh clause-by-clause audit of the original PDF. [Release evidence](RELEASE_CANDIDATE_V339.md) separates requirements from acceptance.
 
 ## Actors and system boundary
 
@@ -34,11 +34,11 @@ Map and chat are application features. FastAPI and Supabase are internal compone
 | ID | Rule |
 |---|---|
 | BR-01 | New publication or changed start time must satisfy `now < start_at <= now + 14 days`; end follows start. Other edits do not republish an ongoing activity. |
-| BR-02 | Join is allowed before or during an event if registration is open, capacity remains, status is ACTIVE and scheduled end has not passed. |
+| BR-02 | Join requires an ACTIVE, visible event, open registration, available capacity and a time strictly before scheduled start. Voluntary Leave also closes at scheduled start. |
 | BR-03 | Duplicate active joins fail. Leaving sets `left_at`; it does not delete attendance. A rejoin reactivates that event membership without erasing its recorded arrival. |
-| BR-04 | Normal completion ends registration/check-in. Chat remains accessible until scheduled end + 20 hours, even after early completion. |
-| BR-05 | Cancellation ends registration/check-in immediately, displays a notice and allows read-only chat until cancellation + 20 hours. |
-| BR-06 | Only active participants and the organizer have chat access. Expiration is checked on every request and database read; a scheduler is not required for access enforcement. |
+| BR-04 | Completion ends registration, check-in and group chat access immediately. An ACTIVE event's chat closes at its scheduled end. |
+| BR-05 | Cancellation ends registration, check-in and group chat access immediately. |
+| BR-06 | Only active participants and the organizer have group chat access while the event is ACTIVE and before scheduled end. Expiration is checked on every request and database read; a scheduler is not required for access enforcement. |
 | BR-07 | Attendance is optional per event. RFID and manual confirmation require active membership and an enabled check-in window ending no later than event end. |
 | BR-08 | One station has one current assignment. Assignment to another event is allowed after the former event ends, completes, is cancelled or is removed. A stale event ID is rejected. |
 | BR-09 | The first successful confirmation records timestamp/method. Repeated confirmation preserves the first record. |
@@ -53,3 +53,15 @@ Map and chat are application features. FastAPI and Supabase are internal compone
 - User JWTs preserve RLS. The station stores only its own revocable device secret, never a database/service-role key or user session.
 - Card identifiers and full attendance lists are private. A card UID is not strong identity proof.
 - OLED is optional. QR, BLE, offline sync, reliability scores and penalties are outside this pilot.
+
+## Implemented extensions (candidate scope)
+
+| ID | Requirement | Acceptance status |
+|---|---|---|
+| FR-11 | Save public activities and combine joined, organized and saved plans in a calendar; saved plans do not establish membership. | Mobile regression; device UI confirmed. |
+| FR-12 | Accepted friends can exchange direct messages; blocking revokes private communication access. | Restored-lab HTTP and regression; comprehensive live two-account test pending. |
+| FR-13 | Authorized group participants can reply, react and use supported media; moderation, pin and removal permissions are server enforced. | Restored-lab and regression evidence; full live media/role test pending. |
+| FR-14 | Organizer can correct attendance with a reason and current revision, retaining a private audit trail. | Baseline database/API tests; physical station integration pending. |
+| FR-15 | Users can inspect and unlink their own active card; administrator can revoke cards; station can be reused. | Baseline automated coverage; physical verification pending. |
+
+The initial Android-first target is retained as a course planning constraint; the recorded physical UI evidence is iPhone Expo Go. Native Android runtime and app-store release are not claimed.

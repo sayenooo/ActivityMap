@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React,{useEffect,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildCalendarHourGrid58} from './hourGridModel58';
@@ -170,7 +171,7 @@ export default function CalendarHourGrid58({
   </View>;
 }
 
-const styles=StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   container58:{borderRadius:14,backgroundColor:'#fff',borderWidth:1,
     borderColor:'#d9e5ef',padding:11,gap:10},
   header58:{flexDirection:'row',alignItems:'center',gap:8,minHeight:45},
@@ -219,3 +220,39 @@ const styles=StyleSheet.create({
   expired58:{fontSize:11,fontWeight:'800',color:'#ad5238'},
   footnote58:{fontSize:10,color:'#718497',lineHeight:16},
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  container58:{...baseStyles335.container58,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  heading58:{...baseStyles335.heading58,color:NIGHT334.text},
+  subtitle58:{...baseStyles335.subtitle58,color:NIGHT334.muted},
+  chevron58:{...baseStyles335.chevron58,color:NIGHT334.accent},
+  legendFree58:{...baseStyles335.legendFree58,color:NIGHT334.greenText},
+  legendBusy58:{...baseStyles335.legendBusy58,color:NIGHT334.dangerText},
+  legendTentative58:{...baseStyles335.legendTentative58,color:NIGHT334.noticeText},
+  durationLabel59:{...baseStyles335.durationLabel59,color:NIGHT334.text},
+  durationChip59:{...baseStyles335.durationChip59,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  durationActive59:{...baseStyles335.durationActive59,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  durationChipText59:{...baseStyles335.durationChipText59,color:NIGHT334.muted},
+  durationActiveText59:{...baseStyles335.durationActiveText59,color:NIGHT334.onAccent},
+  waiting58:{...baseStyles335.waiting58,color:NIGHT334.muted},
+  hourLabel58:{...baseStyles335.hourLabel58,color:NIGHT334.muted},
+  cell58:{...baseStyles335.cell58,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  available58:{...baseStyles335.available58,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  busy58:{...baseStyles335.busy58,backgroundColor:NIGHT334.dangerSurface,borderColor:NIGHT334.dangerText},
+  inBlock58:{...baseStyles335.inBlock58,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent},
+  start58:{...baseStyles335.start58,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  cellTime58:{...baseStyles335.cellTime58,color:NIGHT334.text},
+  cellStatus58:{...baseStyles335.cellStatus58,color:NIGHT334.greenText},
+  busyText58:{...baseStyles335.busyText58,color:NIGHT334.dangerText},
+  blockText58:{...baseStyles335.blockText58,color:NIGHT334.accent},
+  selectedText58:{...baseStyles335.selectedText58,color:NIGHT334.onAccent},
+  confirmPanel58:{...baseStyles335.confirmPanel58,backgroundColor:NIGHT334.control},
+  confirmTitle58:{...baseStyles335.confirmTitle58,color:NIGHT334.text},
+  confirmDetail58:{...baseStyles335.confirmDetail58,color:NIGHT334.muted},
+  confirmButton58:{...baseStyles335.confirmButton58,backgroundColor:NIGHT334.accent},
+  confirmText58:{...baseStyles335.confirmText58,color:NIGHT334.onAccent},
+  prompt58:{...baseStyles335.prompt58,color:NIGHT334.muted},
+  expired58:{...baseStyles335.expired58,color:NIGHT334.dangerText},
+  footnote58:{...baseStyles335.footnote58,color:NIGHT334.muted},
+})};

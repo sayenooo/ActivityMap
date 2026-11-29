@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
 import DayTimelinePanel51 from './DayTimelinePanel51';
@@ -379,7 +380,7 @@ export default function MyCalendarPanel46({
     </View>)}
   </View>;
 }
-const styles=StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   preferenceNotice61:{fontSize:11,color:'#a05b25',lineHeight:16},
   eventDetailButton64:{gap:7},
   chatShortcut64:{alignSelf:'flex-start',minHeight:44,
@@ -492,3 +493,79 @@ const styles=StyleSheet.create({
   detail:{color:'#667b95',fontSize:12},
   notice:{fontSize:11,color:'#a27724',fontWeight:'700'},
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  preferenceNotice61:{...baseStyles335.preferenceNotice61,color:NIGHT334.noticeText},
+  chatShortcut64:{...baseStyles335.chatShortcut64,backgroundColor:NIGHT334.greenSurface},
+  chatShortcutText64:{...baseStyles335.chatShortcutText64,color:NIGHT334.greenText},
+  suggestionsToggle62:{...baseStyles335.suggestionsToggle62,color:NIGHT334.accent},
+  planLabel112:{...baseStyles335.planLabel112,color:NIGHT334.accent},
+  planLabelLine112:{...baseStyles335.planLabelLine112,backgroundColor:NIGHT334.border},
+  container:{...baseStyles335.container,gap:12},
+  heading:{...baseStyles335.heading,color:NIGHT334.text},
+  subheading:{...baseStyles335.subheading,color:NIGHT334.muted},
+  nextUp:{...baseStyles335.nextUp,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18,padding:14},
+  nextUpOverline:{...baseStyles335.nextUpOverline,color:NIGHT334.accent},
+  nextUpCategory:{...baseStyles335.nextUpCategory,color:NIGHT334.text},
+  nextUpTitle:{...baseStyles335.nextUpTitle,color:NIGHT334.text},
+  nextUpTiming:{...baseStyles335.nextUpTiming,color:NIGHT334.accent},
+  nextUpUrgent:{...baseStyles335.nextUpUrgent,color:NIGHT334.noticeText},
+  nextUpMeta:{...baseStyles335.nextUpMeta,color:NIGHT334.muted},
+  nextUpLink:{...baseStyles335.nextUpLink,color:NIGHT334.accent},
+  noNextUp:{...baseStyles335.noNextUp,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  noNextUpText:{...baseStyles335.noNextUpText,color:NIGHT334.muted},
+  jumpButton:{...baseStyles335.jumpButton,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border},
+  jumpSelected:{...baseStyles335.jumpSelected,borderColor:NIGHT334.accent,backgroundColor:NIGHT334.control},
+  jumpText:{...baseStyles335.jumpText,color:NIGHT334.accent},
+  viewModes:{...baseStyles335.viewModes,backgroundColor:NIGHT334.control},
+  viewModeSelected:{...baseStyles335.viewModeSelected,backgroundColor:NIGHT334.accent},
+  viewModeText:{...baseStyles335.viewModeText,color:NIGHT334.muted},
+  viewModeTextSelected:{...baseStyles335.viewModeTextSelected,color:NIGHT334.onAccent},
+  weekPanel:{...baseStyles335.weekPanel,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  weekNav:{...baseStyles335.weekNav,backgroundColor:NIGHT334.control},
+  weekArrow:{...baseStyles335.weekArrow,color:NIGHT334.accent},
+  weekLabel:{...baseStyles335.weekLabel,color:NIGHT334.text},
+  weekDaySelected:{...baseStyles335.weekDaySelected,backgroundColor:NIGHT334.accent},
+  weekDayToday:{...baseStyles335.weekDayToday,borderColor:NIGHT334.accent},
+  weekdayText:{...baseStyles335.weekdayText,color:NIGHT334.muted},
+  weekNumber:{...baseStyles335.weekNumber,color:NIGHT334.text},
+  weekSelectedText:{...baseStyles335.weekSelectedText,color:NIGHT334.onAccent},
+  weekBadge:{...baseStyles335.weekBadge,backgroundColor:NIGHT334.greenSurface},
+  weekBadgeConflict:{...baseStyles335.weekBadgeConflict,backgroundColor:NIGHT334.notice},
+  weekBadgeSelected:{...baseStyles335.weekBadgeSelected,backgroundColor:NIGHT334.surface},
+  weekBadgeText:{...baseStyles335.weekBadgeText,color:NIGHT334.greenText},
+  weekBadgeSelectedText:{...baseStyles335.weekBadgeSelectedText,color:NIGHT334.accent},
+  weekCaption:{...baseStyles335.weekCaption,color:NIGHT334.muted},
+  dayModes:{...baseStyles335.dayModes,backgroundColor:NIGHT334.control},
+  dayModeSelected:{...baseStyles335.dayModeSelected,backgroundColor:NIGHT334.accent},
+  dayModeText:{...baseStyles335.dayModeText,color:NIGHT334.muted},
+  dayModeTextSelected:{...baseStyles335.dayModeTextSelected,color:NIGHT334.onAccent},
+  summaryRow:{...baseStyles335.summaryRow,backgroundColor:NIGHT334.control},
+  summaryText:{...baseStyles335.summaryText,color:NIGHT334.accent},
+  overlapBanner:{...baseStyles335.overlapBanner,backgroundColor:NIGHT334.notice,borderColor:NIGHT334.border},
+  overlapText:{...baseStyles335.overlapText,color:NIGHT334.noticeText},
+  dayHeading:{...baseStyles335.dayHeading,color:NIGHT334.text},
+  freeSlotsSection56:{...baseStyles335.freeSlotsSection56,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  freeSlotsHeading56:{...baseStyles335.freeSlotsHeading56,color:NIGHT334.text},
+  freeSlotsInfo56:{...baseStyles335.freeSlotsInfo56,color:NIGHT334.muted},
+  freeSlotsEmpty56:{...baseStyles335.freeSlotsEmpty56,color:NIGHT334.muted},
+  freeSlotButton56:{...baseStyles335.freeSlotButton56,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  freeSlotPeriod56:{...baseStyles335.freeSlotPeriod56,color:NIGHT334.greenText},
+  freeSlotTime56:{...baseStyles335.freeSlotTime56,color:NIGHT334.greenText},
+  freeSlotAction56:{...baseStyles335.freeSlotAction56,color:NIGHT334.greenText},
+  createOnDayButton:{...baseStyles335.createOnDayButton,backgroundColor:NIGHT334.accent},
+  createOnDayDisabled:{...baseStyles335.createOnDayDisabled,backgroundColor:NIGHT334.control},
+  createOnDayText:{...baseStyles335.createOnDayText,color:NIGHT334.onAccent},
+  createOnDayHint:{...baseStyles335.createOnDayHint,color:NIGHT334.muted},
+  empty:{...baseStyles335.empty,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  emptyTitle:{...baseStyles335.emptyTitle,color:NIGHT334.text},
+  emptyText:{...baseStyles335.emptyText,color:NIGHT334.muted},
+  event:{...baseStyles335.event,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  title:{...baseStyles335.title,color:NIGHT334.text},
+  joined:{...baseStyles335.joined,backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  organized:{...baseStyles335.organized,backgroundColor:NIGHT334.control,color:NIGHT334.accent},
+  saved:{...baseStyles335.saved,backgroundColor:NIGHT334.notice,color:NIGHT334.noticeText},
+  detail:{...baseStyles335.detail,color:NIGHT334.muted},
+  notice:{...baseStyles335.notice,color:NIGHT334.noticeText},
+})};
