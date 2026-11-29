@@ -36,7 +36,7 @@ import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
-import {categoryCounts109,categoryCountText109} from './categoryCounts109';
+import {categoryCounts109,categoryCountText109,availableActivityCategories} from './categoryCounts109';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
@@ -1106,12 +1106,9 @@ export default function App() {
   useEffect(() => {
     if (exploreMode !== 'map') setMapIsReady(false);
   }, [exploreMode]);
-  const availableCategories = Array.from(new Map(
+  const availableCategories = availableActivityCategories(
     filterDiscoverableActivities(items, '', '', discoveryNow)
-      .map(activity => activity.category.trim())
-      .filter(Boolean)
-      .map(name => [name.toLocaleLowerCase(), name] as const)
-  ).values()).sort((a, b) => a.localeCompare(b));
+  );
   // v109 category counts are real, public discovery records (before search,
   // date and joinability filters); these are discoverable, not guaranteed spots.
   const categoryTotals109=categoryCounts109(liveDiscoverable);
@@ -2313,7 +2310,7 @@ export default function App() {
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
             <Text style={styles.emptyEmoji}>🧭</Text>
-            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':liveDiscoverable.length===0?'No upcoming activities yet':category&&!(categoryTotals109.get(category.trim().toLocaleLowerCase())||0)?`No ${category} activities yet`:'No activities match these filters'}</Text>
             <Text style={styles.emptyDescription}>{favoritesOnly
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
               :connection==='Unable to load activities. Tap Refresh.'?'Check your connection and tap Refresh.':liveDiscoverable.length===0?'Check back later or refresh for new activities.':'Try a different category, date or search phrase.'}</Text>

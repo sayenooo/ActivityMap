@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import ts from 'typescript';
-import {categoryCounts109,categoryCountText109} from '../categoryCounts109.ts';
+import {categoryCounts109,categoryCountText109,availableActivityCategories,ACTIVITY_CATEGORIES} from '../categoryCounts109.ts';
 import {activityCategoryVisual108} from '../activityMapTheme108.ts';
 
 const read=file=>readFileSync(new URL(file,import.meta.url),'utf8');
@@ -81,7 +81,7 @@ test('v109 counts are explicitly discoverable, not guaranteed open spots',()=>{
  assert.ok(!helper.includes('registration_open'));
 });
 
-test('v109 shelf includes one All category and server-owned actual options',()=>{
+test('v109 shelf includes one All category, fixed interests and existing custom options',()=>{
  assert.ok(app.includes('Find your vibe'));
  assert.ok(app.includes('availableCategories.length > 0'));
  assert.ok(app.includes('{availableCategories.map(option => {'));
@@ -136,4 +136,14 @@ test('v109 new and touched source parse as TypeScript/TSX',()=>{
   assert.deepEqual(ast.parseDiagnostics.map(d=>
    ts.flattenDiagnosticMessageText(d.messageText,'\n')),[],filename);
  }
+});
+
+test('catalog keeps every standard category visible with zero or sports-only inventory',()=>{
+ assert.deepEqual(availableActivityCategories([]),[...ACTIVITY_CATEGORIES]);
+ assert.deepEqual(availableActivityCategories([{category:' SPORTS '}]),[...ACTIVITY_CATEGORIES]);
+ assert.equal(categoryCountText109(categoryCounts109([{category:'Sports'}]).get('study')||0),'0 activities');
+});
+test('catalog preserves custom categories without duplicate standard or custom names',()=>{
+ assert.deepEqual(availableActivityCategories([{category:' study '},{category:'Hiking'},{category:' hiking '},{category:'Chess'}]),[...ACTIVITY_CATEGORIES,'Chess','Hiking']);
+ assert.ok(app.includes('availableActivityCategories('));
 });

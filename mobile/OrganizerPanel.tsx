@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {ACTIVITY_CATEGORIES} from './categoryCounts109';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -1076,7 +1077,7 @@ export default function OrganizerPanel({
 
         <Text style={styles.label}>Category *</Text>
         <View style={styles.categoryOptions}>
-          {['Sports', 'Study', 'Social', 'Arts', 'Outdoors'].map(option =>
+          {ACTIVITY_CATEGORIES.map(option =>
             <Pressable key={option} accessibilityRole="button"
               accessibilityLabel={`Choose ${option} category`}
               accessibilityState={{ selected: draft.category === option }}

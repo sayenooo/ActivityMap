@@ -47,8 +47,8 @@ test('v111 stepper is visually clear but its steps remain non-navigational',()=>
  assert.ok(!part.includes('setWizardStep('));
 });
 
-test('v111 five categories are interactive with real selection state and no categories invented',()=>{
- assert.ok(organizer.includes("['Sports', 'Study', 'Social', 'Arts', 'Outdoors'].map(option"));
+test('v111 shared categories are interactive with real selection state',()=>{
+ assert.ok(organizer.includes("ACTIVITY_CATEGORIES.map(option"));
  assert.ok(organizer.includes('accessibilityLabel={\`Choose \${option} category\`}'));
  assert.ok(organizer.includes('accessibilityState={{ selected: draft.category === option }}'));
  assert.ok(organizer.includes("onPress={() => change('category', option)}"));
