@@ -142,7 +142,8 @@ export default function App() {
   const [directInboxLoading, setDirectInboxLoading] = useState(true);
   const [directInboxError, setDirectInboxError] = useState('');
   const [directInboxRefreshTick, setDirectInboxRefreshTick] = useState(0);
-  const [category, setCategory] = useState('');
+  const [category, setCategoryValue] = useState('');
+  const categoryFitPending = useRef(false);
   const [search, setSearch] = useState('');
   const [exploreMode, setExploreMode] = useState<'map' | 'list'>('list');
   const [mapFocusId, setMapFocusId] = useState<string | null>(null);
@@ -1180,6 +1181,21 @@ export default function App() {
     pendingListScroll93.current=true;
     setExploreMode('list');
   }
+  function setCategory(next:string) {
+    if(next!==category){
+      setCategoryValue(next);
+      setMapFocusId(null);
+      setVisibleLimit(20);
+      categoryFitPending.current=true;
+    }
+  }
+  useEffect(()=>{
+    if(!categoryFitPending.current || exploreMode!=='map' || screen!=='explore' || !mapIsReady || !exploreMapRef.current)return;
+    if(focusedMapActivity){categoryFitPending.current=false;return;}
+    if(mapFocusId || visibleMapViewport.kind==='empty')return;
+    categoryFitPending.current=false;
+    showAllVisiblePins();
+  },[category,exploreMode,screen,mapIsReady,mapFocusId,focusedMapActivity,visibleMapViewport]);
   function showAllVisiblePins() {
     // A cancelled/expired/filtered activity never enters this current viewport.
     if (!mapIsReady || !exploreMapRef.current || visibleMapViewport.kind === 'empty') return;
@@ -2290,7 +2306,7 @@ export default function App() {
               {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
               {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
                 coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-                pinColor={focusedMapActivity?.id === a.id ? AM108.primary : undefined}
+                pinColor={focusedMapActivity?.id === a.id ? AM108.primary : activityCategoryVisual108(a.category).accent}
                 title={a.title} description={a.location_name}
                 onPress={() => setMapFocusId(a.id)} />)}
             </MapView>
@@ -2479,7 +2495,7 @@ export default function App() {
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
             <Text style={styles.emptyEmoji}>🧭</Text>
-            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':category&&!(categoryTotals109.get(category.trim().toLocaleLowerCase())||0)?`No ${category} activities yet`:liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
             <Text style={styles.emptyDescription}>{favoritesOnly
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
               :connection==='Unable to load activities. Tap Refresh.'?'Check your connection and tap Refresh.':liveDiscoverable.length===0?'Check back later or refresh for new activities.':'Try a different category, date or search phrase.'}</Text>
