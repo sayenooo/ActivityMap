@@ -126,7 +126,9 @@ test('v178 both message screens keep v121 avatar affordances within new night su
   assert.ok(source.includes('chatAvatar121:'));
   assert.ok(source.includes('chatAvatarText121:'));
  }
- assert.ok(group.includes('listContent:{paddingHorizontal:12'));
+ assert.ok(group.includes('listContent:{paddingHorizontal:13,paddingVertical:16'));
+ assert.ok(group.includes('contentContainerStyle={styles.listContent}'));
+ assert.ok(direct.includes('contentContainerStyle={styles.listContent}'));
  assert.ok(direct.includes('listContent:{paddingHorizontal:12'));
 });
 test('v121 direct chat still uses existing member-only APIs and never guesses statuses',()=>{

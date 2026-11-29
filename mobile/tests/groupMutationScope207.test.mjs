@@ -53,17 +53,27 @@ test('v207 edit error and busy cleanup cannot affect a different group',()=>{
 
 test('v207 delete confirmation from an old group cannot dispatch a request',()=>{
   assert.ok(deleteBody.includes('const startedRevision207=mutationOwner207.current.revision;'));
-  const handler=deleteBody.slice(deleteBody.indexOf("onPress:()=>{"));
-  assert.ok(handler.indexOf('if(!currentGroupSend202(startedRevision207,mutationOwner207.current)||')<
-    handler.indexOf('void onDeleteMessage(message.id)'));
+  const start=deleteBody.indexOf("onPress:()=>{");
+  assert.ok(start>=0);
+  const handler=deleteBody.slice(start);
+  const gate=handler.indexOf('if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;');
+  const lock=handler.indexOf("!beginGroupMutation216('delete',message.id,startedRevision207))return;");
+  const dispatch=handler.indexOf('void onDeleteMessage(message.id)');
+  assert.ok(gate>=0&&lock>gate&&dispatch>lock);
+  assert.ok(handler.slice(gate,dispatch).includes('if(!canDeleteOwnText(message)||'));
 });
 
 test('v207 delete completion cannot close the new group action menu or edit composer',()=>{
+  const start=deleteBody.indexOf('void onDeleteMessage(message.id).then(()=>{');
+  const end=deleteBody.indexOf('}).catch(reason=>{',start);
+  assert.ok(start>=0&&end>start);
+  const success=deleteBody.slice(start,end);
+  const gate=success.indexOf('if(!currentGroupSend202(startedRevision207,mutationOwner207.current))return;');
+  assert.ok(gate>=0);
   for(const required of [
-    'if(!currentGroupSend202(startedRevision207,mutationOwner207.current)||',
     'setActionMessage(current=>current?.id===message.id?null:current);',
     'setEditingMessage(current=>current?.id===message.id?null:current);',
-  ])assert.ok(deleteBody.includes(required),required);
+  ])assert.ok(success.indexOf(required)>gate,required);
 });
 
 test('v207 delete failure and busy cleanup ignore stale promises',()=>{
