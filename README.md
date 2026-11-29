@@ -1,16 +1,14 @@
-# ActivityMap
-
-[**Current Night Edition v341 demo**](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux) · [Category PR #62](https://github.com/sayenooo/ActivityMap/pull/62) · [Night Edition base PR #60](https://github.com/sayenooo/ActivityMap/pull/60)
-
-> **Repository navigation:** the default `main` branch is the earlier integration baseline. The tested Night Edition application and current technical documentation are on the linked demo branch, not yet merged. Use the v341 links for the current candidate and the pinned v339 instructions below only as a fallback. Do not launch the older `main` checkout expecting Night Edition.
+# ActivityMap — Night Edition v341
 
 **Discover activities. Join people. Make plans together.**
 
-ActivityMap is a mobile-first social discovery and event coordination app developed for a Software Engineering semester project. Explore real activities on a map, join an event, talk to its members, plan your schedule and manage attendance.
+Mobile-first campus activity discovery and event coordination platform for a Software Engineering semester project.
 
-> **Historical fallback — Night Edition v339 (29 November 2026).** The mobile source at [83df5c8](https://github.com/sayenooo/ActivityMap/commit/83df5c804bea6d0dd82b3eed407d453ce60c43b5) passed 4,675/4,675 local automated tests and TypeScript. The team confirmed the five-tab interface on iPhone through Expo Go. This is not a native store release or complete two-account/physical RFID acceptance.
+[Project homepage](https://github.com/sayenooo/ActivityMap) · [Run this candidate](docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md) · [Defense walkthrough](docs/DEFENSE_DEMO_V341.md) · [Verification evidence](docs/RELEASE_CANDIDATE_V341.md) · [Documentation index](docs/README.md)
 
-[Current defense demo](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/DEFENSE_DEMO_V341.md) · [Current verification](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/RELEASE_CANDIDATE_V341.md) · [Draft release notes](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_NOTES_V339.md) · [Documentation index](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/README.md) · [Original proposal](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/proposal/ActivityMap_Project_Proposal.pdf)
+| Local regression | Expo export | Device |
+| --- | --- | --- |
+| 4,683 / 4,683 PASS before dependency update | Android Metro PASS after update | iPhone Expo Go launch confirmed |
 
 ## Category UX — v341 (current demo candidate)
 
@@ -30,6 +28,9 @@ executing any steps; no green hosted CI is claimed.
 [**Five-minute defense demo**](docs/DEFENSE_DEMO_V341.md) ·
 [**Release candidate evidence**](docs/RELEASE_CANDIDATE_V341.md)
 
+<details>
+<summary>Developer reproducibility and legacy notes</summary>
+
 The default main branch is the earlier integration baseline, not the
 current Night Edition demo. The old organizer/chat launcher branches are
 retained for legacy demos only, not the latest integration target.
@@ -46,6 +47,8 @@ manifest before installation. The historical Expo 57 lockfile issue is
 documented in [v120 readiness](docs/DEMO_FINAL_V120.md); it is not a
 claim that the current lockfile is stale. Reproducible mobile CI requires
 the strict lockfile gate and the actual test run.
+
+</details>
 
 ## Screenshots
 
