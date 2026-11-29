@@ -14,6 +14,7 @@ The [five-page proposal](proposal/ActivityMap_Project_Proposal.pdf), revised 15 
 | [Final acceptance M343](FINAL_ACCEPTANCE_M343.md) | Current infrastructure preflight and supervised remaining tests |
 | [Draft release notes](RELEASE_NOTES_V339.md) | Candidate highlights, exact versions and release gates |
 | [Defense demo v339](DEFENSE_DEMO_V339.md) | Current classroom launch, timed demo and fallback |
+| [Defense Q&A](DEFENSE_QA_V339.md) | Twenty English practice questions and evidence-based answers |
 | [User interface](UI.md) | Screen scope and implemented/planned differences |
 | [Plan](PLAN.md) | SDLC, 13-week schedule, WBS, proposed ownership, effort and hardware allowance |
 | [Verification](VERIFICATION.md) | Automated checks and the physical demonstration protocol |
