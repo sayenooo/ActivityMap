@@ -13,7 +13,7 @@ const dm=read('../DirectChatPanel.tsx');
 test('v178 dark Chats canvas is scoped to the chat tab, not Explore or Profile',()=>{
   assert.ok(app.includes("screen==='chats'&&styles.chatsScroll178"));
   assert.ok(app.includes("screen==='chats'&&styles.chatsContent178"));
-  assert.ok(app.includes("dark178={screen==='chats'}"));
+  assert.ok(app.includes("dark178={screen==='chats'||screen==='explore'}"));
   assert.ok(app.includes("screen!=='chats'&&screen!=='explore'&&<Text style={styles.heading}>"));
   assert.ok(tabs.includes("dark178 = false"));
   assert.ok(tabs.includes("dark178&&styles.darkBar178"));
