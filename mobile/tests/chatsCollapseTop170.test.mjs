@@ -79,7 +79,8 @@ test('v170 helpers never initiate network, persistent storage or read receipts',
   assert.equal(helper.includes(bad),false,bad);
 });
 test('v170 app already uses one parent vertical ScrollView',()=>{
- assert.ok(app.includes("<ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}"));
+ assert.match(app, /<ScrollView\s+ref=\{mainScrollRef\}\s+style=\{\[styles\.scroll,\s*screen==='chats'&&styles\.chatsScroll178(?:,|\])/);
+ assert.equal((app.match(/<ScrollView\s+ref=\{mainScrollRef\}/g)||[]).length,1);
  assert.ok(app.includes('<UnifiedChatsPanel key={userId}'));
 });
 test('v170 App wires collapse to existing parent ScrollView instead of a new scroll',()=>{
