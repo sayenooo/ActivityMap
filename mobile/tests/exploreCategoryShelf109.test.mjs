@@ -107,8 +107,8 @@ test('v109 selected category shows accurate filtered result count',()=>{
 test('v109 shelf supports a narrow iPhone with horizontal scrolling and bounded cards',()=>{
  assert.ok(app.includes('<ScrollView horizontal showsHorizontalScrollIndicator={false}'));
  assert.ok(app.includes('keyboardShouldPersistTaps="handled"'));
- assert.ok(app.includes('categoryTile109:{width:139,minHeight:130'));
- assert.ok(app.includes('categoryIcon109:{width:43,height:43'));
+ assert.ok(app.includes('categoryTile109:{width:116,minHeight:84'));
+ assert.ok(app.includes('categoryIcon109:{width:28,height:28'));
  assert.ok(app.includes('numberOfLines={2}>{option}</Text>'));
 });
 

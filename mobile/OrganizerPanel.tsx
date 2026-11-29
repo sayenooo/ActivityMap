@@ -1766,7 +1766,7 @@ const baseStyles336=StyleSheet.create({
 
 // v336: presentation-only night palette, existing organizer actions unchanged.
 const styles={...baseStyles336,...StyleSheet.create({
-  section:{...baseStyles336.section,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18,padding:14},
+  section:{...baseStyles336.section,borderWidth:0,backgroundColor:NIGHT334.canvas,borderRadius:0,padding:0},
   editor:{...baseStyles336.editor,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18,padding:14},
   draftRecovery:{...baseStyles336.draftRecovery,borderColor:NIGHT334.accent,backgroundColor:NIGHT334.selection},
   draftRecoveryTitle:{...baseStyles336.draftRecoveryTitle,color:NIGHT334.text},
@@ -1777,9 +1777,9 @@ const styles={...baseStyles336,...StyleSheet.create({
   draftSecondaryText:{...baseStyles336.draftSecondaryText,color:NIGHT334.accent},
   draftSaveHint:{...baseStyles336.draftSaveHint,color:NIGHT334.greenText},
   draftStorageWarning:{...baseStyles336.draftStorageWarning,color:NIGHT334.noticeText,backgroundColor:NIGHT334.notice},
-  hubContainer:{...baseStyles336.hubContainer,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18,padding:14},
+  hubContainer:{...baseStyles336.hubContainer,borderWidth:0,backgroundColor:NIGHT334.canvas,borderRadius:0,padding:0,gap:10},
   hubHeading:{...baseStyles336.hubHeading,color:NIGHT334.text},
-  hubMetric:{...baseStyles336.hubMetric,backgroundColor:NIGHT334.control},
+  hubMetric:{...baseStyles336.hubMetric,backgroundColor:NIGHT334.control,paddingVertical:10,borderRadius:14},
   hubMetricValue:{...baseStyles336.hubMetricValue,color:NIGHT334.accent},
   hubMetricLabel:{...baseStyles336.hubMetricLabel,color:NIGHT334.muted},
   hubSpotlight:{...baseStyles336.hubSpotlight,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
@@ -1826,7 +1826,7 @@ const styles={...baseStyles336,...StyleSheet.create({
   organizedResetText:{...baseStyles336.organizedResetText,color:NIGHT334.accent},
   organizedLoadMore:{...baseStyles336.organizedLoadMore,backgroundColor:NIGHT334.control},
   organizedLoadMoreText:{...baseStyles336.organizedLoadMoreText,color:NIGHT334.accent},
-  heading:{...baseStyles336.heading,color:NIGHT334.text},
+  heading:{...baseStyles336.heading,color:NIGHT334.text,fontSize:20},
   label:{...baseStyles336.label,color:NIGHT334.text},
   hint:{...baseStyles336.hint,color:NIGHT334.muted},
   unreadNote:{...baseStyles336.unreadNote,color:NIGHT334.dangerText},
