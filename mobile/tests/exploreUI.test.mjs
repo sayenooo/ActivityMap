@@ -18,7 +18,8 @@ test('Explore defaults to Map but can toggle to an accessible List', () => {
 
 test('Explore keeps secure server discovery and categories/search', () => {
   assert.ok(app.includes("filterDiscoverableActivities(items, category, search, discoveryNow)"));
-  assert.ok(app.includes("filterDiscoverableActivities(items, '', '', discoveryNow)"));
+  assert.match(app,/const\s+liveDiscoverable\s*=\s*filterDiscoverableActivities\(items,\s*'',\s*'',\s*discoveryNow\)/);
+  assert.ok(app.includes('availableCategories340(liveDiscoverable)'));
   assert.ok(app.includes('sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow))'));
   assert.ok(app.includes("onPress={() => setCategory(option)}"));
   assert.ok(app.includes("onPress={() => setCategory('')}"));
