@@ -3,18 +3,41 @@ Uses synthetic accounts, normal caller JWTs and actual Storage.
 Cancels its own event in finally; synthetic records remain in the disposable lab.
 Never use this script with a backend configured for a shared/hosted database.
 """
+import base64
 import io
 import os
 import secrets
 import sys
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
+from urllib.parse import urlsplit
 
 import httpx
 from PIL import Image
 
 BASE = "http://127.0.0.1:8098"
 stage = "preflight"
+# Synthetic 1-second 64x64 H.264 MP4, generated with FFmpeg and inspected with ffprobe.
+VIDEO_FIXTURE = (
+    "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAN1bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAA"
+    "AAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAqB0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAAB"
+    "AAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAA"
+    "AEAAAABAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAQAAABAAAAAAIYbWRpYQAAACBtZGhk"
+    "AAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRl"
+    "b0hhbmRsZXIAAAABw21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAA"
+    "AQAAAAx1cmwgAAAAAQAAAYNzdGJsAAAAv3N0c2QAAAAAAAAAAQAAAK9hdmMxAAAAAAAAAAEAAAAAAAAA"
+    "AAAAAAAAAAAAAEAAQABIAAAASAAAAAAAAAABFUxhdmM2MS4xOS4xMDEgbGlieDI2NAAAAAAAAAAAAAAA"
+    "GP//AAAANWF2Y0MBZAAK/+EAGGdkAAqs2UQmwEQAAAMABAAAAwAoPEiWWAEABmjr48siwP34+AAAAAAQ"
+    "cGFzcAAAAAEAAAABAAAAFGJ0cnQAAAAAAAAYeAAAAvAAAAAYc3R0cwAAAAAAAAABAAAABQAACAAAAAAU"
+    "c3RzcwAAAAAAAAABAAAAAQAAADhjdHRzAAAAAAAAAAUAAAABAAAQAAAAAAEAACgAAAAAAQAAEAAAAAAB"
+    "AAAAAAAAAAEAAAgAAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAFAAAAAQAAAChzdHN6AAAAAAAAAAAAAAAF"
+    "AAAALAAAAA4AAAAMAAAADAAAAAwAAAAUc3RjbwAAAAAAAAABAAADpQAAAGF1ZHRhAAAAWW1ldGEAAAAA"
+    "AAAAIWhkbHIAAAAAAAAAAG1kaXJhcHBsAAAAAAAAAAAAAAAALGlsc3QAAAAkqXRvbwAAABxkYXRhAAAA"
+    "AQAAAABMYXZmNjEuNy4xMDMAAAAIZnJlZQAAAGZtZGF0AAAAKGWIhAAS//7oyfzLLXnmdRqJlloPlacc"
+    "wj0dI/65B2ZLyCHBWQeLicEAAAAKQZokbEP//qmdNAAAAAhBnkJ4gh8CxwAAAAgBnmF0Q/8ExAAAAAgB"
+    "nmNqQ/8ExQ=="
+)
 
 
 def check(condition, label):
@@ -28,12 +51,12 @@ def main():
           "Confirm the running API uses the isolated Restore Lab")
     with httpx.Client(base_url=BASE, timeout=30, trust_env=False,
                       follow_redirects=False) as client:
-        def call(method, path, status=200, token=None, body=None, raw=None):
+        def call(method, path, status=200, token=None, body=None, raw=None, mime="image/jpeg"):
             global stage
             stage = method + " " + path
             headers = {"Authorization": "Bearer " + token} if token else {}
             if raw is not None:
-                headers["Content-Type"] = "image/jpeg"
+                headers["Content-Type"] = mime
             response = client.request(method, path, headers=headers,
                                       json=body, content=raw)
             check(response.status_code == status,
@@ -150,14 +173,39 @@ def main():
             api("GET", media_path, status=401)
             print("PASS: actual JPEG upload, Storage download and anonymous denial", flush=True)
 
+            video = base64.b64decode(VIDEO_FIXTURE, validate=True)
+            api("POST", path + "/media/raw", status=403, token=owner,
+                raw=video, mime="video/mp4")
+            api("PUT", path + "/group-settings", token=owner, body={
+                "allow_photos": True, "allow_videos": True, "review_media": False,
+            })
+            clip = api("POST", path + "/media/raw", status=201, token=owner,
+                       raw=video, mime="video/mp4")
+            check(clip["media"]["kind"] == "video" and clip["media"]["status"] == "visible",
+                  "published video")
+            video_path = path + "/media/" + clip["id"] + "/video-link"
+            api("POST", video_path, status=401)
+            signed = api("POST", video_path, token=member)["url"]
+            parsed = urlsplit(signed)
+            check(parsed.scheme == "http" and parsed.netloc == "127.0.0.1:54321"
+                  and parsed.path.startswith("/storage/v1/object/sign/")
+                  and not parsed.fragment and bool(parsed.query), "local signed storage URL")
+            stage = "GET signed local video (URL hidden)"
+            video_response = client.get(signed)
+            check(video_response.status_code == 200, "signed video download status")
+            check(video_response.content == video, "downloaded MP4 bytes match")
+            print("PASS: real MP4 upload, signed download, disabled-video and anonymous denial", flush=True)
+
             api("DELETE", path + "/join", token=member)
             api("GET", path + "/chat-access", status=403, token=member)
             api("GET", media_path, status=403, token=member)
+            api("POST", video_path, status=403, token=member)
             api("PATCH", path + "/state", token=owner, body={"status": "CANCELLED"})
             cancelled = True
             api("GET", path + "/chat-access", status=403, token=owner)
             api("POST", path + "/messages", status=403, token=owner, body={"content": "denied after cancel"})
             api("GET", media_path, status=403, token=owner)
+            api("POST", video_path, status=403, token=owner)
             check(not any(row["id"] == event for row in api("GET", "/activities")), "cancelled event undiscoverable")
             print("PASS: leave and immediate cancellation revoke chat and media", flush=True)
         finally:
