@@ -11,6 +11,7 @@ The [five-page proposal](proposal/ActivityMap_Project_Proposal.pdf), revised 15 
 | [Logical ERD](DATA_MODEL_V339.md) | Selected database entities, relationships and constraints |
 | [API reference](API_REFERENCE_V339.md) | Selected REST routes and live OpenAPI entry point |
 | [Test report](RELEASE_CANDIDATE_V339.md) | Exact tested snapshots, recorded outcomes and open gates |
+| [Final acceptance M343](FINAL_ACCEPTANCE_M343.md) | Current infrastructure preflight and supervised remaining tests |
 | [User interface](UI.md) | Screen scope and implemented/planned differences |
 | [Plan](PLAN.md) | SDLC, 13-week schedule, WBS, proposed ownership, effort and hardware allowance |
 | [Verification](VERIFICATION.md) | Automated checks and the physical demonstration protocol |
