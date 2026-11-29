@@ -6,7 +6,7 @@ ActivityMap is a mobile-first social discovery and event coordination app develo
 
 > **29 November 2026 — Night Edition v339, demo release candidate.** The mobile source at [83df5c8](https://github.com/sayenooo/ActivityMap/commit/83df5c804bea6d0dd82b3eed407d453ce60c43b5) passed 4,675/4,675 local automated tests and TypeScript. The team confirmed the five-tab interface on iPhone through Expo Go. This is not a native store release or complete two-account/physical RFID acceptance.
 
-[Demo and verification](docs/RELEASE_CANDIDATE_V339.md) · [Documentation index](docs/README.md) · [Original proposal](docs/proposal/ActivityMap_Project_Proposal.pdf)
+[Defense demo](docs/DEFENSE_DEMO_V339.md) · [Demo and verification](docs/RELEASE_CANDIDATE_V339.md) · [Draft release notes](docs/RELEASE_NOTES_V339.md) · [Documentation index](docs/README.md) · [Original proposal](docs/proposal/ActivityMap_Project_Proposal.pdf)
 
 ## Product
 
