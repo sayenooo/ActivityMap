@@ -7,7 +7,10 @@ The [five-page proposal](proposal/ActivityMap_Project_Proposal.pdf), revised 15 
 | Read | Contains |
 |---|---|
 | [Requirements](REQUIREMENTS.md) | SRS, actors, use cases, business rules and acceptance mapping |
-| [Architecture](ARCHITECTURE.md) | Components, sequence and state models, trust boundaries |
+| [Architecture and UML](ARCHITECTURE.md) | Components, use-case, sequence and state models, trust boundaries |
+| [Logical ERD](DATA_MODEL_V339.md) | Selected database entities, relationships and constraints |
+| [API reference](API_REFERENCE_V339.md) | Selected REST routes and live OpenAPI entry point |
+| [Test report](RELEASE_CANDIDATE_V339.md) | Exact tested snapshots, recorded outcomes and open gates |
 | [User interface](UI.md) | Screen scope and implemented/planned differences |
 | [Plan](PLAN.md) | SDLC, 13-week schedule, WBS, proposed ownership, effort and hardware allowance |
 | [Verification](VERIFICATION.md) | Automated checks and the physical demonstration protocol |
