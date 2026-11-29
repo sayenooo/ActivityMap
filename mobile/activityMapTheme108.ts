@@ -22,6 +22,12 @@ export const AM108={
 export type ActivityCategoryVisual108={accent:string;tint:string;symbol:string};
 export function activityCategoryVisual108(raw:string):ActivityCategoryVisual108{
  const value=(typeof raw==='string'?raw:'').toLowerCase();
+ if(value==='technology')return {accent:AM108.violet,tint:'#F0E9FF',symbol:'💻'};
+ if(value==='music')return {accent:'#D7528D',tint:'#FDE8F2',symbol:'🎵'};
+ if(value==='food & drink')return {accent:'#C47738',tint:'#FFF0DF',symbol:'🍜'};
+ if(value==='gaming')return {accent:AM108.primary,tint:'#E7EEFF',symbol:'🎮'};
+ if(value==='volunteering')return {accent:AM108.teal,tint:'#E3F8F2',symbol:'🤝'};
+ if(value==='career')return {accent:AM108.violet,tint:'#F0E9FF',symbol:'💼'};
  if(/sport|fit|gym|soccer|basket|run|lacrosse|yoga|tennis/.test(value))
    return {accent:AM108.primary,tint:'#E7EEFF',symbol:'🏃'};
  if(/study|learn|tech|cod|workshop|education/.test(value))

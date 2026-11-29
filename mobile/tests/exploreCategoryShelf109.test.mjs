@@ -81,7 +81,7 @@ test('v109 counts are explicitly discoverable, not guaranteed open spots',()=>{
  assert.ok(!helper.includes('registration_open'));
 });
 
-test('v109 shelf includes one All category and server-owned actual options',()=>{
+test('v109 shelf includes one All category, presets and actual custom options',()=>{
  assert.ok(app.includes('Find your vibe'));
  assert.ok(app.includes('availableCategories.length > 0'));
  assert.ok(app.includes('{availableCategories.map(option => {'));

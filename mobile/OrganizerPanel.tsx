@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import {NIGHT334} from './activityMapTheme108';
+import {ACTIVITY_CATEGORIES340} from './activityCategories340';
 import AttendanceCorrection306 from './AttendanceCorrection306';
 import {stationLabel306,validRevision306} from './attendanceUi306';
 import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
@@ -1185,7 +1186,7 @@ export default function OrganizerPanel({
 
         <Text style={styles.label}>Category *</Text>
         <View style={styles.categoryOptions}>
-          {['Sports', 'Study', 'Social', 'Arts', 'Outdoors'].map(option =>
+          {ACTIVITY_CATEGORIES340.map(option =>
             <Pressable key={option} accessibilityRole="button"
               accessibilityLabel={`Choose ${option} category`}
               accessibilityState={{ selected: draft.category === option }}

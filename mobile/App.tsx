@@ -43,6 +43,7 @@ import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
 import {AM108,activityCategoryVisual108,NIGHT334} from './activityMapTheme108';
 import {categoryCounts109,categoryCountText109} from './categoryCounts109';
+import {availableCategories340} from './activityCategories340';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
@@ -1195,12 +1196,7 @@ export default function App() {
   useEffect(() => {
     if (exploreMode !== 'map' || screen !== 'explore' || selected || directPeer || joinedChatActivity || chatOpen) setMapIsReady(false);
   }, [exploreMode,screen,selected?.id,directPeer?.user_id,joinedChatActivity?.id,chatOpen]);
-  const availableCategories = Array.from(new Map(
-    filterDiscoverableActivities(items, '', '', discoveryNow)
-      .map(activity => activity.category.trim())
-      .filter(Boolean)
-      .map(name => [name.toLocaleLowerCase(), name] as const)
-  ).values()).sort((a, b) => a.localeCompare(b));
+  const availableCategories = availableCategories340(liveDiscoverable);
   // v109 category counts are real, public discovery records (before search,
   // date and joinability filters); these are discoverable, not guaranteed spots.
   const categoryTotals109=categoryCounts109(liveDiscoverable);
