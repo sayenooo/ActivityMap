@@ -1,8 +1,10 @@
 # ActivityMap
 
-[**Open the current Night Edition demo branch**](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129) · [Current integration PR #60](https://github.com/sayenooo/ActivityMap/pull/60)
+[**Current ActivityMap Night Edition v341**](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux) · [**5-minute defense demo**](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/DEFENSE_DEMO_V341.md) · [**Verification report**](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/RELEASE_CANDIDATE_V341.md)
 
-> **Repository navigation:** the default `main` branch is the earlier integration baseline. The tested Night Edition application and current technical documentation are on the linked demo branch, not yet merged. All demo/documentation links below point to that branch. Do not launch the older `main` checkout expecting v339.
+> **Start here:** the default `main` branch is the earlier integration baseline, not the latest demo source. The current Night Edition category candidate is [PR #62](https://github.com/sayenooo/ActivityMap/pull/62), based on [PR #60](https://github.com/sayenooo/ActivityMap/pull/60) and [PR #59](https://github.com/sayenooo/ActivityMap/pull/59). PR #61 is an earlier category prototype, not the demo branch. No integration PR is represented as merged.
+
+> **v341 evidence:** 4,683/4,683 Windows mobile tests and TypeScript passed before an Expo dependency update. Android Metro export passed afterwards; the team confirmed an iPhone Expo Go launch. Updated-lock regression, full live/device and physical RFID acceptance are still open. [Run the current demo](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md). The pinned v339 setup below is the verified fallback.
 
 **Discover activities. Join people. Make plans together.**
 
@@ -41,7 +43,7 @@ flowchart LR
 - Data: Supabase Auth, PostgreSQL transactional RPCs and row-level security; private media storage.
 - Hardware: ESP32/RC522 station implementation; physical acceptance still pending.
 
-## Run the tested demo — Windows + iPhone
+## Run the verified v339 fallback — Windows + iPhone
 
 Prerequisites: Git, Node.js 22, SDK 58-compatible Expo Go and network access. Use a **new folder** to avoid overwriting existing work.
 
