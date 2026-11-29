@@ -8,9 +8,9 @@
 
 ActivityMap is a mobile-first social discovery and event coordination app developed for a Software Engineering semester project. Explore real activities on a map, join an event, talk to its members, plan your schedule and manage attendance.
 
-> **29 November 2026 — Night Edition v339, demo release candidate.** The mobile source at [83df5c8](https://github.com/sayenooo/ActivityMap/commit/83df5c804bea6d0dd82b3eed407d453ce60c43b5) passed 4,675/4,675 local automated tests and TypeScript. The team confirmed the five-tab interface on iPhone through Expo Go. This is not a native store release or complete two-account/physical RFID acceptance.
+> **Historical fallback — Night Edition v339 (29 November 2026).** The mobile source at [83df5c8](https://github.com/sayenooo/ActivityMap/commit/83df5c804bea6d0dd82b3eed407d453ce60c43b5) passed 4,675/4,675 local automated tests and TypeScript. The team confirmed the five-tab interface on iPhone through Expo Go. This is not a native store release or complete two-account/physical RFID acceptance.
 
-[Defense demo](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/DEFENSE_DEMO_V339.md) · [Demo and verification](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_CANDIDATE_V339.md) · [Draft release notes](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_NOTES_V339.md) · [Documentation index](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/README.md) · [Original proposal](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/proposal/ActivityMap_Project_Proposal.pdf)
+[Current defense demo](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/DEFENSE_DEMO_V341.md) · [Current verification](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/RELEASE_CANDIDATE_V341.md) · [Draft release notes](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_NOTES_V339.md) · [Documentation index](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/README.md) · [Original proposal](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/proposal/ActivityMap_Project_Proposal.pdf)
 
 ## Category UX — v341 (current demo candidate)
 
@@ -49,7 +49,7 @@ the strict lockfile gate and the actual test run.
 
 ## Screenshots
 
-[**Night Edition v341 screen gallery**](docs/screenshots/v341) — original iPhone captures and separately labeled illustrative concept previews. Only original captures are evidence of the displayed interface.
+[**Night Edition v341 screen gallery**](docs/screenshots/v341) — ten-screen walkthrough, real capture inventory, and separate illustrative preview inventory. Image assets are prepared but not yet committed.
 
 ## Product
 
@@ -130,11 +130,11 @@ The verified mobile snapshot, staging backend and future merged release are dist
 
 | Directory | Purpose |
 | --- | --- |
-| [mobile/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/mobile/) | Expo application and mobile tests |
-| [backend/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/backend/) | FastAPI routes, schemas and backend tests |
-| [database/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/database/) | Fresh schema, historical updates, proposal SQL and database tests |
-| [hardware/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/hardware/) | Station firmware and hardware acceptance procedure |
-| [scripts/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/scripts/) | Reproducible checks and test runners |
-| [docs/](docs/) | Proposal, architecture, requirements and verification history |
+| [mobile/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/mobile/) | Expo application and mobile tests |
+| [backend/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/backend/) | FastAPI routes, schemas and backend tests |
+| [database/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/database/) | Fresh schema, historical updates, proposal SQL and database tests |
+| [hardware/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/hardware/) | Station firmware and hardware acceptance procedure |
+| [scripts/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/scripts/) | Reproducible checks and test runners |
+| [docs/](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/README.md) | Proposal, architecture, requirements and verification history |
 
 Older notes are retained for traceability. Start with the [current release candidate record](docs/RELEASE_CANDIDATE_V341.md), not dated changelog instructions.
