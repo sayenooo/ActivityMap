@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {ProfileWriteGate318} from './profileWriteGate318';
-import {AM108} from './activityMapTheme108';
+import {AM108,NIGHT334} from './activityMapTheme108';
 import MyRfidCard306 from './MyRfidCard306';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -275,9 +275,9 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.editButtonText}>Edit</Text>
         </Pressable>}
       </View>
-      {!socialProfile ? <ActivityIndicator size="small" /> : editingBio
+      {!socialProfile ? <ActivityIndicator color={NIGHT334.accent} size="small" /> : editingBio
         ? <View style={styles.editor}>
-          <TextInput value={bioDraft} onChangeText={setBioDraft}
+          <TextInput placeholderTextColor={NIGHT334.muted} value={bioDraft} onChangeText={setBioDraft}
             accessibilityLabel="About me text"
             placeholder="E.g. Love hiking, coding and weekend adventures!"
             maxLength={160} editable={!savingBio} multiline style={[styles.nameInput, styles.bioInput]} />
@@ -291,7 +291,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
               value={shareDraft} onValueChange={setShareDraft} disabled={savingBio} />
           </View>
           {!!bioError && <Text style={styles.error}>{bioError}</Text>}
-          {savingBio && <ActivityIndicator size="small" />}
+          {savingBio && <ActivityIndicator color={NIGHT334.accent} size="small" />}
           <View style={styles.row}>
             <Pressable accessibilityRole="button" disabled={savingBio}
               onPress={() => { setEditingBio(false); setBioError(''); }}
@@ -328,7 +328,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.photoRemoveText}>Remove photo</Text>
         </Pressable>}
       </View>
-      {photoBusy && <ActivityIndicator size="small" />}
+      {photoBusy && <ActivityIndicator color={NIGHT334.accent} size="small" />}
       {!!photoError && <Text style={styles.error}>{photoError}</Text>}
       {hasAvatar(socialProfile?.avatar_version) && socialProfile && <View style={styles.shareRow}>
         <View style={styles.shareText}>
@@ -365,11 +365,11 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.sectionTitle}>Account settings</Text>
     {editing ? <View style={styles.editor}>
       <Text style={styles.inputLabel}>Display name</Text>
-      <TextInput style={styles.nameInput} autoCorrect={false} autoCapitalize="words"
+      <TextInput placeholderTextColor={NIGHT334.muted} style={styles.nameInput} autoCorrect={false} autoCapitalize="words"
         maxLength={80} value={draft} onChangeText={setDraft}
         placeholder="Your name" accessibilityLabel="Display name" />
       {!!error && <Text style={styles.error}>{error}</Text>}
-      {saving && <ActivityIndicator />}
+      {saving && <ActivityIndicator color={NIGHT334.accent} />}
       <View style={styles.row}>
         <Pressable accessibilityRole="button" disabled={saving}
           onPress={() => { setEditing(false); setError(''); }}
@@ -388,12 +388,12 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.inputLabel}>Unique username</Text>
       <Text style={styles.hint}>{username ? '@' + username : 'Set a username to sign in without typing your email.'}</Text>
       {editingHandle ? <View style={styles.editor}>
-        <TextInput style={styles.nameInput} placeholder="e.g. sayenooo"
+        <TextInput placeholderTextColor={NIGHT334.muted} style={styles.nameInput} placeholder="e.g. sayenooo"
           accessibilityLabel="Unique username" value={handleDraft}
           autoCapitalize="none" autoCorrect={false} maxLength={31}
           onChangeText={setHandleDraft} />
         {!!handleError && <Text style={styles.error}>{handleError}</Text>}
-        {savingHandle && <ActivityIndicator />}
+        {savingHandle && <ActivityIndicator color={NIGHT334.accent} />}
         <View style={styles.row}>
           <Pressable accessibilityRole="button" disabled={savingHandle}
             onPress={() => { setEditingHandle(false); setHandleError(''); }}
@@ -434,7 +434,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles337=StyleSheet.create({
   panel:{gap:16,backgroundColor:AM108.canvas},
   friendRequestBanner: { minHeight: 64, borderRadius: 13,
     backgroundColor: '#e9f6ef', borderWidth: 1, borderColor: '#c8e7d7',
@@ -532,3 +532,70 @@ const styles = StyleSheet.create({
     alignItems: 'center' },
   signOutText: { color: '#a23838', fontWeight: '600', fontSize: 14 },
 });
+
+// v337: shared night presentation, no account or friendship behavior changes.
+const styles={...baseStyles337,...StyleSheet.create({
+  panel:{...baseStyles337.panel,backgroundColor:NIGHT334.canvas,gap:12},
+  friendRequestBanner:{...baseStyles337.friendRequestBanner,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  friendRequestBannerTitle:{...baseStyles337.friendRequestBannerTitle,color:NIGHT334.greenText},
+  friendRequestBannerCaption:{...baseStyles337.friendRequestBannerCaption,color:NIGHT334.greenText},
+  profileHero:{...baseStyles337.profileHero,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18,padding:16},
+  aboutCard:{...baseStyles337.aboutCard,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  aboutEdit:{...baseStyles337.aboutEdit,backgroundColor:NIGHT334.control},
+  aboutBody:{...baseStyles337.aboutBody,color:NIGHT334.text},
+  bioLength:{...baseStyles337.bioLength,color:NIGHT334.muted},
+  shareTitle:{...baseStyles337.shareTitle,color:NIGHT334.text},
+  shareStatus:{...baseStyles337.shareStatus,color:NIGHT334.muted},
+  shareStatusActive:{...baseStyles337.shareStatusActive,color:NIGHT334.greenText},
+  heroEyebrow:{...baseStyles337.heroEyebrow,color:NIGHT334.accent},
+  heroFootnote:{...baseStyles337.heroFootnote,color:NIGHT334.muted},
+  heroAccountHint108:{...baseStyles337.heroAccountHint108,color:NIGHT334.muted},
+  heroPhotoAction:{...baseStyles337.heroPhotoAction,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border,minHeight:44,justifyContent:'center'},
+  heroPhotoActionText:{...baseStyles337.heroPhotoActionText,color:NIGHT334.accent},
+  heading:{...baseStyles337.heading,color:NIGHT334.text},
+  avatar:{...baseStyles337.avatar,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent,borderRadius:38},
+  avatarText:{...baseStyles337.avatarText,color:NIGHT334.accent},
+  avatarPhoto:{...baseStyles337.avatarPhoto,borderRadius:36},
+  photoCard:{...baseStyles337.photoCard,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  photoPrimary:{...baseStyles337.photoPrimary,backgroundColor:NIGHT334.accent},
+  photoRemove:{...baseStyles337.photoRemove,backgroundColor:NIGHT334.dangerSurface},
+  photoRemoveText:{...baseStyles337.photoRemoveText,color:NIGHT334.dangerText},
+  sectionTitle:{...baseStyles337.sectionTitle,color:NIGHT334.text},
+  nextCard:{...baseStyles337.nextCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  nextLabel:{...baseStyles337.nextLabel,color:NIGHT334.accent},
+  nextTitle:{...baseStyles337.nextTitle,color:NIGHT334.text},
+  nextMeta:{...baseStyles337.nextMeta,color:NIGHT334.muted},
+  nextLink:{...baseStyles337.nextLink,color:NIGHT334.accent},
+  emptyNext:{...baseStyles337.emptyNext,backgroundColor:NIGHT334.surface},
+  emptyNextTitle:{...baseStyles337.emptyNextTitle,color:NIGHT334.text},
+  primaryQuickAction:{...baseStyles337.primaryQuickAction,backgroundColor:NIGHT334.accent},
+  primaryQuickText:{...baseStyles337.primaryQuickText,color:NIGHT334.onAccent},
+  secondaryQuickAction:{...baseStyles337.secondaryQuickAction,backgroundColor:NIGHT334.control},
+  secondaryQuickText:{...baseStyles337.secondaryQuickText,color:NIGHT334.accent},
+  settingsToggle:{...baseStyles337.settingsToggle,borderColor:NIGHT334.border},
+  settingsToggleText:{...baseStyles337.settingsToggleText,color:NIGHT334.text},
+  settingsToggleArrow:{...baseStyles337.settingsToggleArrow,color:NIGHT334.accent},
+  accountSettings:{...baseStyles337.accountSettings,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  identityLabel:{...baseStyles337.identityLabel,color:NIGHT334.muted},
+  displayName:{...baseStyles337.displayName,color:NIGHT334.text},
+  handle:{...baseStyles337.handle,color:NIGHT334.accent},
+  handleSection:{...baseStyles337.handleSection,backgroundColor:NIGHT334.control},
+  email:{...baseStyles337.email,color:NIGHT334.muted},
+  hint:{...baseStyles337.hint,color:NIGHT334.muted},
+  editor:{...baseStyles337.editor,backgroundColor:NIGHT334.control},
+  inputLabel:{...baseStyles337.inputLabel,color:NIGHT334.text},
+  nameInput:{...baseStyles337.nameInput,backgroundColor:NIGHT334.search,borderColor:NIGHT334.border,color:NIGHT334.text},
+  cancelText:{...baseStyles337.cancelText,color:NIGHT334.muted},
+  save:{...baseStyles337.save,backgroundColor:NIGHT334.accent,minHeight:44,justifyContent:'center'},
+  saveText:{...baseStyles337.saveText,color:NIGHT334.onAccent},
+  editButton:{...baseStyles337.editButton,backgroundColor:NIGHT334.control},
+  editButtonText:{...baseStyles337.editButtonText,color:NIGHT334.accent},
+  error:{...baseStyles337.error,color:NIGHT334.dangerText},
+  stat:{...baseStyles337.stat,backgroundColor:NIGHT334.control},
+  count:{...baseStyles337.count,color:NIGHT334.accent},
+  statLabel:{...baseStyles337.statLabel,color:NIGHT334.muted},
+  switchAccount:{...baseStyles337.switchAccount,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  switchText:{...baseStyles337.switchText,color:NIGHT334.accent},
+  signOut:{...baseStyles337.signOut,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  signOutText:{...baseStyles337.signOutText,color:NIGHT334.dangerText},
+})};
