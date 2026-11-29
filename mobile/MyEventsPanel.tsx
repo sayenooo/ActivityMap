@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import {AM108} from './activityMapTheme108';
+import {AM108,NIGHT334} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { displayEventTime } from './timeUI';
 import { canOpenMyEventChat, groupMyEvents, myEventStatus, searchMyEvents } from './myEvents';
@@ -143,7 +143,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
         style={styles.searchInput}
         accessibilityLabel="Search my events"
         placeholder="Search your events or places"
-        placeholderTextColor="#8999ac"
+        placeholderTextColor={NIGHT334.muted}
         value={query}
         onChangeText={setQuery}
         maxLength={100}
@@ -325,7 +325,7 @@ export default function MyEventsPanel<T extends MyEventParticipation>({
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   section: { gap: 14, paddingVertical: 6 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   headerText: { flex: 1, gap: 4 },
@@ -407,3 +407,58 @@ const styles = StyleSheet.create({
     paddingHorizontal:12,alignItems:'center',justifyContent:'center',flex:1},
   chatButtonText: { color: '#fff', fontWeight: '800', fontSize: 12 },
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  section:{...baseStyles335.section,gap:12},
+  heading:{...baseStyles335.heading,color:NIGHT334.text},
+  subtitle:{...baseStyles335.subtitle,color:NIGHT334.muted},
+  refresh:{...baseStyles335.refresh,backgroundColor:NIGHT334.control,width:44,height:44,borderRadius:24},
+  refreshGlyph:{...baseStyles335.refreshGlyph,color:NIGHT334.accent},
+  calendarModeRow:{...baseStyles335.calendarModeRow,backgroundColor:NIGHT334.control},
+  calendarModeSelected:{...baseStyles335.calendarModeSelected,backgroundColor:NIGHT334.selection,borderWidth:1,borderColor:NIGHT334.accent},
+  calendarModeText:{...baseStyles335.calendarModeText,color:NIGHT334.accent},
+  tabs:{...baseStyles335.tabs,backgroundColor:NIGHT334.control},
+  todayAgendaInfo:{...baseStyles335.todayAgendaInfo,backgroundColor:NIGHT334.notice,borderColor:NIGHT334.border},
+  todayAgendaInfoText:{...baseStyles335.todayAgendaInfoText,color:NIGHT334.noticeText},
+  selectedTab:{...baseStyles335.selectedTab,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  tabText:{...baseStyles335.tabText,color:NIGHT334.muted},
+  selectedTabText:{...baseStyles335.selectedTabText,color:NIGHT334.onAccent},
+  searchRow:{...baseStyles335.searchRow,borderColor:NIGHT334.border,backgroundColor:NIGHT334.search,borderRadius:19},
+  searchGlyph:{...baseStyles335.searchGlyph,color:NIGHT334.muted},
+  searchInput:{...baseStyles335.searchInput,color:NIGHT334.text},
+  searchClearText:{...baseStyles335.searchClearText,color:NIGHT334.accent},
+  searchCount:{...baseStyles335.searchCount,color:NIGHT334.muted},
+  conflictBanner:{...baseStyles335.conflictBanner,backgroundColor:NIGHT334.notice,borderColor:NIGHT334.border},
+  conflictBannerTitle:{...baseStyles335.conflictBannerTitle,color:NIGHT334.noticeText},
+  conflictBannerDetail:{...baseStyles335.conflictBannerDetail,color:NIGHT334.noticeText},
+  conflictFilterButton:{...baseStyles335.conflictFilterButton,backgroundColor:NIGHT334.notice},
+  conflictFilterActive:{...baseStyles335.conflictFilterActive,backgroundColor:NIGHT334.notice},
+  conflictFilterText:{...baseStyles335.conflictFilterText,color:NIGHT334.noticeText},
+  conflictFilterCount:{...baseStyles335.conflictFilterCount,color:NIGHT334.noticeText},
+  conflictCardHint:{...baseStyles335.conflictCardHint,backgroundColor:NIGHT334.notice},
+  conflictCardText:{...baseStyles335.conflictCardText,color:NIGHT334.noticeText},
+  empty:{...baseStyles335.empty,backgroundColor:NIGHT334.canvas},
+  emptyTitle:{...baseStyles335.emptyTitle,color:NIGHT334.text},
+  emptyDescription:{...baseStyles335.emptyDescription,color:NIGHT334.muted},
+  browseButton:{...baseStyles335.browseButton,backgroundColor:NIGHT334.accent},
+  browseText:{...baseStyles335.browseText,color:NIGHT334.onAccent},
+  card:{...baseStyles335.card,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18,padding:14,shadowOpacity:0,elevation:0},
+  category:{...baseStyles335.category,backgroundColor:NIGHT334.surface,color:NIGHT334.muted},
+  status:{...baseStyles335.status,color:NIGHT334.greenText},
+  cancelledStatus:{...baseStyles335.cancelledStatus,color:NIGHT334.dangerText},
+  cardTitle:{...baseStyles335.cardTitle,color:NIGHT334.text},
+  chevron:{...baseStyles335.chevron,color:NIGHT334.muted},
+  detailsLine:{...baseStyles335.detailsLine,color:NIGHT334.muted},
+  participation:{...baseStyles335.participation,backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  checkedIn:{...baseStyles335.checkedIn,color:NIGHT334.greenText},
+  unreadBadge:{...baseStyles335.unreadBadge,color:NIGHT334.text,backgroundColor:NIGHT334.dangerSurface},
+  checkinHint:{...baseStyles335.checkinHint,color:NIGHT334.noticeText},
+  quickActionButton:{...baseStyles335.quickActionButton,backgroundColor:NIGHT334.control},
+  quickActionText:{...baseStyles335.quickActionText,color:NIGHT334.accent},
+  actions:{...baseStyles335.actions,borderColor:NIGHT334.border},
+  detailsButton:{...baseStyles335.detailsButton,backgroundColor:NIGHT334.control},
+  detailsButtonText:{...baseStyles335.detailsButtonText,color:NIGHT334.accent},
+  chatButton:{...baseStyles335.chatButton,backgroundColor:NIGHT334.accent},
+  chatButtonText:{...baseStyles335.chatButtonText,color:NIGHT334.onAccent},
+})};

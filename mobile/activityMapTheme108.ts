@@ -40,4 +40,5 @@ export const NIGHT334={
   canvas:'#101014',surface:'#19191F',control:'#28292D',search:'#0B0C0F',
   border:'#35353E',text:'#F4F3F7',muted:'#B2B0BB',accent:'#D1B3FF',onAccent:'#21182C',
   greenSurface:'#20392F',greenText:'#A6E6C5',notice:'#3C3024',noticeText:'#F0D0A0',
+  selection:'#40334F',dangerSurface:'#492B35',dangerText:'#FFC1C8',
 } as const;

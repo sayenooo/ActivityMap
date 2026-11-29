@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import {AM108} from './activityMapTheme108';
+import {AM108,NIGHT334} from './activityMapTheme108';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { localDayKey, monthCalendarDays, shiftCalendarMonth } from './activityMapCalendar46';
 
@@ -93,7 +93,7 @@ export default function MonthCalendarGrid46({
   </View>;
 }
 
-const styles=StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   panel:{backgroundColor:AM108.surface,borderWidth:1,borderColor:AM108.border,
     borderRadius:23,padding:11,gap:11},
   heading:{fontSize:15,fontWeight:'900',color:AM108.ink},
@@ -129,3 +129,27 @@ const styles=StyleSheet.create({
   caption:{textAlign:'center',fontSize:10,color:AM108.muted,
     lineHeight:16},
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  panel:{...baseStyles335.panel,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  heading:{...baseStyles335.heading,color:NIGHT334.text},
+  monthKickerText112:{...baseStyles335.monthKickerText112,color:NIGHT334.accent},
+  monthKickerLine112:{...baseStyles335.monthKickerLine112,backgroundColor:NIGHT334.border},
+  nav:{...baseStyles335.nav,backgroundColor:NIGHT334.control},
+  navText:{...baseStyles335.navText,color:NIGHT334.accent},
+  monthTitle:{...baseStyles335.monthTitle,color:NIGHT334.text},
+  weekday:{...baseStyles335.weekday,color:NIGHT334.muted},
+  today:{...baseStyles335.today,borderColor:NIGHT334.accent},
+  selected:{...baseStyles335.selected,backgroundColor:NIGHT334.accent},
+  dayText:{...baseStyles335.dayText,color:NIGHT334.text},
+  selectedText:{...baseStyles335.selectedText,color:NIGHT334.onAccent},
+  dot:{...baseStyles335.dot,backgroundColor:NIGHT334.greenText},
+  selectedDot:{...baseStyles335.selectedDot,backgroundColor:NIGHT334.onAccent},
+  countDot:{...baseStyles335.countDot,backgroundColor:NIGHT334.greenSurface},
+  conflictDot:{...baseStyles335.conflictDot,backgroundColor:NIGHT334.notice},
+  selectedCountDot:{...baseStyles335.selectedCountDot,backgroundColor:NIGHT334.surface},
+  countText:{...baseStyles335.countText,color:NIGHT334.greenText},
+  selectedCountText:{...baseStyles335.selectedCountText,color:NIGHT334.accent},
+  caption:{...baseStyles335.caption,color:NIGHT334.muted},
+})};

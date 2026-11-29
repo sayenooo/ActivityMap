@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React, {useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {buildDayTimeline51,timelineDuration51} from './calendarDayTimeline51';
@@ -213,7 +214,7 @@ export default function DayTimelinePanel51({
   </View>;
 }
 
-const styles=StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   section:{gap:9},
   eventActionColumn64:{flex:1,gap:6,minWidth:0},
   chatShortcut64:{minHeight:44,alignItems:'center',
@@ -283,3 +284,50 @@ const styles=StyleSheet.create({
   conflict:{fontSize:11,fontWeight:'700',color:'#b27322'},
   open:{fontSize:11,fontWeight:'800',color:'#1769c2'},
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  chatShortcut64:{...baseStyles335.chatShortcut64,backgroundColor:NIGHT334.greenSurface},
+  chatShortcutText64:{...baseStyles335.chatShortcutText64,color:NIGHT334.greenText},
+  summary62:{...baseStyles335.summary62,backgroundColor:NIGHT334.surface},
+  summaryTitle62:{...baseStyles335.summaryTitle62,color:NIGHT334.text},
+  summaryCount62:{...baseStyles335.summaryCount62,color:NIGHT334.accent},
+  summaryBody62:{...baseStyles335.summaryBody62,color:NIGHT334.muted},
+  focusTabs62:{...baseStyles335.focusTabs62,backgroundColor:NIGHT334.control},
+  focusTabActive62:{...baseStyles335.focusTabActive62,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  focusText62:{...baseStyles335.focusText62,color:NIGHT334.muted},
+  focusTextActive62:{...baseStyles335.focusTextActive62,color:NIGHT334.onAccent},
+  agendaTitle62:{...baseStyles335.agendaTitle62,color:NIGHT334.text},
+  gapToggle62:{...baseStyles335.gapToggle62,backgroundColor:NIGHT334.control},
+  gapToggleText62:{...baseStyles335.gapToggleText62,color:NIGHT334.accent},
+  summary:{...baseStyles335.summary,backgroundColor:NIGHT334.surface},
+  summaryTitle:{...baseStyles335.summaryTitle,color:NIGHT334.text},
+  summaryBody:{...baseStyles335.summaryBody,color:NIGHT334.accent},
+  disclaimer:{...baseStyles335.disclaimer,color:NIGHT334.muted},
+  empty:{...baseStyles335.empty,color:NIGHT334.muted},
+  timeLabel:{...baseStyles335.timeLabel,color:NIGHT334.muted},
+  dot:{...baseStyles335.dot,backgroundColor:NIGHT334.accent},
+  dotTentative:{...baseStyles335.dotTentative,backgroundColor:NIGHT334.noticeText},
+  line:{...baseStyles335.line,backgroundColor:NIGHT334.border},
+  freeCard:{...baseStyles335.freeCard,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  freeTitle:{...baseStyles335.freeTitle,color:NIGHT334.greenText},
+  freeDetail:{...baseStyles335.freeDetail,color:NIGHT334.greenText},
+  gapButtonSelected57:{...baseStyles335.gapButtonSelected57,borderBottomColor:NIGHT334.border},
+  gapHint57:{...baseStyles335.gapHint57,color:NIGHT334.greenText},
+  gapOptionsHeading57:{...baseStyles335.gapOptionsHeading57,color:NIGHT334.greenText},
+  gapSlot57:{...baseStyles335.gapSlot57,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  gapSlotText57:{...baseStyles335.gapSlotText57,color:NIGHT334.greenText},
+  gapSlotAction57:{...baseStyles335.gapSlotAction57,color:NIGHT334.greenText},
+  gapPage57:{...baseStyles335.gapPage57,backgroundColor:NIGHT334.greenSurface},
+  gapPageText57:{...baseStyles335.gapPageText57,color:NIGHT334.greenText},
+  eventCard:{...baseStyles335.eventCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderLeftColor:NIGHT334.accent},
+  tentativeCard:{...baseStyles335.tentativeCard,backgroundColor:NIGHT334.notice,borderLeftColor:NIGHT334.noticeText},
+  eventTitle:{...baseStyles335.eventTitle,color:NIGHT334.text},
+  category:{...baseStyles335.category,color:NIGHT334.muted},
+  eventTime:{...baseStyles335.eventTime,color:NIGHT334.accent},
+  eventLocation:{...baseStyles335.eventLocation,color:NIGHT334.muted},
+  note:{...baseStyles335.note,color:NIGHT334.muted},
+  saved:{...baseStyles335.saved,color:NIGHT334.noticeText},
+  conflict:{...baseStyles335.conflict,color:NIGHT334.noticeText},
+  open:{...baseStyles335.open,color:NIGHT334.accent},
+})};
