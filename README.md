@@ -47,6 +47,10 @@ documented in [v120 readiness](docs/DEMO_FINAL_V120.md); it is not a
 claim that the current lockfile is stale. Reproducible mobile CI requires
 the strict lockfile gate and the actual test run.
 
+## Screenshots
+
+[**Night Edition v341 screen gallery**](docs/screenshots/v341) — original iPhone captures and separately labeled illustrative concept previews. Only original captures are evidence of the displayed interface.
+
 ## Product
 
 Explore → View details → Join → Chat → Attend → Keep in touch.
