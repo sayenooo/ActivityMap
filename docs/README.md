@@ -1,6 +1,6 @@
 # Project documentation
 
-**Current entry point (29 November 2026):** [Night Edition v339 release candidate](RELEASE_CANDIDATE_V339.md). Start there for tested commits, demo instructions and remaining gates. The older implementation notes below are historical; their status and 20-hour chat references may not match the current candidate.
+**Current entry point (29 November 2026):** [Night Edition v341 release candidate](RELEASE_CANDIDATE_V341.md). Start with [the five-minute defense demo](DEFENSE_DEMO_V341.md), [the acceptance runbook](NIGHT_CATEGORY_ACCEPTANCE_V341.md) and recorded evidence. The [v339 release candidate](RELEASE_CANDIDATE_V339.md) remains the verified fallback. The older implementation notes below are historical; their status and 20-hour chat references may not match the current candidate.
 
 The [five-page proposal](proposal/ActivityMap_Project_Proposal.pdf), revised 15 October 2026, is the product baseline.
 
@@ -10,10 +10,13 @@ The [five-page proposal](proposal/ActivityMap_Project_Proposal.pdf), revised 15 
 | [Architecture and UML](ARCHITECTURE.md) | Components, use-case, sequence and state models, trust boundaries |
 | [Logical ERD](DATA_MODEL_V339.md) | Selected database entities, relationships and constraints |
 | [API reference](API_REFERENCE_V339.md) | Selected REST routes and live OpenAPI entry point |
-| [Test report](RELEASE_CANDIDATE_V339.md) | Exact tested snapshots, recorded outcomes and open gates |
+| [Test report v341](RELEASE_CANDIDATE_V341.md) | Latest Windows regression, Metro export, iPhone launch and remaining gates |
+| [Defense demo v341](DEFENSE_DEMO_V341.md) | Current five-minute English walkthrough and fallback |
+| [Category acceptance](NIGHT_CATEGORY_ACCEPTANCE_V341.md) | Local verification and remaining iPhone tests |
+| [Test report v339](RELEASE_CANDIDATE_V339.md) | Historical tested snapshot and fallback |
 | [Final acceptance M343](FINAL_ACCEPTANCE_M343.md) | Current infrastructure preflight and supervised remaining tests |
 | [Draft release notes](RELEASE_NOTES_V339.md) | Candidate highlights, exact versions and release gates |
-| [Defense demo v339](DEFENSE_DEMO_V339.md) | Current classroom launch, timed demo and fallback |
+| [Defense demo v339](DEFENSE_DEMO_V339.md) | Historical classroom launch and fallback |
 | [Defense Q&A](DEFENSE_QA_V339.md) | Twenty English practice questions and evidence-based answers |
 | [User interface](UI.md) | Screen scope and implemented/planned differences |
 | [Plan](PLAN.md) | SDLC, 13-week schedule, WBS, proposed ownership, effort and hardware allowance |

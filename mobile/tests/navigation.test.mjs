@@ -56,7 +56,8 @@ test('profile displays only real account and membership values, with sign out', 
 
 test('discoverable categories are selectable without removing free-text filtering', () => {
   assert.ok(app.includes('filterDiscoverableActivities(items, category, search, discoveryNow)'));
-  assert.ok(app.includes("filterDiscoverableActivities(items, '', '', discoveryNow)"));
+  assert.match(app,/const\s+liveDiscoverable\s*=\s*filterDiscoverableActivities\(items,\s*'',\s*'',\s*discoveryNow\)/);
+  assert.ok(app.includes('availableCategories340(liveDiscoverable)'));
   assert.ok(app.includes("onPress={() => setCategory('')}"));
   assert.ok(app.includes('onPress={() => setCategory(option)}'));
   assert.ok(app.includes('accessibilityLabel={`Filter by ${option}`}'),

@@ -87,34 +87,37 @@ test('v175 launcher still checks app configuration before QR',()=>{
  assert.ok(launcher.includes('scripts\\demo_readiness_v114.cjs'));
  assert.ok(launcher.includes('& node $demoGate114 $root'));
 });
-test('v175 README makes main the latest release source',()=>{
- assert.ok(readme.includes('latest merged [main branch]'));
- assert.ok(readme.includes('git switch main'));
- assert.ok(readme.includes('git pull --ff-only origin main'));
+test('current README identifies the actual Night Edition demo rather than older main',()=>{
+ assert.ok(readme.includes('default main branch is the earlier integration baseline'));
+ assert.ok(readme.includes('feat/chat-inspired-design-20261129'));
+ assert.ok(readme.includes('docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md'));
 });
-test('v175 README retains explicit legacy demo policy',()=>{
+test('README retains explicit legacy demo policy',()=>{
  assert.ok(readme.includes('legacy demos'));
  assert.ok(readme.includes('not the latest integration target'));
 });
-test('v175 README warns never to overwrite uncommitted work',()=>{
+test('README warns never to overwrite uncommitted work',()=>{
  assert.ok(readme.includes('do not force, reset, or delete them'));
 });
-test('v175 README includes read-only lockfile diagnostics before Expo',()=>{
+test('README includes read-only lockfile diagnostics before Expo',()=>{
  assert.ok(readme.includes('node scripts\\repair_mobile_lockfile_v174.cjs'));
+ assert.ok(readme.includes('read-only without the explicit repair flag'));
 });
-test('v175 README does not falsely say committed Expo lock is ready',()=>{
+test('README distinguishes historical Expo 57 lock from current strict SDK 58 gate',()=>{
  assert.ok(readme.includes('committed')&&readme.includes('package-lock.json'));
- assert.ok(readme.includes('Expo 57'));
- assert.ok(readme.includes('reproducible mobile CI'));
+ assert.ok(readme.includes('historical Expo 57 lockfile issue'));
+ assert.ok(readme.includes('strict lockfile gate'));
+ assert.ok(readme.includes('not a\nclaim that the current lockfile is stale'));
 });
-test('v175 README does not falsely claim currently green GitHub Actions',()=>{
- assert.ok(readme.includes('Recent GitHub Actions jobs report failures'));
- assert.ok(readme.includes('cause of every job failure is not confirmed'));
+test('README does not falsely claim currently green GitHub Actions',()=>{
+ assert.ok(readme.includes('GitHub Actions jobs failed before'));
+ assert.ok(readme.includes('no green hosted CI is claimed'));
 });
-test('v175 previous release readiness markers remain for tests',()=>{
- assert.ok(readme.includes('not yet confirmed'));
- assert.ok(readme.includes('runner_id=0'));
+test('README keeps separate historical and current release acceptance boundaries',()=>{
+ assert.ok(readme.includes('acceptance are not yet confirmed'));
  assert.ok(readme.includes('docs/DEMO_FINAL_V120.md'));
+ assert.ok(readme.includes('docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md'));
+ assert.ok(readme.includes('Metro export and iPhone'));
 });
 test('v175 no new credentials or secrets embedded in launcher',()=>{
  assert.ok(!launcher.includes('SUPABASE_SERVICE_ROLE_KEY='));

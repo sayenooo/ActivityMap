@@ -1,16 +1,60 @@
-# ActivityMap
-
-[**Open the current Night Edition demo branch**](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129) · [Current integration PR #60](https://github.com/sayenooo/ActivityMap/pull/60)
-
-> **Repository navigation:** the default `main` branch is the earlier integration baseline. The tested Night Edition application and current technical documentation are on the linked demo branch, not yet merged. All demo/documentation links below point to that branch. Do not launch the older `main` checkout expecting v339.
+# ActivityMap — Night Edition v341
 
 **Discover activities. Join people. Make plans together.**
 
-ActivityMap is a mobile-first social discovery and event coordination app developed for a Software Engineering semester project. Explore real activities on a map, join an event, talk to its members, plan your schedule and manage attendance.
+Mobile-first campus activity discovery and event coordination platform for a Software Engineering semester project.
 
-> **29 November 2026 — Night Edition v339, demo release candidate.** The mobile source at [83df5c8](https://github.com/sayenooo/ActivityMap/commit/83df5c804bea6d0dd82b3eed407d453ce60c43b5) passed 4,675/4,675 local automated tests and TypeScript. The team confirmed the five-tab interface on iPhone through Expo Go. This is not a native store release or complete two-account/physical RFID acceptance.
+[Project homepage](https://github.com/sayenooo/ActivityMap) · [Run this candidate](docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md) · [Defense walkthrough](docs/DEFENSE_DEMO_V341.md) · [Verification evidence](docs/RELEASE_CANDIDATE_V341.md) · [Documentation index](docs/README.md)
 
-[Defense demo](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/DEFENSE_DEMO_V339.md) · [Demo and verification](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_CANDIDATE_V339.md) · [Draft release notes](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_NOTES_V339.md) · [Documentation index](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/README.md) · [Original proposal](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/proposal/ActivityMap_Project_Proposal.pdf)
+| Local regression | Expo export | Device |
+| --- | --- | --- |
+| 4,683 / 4,683 PASS before dependency update | Android Metro PASS after update | iPhone Expo Go launch confirmed |
+
+## Category UX — v341 (current demo candidate)
+
+[PR #62](https://github.com/sayenooo/ActivityMap/pull/62) extends Night Edition
+with eleven persistent categories, exact filters, colored map pins,
+automatic map fitting, and a compact custom-category picker.
+
+**Local evidence:** 355/355 test-file syntax checks; TypeScript PASS;
+4,683/4,683 unit tests passed before the Expo dependency update;
+Android Metro export (929 modules) passed afterwards. The team confirmed
+launch on iPhone through Expo Go. Full category interactions, two-account
+live and physical RFID acceptance are not yet confirmed. Metro export and iPhone launch are separate evidence gates. A full repeat
+test against the updated dependency tree remains pending. GitHub Actions jobs failed before
+executing any steps; no green hosted CI is claimed.
+
+[**Run the current candidate**](docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md) ·
+[**Five-minute defense demo**](docs/DEFENSE_DEMO_V341.md) ·
+[**Release candidate evidence**](docs/RELEASE_CANDIDATE_V341.md)
+
+<details>
+<summary>Developer reproducibility and legacy notes</summary>
+
+The default main branch is the earlier integration baseline, not the
+current Night Edition demo. The old organizer/chat launcher branches are
+retained for legacy demos only, not the latest integration target.
+Preserve uncommitted changes: do not force, reset, or delete them.
+For lockfile diagnosis from the repository root, the following command
+is read-only without the explicit repair flag:
+
+```powershell
+node scripts\repair_mobile_lockfile_v174.cjs
+```
+
+The committed `mobile/package-lock.json` is verified against the SDK 58
+manifest before installation. The historical Expo 57 lockfile issue is
+documented in [v120 readiness](docs/DEMO_FINAL_V120.md); it is not a
+claim that the current lockfile is stale. Reproducible mobile CI requires
+the strict lockfile gate and the actual test run.
+
+</details>
+
+## Screenshots
+
+[**Night Edition v341 screen gallery**](docs/screenshots/v341) — ten-screen walkthrough, real capture inventory, and separate illustrative preview inventory. Image assets are prepared but not yet committed.
+
+[**Final presentation — 14-slide outline**](docs/PRESENTATION_V341.md)
 
 ## Product
 
@@ -41,7 +85,7 @@ flowchart LR
 - Data: Supabase Auth, PostgreSQL transactional RPCs and row-level security; private media storage.
 - Hardware: ESP32/RC522 station implementation; physical acceptance still pending.
 
-## Run the tested demo — Windows + iPhone
+## Run the verified v339 fallback — Windows + iPhone
 
 Prerequisites: Git, Node.js 22, SDK 58-compatible Expo Go and network access. Use a **new folder** to avoid overwriting existing work.
 
@@ -74,7 +118,7 @@ API: [Health](https://activitymap-api-staging.onrender.com/health) · [Readiness
 - Attendance is recorded only under the configured check-in rules. A card scan is evidence of arrival, not continued presence.
 - Authorization remains in the backend and database; client-side UI visibility is not an access grant.
 
-## Verification and release boundaries
+## Historical v339 verification and release boundaries
 
 | Evidence | Status |
 | --- | --- |
@@ -91,11 +135,11 @@ The verified mobile snapshot, staging backend and future merged release are dist
 
 | Directory | Purpose |
 | --- | --- |
-| [mobile/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/mobile/) | Expo application and mobile tests |
-| [backend/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/backend/) | FastAPI routes, schemas and backend tests |
-| [database/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/database/) | Fresh schema, historical updates, proposal SQL and database tests |
-| [hardware/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/hardware/) | Station firmware and hardware acceptance procedure |
-| [scripts/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/scripts/) | Reproducible checks and test runners |
-| [docs/](docs/) | Proposal, architecture, requirements and verification history |
+| [mobile/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/mobile/) | Expo application and mobile tests |
+| [backend/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/backend/) | FastAPI routes, schemas and backend tests |
+| [database/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/database/) | Fresh schema, historical updates, proposal SQL and database tests |
+| [hardware/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/hardware/) | Station firmware and hardware acceptance procedure |
+| [scripts/](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/scripts/) | Reproducible checks and test runners |
+| [docs/](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/README.md) | Proposal, architecture, requirements and verification history |
 
-Older notes are retained for traceability. Start with the [current release candidate record](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_CANDIDATE_V339.md), not dated changelog instructions.
+Older notes are retained for traceability. Start with the [current release candidate record](docs/RELEASE_CANDIDATE_V341.md), not dated changelog instructions.
