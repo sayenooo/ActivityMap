@@ -1700,7 +1700,7 @@ export default function App() {
   );
 
   return (
-    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178,((screen==='explore'&&!selected)||screen==='joined'||screen==='calendar')&&styles.exploreSafe334]}>
+    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178,((screen==='explore'&&!selected)||screen==='joined'||screen==='calendar'||screen==='organize')&&styles.exploreSafe334]}>
       {directPeer && token && userId
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
@@ -1940,14 +1940,14 @@ export default function App() {
               setScreen('chats');
             }} />
         : <>
-        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178,(screen==='explore'||screen==='joined'||screen==='calendar')&&styles.exploreSafe334]}
-          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178,(screen==='explore'||screen==='joined'||screen==='calendar')&&styles.exploreContent334]}
+        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize')&&styles.exploreSafe334]}
+          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize')&&styles.exploreContent334]}
           refreshControl={screen==='chats'&&!!token&&!!userId
             ?<RefreshControl refreshing={manualRefreshing293}
                 onRefresh={refreshChats292} tintColor="#C9B5FA" colors={['#8D76DF']}/>
             :undefined}
           keyboardShouldPersistTaps="handled">
-        {screen!=='chats'&&screen!=='explore'&&screen!=='joined'&&screen!=='calendar'&&<Text style={styles.heading}>ActivityMap</Text>}
+        {screen!=='chats'&&screen!=='explore'&&screen!=='joined'&&screen!=='calendar'&&screen!=='organize'&&<Text style={styles.heading}>ActivityMap</Text>}
         {!token&&guestExplore298&&<Pressable accessibilityRole="button" accessibilityLabel="Sign in from guest Explore" style={styles.guestSignIn298} onPress={()=>{setSelected(null);setGuestExplore298(false);}}><Text style={[styles.authLinkText298,{color:NIGHT334.accent}]}>Sign in →</Text></Pressable>}
         {token && userId && newDirectMessage && screen !== 'chats' &&
           <Pressable accessibilityRole="button"
@@ -2762,7 +2762,7 @@ export default function App() {
         {!!connection && <Text style={styles.error}>{connection}</Text>}
       </ScrollView>
       {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}
-        dark178={screen==='chats'||screen==='explore'||screen==='joined'||screen==='calendar'}
+        dark178={screen==='chats'||screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
         profileRequests={incomingFriendRequests} />}
       </>}

@@ -18,7 +18,7 @@ type Props = {
   activity: ExploreCardEvent;
   onOpen: (activity: ExploreCardEvent) => void;
   compact?: boolean;
-  /** Night presentation only; draft previews retain the original light surface. */
+  /** Night presentation only; explicit preview opt-in keeps the actual Explore appearance. */
   night334?: boolean;
   /** v53: identical card visuals but no navigation when shown as a draft preview. */
   preview?: boolean;
@@ -39,7 +39,7 @@ function categoryEmoji(value: string): string {
 
 /** A lightweight card: real activity data only, with no invented rating/image. */
 export default function ExploreActivityCard({ activity, onOpen, compact = false, preview = false, now = Date.now(), onShowOnMap, night334 = false }: Props) {
-  const styles = night334 && !preview ? nightCardStyles334 : baseCardStyles334;
+  const styles = night334 ? nightCardStyles334 : baseCardStyles334;
   const category = activity.category.trim() || 'Activity';
   const visual108=activityCategoryVisual108(category);
   const description = activity.description?.trim();

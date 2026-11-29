@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {AM108,activityCategoryVisual108,NIGHT334} from './activityMapTheme108';
 import AttendanceCorrection306 from './AttendanceCorrection306';
 import {stationLabel306,validRevision306} from './attendanceUi306';
 import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
@@ -574,7 +574,7 @@ export default function OrganizerPanel({
       {manualScheduleEntry && <View style={styles.row}>
         <View style={styles.half}>
           <Text style={styles.hint}>Date · DD.MM.YYYY</Text>
-          <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
+          <TextInput placeholderTextColor={NIGHT334.muted} style={styles.input} keyboardType="numbers-and-punctuation"
             accessibilityLabel={`Type ${label} date manually`}
             autoCorrect={false} maxLength={10} placeholder="20.11.2026"
             value={timeInputs[key].date}
@@ -582,7 +582,7 @@ export default function OrganizerPanel({
         </View>
         <View style={styles.half}>
           <Text style={styles.hint}>Time · 24-hour</Text>
-          <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
+          <TextInput placeholderTextColor={NIGHT334.muted} style={styles.input} keyboardType="numbers-and-punctuation"
             accessibilityLabel={`Type ${label} time manually`}
             autoCorrect={false} maxLength={5} placeholder="15:00"
             value={timeInputs[key].time}
@@ -880,7 +880,7 @@ export default function OrganizerPanel({
       </Pressable>
     </View>
     {!!error && <Text style={styles.error}>{error}</Text>}
-    {busy && <ActivityIndicator />}
+    {busy && <ActivityIndicator color={NIGHT334.accent} />}
     {selected && <View style={styles.editor}>
       <View style={styles.managementHeader}>
         <Text accessibilityRole="header" style={[styles.heading, styles.managementTitle]}>
@@ -916,7 +916,7 @@ export default function OrganizerPanel({
           </View>
         </View>}
       </>}
-      {loadingDetails && <ActivityIndicator />}
+      {loadingDetails && <ActivityIndicator color={NIGHT334.accent} />}
       <Text style={styles.label}>Attendance</Text>
       {attendanceLoaded && <>
         <View style={styles.attendanceSummary}>
@@ -971,7 +971,7 @@ export default function OrganizerPanel({
       </Pressable>
       {showRoster && attendanceLoaded && <>
         <View style={styles.rosterSearchRow}>
-          <TextInput accessibilityLabel="Search participant name or ID"
+          <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Search participant name or ID"
             placeholder="Search name or participant ID"
             style={styles.rosterSearchInput} value={rosterQuery}
             autoCapitalize="none" autoCorrect={false} maxLength={80}
@@ -1177,7 +1177,7 @@ export default function OrganizerPanel({
         <Text style={styles.formSectionTitle}>Tell people what you are planning</Text>
         <Text style={styles.hint}>Make the title clear, so students know what they are joining.</Text>
         <Text style={styles.label}>Activity title *</Text>
-        <TextInput accessibilityLabel="Activity title" style={styles.input}
+        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity title" style={styles.input}
           placeholder="e.g. Weekend lacrosse practice" value={draft.title} maxLength={120}
           onChangeText={value => change('title', value)} />
         <Text style={styles.counter}>{remainingCharacters(draft.title, 120)} characters left</Text>
@@ -1207,12 +1207,12 @@ export default function OrganizerPanel({
               </Text>
             </Pressable>)}
         </View>
-        <TextInput accessibilityLabel="Activity category" style={styles.input}
+        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity category" style={styles.input}
           placeholder="Or type a category" value={draft.category} maxLength={60}
           onChangeText={value => change('category', value)} />
 
         <Text style={styles.label}>Description</Text>
-        <TextInput accessibilityLabel="Activity description" style={[styles.input, styles.descriptionInput]}
+        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity description" style={[styles.input, styles.descriptionInput]}
           placeholder="What will happen? What should participants bring?"
           value={draft.description} multiline textAlignVertical="top"
           maxLength={3000} onChangeText={value => change('description', value)} />
@@ -1223,7 +1223,7 @@ export default function OrganizerPanel({
         <Text style={styles.formSectionEyebrow111}>02 / THE PLAN</Text>
         <Text style={styles.formSectionTitle}>When and where?</Text>
         <Text style={styles.label}>Location name *</Text>
-        <TextInput accessibilityLabel="Activity location name" style={styles.input}
+        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity location name" style={styles.input}
           placeholder="e.g. Sejong University sports field" value={draft.locationName}
           onChangeText={value => change('locationName', value)} maxLength={200} />
         <Text style={styles.hint}>Tap the map to place your event pin. The initial marker is at Sejong University; move it to your actual venue.</Text>
@@ -1248,10 +1248,10 @@ export default function OrganizerPanel({
           <Text style={styles.linkText}>{showCoordinates ? 'Hide coordinates' : 'Enter coordinates manually'}</Text>
         </Pressable>
         {showCoordinates && <View style={styles.row}>
-          <TextInput style={[styles.input, styles.half]} placeholder="Latitude"
+          <TextInput placeholderTextColor={NIGHT334.muted} style={[styles.input, styles.half]} placeholder="Latitude"
             accessibilityLabel="Latitude" keyboardType="numbers-and-punctuation"
             value={draft.latitude} onChangeText={value => change('latitude', value)} />
-          <TextInput style={[styles.input, styles.half]} placeholder="Longitude"
+          <TextInput placeholderTextColor={NIGHT334.muted} style={[styles.input, styles.half]} placeholder="Longitude"
             accessibilityLabel="Longitude" keyboardType="numbers-and-punctuation"
             value={draft.longitude} onChangeText={value => change('longitude', value)} />
         </View>}
@@ -1272,7 +1272,7 @@ export default function OrganizerPanel({
         <Text style={styles.formSectionEyebrow111}>03 / READY TO GO</Text>
         <Text style={styles.formSectionTitle}>Final settings and review</Text>
         <Text style={styles.label}>Capacity</Text>
-        <TextInput accessibilityLabel="Event capacity" style={styles.input}
+        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Event capacity" style={styles.input}
           placeholder="Leave blank for unlimited" value={draft.capacity}
           keyboardType="number-pad" onChangeText={value => change('capacity', value)} />
         <View style={styles.settingRow}>
@@ -1416,7 +1416,7 @@ export default function OrganizerPanel({
       <View style={styles.organizedListControls}>
         <View style={styles.organizedSearchRow}>
           <Text style={styles.organizedSearchIcon}>⌕</Text>
-          <TextInput accessibilityLabel="Search my organized events"
+          <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Search my organized events"
             placeholder="Search by name, category or place"
             style={styles.organizedSearchInput} value={organizedQuery} maxLength={120}
             autoCapitalize="none" autoCorrect={false} returnKeyType="search"
@@ -1499,7 +1499,7 @@ export default function OrganizerPanel({
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles336=StyleSheet.create({
   section:{padding:15,borderWidth:1,borderColor:AM108.border,
     borderRadius:21,gap:12,backgroundColor:AM108.surface},
   editor:{padding:16,borderRadius:21,borderColor:AM108.border,
@@ -1762,3 +1762,160 @@ const styles = StyleSheet.create({
     backgroundColor:AM108.primary,borderRadius:16,paddingHorizontal:12},
   primaryActionText:{color:'#FFFFFF',fontWeight:'900',fontSize:14},
 });
+
+// v336: presentation-only night palette, existing organizer actions unchanged.
+const styles={...baseStyles336,...StyleSheet.create({
+  section:{...baseStyles336.section,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18,padding:14},
+  editor:{...baseStyles336.editor,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18,padding:14},
+  draftRecovery:{...baseStyles336.draftRecovery,borderColor:NIGHT334.accent,backgroundColor:NIGHT334.selection},
+  draftRecoveryTitle:{...baseStyles336.draftRecoveryTitle,color:NIGHT334.text},
+  draftRecoveryInfo:{...baseStyles336.draftRecoveryInfo,color:NIGHT334.muted},
+  draftPrimaryButton:{...baseStyles336.draftPrimaryButton,backgroundColor:NIGHT334.accent},
+  draftPrimaryText:{...baseStyles336.draftPrimaryText,color:NIGHT334.onAccent},
+  draftSecondaryButton:{...baseStyles336.draftSecondaryButton,backgroundColor:NIGHT334.control},
+  draftSecondaryText:{...baseStyles336.draftSecondaryText,color:NIGHT334.accent},
+  draftSaveHint:{...baseStyles336.draftSaveHint,color:NIGHT334.greenText},
+  draftStorageWarning:{...baseStyles336.draftStorageWarning,color:NIGHT334.noticeText,backgroundColor:NIGHT334.notice},
+  hubContainer:{...baseStyles336.hubContainer,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18,padding:14},
+  hubHeading:{...baseStyles336.hubHeading,color:NIGHT334.text},
+  hubMetric:{...baseStyles336.hubMetric,backgroundColor:NIGHT334.control},
+  hubMetricValue:{...baseStyles336.hubMetricValue,color:NIGHT334.accent},
+  hubMetricLabel:{...baseStyles336.hubMetricLabel,color:NIGHT334.muted},
+  hubSpotlight:{...baseStyles336.hubSpotlight,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  hubEyebrow:{...baseStyles336.hubEyebrow,color:NIGHT334.greenText},
+  hubEventTitle:{...baseStyles336.hubEventTitle,color:NIGHT334.text},
+  hubNote:{...baseStyles336.hubNote,color:NIGHT334.muted},
+  hubChatShortcut:{...baseStyles336.hubChatShortcut,backgroundColor:NIGHT334.control},
+  hubChatShortcutText:{...baseStyles336.hubChatShortcutText,color:NIGHT334.accent},
+  managementTitle:{...baseStyles336.managementTitle,color:NIGHT334.text},
+  managementClose:{...baseStyles336.managementClose,backgroundColor:NIGHT334.control},
+  managementCloseText:{...baseStyles336.managementCloseText,color:NIGHT334.accent},
+  managementStatus:{...baseStyles336.managementStatus,color:NIGHT334.accent},
+  managementMetaText:{...baseStyles336.managementMetaText,color:NIGHT334.muted},
+  managementDisclosure:{...baseStyles336.managementDisclosure,backgroundColor:NIGHT334.control},
+  managementDisclosureText:{...baseStyles336.managementDisclosureText,color:NIGHT334.accent},
+  managementChevron:{...baseStyles336.managementChevron,color:NIGHT334.accent},
+  managementActions:{...baseStyles336.managementActions,backgroundColor:NIGHT334.dangerSurface},
+  managementRefresh:{...baseStyles336.managementRefresh,backgroundColor:NIGHT334.control},
+  managementRefreshText:{...baseStyles336.managementRefreshText,color:NIGHT334.accent},
+  stationTitle306:{...baseStyles336.stationTitle306,color:NIGHT334.text},
+  stationStatus306:{...baseStyles336.stationStatus306,color:NIGHT334.accent},
+  item:{...baseStyles336.item,backgroundColor:NIGHT334.control},
+  organizedCard:{...baseStyles336.organizedCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  organizedCardTitle:{...baseStyles336.organizedCardTitle,color:NIGHT334.text},
+  organizedStatus:{...baseStyles336.organizedStatus,backgroundColor:NIGHT334.control,color:NIGHT334.muted},
+  organizedStatusActive:{...baseStyles336.organizedStatusActive,backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  organizedStatusCancelled:{...baseStyles336.organizedStatusCancelled,backgroundColor:NIGHT334.dangerSurface,color:NIGHT334.dangerText},
+  organizedCardMeta:{...baseStyles336.organizedCardMeta,color:NIGHT334.muted},
+  organizedManageButton:{...baseStyles336.organizedManageButton,backgroundColor:NIGHT334.accent},
+  organizedManageText:{...baseStyles336.organizedManageText,color:NIGHT334.onAccent},
+  organizedSecondaryButton:{...baseStyles336.organizedSecondaryButton,backgroundColor:NIGHT334.control},
+  organizedSecondaryText:{...baseStyles336.organizedSecondaryText,color:NIGHT334.accent},
+  organizedSearchRow:{...baseStyles336.organizedSearchRow,backgroundColor:NIGHT334.search,borderColor:NIGHT334.border,borderRadius:19},
+  organizedSearchIcon:{...baseStyles336.organizedSearchIcon,color:NIGHT334.muted},
+  organizedSearchInput:{...baseStyles336.organizedSearchInput,color:NIGHT334.text},
+  organizedClearSearchText:{...baseStyles336.organizedClearSearchText,color:NIGHT334.muted},
+  organizedFilterChip:{...baseStyles336.organizedFilterChip,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border,borderRadius:99},
+  organizedFilterChipActive:{...baseStyles336.organizedFilterChipActive,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  organizedFilterText:{...baseStyles336.organizedFilterText,color:NIGHT334.muted},
+  organizedFilterTextActive:{...baseStyles336.organizedFilterTextActive,color:NIGHT334.onAccent},
+  organizedCount:{...baseStyles336.organizedCount,color:NIGHT334.muted},
+  organizedEmpty:{...baseStyles336.organizedEmpty,backgroundColor:NIGHT334.surface},
+  organizedReset:{...baseStyles336.organizedReset,backgroundColor:NIGHT334.control},
+  organizedResetText:{...baseStyles336.organizedResetText,color:NIGHT334.accent},
+  organizedLoadMore:{...baseStyles336.organizedLoadMore,backgroundColor:NIGHT334.control},
+  organizedLoadMoreText:{...baseStyles336.organizedLoadMoreText,color:NIGHT334.accent},
+  heading:{...baseStyles336.heading,color:NIGHT334.text},
+  label:{...baseStyles336.label,color:NIGHT334.text},
+  hint:{...baseStyles336.hint,color:NIGHT334.muted},
+  unreadNote:{...baseStyles336.unreadNote,color:NIGHT334.dangerText},
+  attendanceMetric:{...baseStyles336.attendanceMetric,backgroundColor:NIGHT334.control},
+  attendanceMetricValue:{...baseStyles336.attendanceMetricValue,color:NIGHT334.accent},
+  attendanceMetricLabel:{...baseStyles336.attendanceMetricLabel,color:NIGHT334.muted},
+  rosterSearchRow:{...baseStyles336.rosterSearchRow,borderColor:NIGHT334.border,backgroundColor:NIGHT334.search},
+  rosterSearchInput:{...baseStyles336.rosterSearchInput,color:NIGHT334.text},
+  rosterSearchClearText:{...baseStyles336.rosterSearchClearText,color:NIGHT334.accent},
+  rosterCount:{...baseStyles336.rosterCount,color:NIGHT334.muted},
+  rosterPersonName:{...baseStyles336.rosterPersonName,color:NIGHT334.text},
+  quickCheckInSummary:{...baseStyles336.quickCheckInSummary,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  quickCheckInTitle:{...baseStyles336.quickCheckInTitle,color:NIGHT334.greenText},
+  quickCheckInCount:{...baseStyles336.quickCheckInCount,color:NIGHT334.greenText},
+  quickProgressTrack:{...baseStyles336.quickProgressTrack,backgroundColor:NIGHT334.control},
+  quickProgressFill:{...baseStyles336.quickProgressFill,backgroundColor:NIGHT334.greenText},
+  quickWaitingButton:{...baseStyles336.quickWaitingButton,backgroundColor:NIGHT334.control},
+  quickWaitingButtonText:{...baseStyles336.quickWaitingButtonText,color:NIGHT334.greenText},
+  quickWaitingBadge:{...baseStyles336.quickWaitingBadge,color:NIGHT334.noticeText,backgroundColor:NIGHT334.notice},
+  quickPendingCard:{...baseStyles336.quickPendingCard,borderColor:NIGHT334.border,backgroundColor:NIGHT334.greenSurface},
+  quickConfirmButton:{...baseStyles336.quickConfirmButton,backgroundColor:NIGHT334.greenSurface},
+  quickConfirmText:{...baseStyles336.quickConfirmText,color:NIGHT334.greenText},
+  quickSuccess:{...baseStyles336.quickSuccess,backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  rosterLoadMore:{...baseStyles336.rosterLoadMore,backgroundColor:NIGHT334.control},
+  rosterLoadMoreText:{...baseStyles336.rosterLoadMoreText,color:NIGHT334.accent},
+  attendanceFilter:{...baseStyles336.attendanceFilter,backgroundColor:NIGHT334.control},
+  attendanceFilterActive:{...baseStyles336.attendanceFilterActive,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  attendanceFilterText:{...baseStyles336.attendanceFilterText,color:NIGHT334.muted},
+  attendanceFilterTextActive:{...baseStyles336.attendanceFilterTextActive,color:NIGHT334.onAccent},
+  error:{...baseStyles336.error,color:NIGHT334.dangerText},
+  input:{...baseStyles336.input,borderColor:NIGHT334.border,backgroundColor:NIGHT334.search,color:NIGHT334.text},
+  dateTimePickerButton:{...baseStyles336.dateTimePickerButton,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border},
+  pickerActive:{...baseStyles336.pickerActive,borderColor:NIGHT334.accent,backgroundColor:NIGHT334.selection},
+  dateTimePickerHint:{...baseStyles336.dateTimePickerHint,color:NIGHT334.muted},
+  dateTimePickerValue:{...baseStyles336.dateTimePickerValue,color:NIGHT334.text},
+  manualScheduleText:{...baseStyles336.manualScheduleText,color:NIGHT334.accent},
+  timeGroup:{...baseStyles336.timeGroup,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  createButton:{...baseStyles336.createButton,backgroundColor:NIGHT334.accent},
+  createButtonText:{...baseStyles336.createButtonText,color:NIGHT334.onAccent},
+  refreshButton:{...baseStyles336.refreshButton,backgroundColor:NIGHT334.control},
+  refreshButtonText:{...baseStyles336.refreshButtonText,color:NIGHT334.accent},
+  wizardBanner111:{...baseStyles336.wizardBanner111,backgroundColor:NIGHT334.canvas,minHeight:0,padding:4,borderRadius:0},
+  wizardOrbit111:{...baseStyles336.wizardOrbit111,backgroundColor:NIGHT334.surface,opacity:0},
+  wizardOrbitInner111:{...baseStyles336.wizardOrbitInner111,backgroundColor:NIGHT334.surface,opacity:0},
+  wizardBannerEyebrowText111:{...baseStyles336.wizardBannerEyebrowText111,color:NIGHT334.accent},
+  wizardBannerSpark111:{...baseStyles336.wizardBannerSpark111,color:NIGHT334.accent},
+  wizardBannerTitle111:{...baseStyles336.wizardBannerTitle111,color:NIGHT334.text},
+  wizardBannerCaption111:{...baseStyles336.wizardBannerCaption111,color:NIGHT334.muted},
+  wizardProgressTrack111:{...baseStyles336.wizardProgressTrack111,backgroundColor:NIGHT334.control},
+  wizardProgressFill111:{...baseStyles336.wizardProgressFill111,backgroundColor:NIGHT334.accent},
+  stepItem:{...baseStyles336.stepItem,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border,borderRadius:13},
+  stepItemActive:{...baseStyles336.stepItemActive,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent},
+  stepItemCurrent111:{...baseStyles336.stepItemCurrent111,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent},
+  stepNumber111:{...baseStyles336.stepNumber111,backgroundColor:NIGHT334.control},
+  stepNumberActive111:{...baseStyles336.stepNumberActive111,backgroundColor:NIGHT334.accent},
+  stepNumberText111:{...baseStyles336.stepNumberText111,color:NIGHT334.muted},
+  stepNumberTextActive111:{...baseStyles336.stepNumberTextActive111,color:NIGHT334.onAccent},
+  stepText:{...baseStyles336.stepText,color:NIGHT334.muted},
+  stepTextActive:{...baseStyles336.stepTextActive,color:NIGHT334.accent},
+  formSectionEyebrow111:{...baseStyles336.formSectionEyebrow111,color:NIGHT334.accent},
+  formSectionTitle:{...baseStyles336.formSectionTitle,color:NIGHT334.text},
+  counter:{...baseStyles336.counter,color:NIGHT334.muted},
+  categoryOption:{...baseStyles336.categoryOption,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,minHeight:62},
+  categoryOptionSelected:{...baseStyles336.categoryOptionSelected,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent},
+  categoryArrow111:{...baseStyles336.categoryArrow111,color:NIGHT334.muted},
+  categoryArrowActive111:{...baseStyles336.categoryArrowActive111,color:NIGHT334.accent},
+  categoryText:{...baseStyles336.categoryText,color:NIGHT334.text},
+  categoryTextSelected:{...baseStyles336.categoryTextSelected,color:NIGHT334.accent},
+  linkText:{...baseStyles336.linkText,color:NIGHT334.accent},
+  demoButton:{...baseStyles336.demoButton,backgroundColor:NIGHT334.control},
+  demoButtonText:{...baseStyles336.demoButtonText,color:NIGHT334.accent},
+  settingRow:{...baseStyles336.settingRow,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  reviewCard:{...baseStyles336.reviewCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  reviewEyebrow111:{...baseStyles336.reviewEyebrow111,color:NIGHT334.accent},
+  reviewHeading:{...baseStyles336.reviewHeading,color:NIGHT334.text},
+  reviewNote:{...baseStyles336.reviewNote,color:NIGHT334.muted},
+  scheduleReview:{...baseStyles336.scheduleReview,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  scheduleReviewWarning:{...baseStyles336.scheduleReviewWarning,backgroundColor:NIGHT334.notice,borderColor:NIGHT334.border},
+  scheduleReviewTitle:{...baseStyles336.scheduleReviewTitle,color:NIGHT334.text},
+  scheduleReviewOkay:{...baseStyles336.scheduleReviewOkay,color:NIGHT334.greenText},
+  scheduleReviewWarningText:{...baseStyles336.scheduleReviewWarningText,color:NIGHT334.noticeText},
+  conflictItem:{...baseStyles336.conflictItem,backgroundColor:NIGHT334.surface},
+  conflictItemTitle:{...baseStyles336.conflictItemTitle,color:NIGHT334.text},
+  conflictItemMeta:{...baseStyles336.conflictItemMeta,color:NIGHT334.muted},
+  scheduleConfirm:{...baseStyles336.scheduleConfirm,borderColor:NIGHT334.border,backgroundColor:NIGHT334.notice},
+  scheduleConfirmText:{...baseStyles336.scheduleConfirmText,color:NIGHT334.noticeText},
+  wizardError:{...baseStyles336.wizardError,color:NIGHT334.dangerText,backgroundColor:NIGHT334.dangerSurface},
+  wizardButtons:{...baseStyles336.wizardButtons,borderColor:NIGHT334.border},
+  secondaryAction:{...baseStyles336.secondaryAction,backgroundColor:NIGHT334.control},
+  secondaryActionText:{...baseStyles336.secondaryActionText,color:NIGHT334.accent},
+  primaryAction:{...baseStyles336.primaryAction,backgroundColor:NIGHT334.accent},
+  primaryActionText:{...baseStyles336.primaryActionText,color:NIGHT334.onAccent},
+})};
