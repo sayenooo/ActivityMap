@@ -12,6 +12,34 @@ ActivityMap is a mobile-first social discovery and event coordination app develo
 
 [Defense demo](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/DEFENSE_DEMO_V339.md) · [Demo and verification](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_CANDIDATE_V339.md) · [Draft release notes](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_NOTES_V339.md) · [Documentation index](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/README.md) · [Original proposal](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/proposal/ActivityMap_Project_Proposal.pdf)
 
+## Category UX — v341 (draft)
+
+[PR #62](https://github.com/sayenooo/ActivityMap/pull/62) extends the Night Edition
+branch. Use [the category acceptance instructions](docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md)
+for this newer candidate, rather than the pinned v339 demo below. The Windows
+run reported TypeScript PASS, 355/355 test-file syntax checks and 4,673 of
+4,683 unit tests passing; ten source/documentation contract checks failed.
+The corrected candidate's full regression, Metro export and iPhone
+acceptance are not yet confirmed. GitHub Actions jobs failed before
+executing any steps; no green hosted CI is claimed.
+
+The default main branch is the earlier integration baseline, not the
+current Night Edition demo. The old organizer/chat launcher branches are
+retained for legacy demos only, not the latest integration target.
+Preserve uncommitted changes: do not force, reset, or delete them.
+For lockfile diagnosis from the repository root, the following command
+is read-only without the explicit repair flag:
+
+```powershell
+node scripts\repair_mobile_lockfile_v174.cjs
+```
+
+The committed `mobile/package-lock.json` is verified against the SDK 58
+manifest before installation. The historical Expo 57 lockfile issue is
+documented in [v120 readiness](docs/DEMO_FINAL_V120.md); it is not a
+claim that the current lockfile is stale. Reproducible mobile CI requires
+the strict lockfile gate and the actual test run.
+
 ## Product
 
 Explore → View details → Join → Chat → Attend → Keep in touch.
