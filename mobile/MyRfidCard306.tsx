@@ -1,7 +1,8 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Pressable,StyleSheet,Text,View} from 'react-native';
 import {api} from './api';
-import {AM108,NIGHT334} from './activityMapTheme108';
+import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import {cardStatus306} from './attendanceUi306';
 import {displayEventTime} from './timeUI';
 

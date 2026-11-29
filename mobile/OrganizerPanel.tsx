@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {AM108,activityCategoryVisual108,NIGHT334} from './activityMapTheme108';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import AttendanceCorrection306 from './AttendanceCorrection306';
 import {stationLabel306,validRevision306} from './attendanceUi306';
 import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
@@ -574,19 +575,19 @@ export default function OrganizerPanel({
       {manualScheduleEntry && <View style={styles.row}>
         <View style={styles.half}>
           <Text style={styles.hint}>Date · DD.MM.YYYY</Text>
-          <TextInput placeholderTextColor={NIGHT334.muted} style={styles.input} keyboardType="numbers-and-punctuation"
+          <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
             accessibilityLabel={`Type ${label} date manually`}
             autoCorrect={false} maxLength={10} placeholder="20.11.2026"
             value={timeInputs[key].date}
-            onChangeText={value=>changeTime(key,'date',value)} />
+            onChangeText={value=>changeTime(key,'date',value)} placeholderTextColor={NIGHT334.muted} />
         </View>
         <View style={styles.half}>
           <Text style={styles.hint}>Time · 24-hour</Text>
-          <TextInput placeholderTextColor={NIGHT334.muted} style={styles.input} keyboardType="numbers-and-punctuation"
+          <TextInput style={styles.input} keyboardType="numbers-and-punctuation"
             accessibilityLabel={`Type ${label} time manually`}
             autoCorrect={false} maxLength={5} placeholder="15:00"
             value={timeInputs[key].time}
-            onChangeText={value=>changeTime(key,'time',value)} />
+            onChangeText={value=>changeTime(key,'time',value)} placeholderTextColor={NIGHT334.muted} />
         </View>
       </View>}
     </View>;
@@ -971,11 +972,11 @@ export default function OrganizerPanel({
       </Pressable>
       {showRoster && attendanceLoaded && <>
         <View style={styles.rosterSearchRow}>
-          <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Search participant name or ID"
+          <TextInput accessibilityLabel="Search participant name or ID"
             placeholder="Search name or participant ID"
             style={styles.rosterSearchInput} value={rosterQuery}
             autoCapitalize="none" autoCorrect={false} maxLength={80}
-            onChangeText={value => { setRosterQuery(value); setRosterLimit(12); }} />
+            onChangeText={value => { setRosterQuery(value); setRosterLimit(12); }} placeholderTextColor={NIGHT334.muted} />
           {!!rosterQuery && <Pressable accessibilityRole="button"
             accessibilityLabel="Clear participant search"
             onPress={() => { setRosterQuery(''); setRosterLimit(12); }}
@@ -1177,9 +1178,9 @@ export default function OrganizerPanel({
         <Text style={styles.formSectionTitle}>Tell people what you are planning</Text>
         <Text style={styles.hint}>Make the title clear, so students know what they are joining.</Text>
         <Text style={styles.label}>Activity title *</Text>
-        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity title" style={styles.input}
+        <TextInput accessibilityLabel="Activity title" style={styles.input}
           placeholder="e.g. Weekend lacrosse practice" value={draft.title} maxLength={120}
-          onChangeText={value => change('title', value)} />
+          onChangeText={value => change('title', value)} placeholderTextColor={NIGHT334.muted} />
         <Text style={styles.counter}>{remainingCharacters(draft.title, 120)} characters left</Text>
 
         <Text style={styles.label}>Category *</Text>
@@ -1207,15 +1208,15 @@ export default function OrganizerPanel({
               </Text>
             </Pressable>)}
         </View>
-        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity category" style={styles.input}
+        <TextInput accessibilityLabel="Activity category" style={styles.input}
           placeholder="Or type a category" value={draft.category} maxLength={60}
-          onChangeText={value => change('category', value)} />
+          onChangeText={value => change('category', value)} placeholderTextColor={NIGHT334.muted} />
 
         <Text style={styles.label}>Description</Text>
-        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity description" style={[styles.input, styles.descriptionInput]}
+        <TextInput accessibilityLabel="Activity description" style={[styles.input, styles.descriptionInput]}
           placeholder="What will happen? What should participants bring?"
           value={draft.description} multiline textAlignVertical="top"
-          maxLength={3000} onChangeText={value => change('description', value)} />
+          maxLength={3000} onChangeText={value => change('description', value)} placeholderTextColor={NIGHT334.muted} />
         <Text style={styles.counter}>{remainingCharacters(draft.description, 3000)} characters left</Text>
       </View>}
 
@@ -1223,9 +1224,9 @@ export default function OrganizerPanel({
         <Text style={styles.formSectionEyebrow111}>02 / THE PLAN</Text>
         <Text style={styles.formSectionTitle}>When and where?</Text>
         <Text style={styles.label}>Location name *</Text>
-        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Activity location name" style={styles.input}
+        <TextInput accessibilityLabel="Activity location name" style={styles.input}
           placeholder="e.g. Sejong University sports field" value={draft.locationName}
-          onChangeText={value => change('locationName', value)} maxLength={200} />
+          onChangeText={value => change('locationName', value)} maxLength={200} placeholderTextColor={NIGHT334.muted} />
         <Text style={styles.hint}>Tap the map to place your event pin. The initial marker is at Sejong University; move it to your actual venue.</Text>
         <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
           style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
@@ -1248,12 +1249,12 @@ export default function OrganizerPanel({
           <Text style={styles.linkText}>{showCoordinates ? 'Hide coordinates' : 'Enter coordinates manually'}</Text>
         </Pressable>
         {showCoordinates && <View style={styles.row}>
-          <TextInput placeholderTextColor={NIGHT334.muted} style={[styles.input, styles.half]} placeholder="Latitude"
+          <TextInput style={[styles.input, styles.half]} placeholder="Latitude"
             accessibilityLabel="Latitude" keyboardType="numbers-and-punctuation"
-            value={draft.latitude} onChangeText={value => change('latitude', value)} />
-          <TextInput placeholderTextColor={NIGHT334.muted} style={[styles.input, styles.half]} placeholder="Longitude"
+            value={draft.latitude} onChangeText={value => change('latitude', value)} placeholderTextColor={NIGHT334.muted} />
+          <TextInput style={[styles.input, styles.half]} placeholder="Longitude"
             accessibilityLabel="Longitude" keyboardType="numbers-and-punctuation"
-            value={draft.longitude} onChangeText={value => change('longitude', value)} />
+            value={draft.longitude} onChangeText={value => change('longitude', value)} placeholderTextColor={NIGHT334.muted} />
         </View>}
         {!validCoordinate&&<Text accessibilityLiveRegion="polite" style={styles.hint}>Choose a valid map location or enter latitude and longitude.</Text>}
 
@@ -1272,9 +1273,9 @@ export default function OrganizerPanel({
         <Text style={styles.formSectionEyebrow111}>03 / READY TO GO</Text>
         <Text style={styles.formSectionTitle}>Final settings and review</Text>
         <Text style={styles.label}>Capacity</Text>
-        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Event capacity" style={styles.input}
+        <TextInput accessibilityLabel="Event capacity" style={styles.input}
           placeholder="Leave blank for unlimited" value={draft.capacity}
-          keyboardType="number-pad" onChangeText={value => change('capacity', value)} />
+          keyboardType="number-pad" onChangeText={value => change('capacity', value)} placeholderTextColor={NIGHT334.muted} />
         <View style={styles.settingRow}>
           <View style={styles.settingText}>
             <Text style={styles.label}>Registration open</Text>
@@ -1416,11 +1417,11 @@ export default function OrganizerPanel({
       <View style={styles.organizedListControls}>
         <View style={styles.organizedSearchRow}>
           <Text style={styles.organizedSearchIcon}>⌕</Text>
-          <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Search my organized events"
+          <TextInput accessibilityLabel="Search my organized events"
             placeholder="Search by name, category or place"
             style={styles.organizedSearchInput} value={organizedQuery} maxLength={120}
             autoCapitalize="none" autoCorrect={false} returnKeyType="search"
-            onChangeText={value => { setOrganizedQuery(value); setOrganizedLimit(20); }} />
+            onChangeText={value => { setOrganizedQuery(value); setOrganizedLimit(20); }} placeholderTextColor={NIGHT334.muted} />
           {!!organizedQuery && <Pressable accessibilityRole="button" accessibilityLabel="Clear organized event search"
             onPress={() => { setOrganizedQuery(''); setOrganizedLimit(20); }}
             style={styles.organizedClearSearch}>

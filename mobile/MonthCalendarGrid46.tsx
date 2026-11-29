@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import {AM108,NIGHT334} from './activityMapTheme108';
+import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { localDayKey, monthCalendarDays, shiftCalendarMonth } from './activityMapCalendar46';
 

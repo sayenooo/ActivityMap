@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import {AM108,NIGHT334} from './activityMapTheme108';
+import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { displayEventTime } from './timeUI';
 import { canOpenMyEventChat, groupMyEvents, myEventStatus, searchMyEvents } from './myEvents';

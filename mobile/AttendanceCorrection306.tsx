@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
-import {AM108,NIGHT334} from './activityMapTheme108';
+import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import {correctionReason306,validRevision306} from './attendanceUi306';
 import type {AttendanceState306} from './attendanceUi306';
 import {displayEventTime} from './timeUI';

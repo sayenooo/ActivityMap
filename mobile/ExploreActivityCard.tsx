@@ -4,7 +4,8 @@ import { displayEventTime } from './timeUI';
 import { activityTimeBadge } from './activityCardPresentation';
 import { activityCardFacts89 } from './activityCardFacts89';
 import { activityCardAction95 } from './activityCardAction95';
-import {AM108,activityCategoryVisual108,NIGHT334} from './activityMapTheme108';
+import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 
 export type ExploreCardEvent = {
   id: string; title: string; description: string; category: string;

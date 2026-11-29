@@ -1,5 +1,6 @@
 import React from 'react';
-import {AM108,NIGHT334} from './activityMapTheme108';
+import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import MyCalendarPanel46 from './MyCalendarPanel46';
 import {groupMyEvents} from './myEvents';

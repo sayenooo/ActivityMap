@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React,{useEffect,useState} from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
@@ -352,7 +353,7 @@ export default function ActivityDetailsPanel({
           {!token && <Text style={styles.secondary}>Sign in to join this activity.</Text>}
           {!!token && (!userId || !membershipReady) &&
             <View style={styles.loadingRow}>
-              <ActivityIndicator size="small" />
+              <ActivityIndicator color={NIGHT334.accent} size="small" />
               <Text style={styles.secondary}>Checking your participation…</Text>
             </View>}
           {journey.status === 'available' && <View style={styles.joinSteps}>
@@ -421,7 +422,7 @@ export default function ActivityDetailsPanel({
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles338=StyleSheet.create({
   root:{flex:1,backgroundColor:AM108.canvas},
   navigation:{paddingHorizontal:16,paddingVertical:12,flexDirection:'row',gap:10,
     alignItems:'center',backgroundColor:AM108.surface,borderBottomWidth:1,
@@ -556,3 +557,87 @@ const styles = StyleSheet.create({
   signInHint: { color: '#60728a', fontSize: 13, textAlign: 'center' },
   joinFooterHint96:{fontSize:12,lineHeight:18,color:AM108.textSecondary,textAlign:'center'},
 });
+
+// v338: match the shared night design for details and invitations.
+const styles={...baseStyles338,...StyleSheet.create({
+  root:{...baseStyles338.root,backgroundColor:NIGHT334.canvas},
+  navigation:{...baseStyles338.navigation,backgroundColor:NIGHT334.surface,borderBottomColor:NIGHT334.border},
+  backText:{...baseStyles338.backText,color:NIGHT334.accent},
+  navigationTitle:{...baseStyles338.navigationTitle,color:NIGHT334.text},
+  favoriteButton:{...baseStyles338.favoriteButton,backgroundColor:NIGHT334.control},
+  favoriteButtonText:{...baseStyles338.favoriteButtonText,color:NIGHT334.accent},
+  hero:{...baseStyles338.hero,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  heroFeature110:{...baseStyles338.heroFeature110,backgroundColor:NIGHT334.surface,minHeight:0,padding:8},
+  heroOrbit110:{...baseStyles338.heroOrbit110,backgroundColor:NIGHT334.surface,opacity:0},
+  heroOrbitSmall110:{...baseStyles338.heroOrbitSmall110,borderColor:NIGHT334.border,opacity:0},
+  heroEyebrowText110:{...baseStyles338.heroEyebrowText110,color:NIGHT334.accent},
+  heroEyebrowMark110:{...baseStyles338.heroEyebrowMark110,color:NIGHT334.accent},
+  availabilityOpen110:{...baseStyles338.availabilityOpen110,color:NIGHT334.greenText},
+  overviewDate66:{...baseStyles338.overviewDate66,backgroundColor:NIGHT334.control},
+  overviewDuration66:{...baseStyles338.overviewDuration66,backgroundColor:NIGHT334.control},
+  overviewLabel66:{...baseStyles338.overviewLabel66,color:NIGHT334.muted},
+  overviewPrimary66:{...baseStyles338.overviewPrimary66,color:NIGHT334.text},
+  overviewSecondary66:{...baseStyles338.overviewSecondary66,color:NIGHT334.muted},
+  participationPill66:{...baseStyles338.participationPill66,backgroundColor:NIGHT334.greenSurface},
+  participationText66:{...baseStyles338.participationText66,color:NIGHT334.greenText},
+  overviewCapacity66:{...baseStyles338.overviewCapacity66,color:NIGHT334.muted},
+  peopleShortcut67:{...baseStyles338.peopleShortcut67,backgroundColor:NIGHT334.control},
+  peopleText67:{...baseStyles338.peopleText67,color:NIGHT334.accent},
+  heroShortcut66:{...baseStyles338.heroShortcut66,backgroundColor:NIGHT334.control},
+  heroShortcutIcon66:{...baseStyles338.heroShortcutIcon66,color:NIGHT334.accent},
+  heroShortcutLabel66:{...baseStyles338.heroShortcutLabel66,color:NIGHT334.accent},
+  heroDisclaimer66:{...baseStyles338.heroDisclaimer66,color:NIGHT334.muted},
+  joinReadiness96:{...baseStyles338.joinReadiness96,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  joinReadinessReady96:{...baseStyles338.joinReadinessReady96,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.border},
+  joinReadinessConfirmed96:{...baseStyles338.joinReadinessConfirmed96,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  joinReadinessWarning96:{...baseStyles338.joinReadinessWarning96,backgroundColor:NIGHT334.notice,borderColor:NIGHT334.border},
+  joinReadinessTitle96:{...baseStyles338.joinReadinessTitle96,color:NIGHT334.text},
+  joinReadinessBody96:{...baseStyles338.joinReadinessBody96,color:NIGHT334.text},
+  postJoinCard97:{...baseStyles338.postJoinCard97,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.border},
+  postJoinTitle97:{...baseStyles338.postJoinTitle97,color:NIGHT334.text},
+  postJoinDescription97:{...baseStyles338.postJoinDescription97,color:NIGHT334.muted},
+  postJoinChatButton97:{...baseStyles338.postJoinChatButton97,backgroundColor:NIGHT334.accent},
+  postJoinChatText97:{...baseStyles338.postJoinChatText97,color:NIGHT334.onAccent},
+  postJoinMyEventsButton97:{...baseStyles338.postJoinMyEventsButton97,backgroundColor:NIGHT334.control},
+  postJoinMyEventsText97:{...baseStyles338.postJoinMyEventsText97,color:NIGHT334.accent},
+  availability:{...baseStyles338.availability,color:NIGHT334.muted},
+  title:{...baseStyles338.title,color:NIGHT334.text},
+  locationSummary:{...baseStyles338.locationSummary,color:NIGHT334.muted},
+  calendarButton:{...baseStyles338.calendarButton,backgroundColor:NIGHT334.control},
+  calendarText:{...baseStyles338.calendarText,color:NIGHT334.accent},
+  calendarChevron:{...baseStyles338.calendarChevron,color:NIGHT334.accent},
+  calendarHint:{...baseStyles338.calendarHint,color:NIGHT334.muted},
+  card:{...baseStyles338.card,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  cardTitle:{...baseStyles338.cardTitle,color:NIGHT334.text},
+  label:{...baseStyles338.label,color:NIGHT334.muted},
+  value:{...baseStyles338.value,color:NIGHT334.text},
+  separator:{...baseStyles338.separator,backgroundColor:NIGHT334.border},
+  description:{...baseStyles338.description,color:NIGHT334.text},
+  secondary:{...baseStyles338.secondary,color:NIGHT334.muted},
+  statusGood:{...baseStyles338.statusGood,color:NIGHT334.greenText},
+  joinJourneyCard:{...baseStyles338.joinJourneyCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  joinJourneyConfirmed:{...baseStyles338.joinJourneyConfirmed,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  joinJourneyTitle:{...baseStyles338.joinJourneyTitle,color:NIGHT334.text},
+  joinStep:{...baseStyles338.joinStep,color:NIGHT334.muted},
+  joinChatStatus:{...baseStyles338.joinChatStatus,color:NIGHT334.greenText},
+  joinDisclosure:{...baseStyles338.joinDisclosure,color:NIGHT334.muted},
+  attribution:{...baseStyles338.attribution,color:NIGHT334.muted},
+  directionsButton:{...baseStyles338.directionsButton,backgroundColor:NIGHT334.control},
+  directionsText:{...baseStyles338.directionsText,color:NIGHT334.accent},
+  directionsArrow:{...baseStyles338.directionsArrow,color:NIGHT334.accent},
+  directionsHint:{...baseStyles338.directionsHint,color:NIGHT334.muted},
+  error:{...baseStyles338.error,color:NIGHT334.dangerText},
+  actions:{...baseStyles338.actions,backgroundColor:NIGHT334.surface,borderTopColor:NIGHT334.border},
+  actionEyebrow110:{...baseStyles338.actionEyebrow110,color:NIGHT334.accent},
+  actionHeadline110:{...baseStyles338.actionHeadline110,color:NIGHT334.text},
+  actionAccent110:{...baseStyles338.actionAccent110,backgroundColor:NIGHT334.accent},
+  primaryButton:{...baseStyles338.primaryButton,backgroundColor:NIGHT334.accent},
+  primaryText:{...baseStyles338.primaryText,color:NIGHT334.onAccent},
+  leaveSecondaryButton:{...baseStyles338.leaveSecondaryButton,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border},
+  leaveSecondaryText:{...baseStyles338.leaveSecondaryText,color:NIGHT334.text},
+  chatButton:{...baseStyles338.chatButton,backgroundColor:NIGHT334.control},
+  chatText:{...baseStyles338.chatText,color:NIGHT334.accent},
+  chatHint:{...baseStyles338.chatHint,color:NIGHT334.accent},
+  signInHint:{...baseStyles338.signInHint,color:NIGHT334.muted},
+  joinFooterHint96:{...baseStyles338.joinFooterHint96,color:NIGHT334.muted},
+})};

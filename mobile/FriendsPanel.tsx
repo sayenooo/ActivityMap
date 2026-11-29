@@ -350,10 +350,10 @@ export default function FriendsPanel({ token, userId, onMessage,
           </Pressable>)}
       </View>
       <View style={styles.friendSearchRow}>
-        <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Search my friends and requests"
+        <TextInput accessibilityLabel="Search my friends and requests"
           placeholder="Search friends and requests by name"
           style={styles.friendSearchInput} autoCorrect={false}
-          value={friendSearch} maxLength={80} onChangeText={setFriendSearch}/>
+          value={friendSearch} maxLength={80} onChangeText={setFriendSearch} placeholderTextColor={NIGHT334.muted} />
         {!!friendSearch && <Pressable accessibilityRole="button"
           accessibilityLabel="Clear friends search" style={styles.friendSearchClear}
           onPress={() => setFriendSearch('')}>

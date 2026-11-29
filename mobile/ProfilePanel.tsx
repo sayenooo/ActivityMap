@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {ProfileWriteGate318} from './profileWriteGate318';
-import {AM108,NIGHT334} from './activityMapTheme108';
+import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import MyRfidCard306 from './MyRfidCard306';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -277,10 +278,10 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       </View>
       {!socialProfile ? <ActivityIndicator color={NIGHT334.accent} size="small" /> : editingBio
         ? <View style={styles.editor}>
-          <TextInput placeholderTextColor={NIGHT334.muted} value={bioDraft} onChangeText={setBioDraft}
+          <TextInput value={bioDraft} onChangeText={setBioDraft}
             accessibilityLabel="About me text"
             placeholder="E.g. Love hiking, coding and weekend adventures!"
-            maxLength={160} editable={!savingBio} multiline style={[styles.nameInput, styles.bioInput]} />
+            maxLength={160} editable={!savingBio} multiline style={[styles.nameInput, styles.bioInput]} placeholderTextColor={NIGHT334.muted} />
           <Text style={styles.bioLength}>{bioDraft.length}/160</Text>
           <View style={styles.shareRow}>
             <View style={styles.shareText}>
@@ -365,9 +366,9 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.sectionTitle}>Account settings</Text>
     {editing ? <View style={styles.editor}>
       <Text style={styles.inputLabel}>Display name</Text>
-      <TextInput placeholderTextColor={NIGHT334.muted} style={styles.nameInput} autoCorrect={false} autoCapitalize="words"
+      <TextInput style={styles.nameInput} autoCorrect={false} autoCapitalize="words"
         maxLength={80} value={draft} onChangeText={setDraft}
-        placeholder="Your name" accessibilityLabel="Display name" />
+        placeholder="Your name" accessibilityLabel="Display name" placeholderTextColor={NIGHT334.muted} />
       {!!error && <Text style={styles.error}>{error}</Text>}
       {saving && <ActivityIndicator color={NIGHT334.accent} />}
       <View style={styles.row}>
@@ -388,10 +389,10 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.inputLabel}>Unique username</Text>
       <Text style={styles.hint}>{username ? '@' + username : 'Set a username to sign in without typing your email.'}</Text>
       {editingHandle ? <View style={styles.editor}>
-        <TextInput placeholderTextColor={NIGHT334.muted} style={styles.nameInput} placeholder="e.g. sayenooo"
+        <TextInput style={styles.nameInput} placeholder="e.g. sayenooo"
           accessibilityLabel="Unique username" value={handleDraft}
           autoCapitalize="none" autoCorrect={false} maxLength={31}
-          onChangeText={setHandleDraft} />
+          onChangeText={setHandleDraft} placeholderTextColor={NIGHT334.muted} />
         {!!handleError && <Text style={styles.error}>{handleError}</Text>}
         {savingHandle && <ActivityIndicator color={NIGHT334.accent} />}
         <View style={styles.row}>

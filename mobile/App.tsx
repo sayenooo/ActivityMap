@@ -1700,7 +1700,7 @@ export default function App() {
   );
 
   return (
-    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178,((screen==='explore'&&!selected)||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreSafe334]}>
+    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreSafe334]}>
       {directPeer && token && userId
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
@@ -1979,7 +1979,7 @@ export default function App() {
           })}>
           <Text style={styles.unreadBannerText}>🔔 {bannerGroupUnread > 99 ? '99+' : bannerGroupUnread} new group messages · View</Text>
         </Pressable>}
-        {busy && <ActivityIndicator />}
+        {busy && <ActivityIndicator color={NIGHT334.accent} />}
 
         {(!token || screen === 'explore') && <View style={styles.exploreSection}
           onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
@@ -2759,7 +2759,7 @@ export default function App() {
               setSelected(previous => previous?.id === activity.id ? activity : previous);
             }
           }} />}
-        {!!connection && <Text style={styles.error}>{connection}</Text>}
+        {!!connection && <Text style={[styles.error,{color:NIGHT334.dangerText}]}>{connection}</Text>}
       </ScrollView>
       {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}
         dark178={screen==='chats'||screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile'}
