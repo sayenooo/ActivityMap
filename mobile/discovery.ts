@@ -31,7 +31,7 @@ export function filterDiscoverableActivities<T extends DiscoverableActivity>(
   items: T[], category: string, search: string, now = Date.now(),
 ): T[] {
   if (!Number.isFinite(now) || !Array.isArray(items)) return [];
-  const wantedCategory = normalizeExploreText(category);
+  const wantedCategory = typeof category === 'string' ? category.trim().toLocaleLowerCase() : '';
   const wantedText = normalizeExploreText(search);
   if (wantedText.length > 120) return [];
   const terms = exploreSearchTerms(search);
@@ -39,7 +39,7 @@ export function filterDiscoverableActivities<T extends DiscoverableActivity>(
     if (!activity || typeof activity !== 'object') return false;
     const end = Date.parse(activity.end_at);
     if (activity.status !== 'ACTIVE' || !Number.isFinite(end) || end <= now) return false;
-    if (!normalizeExploreText(activity.category).includes(wantedCategory)) return false;
+    if (wantedCategory && (typeof activity.category !== 'string' || activity.category.trim().toLocaleLowerCase() !== wantedCategory)) return false;
     if (!terms.length) return true;
     const haystack = normalizeExploreText([
       activity.title, activity.description, activity.category, activity.location_name,
