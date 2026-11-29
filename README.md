@@ -1,12 +1,16 @@
 # ActivityMap
 
+[**Open the current Night Edition demo branch**](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129) · [Current integration PR #60](https://github.com/sayenooo/ActivityMap/pull/60)
+
+> **Repository navigation:** the default `main` branch is the earlier integration baseline. The tested Night Edition application and current technical documentation are on the linked demo branch, not yet merged. All demo/documentation links below point to that branch. Do not launch the older `main` checkout expecting v339.
+
 **Discover activities. Join people. Make plans together.**
 
 ActivityMap is a mobile-first social discovery and event coordination app developed for a Software Engineering semester project. Explore real activities on a map, join an event, talk to its members, plan your schedule and manage attendance.
 
 > **29 November 2026 — Night Edition v339, demo release candidate.** The mobile source at [83df5c8](https://github.com/sayenooo/ActivityMap/commit/83df5c804bea6d0dd82b3eed407d453ce60c43b5) passed 4,675/4,675 local automated tests and TypeScript. The team confirmed the five-tab interface on iPhone through Expo Go. This is not a native store release or complete two-account/physical RFID acceptance.
 
-[Defense demo](docs/DEFENSE_DEMO_V339.md) · [Demo and verification](docs/RELEASE_CANDIDATE_V339.md) · [Draft release notes](docs/RELEASE_NOTES_V339.md) · [Documentation index](docs/README.md) · [Original proposal](docs/proposal/ActivityMap_Project_Proposal.pdf)
+[Defense demo](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/DEFENSE_DEMO_V339.md) · [Demo and verification](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_CANDIDATE_V339.md) · [Draft release notes](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_NOTES_V339.md) · [Documentation index](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/README.md) · [Original proposal](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/proposal/ActivityMap_Project_Proposal.pdf)
 
 ## Product
 
@@ -87,11 +91,11 @@ The verified mobile snapshot, staging backend and future merged release are dist
 
 | Directory | Purpose |
 | --- | --- |
-| [mobile/](mobile/) | Expo application and mobile tests |
-| [backend/](backend/) | FastAPI routes, schemas and backend tests |
-| [database/](database/) | Fresh schema, historical updates, proposal SQL and database tests |
-| [hardware/](hardware/) | Station firmware and hardware acceptance procedure |
-| [scripts/](scripts/) | Reproducible checks and test runners |
+| [mobile/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/mobile/) | Expo application and mobile tests |
+| [backend/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/backend/) | FastAPI routes, schemas and backend tests |
+| [database/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/database/) | Fresh schema, historical updates, proposal SQL and database tests |
+| [hardware/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/hardware/) | Station firmware and hardware acceptance procedure |
+| [scripts/](https://github.com/sayenooo/ActivityMap/tree/feat/chat-inspired-design-20261129/scripts/) | Reproducible checks and test runners |
 | [docs/](docs/) | Proposal, architecture, requirements and verification history |
 
-Older notes are retained for traceability. Start with the [current release candidate record](docs/RELEASE_CANDIDATE_V339.md), not dated changelog instructions.
+Older notes are retained for traceability. Start with the [current release candidate record](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_CANDIDATE_V339.md), not dated changelog instructions.
