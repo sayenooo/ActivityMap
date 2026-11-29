@@ -14,6 +14,10 @@ ActivityMap is a mobile-first social discovery and event coordination app develo
 
 [Defense demo](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/DEFENSE_DEMO_V339.md) · [Demo and verification](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_CANDIDATE_V339.md) · [Draft release notes](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/RELEASE_NOTES_V339.md) · [Documentation index](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/README.md) · [Original proposal](https://github.com/sayenooo/ActivityMap/blob/feat/chat-inspired-design-20261129/docs/proposal/ActivityMap_Project_Proposal.pdf)
 
+## Screenshots
+
+[**Night Edition v341 screen gallery**](https://github.com/sayenooo/ActivityMap/tree/feat/night-category-ux/docs/screenshots/v341) — original iPhone captures and separately labeled illustrative concept previews. Only original captures are evidence of the displayed interface.
+
 ## Product
 
 Explore → View details → Join → Chat → Attend → Keep in touch.
