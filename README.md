@@ -54,6 +54,8 @@ the strict lockfile gate and the actual test run.
 
 [**Night Edition v341 screen gallery**](docs/screenshots/v341) — ten-screen walkthrough, real capture inventory, and separate illustrative preview inventory. Image assets are prepared but not yet committed.
 
+[**Final presentation — 14-slide outline**](docs/PRESENTATION_V341.md)
+
 ## Product
 
 Explore → View details → Join → Chat → Attend → Keep in touch.
