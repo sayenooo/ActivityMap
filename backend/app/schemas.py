@@ -75,7 +75,7 @@ class UsernameUpdate(Request):
 
 
 class Refresh(Request):
-    refresh_token: str = Field(min_length=1, max_length=8192, pattern=r'^\S+
+    refresh_token: str = Field(min_length=1, max_length=8192, pattern=r'^\S+$')
 
 
 class ForgotPassword(Request):

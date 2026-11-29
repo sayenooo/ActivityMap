@@ -75,7 +75,7 @@ def test_empty_bearer_never_calls_provider(monkeypatch):
     assert error.value.status_code == 401
 
 
-@pytest.mark.parametrize('token', ['', '  ', 'abc def'])
+@pytest.mark.parametrize('token', ['', '  ', 'abc def', 'abc\n', '\tabc', 'abc\rdef', 'x' * 8193])
 def test_malformed_refresh_never_reaches_provider(monkeypatch, token):
     def forbidden():
         pytest.fail('malformed refresh token reached Auth')
