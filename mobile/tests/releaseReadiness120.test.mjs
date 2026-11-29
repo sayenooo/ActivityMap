@@ -88,9 +88,13 @@ test('v120 both CI workflows use strict lock check before reproducible npm ci',(
   assert.ok(workflow.indexOf(gate)<workflow.indexOf('npm ci --'),p);
  }
 });
-test('v120 README never claims that v119.1 iPhone acceptance or runner checks passed',()=>{
+test('historical v120 and current v341 readiness do not claim unverified acceptance',()=>{
  const overview=read('../../README.md');
- assert.ok(overview.includes('not yet confirmed'));
- assert.ok(overview.includes('runner_id=0'));
+ const historical=read('../../docs/DEMO_FINAL_V120.md');
+ assert.ok(historical.includes('not yet confirmed'));
+ assert.ok(historical.includes('0 job steps'));
  assert.ok(overview.includes('docs/DEMO_FINAL_V120.md'));
+ assert.ok(overview.includes('docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md'));
+ assert.ok(overview.includes('acceptance are not yet confirmed'));
+ assert.ok(overview.includes('no green hosted CI is claimed'));
 });
