@@ -12,6 +12,8 @@ A mobile-first campus activity discovery and event coordination platform, built 
 
 > Tests ran before the interactive Expo dependency update; Android Metro export passed afterwards (929 modules). Full post-update regression, live two-account/device acceptance and physical RFID acceptance are pending. Hosted GitHub Actions jobs failed before executing steps.
 
+[**Final presentation — 14-slide outline**](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/PRESENTATION_V341.md)
+
 ## Product
 
 | Screen | What it does |
