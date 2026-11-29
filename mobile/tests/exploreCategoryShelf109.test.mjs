@@ -90,8 +90,8 @@ test('v109 shelf includes one All category, fixed interests and existing custom 
 });
 
 test('v109 existing category selection remains wired to same existing filter state',()=>{
- assert.ok(app.includes("onPress={() => setCategory(option)}"));
- assert.ok(app.includes("onPress={() => setCategory('')}"));
+ assert.ok(app.includes("onPress={() => selectExploreCategory(option)}"));
+ assert.ok(app.includes("onPress={() => selectExploreCategory('')}"));
  assert.ok(app.includes('accessibilityState={{selected:selectedChip}}'));
  assert.ok(app.includes('accessibilityState={{selected:!category}}'));
  assert.ok(app.includes('accessibilityLabel="Clear selected activity category"'));
@@ -107,8 +107,8 @@ test('v109 selected category shows accurate filtered result count',()=>{
 test('v109 shelf supports a narrow iPhone with horizontal scrolling and bounded cards',()=>{
  assert.ok(app.includes('<ScrollView horizontal showsHorizontalScrollIndicator={false}'));
  assert.ok(app.includes('keyboardShouldPersistTaps="handled"'));
- assert.ok(app.includes('categoryTile109:{width:139,minHeight:130'));
- assert.ok(app.includes('categoryIcon109:{width:43,height:43'));
+ assert.ok(app.includes('categoryTile109:{width:108,minHeight:100'));
+ assert.ok(app.includes('categoryIcon109:{width:34,height:34'));
  assert.ok(app.includes('numberOfLines={2}>{option}</Text>'));
 });
 
@@ -118,7 +118,7 @@ test('v109 existing map/List switching, search and details are untouched',()=>{
  assert.ok(app.includes("onList={()=>{setExploreMode('list');setVisibleLimit(20);}}"));
  assert.ok(app.includes('onPress={() => openActivityDetails(activity, \'explore\')}'));
  assert.ok(app.includes('onChangeText={value => { setSearch(value); setVisibleLimit(20); }}'));
- assert.ok(app.includes("onPress={() => setCategory('')}"));
+ assert.ok(app.includes("onPress={() => selectExploreCategory('')}"));
 });
 
 test('v109 privacy-safe category helper does not navigate or persist anything',()=>{
