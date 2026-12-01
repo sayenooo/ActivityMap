@@ -20,8 +20,8 @@ test('Explore keeps secure server discovery and categories/search', () => {
   assert.ok(app.includes("filterDiscoverableActivities(items, category, search, discoveryNow)"));
   assert.ok(app.includes("filterDiscoverableActivities(items, '', '', discoveryNow)"));
   assert.ok(app.includes('sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow))'));
-  assert.ok(app.includes("onPress={() => setCategory(option)}"));
-  assert.ok(app.includes("onPress={() => setCategory('')}"));
+  assert.ok(app.includes("onPress={() => selectExploreCategory(option)}"));
+  assert.ok(app.includes("onPress={() => selectExploreCategory('')}"));
   assert.ok(app.includes('accessibilityLabel="Clear search"'));
   assert.ok(app.includes("onChangeText={value => { setSearch(value); setVisibleLimit(20); }}"));
   assert.ok(filters.includes("today.setHours(0, 0, 0, 0)"));

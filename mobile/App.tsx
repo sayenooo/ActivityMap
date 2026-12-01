@@ -36,7 +36,7 @@ import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
-import {categoryCounts109,categoryCountText109} from './categoryCounts109';
+import {categoryCounts109,categoryCountText109,availableActivityCategories} from './categoryCounts109';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
@@ -201,6 +201,7 @@ export default function App() {
   const actionInFlight = useRef(false);
   const mainScrollRef = useRef<ScrollViewInstance>(null);
   const exploreMapRef = useRef<MapView>(null);
+  const categoryCameraPending = useRef(false);
   const exploreSectionY = useRef(0);
   const pendingMapScroll = useRef(false);
   const pendingListScroll93 = useRef(false);
@@ -1090,6 +1091,27 @@ export default function App() {
     pendingListScroll93.current=true;
     setExploreMode('list');
   }
+  function selectExploreCategory(next: string) {
+    setCategory(next);
+    setVisibleLimit(20);
+    setMapFocusId(null);
+    categoryCameraPending.current = true;
+  }
+  // Fit once per category change, after native map readiness. Never recenter
+  // on routine renders or steal the camera from a manually focused pin.
+  useEffect(() => {
+    categoryCameraPending.current = true;
+  }, [category]);
+  useEffect(() => {
+    if (!categoryCameraPending.current || exploreMode !== 'map' || !mapIsReady || !exploreMapRef.current) return;
+    if (focusedMapActivity) {
+      categoryCameraPending.current = false;
+      return;
+    }
+    if (mapFocusId || visibleMapViewport.kind === 'empty') return;
+    categoryCameraPending.current = false;
+    showAllVisiblePins();
+  }, [category, exploreMode, mapIsReady, mapFocusId, focusedMapActivity, visibleMapViewport]);
   function showAllVisiblePins() {
     // A cancelled/expired/filtered activity never enters this current viewport.
     if (!mapIsReady || !exploreMapRef.current || visibleMapViewport.kind === 'empty') return;
@@ -1106,12 +1128,9 @@ export default function App() {
   useEffect(() => {
     if (exploreMode !== 'map') setMapIsReady(false);
   }, [exploreMode]);
-  const availableCategories = Array.from(new Map(
+  const availableCategories = availableActivityCategories(
     filterDiscoverableActivities(items, '', '', discoveryNow)
-      .map(activity => activity.category.trim())
-      .filter(Boolean)
-      .map(name => [name.toLocaleLowerCase(), name] as const)
-  ).values()).sort((a, b) => a.localeCompare(b));
+  );
   // v109 category counts are real, public discovery records (before search,
   // date and joinability filters); these are discoverable, not guaranteed spots.
   const categoryTotals109=categoryCounts109(liveDiscoverable);
@@ -1954,7 +1973,7 @@ export default function App() {
               </View>
               {!!category && <Pressable accessibilityRole="button"
                 accessibilityLabel="Clear selected activity category"
-                onPress={() => setCategory('')} style={styles.categoryClear109}>
+                onPress={() => selectExploreCategory('')} style={styles.categoryClear109}>
                 <Text style={styles.categoryClearText109}>Clear ✕</Text>
               </Pressable>}
             </View>
@@ -1963,7 +1982,7 @@ export default function App() {
               keyboardShouldPersistTaps="handled">
               <Pressable accessibilityRole="button" accessibilityLabel="All categories"
                 accessibilityState={{selected:!category}}
-                onPress={() => setCategory('')}
+                onPress={() => selectExploreCategory('')}
                 style={[styles.chip,styles.categoryTile109,!category&&styles.activeChip]}>
                 <View style={[styles.categoryIcon109,
                   !category&&styles.categoryIconSelected109]}>
@@ -1982,7 +2001,7 @@ export default function App() {
                 return <Pressable key={option} accessibilityRole="button"
                   accessibilityLabel={`Filter by ${option}`}
                   accessibilityState={{selected:selectedChip}}
-                  onPress={() => setCategory(option)}
+                  onPress={() => selectExploreCategory(option)}
                   style={[styles.chip,styles.categoryTile109,selectedChip&&styles.activeChip]}>
                   <View style={[styles.categoryIcon109,{backgroundColor:visual.tint}]}>
                     <Text style={styles.categoryEmoji109}>{visual.symbol}</Text>
@@ -2265,7 +2284,7 @@ export default function App() {
               {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
               {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
                 coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-                pinColor={focusedMapActivity?.id === a.id ? '#1769c2' : undefined}
+                pinColor={focusedMapActivity?.id === a.id ? '#1769c2' : activityCategoryVisual108(a.category).accent}
                 title={a.title} description={a.location_name}
                 onPress={() => setMapFocusId(a.id)} />)}
             </MapView>
@@ -2313,10 +2332,10 @@ export default function App() {
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
             <Text style={styles.emptyEmoji}>🧭</Text>
-            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':category&&!(categoryTotals109.get(category.trim().toLocaleLowerCase())||0)?`No ${category} activities yet`:liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
             <Text style={styles.emptyDescription}>{favoritesOnly
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
-              :connection==='Unable to load activities. Tap Refresh.'?'Check your connection and tap Refresh.':liveDiscoverable.length===0?'Check back later or refresh for new activities.':'Try a different category, date or search phrase.'}</Text>
+              :connection==='Unable to load activities. Tap Refresh.'?'Check your connection and tap Refresh.':liveDiscoverable.length===0?'Check back later or refresh for new activities.':category&&!(categoryTotals109.get(category.trim().toLocaleLowerCase())||0)?'Nothing planned in this category yet. Browse all activities or check back later.':'Try a different category, date or search phrase.'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Clear Explore filters"
               onPress={() => { setCategory(''); setSearch(''); setTimeFilter('all'); setRegistrationOpenOnly(false); setExploreSortMode('relevance'); setVisibleLimit(20); setFiltersExpanded(false); }}
               style={styles.resetFilters}>
@@ -2840,14 +2859,14 @@ const styles = StyleSheet.create({
   chipContent:{gap:10,paddingRight:12,paddingVertical:4},
   chip:{backgroundColor:AM108.surface,paddingHorizontal:13,paddingVertical:11,
     borderRadius:20,borderWidth:1,borderColor:AM108.border},
-  categoryTile109:{width:139,minHeight:130,justifyContent:'space-between',gap:7,
+  categoryTile109:{width:108,minHeight:100,justifyContent:'space-between',gap:5,paddingHorizontal:9,paddingVertical:8,
     shadowColor:'#1A3155',shadowOpacity:0.045,shadowRadius:7,
     shadowOffset:{width:0,height:3},elevation:1},
   activeChip:{backgroundColor:AM108.ink,borderRadius:20,borderColor:AM108.ink},
-  categoryIcon109:{width:43,height:43,borderRadius:15,
+  categoryIcon109:{width:34,height:34,borderRadius:12,
     backgroundColor:AM108.primarySoft,justifyContent:'center',alignItems:'center'},
   categoryIconSelected109:{backgroundColor:AM108.lime},
-  categoryEmoji109:{fontSize:23},
+  categoryEmoji109:{fontSize:19},
   chipLabel:{fontSize:13,fontWeight:'900',color:AM108.ink,minHeight:17},
   activeChipLabel:{color:'#FFFFFF'},
   categoryCount109:{color:AM108.muted,fontSize:10,fontWeight:'800'},

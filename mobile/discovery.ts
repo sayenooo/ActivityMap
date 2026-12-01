@@ -30,14 +30,14 @@ export function exploreSearchTerms(search: string): string[] {
 export function filterDiscoverableActivities<T extends DiscoverableActivity>(
   items: T[], category: string, search: string, now = Date.now(),
 ): T[] {
-  const wantedCategory = normalizeExploreText(category);
+  const wantedCategory = category.trim().toLocaleLowerCase();
   const wantedText = normalizeExploreText(search);
   if (wantedText.length > 120) return [];
   const terms = exploreSearchTerms(search);
   return items.filter(activity => {
     const end = Date.parse(activity.end_at);
     if (activity.status !== 'ACTIVE' || !Number.isFinite(end) || end <= now) return false;
-    if (!normalizeExploreText(activity.category).includes(wantedCategory)) return false;
+    if (wantedCategory && activity.category.trim().toLocaleLowerCase() !== wantedCategory) return false;
     if (!terms.length) return true;
     const haystack = normalizeExploreText([
       activity.title, activity.description, activity.category, activity.location_name,

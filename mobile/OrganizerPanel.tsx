@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {ACTIVITY_CATEGORIES} from './categoryCounts109';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -105,6 +106,8 @@ export default function OrganizerPanel({
   const [stationsLoaded, setStationsLoaded] = useState(false);
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [categoryPickerOpen,setCategoryPickerOpen]=useState(false);
+  const [customCategoryOpen,setCustomCategoryOpen]=useState(false);
   const [timeInputs, setTimeInputs] = useState<TimeInputs | null>(null);
   // v54: only explicit, scoped drafts; never restore an edit automatically.
   const [recoverableDraft,setRecoverableDraft]=useState<OrganizerDraftSnapshot54|null>(null);
@@ -261,6 +264,8 @@ export default function OrganizerPanel({
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
     setDraft(next);
+    setCategoryPickerOpen(false);
+    setCustomCategoryOpen(!!next && !ACTIVITY_CATEGORIES.some(option=>option.toLowerCase()===next.category.trim().toLowerCase()));
     setDraftSaveStatus('pending');
     setTimeInputs(next ? toTimeInputs(next) : null);
     setOpenSchedulePicker(null);
@@ -1075,33 +1080,47 @@ export default function OrganizerPanel({
         <Text style={styles.counter}>{remainingCharacters(draft.title, 120)} characters left</Text>
 
         <Text style={styles.label}>Category *</Text>
-        <View style={styles.categoryOptions}>
-          {['Sports', 'Study', 'Social', 'Arts', 'Outdoors'].map(option =>
-            <Pressable key={option} accessibilityRole="button"
-              accessibilityLabel={`Choose ${option} category`}
-              accessibilityState={{ selected: draft.category === option }}
-              style={[styles.categoryOption,
-                draft.category === option && styles.categoryOptionSelected]}
-              onPress={() => change('category', option)}>
-              <View style={[styles.categoryIcon111,
-                {backgroundColor:activityCategoryVisual108(option).tint}]}>
-                <Text style={styles.categoryEmoji111}>
-                  {activityCategoryVisual108(option).symbol}
-                </Text>
-              </View>
-              <Text style={[styles.categoryText,
-                draft.category === option && styles.categoryTextSelected]}>
-                {option}
-              </Text>
-              <Text style={[styles.categoryArrow111,
-                draft.category === option && styles.categoryArrowActive111]}>
-                {draft.category === option?'✓':'›'}
-              </Text>
-            </Pressable>)}
-        </View>
-        <TextInput accessibilityLabel="Activity category" style={styles.input}
-          placeholder="Or type a category" value={draft.category} maxLength={60}
-          onChangeText={value => change('category', value)} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Choose activity category"
+          accessibilityState={{expanded:categoryPickerOpen}}
+          onPress={()=>setCategoryPickerOpen(open=>!open)} style={styles.categoryPickerSummary}>
+          <View style={[styles.categoryIcon111,{backgroundColor:activityCategoryVisual108(draft.category).tint}]}>
+            <Text style={styles.categoryEmoji111}>{activityCategoryVisual108(draft.category).symbol}</Text>
+          </View>
+          <Text style={styles.categoryText} numberOfLines={2}>{draft.category.trim()||'Choose a category'}</Text>
+          <Text style={styles.categoryArrow111}>{categoryPickerOpen?'⌃':'⌄'}</Text>
+        </Pressable>
+        {categoryPickerOpen && <View style={styles.categoryPickerBody}>
+          <View style={styles.categoryOptions}>
+            {ACTIVITY_CATEGORIES.map(option =>
+              <Pressable key={option} accessibilityRole="button"
+                accessibilityLabel={`Choose ${option} category`}
+                accessibilityState={{selected:!customCategoryOpen&&draft.category.trim().toLowerCase()===option.toLowerCase()}}
+                style={[styles.categoryOption,
+                  !customCategoryOpen&&draft.category.trim().toLowerCase()===option.toLowerCase()&&styles.categoryOptionSelected]}
+                onPress={()=>{change('category',option);setCustomCategoryOpen(false);setCategoryPickerOpen(false);}}>
+                <View style={[styles.categoryIcon111,{backgroundColor:activityCategoryVisual108(option).tint}]}>
+                  <Text style={styles.categoryEmoji111}>{activityCategoryVisual108(option).symbol}</Text>
+                </View>
+                <Text style={styles.categoryText}>{option}</Text>
+              </Pressable>)}
+            <Pressable accessibilityRole="button" accessibilityLabel="Use a custom category"
+              accessibilityState={{selected:customCategoryOpen}}
+              style={[styles.categoryOption,customCategoryOpen&&styles.categoryOptionSelected]}
+              onPress={()=>setCustomCategoryOpen(true)}>
+              <Text style={styles.categoryText}>＋ Custom category</Text>
+            </Pressable>
+          </View>
+          {customCategoryOpen && <View style={styles.categoryPickerBody}>
+            <TextInput accessibilityLabel="Activity category" style={styles.input}
+              placeholder="e.g. Photography" value={draft.category} maxLength={60}
+              onChangeText={value => change('category', value)} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Done choosing category"
+              disabled={!draft.category.trim()} accessibilityState={{disabled:!draft.category.trim()}}
+              style={styles.categoryPickerDone} onPress={()=>setCategoryPickerOpen(false)}>
+              <Text style={styles.categoryTextSelected}>Done</Text>
+            </Pressable>
+          </View>}
+        </View>}
 
         <Text style={styles.label}>Description</Text>
         <TextInput accessibilityLabel="Activity description" style={[styles.input, styles.descriptionInput]}
@@ -1602,16 +1621,19 @@ const styles = StyleSheet.create({
     letterSpacing:-0.3},
   counter: { fontSize: 10, color: '#788ba1', textAlign: 'right', marginTop: -5 },
   descriptionInput: { minHeight: 100 },
-  categoryOptions:{flexDirection:'row',gap:9,flexWrap:'wrap'},
-  categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:126,minHeight:73,
+  categoryPickerSummary:{flexDirection:'row',alignItems:'center',minHeight:52,gap:9,paddingHorizontal:10,paddingVertical:7,borderRadius:13,borderWidth:1,borderColor:AM108.border,backgroundColor:AM108.surface},
+  categoryPickerBody:{gap:8},
+  categoryPickerDone:{minHeight:44,alignItems:'center',justifyContent:'center',backgroundColor:AM108.primarySoft,borderRadius:12},
+  categoryOptions:{flexDirection:'row',gap:7,flexWrap:'wrap'},
+  categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:112,minHeight:48,
     flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:10,
-    paddingVertical:10,borderRadius:16,backgroundColor:AM108.surface,
+    paddingVertical:6,borderRadius:12,backgroundColor:AM108.surface,
     borderWidth:1,borderColor:AM108.border},
   categoryOptionSelected:{backgroundColor:AM108.primarySoft,
     borderColor:AM108.primary},
-  categoryIcon111:{width:35,height:35,borderRadius:12,
+  categoryIcon111:{width:28,height:28,borderRadius:9,
     alignItems:'center',justifyContent:'center'},
-  categoryEmoji111:{fontSize:19},
+  categoryEmoji111:{fontSize:16},
   categoryArrow111:{fontSize:18,fontWeight:'900',color:'#9BA7B6'},
   categoryArrowActive111:{color:AM108.primary},
   categoryText:{flex:1,color:AM108.ink,fontSize:12,fontWeight:'900'},
