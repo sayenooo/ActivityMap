@@ -48,3 +48,27 @@ A lost connection or rejected scan is not a success. No scans are queued offline
 Firmware compilation on the selected toolchain, TLS connectivity, card reads and physical timing remain to be verified. Serial feedback is the first integration interface; OLED can be added after it works.
 
 Reader reference: [NXP MFRC522 data sheet](https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf).
+
+## v304 device feedback and acceptance (draft branch)
+The new firmware requires the matching backend response contract. Do not flash against unrelated or unverified deployments. Serial output distinguishes accepted, already checked in, unknown/revoked card, not joined, closed window, stale assignment, device denial, invalid request, and service/network failure. No raw card identifiers in ordinary check-in output. After a failed POST or assignment poll, require organizer reconfirmation. A timeout can occur after commit; do not assume absence. Verify in the app and repeat the scan only when appropriate. The database preserves the first arrival for duplicates.
+
+Host-only feedback mapping test (no Arduino dependencies): from repo root, `g++ -std=c++11 -Wall -Wextra -pedantic hardware/tests/device_feedback_v304.test.cpp -o /tmp/activitymap-feedback && /tmp/activitymap-feedback`. Arduino IDE/CLI compile, flash, Wi-Fi/TLS and real reader test are separate.
+
+### Acceptance checklist
+Use test-only accounts, tags and events; no secrets in recordings.
+
+| Scenario | Expected evidence |
+|---|---|
+| Valid scan | API-confirmed arrival, participant and organizer views agree |
+| Duplicate tap | Already checked in; same timestamp and count |
+| Unlinked/revoked tag | CARD_NOT_LINKED; no arrival |
+| Enrolled nonmember | NOT_JOINED; no arrival |
+| Closed window | Station refuses scan, API rejects direct invalid attempt |
+| Assignment changed | Old event rejected; reconfirm new event |
+| Wrong device key | Denied without card or user information |
+| Wi-Fi loss/timeout | No success from station; reconcile app, no queued offline scans |
+| Manual fallback | Organizer-only confirmed arrival recorded as MANUAL |
+| Station reuse | Second event assignment; stale first event cannot accept scans |
+
+### Latency measurement
+Serial HTTP duration is request round-trip time, not API-to-app latency. Measure first valid scans (not duplicates) with a warmed backend and then cold-start separately. Capture the API successful response/acceptance and first rendered CHECKED_IN for the same activity/participant on a shared-clock test setup; preferably correlate a server post-commit acceptance timestamp and instrumented client display timestamp with clock offset/uncertainty recorded. If measuring from HTTP response receipt on a shared video/timebase, label it a response-to-display proxy, not exact server acceptance latency. Record at least 10 first-arrival trials, median, maximum, and number at or below 5 seconds; report network and polling conditions. No fabricated latency values. No real UID, key or JWT in logs.

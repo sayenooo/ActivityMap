@@ -1,11 +1,12 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
 import { displayEventTime } from './timeUI';
 import { buildActivityInvitation, canShareActivity } from './activityShare';
-import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import { activityAvailability, canJoinActivity, canLeaveActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import {chatWindowOpen119} from './chatWindow119';
 import { activityJoinJourney } from './activityJoinJourney39';
 import { activityOverview66 } from './activityOverview66';
 import { activityJoinReadiness96 } from './activityJoinReadiness96';
@@ -47,24 +48,38 @@ export default function ActivityDetailsPanel({
   isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,onOpenMyEvents97,onOpenMembers67,onInviteFriend70,
 }: Props) {
   const [invitePicker70,setInvitePicker70]=useState(false);
+  // Refresh eligibility while the details screen stays open. Server checks
+  // remain authoritative and action handlers recheck the wall clock.
+  const [clock307,setClock307]=useState(Date.now);
+  useEffect(()=>{
+    setClock307(Date.now());
+    const timer=setInterval(()=>setClock307(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[activity.id]);
   const joined = isJoinedToActivity(membership);
   const organizer = !!userId && activity.organizer_id === userId;
-  const canJoin = canJoinActivity(activity, Date.now());
-  const chatAvailable = canShowChat(joined, organizer, chat !== null);
+  const canJoin = canJoinActivity(activity, clock307);
+  const canLeave = canLeaveActivity(activity, clock307);
+  const chatWindowOpen300 = chatWindowOpen119(activity, clock307);
+  const chatAvailable = canShowChat(joined, organizer, chat?.status==='ACTIVE') && chatWindowOpen300;
   // Joining Journey v39.0: only verified membership can claim attendance.
   const journey = activityJoinJourney(activity, membership, membershipReady,
-    !!token, organizer, Date.now());
-  const overview66 = activityOverview66(activity,journey.status,Date.now());
-  const readiness96 = activityJoinReadiness96(activity,journey,busy,Date.now());
+    !!token, organizer, clock307);
+  const overview66 = activityOverview66(activity,journey.status,clock307);
+  const readiness96 = activityJoinReadiness96(activity,journey,busy,clock307);
   const postJoin97 = postJoinChat97(activity.id,membership,membershipReady,
-    !!token&&!!userId,organizer,chat,busy);
+    !!token&&!!userId,organizer,chatAvailable?chat:null,busy);
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
   const categoryVisual110=activityCategoryVisual108(activity.category);
-  const registrationLabel110=activityAvailability(activity,Date.now());
+  const registrationLabel110=activityAvailability(activity,clock307);
 
   // Directions v26.0: open a third-party maps destination only after a deliberate tap.
+  function openCurrentChat307(){
+    if(!token||!userId||busy||!chatAvailable||!chatWindowOpen119(activity,Date.now()))return;
+    onOpenChat();
+  }
   async function openDirections() {
     const url = directionsUrlForActivity(activity);
     if (!url) {
@@ -100,6 +115,10 @@ export default function ActivityDetailsPanel({
         return;
       }
       onJoinLeave();
+      return;
+    }
+    if (!canLeaveActivity(activity, Date.now())) {
+      Alert.alert('Leaving unavailable', 'You can leave an active event only before it starts.');
       return;
     }
     Alert.alert('Leave this activity?',
@@ -200,7 +219,7 @@ export default function ActivityDetailsPanel({
         </View>
         {/* v97: this shortcut is visible only after server-confirmed membership.
             A missing chat-access response never produces a clickable chat. */}
-        {postJoin97.kind!=='hidden' && <View style={styles.postJoinCard97}>
+        {chatWindowOpen300 && postJoin97.kind!=='hidden' && <View style={styles.postJoinCard97}>
           <Text style={styles.postJoinTitle97}>{postJoin97.title}</Text>
           <Text style={styles.postJoinDescription97}>{postJoin97.description}</Text>
           <View style={styles.postJoinActions97}>
@@ -208,7 +227,7 @@ export default function ActivityDetailsPanel({
               accessibilityLabel={postJoin97.buttonLabel ?? 'Open group chat'}
               accessibilityHint="Opens the server-authorized conversation for this activity"
               disabled={busy}
-              onPress={onOpenChat}
+              onPress={openCurrentChat307}
               style={[styles.postJoinChatButton97,busy&&styles.disabledButton]}>
               <Text style={styles.postJoinChatText97}>{postJoin97.buttonLabel} ›</Text>
             </Pressable>}
@@ -343,8 +362,8 @@ export default function ActivityDetailsPanel({
           </View>}
           {journey.status === 'joined' && <>
             <Text style={styles.joinChatStatus}>
-              {chatAvailable ? '✓ Group chat available — open below' :
-                'Group chat access is being checked. It may take a moment.'}
+              {!chatWindowOpen300 ? 'Event chat is closed.' : chatAvailable ?
+                '✓ Group chat available — open below' : 'Group chat access is being checked.'}
             </Text>
             {membership?.attendance_status === 'CHECKED_IN' && membership.checked_in_at ?
               <Text style={styles.secondary}>Arrival confirmed · {membership.check_in_method ?? 'MANUAL'} · {displayEventTime(membership.checked_in_at)}</Text>
@@ -382,15 +401,15 @@ export default function ActivityDetailsPanel({
       </View>
       {!!token && !!userId && chatAvailable &&
         <Pressable accessibilityRole="button" accessibilityLabel="Open activity chat"
-          onPress={onOpenChat} disabled={busy} style={[styles.chatButton, busy && styles.disabledButton]}>
+          onPress={openCurrentChat307} disabled={busy} style={[styles.chatButton, busy && styles.disabledButton]}>
           <Text style={styles.chatText}>Open group chat{unreadCount > 0 ? ` · ${unreadCount} new` : ''}</Text>
-          <Text style={styles.chatHint}>{chat?.status === 'READ_ONLY' ? 'Read only' : '›'}</Text>
+          <Text style={styles.chatHint}>›</Text>
         </Pressable>}
       {!!token && !!userId && membershipReady && !organizer &&
         <Pressable accessibilityRole="button" accessibilityLabel={joined ? 'Leave activity' : 'Join activity'}
-          onPress={joinOrConfirmLeave} disabled={busy || (!joined && !canJoin)}
+          onPress={joinOrConfirmLeave} disabled={busy || (joined ? !canLeave : !canJoin)}
           style={[styles.primaryButton, joined && styles.leaveSecondaryButton,
-            (busy || (!joined && !canJoin)) && styles.disabledButton]}>
+            (busy || (joined ? !canLeave : !canJoin)) && styles.disabledButton]}>
           <Text style={[styles.primaryText, joined && styles.leaveSecondaryText]}>
             {busy ? 'Working…' : joined ? 'Leave activity' : 'Join activity'}
           </Text>
@@ -414,15 +433,15 @@ const styles = StyleSheet.create({
     backgroundColor:AM108.primarySoft,alignItems:'center',justifyContent:'center'},
   favoriteButtonText:{fontSize:12,fontWeight:'900',color:AM108.primaryDark},
   scroll: { flex: 1 },
-  content:{padding:14,gap:15,paddingBottom:28},
+  content:{padding:AM108.spacing.lg,gap:AM108.spacing.lg,paddingBottom:28},
   hero:{backgroundColor:AM108.surface,borderRadius:24,padding:13,gap:13,
     borderWidth:1,borderColor:AM108.border,overflow:'hidden'},
   heroFeature110:{position:'relative',overflow:'hidden',borderRadius:20,
-    backgroundColor:AM108.ink,padding:19,gap:14,minHeight:212},
+    backgroundColor:AM108.ink,padding:AM108.spacing.lg,gap:10,minHeight:160},
   heroOrbit110:{position:'absolute',width:176,height:176,borderRadius:90,
     top:-89,right:-64,backgroundColor:AM108.primary,opacity:0.91},
   heroOrbitSmall110:{position:'absolute',width:70,height:70,borderRadius:36,
-    top:20,right:21,backgroundColor:'#7061E5',opacity:0.8},
+    top:20,right:21,borderWidth:1,borderColor:AM108.lime,opacity:0.4},
   heroEyebrow110:{flexDirection:'row',justifyContent:'space-between',
     alignItems:'center',gap:8},
   heroEyebrowText110:{fontSize:9,color:'#E0E9FF',letterSpacing:1.2,fontWeight:'900'},
@@ -486,7 +505,7 @@ const styles = StyleSheet.create({
   calendarHint: { color: '#617893', fontSize: 11 },
   card:{backgroundColor:AM108.surface,borderRadius:22,padding:18,gap:11,
     borderWidth:1,borderColor:AM108.border},
-  cardTitle:{color:AM108.ink,fontSize:17,fontWeight:'900',marginBottom:4},
+  cardTitle:{color:AM108.ink,fontSize:AM108.type.title,fontWeight:'800',marginBottom:4},
   label: { fontSize: 11, color: '#7a8ba0', fontWeight: '600' },
   value: { fontSize: 15, fontWeight: '600', color: '#293e57' },
   separator: { height: 1, backgroundColor: '#e6ecf4', marginVertical: 4 },
@@ -502,7 +521,7 @@ const styles = StyleSheet.create({
   joinChatStatus: { color: '#226749', fontSize: 12, fontWeight: '700', lineHeight: 18 },
   joinDisclosure: { color: '#64768c', fontSize: 11, lineHeight: 16 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  map:{height:193,width:'100%',borderRadius:18,marginTop:5,overflow:'hidden'},
+  map:{height:210,width:'100%',borderRadius:AM108.radius.button,marginTop:5,overflow:'hidden'},
   attribution: { fontSize: 10, color: '#64758a' },
   directionsButton:{minHeight:48,marginTop:6,flexDirection:'row',
     alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,
@@ -535,5 +554,5 @@ const styles = StyleSheet.create({
   chatText:{color:AM108.primaryDark,fontWeight:'900',fontSize:14,flex:1},
   chatHint: { color: '#4775a8', fontWeight: '700', fontSize: 13 },
   signInHint: { color: '#60728a', fontSize: 13, textAlign: 'center' },
-  joinFooterHint96:{fontSize:11,lineHeight:16,color:'#5f738b',textAlign:'center'},
+  joinFooterHint96:{fontSize:12,lineHeight:18,color:AM108.textSecondary,textAlign:'center'},
 });

@@ -52,7 +52,7 @@ test('v222 JoinedChatPanel applies access independently before ordered history',
  assert.ok(!refresh.includes('if(applyHistoryRead221(ticket221,rows))setChat(access)'));
 });
 test('v222 only the original authorized foreground session can apply access',()=>{
- assert.ok(refresh.includes('!active || !currentGroupSend202(startedRevision204,currentOwner204.current)'));
+ assert.ok(refresh.includes('!active || !currentWindow309() || !currentGroupSend202(startedRevision204,currentOwner204.current)'));
  assert.ok(refresh.includes("['ACTIVE', 'READ_ONLY'].includes(access.status)"));
 });
 test('v222 loss of member access still clears private history',()=>{
@@ -67,9 +67,13 @@ test('v222 stale history rejection does not imply writable chat',()=>{
  assert.ok(joined.includes('const verifiedChat118 ='));
  assert.ok(joined.includes('safeJoinedChat118(chat, !error && !loading && isForeground)'));
 });
-test('v222 main Explore entry point also keeps permission update separate',()=>{
- assert.ok(app.includes('setChat(previous=>historyClock221.current.revision===historyRevision226'));
- assert.ok(app.includes('applyHistoryRead221(ticket221,rows);'));
+test('v229 Explore grants permission only after an accepted current history read',()=>{
+ const poll=app.slice(app.indexOf('const ticket221=startHistoryRead221();',app.indexOf('// Poll the displayed activity so hardware')),app.indexOf('function openActivityDetails('));
+ const gate=poll.indexOf('if(applyHistoryRead221(ticket221,rows)){');
+ const verified=poll.indexOf('verifiedGroupHistoryRevision229.current=historyRevision226;',gate);
+ const access=poll.indexOf('setChat(previous=>historyClock221.current.revision===historyRevision226',verified);
+ assert.ok(gate>=0&&verified>gate&&access>verified);
+ assert.ok(poll.slice(0,gate).includes('chatWindowOpen119(details,Date.now())'));
 });
 test('v222 previously confirmed history remains protected from slow polling GET',()=>{
  const earlier=beginGroupHistoryRead221(initial);

@@ -33,8 +33,8 @@ test('wizard cannot advance with invalid required fields and never circumvents f
 
 test('map picker, local date/time, and optional attendance settings remain wired', () => {
   assert.ok(organize.includes('onPress={event => {'));
-  assert.ok(organize.includes("change('latitude', String(latitude))"));
-  assert.ok(organize.includes("change('longitude', String(longitude))"));
+  assert.ok(organize.includes('if(!validCoordinatePair313(latitude,longitude))return;'));
+  assert.ok(organize.includes('setDraft(previous=>previous?{...previous,latitude:String(latitude),longitude:String(longitude)}:previous)'));
   assert.ok(organize.includes("renderTimeInput('startAt', 'Starts')"));
   assert.ok(organize.includes("renderTimeInput('endAt', 'Ends')"));
   assert.ok(organize.includes("renderTimeInput('checkInOpensAt', 'Check-in opens')"));
@@ -57,7 +57,7 @@ test('wizard transitions scroll to top of Organize and preserve event management
   assert.ok(app.includes("import type { ScrollViewInstance } from 'react-native'"));
   assert.ok(app.includes('const mainScrollRef = useRef<ScrollViewInstance>(null)'));
   assert.ok(!app.includes('useRef<ScrollView>(null)'), 'RN 0.88 ScrollView is a function component, not an instance type');
-  assert.ok(app.includes('ref={mainScrollRef} style={styles.scroll}'));
+  assert.ok(app.includes('ref={mainScrollRef} style={[styles.scroll,'));
   assert.ok(app.includes('onEditorStepChange={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}'));
   assert.ok(organize.includes('onEditorStepChange?.()'));
   assert.ok(organize.includes('My organized events'));

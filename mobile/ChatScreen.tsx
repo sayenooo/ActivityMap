@@ -162,7 +162,7 @@ type Props = {
   onDeleteMessage?: (messageId:string)=>Promise<ChatMessage>;
   onForwardText?: (text:string)=>void;
   onSendMedia?: (content: string) => Promise<boolean>;
-  onUploadMedia?: (asset: ImagePicker.ImagePickerAsset) => Promise<void>;
+  onUploadMedia?: (asset: ImagePicker.ImagePickerAsset, stillAuthorized:()=>boolean) => Promise<void>;
   onBack: () => void;
   onRetryChat?: () => void;
   backAccessibilityLabel?: string;
@@ -575,7 +575,10 @@ export default function ChatScreen({
           galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos);
         if(!check.ok||check.kind!==item.kind)
           throw Error(check.ok?'The selection changed.':check.reason);
-        await onUploadMedia(item.asset);
+        // Recheck after native file conversion, immediately before the POST.
+        const stillAuthorized327=()=>isCurrent184()&&galleryRuntime184.current.status==='ACTIVE'&&
+          (item.kind==='photo'?galleryRuntime184.current.allowPhotos:galleryRuntime184.current.allowVideos);
+        await onUploadMedia(item.asset,stillAuthorized327);
         confirmed184+=1;
         if(isCurrent184())setGalleryProgress184(confirmed184);
       }

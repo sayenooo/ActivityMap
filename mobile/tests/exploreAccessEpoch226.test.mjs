@@ -74,9 +74,11 @@ test('v226 old chat-access GET cannot start messages GET for a different epoch',
 test('v226 accepted access state uses guarded updater independently of history ordering',()=>{
  const r=refresh.indexOf('const rows = await api<Message[]>');
  const gate=refresh.indexOf('historyClock221.current.revision===historyRevision226',r);
- const setter=refresh.indexOf('setChat(previous=>historyClock221.current.revision===historyRevision226',gate);
- const history=refresh.indexOf('applyHistoryRead221(ticket221,rows);',setter);
- assert.ok(r>=0&&gate>r&&setter>gate&&history>setter);
+ const history=refresh.indexOf('if(applyHistoryRead221(ticket221,rows)){',gate);
+ const verified=refresh.indexOf('verifiedGroupHistoryRevision229.current=historyRevision226;',history);
+ const setter=refresh.indexOf('setChat(previous=>historyClock221.current.revision===historyRevision226',verified);
+ assert.ok(r>=0&&gate>r&&history>gate&&verified>history&&setter>verified);
+ assert.ok(refresh.slice(gate,history).includes('chatWindowOpen119(details,Date.now())'));
 });
 test('v226 both failure paths reject stale previous-epoch exceptions',()=>{
  const expected='handleChatRefreshFailure225(reason,historyRevision226);';

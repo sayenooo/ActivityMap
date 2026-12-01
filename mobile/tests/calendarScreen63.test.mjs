@@ -122,7 +122,7 @@ test('v63 opens details from calendar and returns to Calendar, not Explore',()=>
     app.indexOf('onJoinLeave={joinLeaveSelectedActivity}',app.indexOf('<ActivityDetailsPanel')));
   assert.ok(detailsBack.includes('canReturnToPrivateChat88(directReturn88,userId,selected.id)'));
   assert.ok(detailsBack.includes('setSelected(null);'));
-  assert.ok(detailsBack.includes('else setScreen(detailsOrigin);'));
+  assert.ok(detailsBack.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
   assert.ok(app.includes('function openActivityDetails(activity: Activity, origin: AppScreen63)'));
 });
 

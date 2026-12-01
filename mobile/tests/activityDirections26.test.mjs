@@ -65,7 +65,8 @@ test('Directions does not ask for GPS permission or pretend to calculate a route
   assert.ok(!details.includes('expo-location'));
   assert.ok(!details.includes('requestForegroundPermissions'));
   assert.ok(!app.includes('expo-location'));
-  assert.ok(details.includes('canShowChat(joined, organizer, chat !== null)'));
+  assert.ok(details.includes("canShowChat(joined, organizer, chat?.status==='ACTIVE') && chatWindowOpen300"));
+  assert.ok(details.includes('const chatWindowOpen300 = chatWindowOpen119(activity, clock307)'));
   assert.ok(details.includes('onPress={joinOrConfirmLeave}'));
   assert.ok(details.includes('onJoinLeave();'));
   assert.ok(details.includes("Alert.alert('Leave this activity?'"));

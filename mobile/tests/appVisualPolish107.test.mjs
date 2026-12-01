@@ -33,14 +33,14 @@ test('v107 touch targets, color and responsive five-column layout',()=>{
 });
 test('v107 Explore design harmonizes with chat moderation cards',()=>{
  assert.ok(app.includes('backgroundColor:AM108.canvas'));
- assert.ok(app.includes("borderRadius:16,borderWidth:1"));
+ assert.match(app,/section:\s*\{[^}]*borderWidth:1,[^}]*borderRadius:18,[^}]*backgroundColor:'#fff'/);
  assert.ok(app.includes("backgroundColor:'#fff'"));
  assert.ok(app.includes('exploreHeading:'));
  assert.ok(app.includes('activeChip:'));
 });
 test('v107 original BottomTabs account-scoped render stays in App',()=>{
  assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen}"));
- assert.ok(app.includes('onSelect={setScreen}'));
+ assert.ok(app.includes('onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}'));
  assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
  assert.ok(app.includes('profileRequests={incomingFriendRequests}'));
 });

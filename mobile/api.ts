@@ -66,8 +66,9 @@ export async function api<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401) throw new Error('Please sign in again.');
-    if (response.status >= 500) throw new Error('ActivityMap server is temporarily unavailable.');
+    if (response.status === 401) throw new ApiHttpError('Please sign in again.',401);
+    if (response.status === 429) throw new ApiHttpError('Too many requests. Try again later.',429);
+    if (response.status >= 500) throw new ApiHttpError('ActivityMap server is temporarily unavailable.',response.status);
     const detail = result && typeof result === 'object' && 'detail' in result
       ? (result as { detail: unknown }).detail : null;
     throw new ApiHttpError(typeof detail === 'string' ? detail : 'Request rejected. Check the entered values.', response.status);

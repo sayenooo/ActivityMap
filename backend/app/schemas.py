@@ -12,6 +12,20 @@ class Request(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
 
+class AttendanceCorrectionV302(Request):
+    expected_revision: int = Field(ge=0, le=9007199254740991, strict=True)
+    new_status: Literal['JOINED', 'CHECKED_IN']
+    reason: str = Field(min_length=1, max_length=500)
+
+    @field_validator('reason')
+    @classmethod
+    def clean_reason(cls, value: str) -> str:
+        reason = value.strip()
+        if not reason or any(unicodedata.category(ch).startswith('C') for ch in reason):
+            raise ValueError('A valid correction reason is required')
+        return reason
+
+
 class Register(Request):
     display_name: str = Field(min_length=1, max_length=80)
     email: EmailStr
@@ -61,7 +75,7 @@ class UsernameUpdate(Request):
 
 
 class Refresh(Request):
-    refresh_token: str = Field(min_length=16, max_length=8192)
+    refresh_token: str = Field(min_length=1, max_length=8192, pattern=r'^\S+$')
 
 
 class ForgotPassword(Request):

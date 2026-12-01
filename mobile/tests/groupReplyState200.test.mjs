@@ -54,8 +54,8 @@ test('v200 send is guarded, reply warning is explicit and typed text remains int
    "import {groupReplyState200} from './groupReplyState200';",
    "const replyState200=useMemo(()=>groupReplyState200(replyTo,messages),[replyTo,messages]);",
    "const replyUnavailable200=replyState200.status==='unavailable';",
-   "if (busy || !writable || !userId || replyUnavailable200 ||",
-   "disabled={busy || !draft.trim() || draft.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}",
+   "if (!draftReady250||draftError250||busy || !writable || !userId || replyUnavailable200 ||",
+   "disabled={!draftReady250 || draftError250 || busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}",
    'Original message is no longer available. Cancel this reply to send.',
    'onPress={() => setReplyTo(null)}',
    'onDraftChange',
@@ -64,7 +64,7 @@ test('v200 send is guarded, reply warning is explicit and typed text remains int
 });
 
 test('v200 account/group switch resets outbox and Reply without destroying caller draft',()=>{
- assert.ok(group.includes("useEffect(()=>{\n    submitGuard.current=null;\n    setReplyTo(null);\n    setOutbox([]);\n  },[activityId,userId,authToken]);"));
+ assert.ok(group.includes("useEffect(()=>{\n    draftIntentEpoch244.current+=1;\n    hiddenDraftIntentEpoch244.current=null;\n    submitGuard.current=null;\n    setHiddenSubmittedDraft243(null);\n    setReplyTo(null);\n    setOutbox([]);\n  },[activityId,userId,authToken]);"));
  assert.ok(!source.includes('api('));
  assert.ok(!source.includes('fetch('));
  assert.ok(!source.includes('AsyncStorage'));

@@ -10,6 +10,13 @@ export const AM108={
   lime:'#D9FF69',violet:'#8154E8',coral:'#F37D68',
   teal:'#16A589',mint:'#E1F8F1',
   radius:{card:22,button:15,pill:99},
+  // v305: shared layout and type scale. Keep the original ActivityMap identity.
+  spacing:{xs:4,sm:8,md:12,lg:16,xl:24,xxl:32},
+  type:{caption:12,body:15,title:20,heading:28,display:34},
+  textSecondary:'#52617A',
+  line:'#D8E1EE',
+  darkCanvas:'#141518',darkSurface:'#1D1D22',darkSelection:'#26344B',
+  darkAccent:'#B7C8FF',
 } as const;
 
 export type ActivityCategoryVisual108={accent:string;tint:string;symbol:string};

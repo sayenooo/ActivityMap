@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import AttendanceCorrection306 from './AttendanceCorrection306';
+import {stationLabel306,validRevision306} from './attendanceUi306';
+import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
+import {managementActionCurrent314} from './managementAction314';
+import {managementReadCurrent324} from './managementRead324';
+import {ExploreReadEpoch312} from './exploreRefresh312';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -48,6 +54,7 @@ type Attendee = {
   attendance_status: 'JOINED' | 'CHECKED_IN';
   checked_in_at: string | null;
   check_in_method: 'RFID' | 'MANUAL' | null;
+  attendance_revision?: number;
 };
 
 type Station = {
@@ -55,6 +62,7 @@ type Station = {
   label: string;
   activity_id: string | null;
   available: boolean;
+  last_seen?: string | null;
 };
 
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -127,6 +135,12 @@ export default function OrganizerPanel({
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
   const detailsRequestId = useRef(0);
+  const organizedReads315=useRef(new ExploreReadEpoch312());
+  const organizedScope315=useRef({token,accountId,request});
+  if(organizedScope315.current.token!==token||organizedScope315.current.accountId!==accountId||organizedScope315.current.request!==request){
+    organizedReads315.current.begin();
+    organizedScope315.current={token,accountId,request};
+  }
   const actionInFlight = useRef(false);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
@@ -137,6 +151,28 @@ export default function OrganizerPanel({
   }, [isForeground]);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
+  const stateContext310=useRef({token,accountId,isForeground,selected});
+  const managementEpoch314=useRef(0);
+  const detailsEpoch324=useRef(-1);
+  const previousScope314=stateContext310.current;
+  if(previousScope314.token!==token||previousScope314.accountId!==accountId||previousScope314.isForeground!==isForeground)
+    managementEpoch314.current+=1;
+  const renderedEpoch314=managementEpoch314.current;
+  stateContext310.current={token,accountId,isForeground,selected};
+  const latestRoster314=useRef({attendance,attendanceLoaded,stations,stationsLoaded});
+  latestRoster314.current={attendance,attendanceLoaded,stations,stationsLoaded};
+  function captureManagement314(eventId:string){
+    return {epoch:renderedEpoch314,requestId:detailsRequestId.current,eventId};
+  }
+  function currentManagement314(ticket:ReturnType<typeof captureManagement314>){
+    const context=stateContext310.current;
+    return detailsEpoch324.current===managementEpoch314.current&&managementActionCurrent314(ticket,{
+      epoch:managementEpoch314.current,requestId:detailsRequestId.current,
+      eventId:context.selected?.id??null,isForeground:context.isForeground,status:context.selected?.status??null,
+    });
+  }
+  const statePrompt310=useRef<object|null>(null);
+  useEffect(()=>{statePrompt310.current=null;pendingArrivalRef.current=null;return()=>{statePrompt310.current=null;pendingArrivalRef.current=null;};},[token,accountId,isForeground,selectedId]);
   // Organizer List v30.0 only refines /me/organized; it never asks for other users' events.
   const matchingOrganized = filterOrganizedEvents(organized, organizedQuery, organizedFilter, clock);
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
@@ -152,9 +188,8 @@ export default function OrganizerPanel({
   // Organizer Roster v33.0: local ID/name search, filters and manageable paging.
   const matchedRoster = searchOrganizerRoster(attendance, attendanceView, rosterQuery, rosterNames);
   const visibleAttendance = rosterPage(matchedRoster.matches, rosterLimit);
-  const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
-  const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
-    Number.isFinite(coordinate.longitude) && Math.abs(coordinate.latitude) <= 90 && Math.abs(coordinate.longitude) <= 180;
+  const coordinate = draft ? parseCoordinatePair313(draft.latitude,draft.longitude) : null;
+  const validCoordinate = coordinate!==null;
   // v52: this is advisory only; submit still runs validateActivityDraft.
   let reviewSchedule:{start:string;end:string}|null=null;
   if(draft&&timeInputs){
@@ -219,19 +254,20 @@ export default function OrganizerPanel({
   // list without destroying an open form or a selected activity.
   useEffect(() => {
     let active = true;
-    setOrganized([]); setOrganizedLoaded(false); setOrganizedLoadFailed(false);
+    const ticket=organizedReads315.current.begin();
+    setOrganizedLoaded(false); setOrganizedLoadFailed(false); setScheduleAcknowledged(false);
     void request<ManagedActivity[]>('/me/organized', token)
       .then(rows => {
-        if (!active) return;
+        if (!active||!organizedReads315.current.isCurrent(ticket)) return;
         if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
         setOrganized(rows);
         setOrganizedLoaded(true);
         setOrganizedLoadFailed(false);
         setScheduleAcknowledged(false);
       })
-      .catch(() => { if (active) { setOrganizedLoadFailed(true); setError('Could not refresh organized activities.'); } });
+      .catch(() => { if (active&&organizedReads315.current.isCurrent(ticket)) { setOrganizedLoaded(false); setOrganizedLoadFailed(true); setScheduleAcknowledged(false); setError('Could not refresh organized activities.'); } });
     return () => { active = false; };
-  }, [token, request]);
+  }, [token, accountId, request]);
   useEffect(() => {
     let active=true;
     setJoinedSchedules([]);
@@ -256,7 +292,7 @@ export default function OrganizerPanel({
       });
     return ()=>{active=false;};
   },[token,request]);
-  useEffect(() => () => { detailsRequestId.current += 1; }, []);
+  useEffect(() => () => { detailsRequestId.current += 1; organizedReads315.current.begin(); }, []);
 
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
@@ -562,27 +598,44 @@ export default function OrganizerPanel({
     setDraft(previous => previous ? { ...previous, [key]: value } : previous);
   }
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, acceptError:()=>boolean=()=>true) {
     // Prevent duplicate publishes and lifecycle requests before a rerender.
     if (actionInFlight.current) return;
     actionInFlight.current = true;
     setBusy(true); setError('');
     try { await work(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Request failed. Please retry.'); }
+    catch (reason) { if(acceptError())setError(reason instanceof Error ? reason.message : 'Request failed. Please retry.'); }
     finally { actionInFlight.current = false; setBusy(false); }
   }
 
   async function refreshOrganized() {
-    const rows=await request<ManagedActivity[]>('/me/organized', token);
-    if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
-    setOrganized(rows);
-    setOrganizedLoaded(true);
-    setOrganizedLoadFailed(false);
-    setScheduleAcknowledged(false);
+    const scope=organizedScope315.current;
+    if(scope.token!==token||scope.accountId!==accountId||scope.request!==request)return;
+    const ticket=organizedReads315.current.begin();
+    setOrganizedLoaded(false);setOrganizedLoadFailed(false);setScheduleAcknowledged(false);
+    try{
+      const rows=await request<ManagedActivity[]>('/me/organized', token);
+      if(!organizedReads315.current.isCurrent(ticket))return;
+      if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
+      setOrganized(rows);
+      setOrganizedLoaded(true);
+      setOrganizedLoadFailed(false);
+    }catch(reason){
+      if(!organizedReads315.current.isCurrent(ticket))return;
+      setOrganizedLoaded(false);setOrganizedLoadFailed(true);
+      setError(reason instanceof Error?reason.message:'Could not refresh organized activities.');
+    }
   }
 
   async function showDetails(activity: ManagedActivity) {
+    if(!isForeground||renderedEpoch314!==managementEpoch314.current)return;
     const requestId = ++detailsRequestId.current;
+    const epoch=renderedEpoch314;
+    detailsEpoch324.current=epoch;
+    const current324=()=>managementReadCurrent324({epoch,requestId},{
+      epoch:managementEpoch314.current,requestId:detailsRequestId.current,
+      isForeground:stateContext310.current.isForeground,
+    });
     if (selectedId !== activity.id) {
       pendingArrivalRef.current = null;
       setCheckInNotice('');
@@ -605,13 +658,13 @@ export default function OrganizerPanel({
     // A late reply after event switch/close is ignored by request ID.
     void request<unknown>('/activities/' + activity.id + '/members', token)
       .then(rows => {
-        if (detailsRequestId.current !== requestId) return;
+        if (!current324()) return;
         const ok = Array.isArray(rows);
         setRosterDirectory(ok ? rows : null);
         setRosterNamesAvailable(ok);
       })
       .catch(() => {
-        if (detailsRequestId.current !== requestId) return;
+        if (!current324()) return;
         setRosterDirectory(null);
         setRosterNamesAvailable(false);
       });
@@ -622,7 +675,7 @@ export default function OrganizerPanel({
         request<Attendee[]>('/activities/' + activity.id + '/attendance', token),
         request<Station[]>('/stations', token),
       ]);
-      if (detailsRequestId.current !== requestId) return;
+      if (!current324()) return;
       const attendanceOk = attendeeResult.status === 'fulfilled' && Array.isArray(attendeeResult.value);
       const stationsOk = stationResult.status === 'fulfilled' && Array.isArray(stationResult.value);
       setAttendance(attendanceOk ? attendeeResult.value : []);
@@ -632,12 +685,26 @@ export default function OrganizerPanel({
       if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
       }
-    } finally { if (detailsRequestId.current === requestId) setLoadingDetails(false); }
+    } finally { if (current324()) setLoadingDetails(false); }
   }
+
+  // v324: on a token/foreground change, old reads are already invalidated by
+  // the render epoch. Refresh the current selection using the new scope.
+  useEffect(()=>{
+    detailsRequestId.current+=1;
+    detailsEpoch324.current=-1;
+    setAttendance([]);setStations([]);setAttendanceLoaded(false);setStationsLoaded(false);
+    setRosterDirectory(null);setRosterNamesAvailable(false);setLoadingDetails(false);
+    setCheckInNotice('');
+    const activity=stateContext310.current.selected;
+    if(isForeground&&activity)void showDetails(activity);
+  },[token,accountId,isForeground]);
 
   // Organizer Navigation v29.0: one close path also invalidates in-flight roster requests.
   function closeManagement() {
     detailsRequestId.current += 1;
+    detailsEpoch324.current=-1;
+    statePrompt310.current=null;
     pendingArrivalRef.current = null;
     setCheckInNotice('');
     setSelectedId(null);
@@ -688,6 +755,9 @@ export default function OrganizerPanel({
       // A temporary discovery-network error must not invite a duplicate publish.
       draftWriteSuppressedRef.current=true;
       draftSnapshotRef.current=null;
+      // A read started before this confirmed mutation must not undo it.
+      organizedReads315.current.begin();
+      setScheduleAcknowledged(false);
       setOrganized(previous => [saved, ...previous.filter(item => item.id !== saved.id)]
         .sort((left, right) => left.start_at.localeCompare(right.start_at)));
       setRecoverableDraft(null);
@@ -704,21 +774,36 @@ export default function OrganizerPanel({
   }
 
   function changeState(status: 'COMPLETED' | 'CANCELLED') {
-    if (!selected) return;
+    if (!selected || selected.status!=='ACTIVE' || !isForeground ||
+        actionInFlight.current || statePrompt310.current) return;
+    const activityId=selected.id, requestId=detailsRequestId.current;
+    const prompt={};statePrompt310.current=prompt;
+    const clearPrompt=()=>{if(statePrompt310.current===prompt)statePrompt310.current=null;};
+    const sameSession=()=>stateContext310.current.token===token&&
+      stateContext310.current.accountId===accountId&&stateContext310.current.isForeground;
+    const sameView=()=>sameSession()&&detailsRequestId.current===requestId&&
+      stateContext310.current.selected?.id===activityId;
     Alert.alert(status === 'CANCELLED' ? 'Cancel activity?' : 'Complete activity?',
-      status === 'CANCELLED' ? 'Registration stops immediately. The chat becomes read-only.' :
-        'Registration and check-in stop. The chat follows its scheduled closing time.',
-      [{ text: 'Keep activity', style: 'cancel' }, { text: 'Confirm', style: 'destructive', onPress: () => {
-        void run(async () => {
-          await request('/activities/' + selected.id + '/state', token, 'PATCH', { status });
-          // A successful state RPC is authoritative. Avoid a second GET that
-          // could fail and falsely suggest the cancellation/completion failed.
-          const changed: ManagedActivity = { ...selected, status, registration_open: false };
-          setOrganized(previous => previous.map(item => item.id === changed.id ? changed : item));
-          await onSaved(changed, false);
-          await showDetails(changed);
-        });
-      } }]);
+      status === 'CANCELLED' ? 'Registration and chat access stop immediately.' :
+        'Registration, check-in and event chat access stop.',
+      [{ text: 'Keep activity', style: 'cancel', onPress:clearPrompt },
+        { text: 'Confirm', style: 'destructive', onPress: () => {
+          if(statePrompt310.current!==prompt||!sameView()||actionInFlight.current||
+             stateContext310.current.selected?.status!=='ACTIVE'){clearPrompt();return;}
+          clearPrompt();
+          void run(async () => {
+            await request('/activities/' + activityId + '/state', token, 'PATCH', { status });
+            if(!sameSession())return;
+            // Preserve other current event fields; never reopen a departed view.
+            const changed:ManagedActivity={...selected,status,registration_open:false};
+            organizedReads315.current.begin();
+            setScheduleAcknowledged(false);
+            setOrganized(previous=>previous.map(item=>item.id===activityId?{...item,status,registration_open:false}:item));
+            await onSaved(changed,false);
+            if(sameView())await showDetails(changed);
+          });
+        } }],
+      {cancelable:true,onDismiss:clearPrompt});
   }
 
   function confirmArrival(person: Attendee) {
@@ -728,6 +813,8 @@ export default function OrganizerPanel({
     const activity = selected;
     if (!activity || !canConfirmArrival(activity, person, Date.now()) ||
         actionInFlight.current || pendingArrivalRef.current) return;
+    const ticket=captureManagement314(activity.id);
+    if(!currentManagement314(ticket)||!latestRoster314.current.attendanceLoaded)return;
     const requestId = detailsRequestId.current;
     const confirmation = { activityId: activity.id, userId: person.user_id, requestId };
     pendingArrivalRef.current = confirmation;
@@ -741,9 +828,11 @@ export default function OrganizerPanel({
     Alert.alert('Confirm arrival?', `Is ${label} physically present? This action is recorded.`,
       [{ text: 'Not yet', style: 'cancel', onPress: clearPrompt },
         { text: 'Confirm arrival', onPress: () => {
+          const roster=latestRoster314.current;
+          const latestPerson=roster.attendance.find(row=>row.user_id===person.user_id);
           if (pendingArrivalRef.current !== confirmation ||
-              detailsRequestId.current !== requestId ||
-              !canConfirmArrival(activity, person, Date.now()) || actionInFlight.current) {
+              detailsRequestId.current !== requestId || !currentManagement314(ticket) ||
+              !roster.attendanceLoaded || !canConfirmArrival(stateContext310.current.selected, latestPerson, Date.now()) || actionInFlight.current) {
             clearPrompt();
             return;
           }
@@ -751,21 +840,27 @@ export default function OrganizerPanel({
           void run(async () => {
             await request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST');
             // A closed/switching panel must not reopen the old event.
-            if (detailsRequestId.current !== requestId) return;
+            if (!currentManagement314(ticket)) return;
             setCheckInNotice(`Arrival recorded for ${label}.`);
-            await showDetails(activity);
-          }).finally(clearPrompt);
+            await showDetails(stateContext310.current.selected!);
+          },()=>currentManagement314(ticket)).finally(clearPrompt);
         } }],
       { cancelable: true, onDismiss: clearPrompt });
   }
 
   async function assignStation(station: Station) {
     if (!selected) return;
+    const activityId=selected.id,ticket=captureManagement314(activityId);
+    const current=latestRoster314.current;
+    const latestStation=current.stations.find(row=>row.id===station.id);
+    if(!currentManagement314(ticket)||!stateContext310.current.selected?.attendance_enabled||
+       !current.stationsLoaded||!latestStation||(!latestStation.available&&latestStation.activity_id!==activityId))return;
     await run(async () => {
-      await request('/stations/' + station.id + '/assignment', token, 'PUT', { activity_id: selected.id });
-      await showDetails(selected);
+      await request('/stations/' + station.id + '/assignment', token, 'PUT', { activity_id: activityId });
+      if(!currentManagement314(ticket))return;
       Alert.alert('Station assigned', 'Check the station screen confirms the correct event before scans.');
-    });
+      await showDetails(stateContext310.current.selected!);
+    },()=>currentManagement314(ticket));
   }
 
   const canCheckIn = organizerCheckInOpen(selected, clock);
@@ -944,6 +1039,16 @@ export default function OrganizerPanel({
               onPress={() => confirmArrival(person)}>
               <Text style={styles.quickConfirmText}>✓ Confirm present</Text>
             </Pressable>}
+          {isForeground&&validRevision306(person.attendance_revision)&&
+            <AttendanceCorrection306 key={accountId+':'+selected.id+':'+person.user_id+':'+person.attendance_revision}
+              activityId={selected.id} userId={person.user_id} token={token}
+              revision={person.attendance_revision} status={person.attendance_status}
+              disabled={busy||loadingDetails}
+              canCorrect={person.left_at===null&&(person.attendance_status==='CHECKED_IN'||canConfirmArrival(selected,person,clock))}
+              canConfirmNow={()=>canConfirmArrival(selected,person,Date.now())}
+              request={request} onChanged={()=>{void showDetails(selected);}}/>}
+          {!validRevision306(person.attendance_revision)&&
+            <Text style={styles.hint}>Correction history unavailable on this server version.</Text>}
         </View>)}
         {visibleAttendance.length < matchedRoster.matches.length &&
           <Pressable accessibilityRole="button" accessibilityLabel="Show more participants"
@@ -973,7 +1078,10 @@ export default function OrganizerPanel({
         {stationsLoaded && stations.length === 0 &&
           <Text style={styles.hint}>No enabled stations are configured.</Text>}
         {stations.map(station => <View key={station.id} style={styles.item}>
-          <Text>{station.label}</Text>
+          <Text style={styles.stationTitle306}>{station.label}</Text>
+          <Text style={styles.stationStatus306}>{stationLabel306(station.last_seen,clock)}</Text>
+          {typeof station.last_seen==='string'&&Number.isFinite(Date.parse(station.last_seen))&&
+            <Text style={styles.hint}>Last seen: {displayEventTime(station.last_seen)} · Refresh for latest status</Text>}
           <Text style={styles.hint}>{station.activity_id === selected.id ? 'Assigned to this event' :
             station.available ? 'Available' : 'In use by another activity'}</Text>
           {selected.status === 'ACTIVE' && (station.available || station.activity_id === selected.id) &&
@@ -1123,13 +1231,13 @@ export default function OrganizerPanel({
           style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
           key={editing?.id ?? 'new'}
           initialRegion={{
-            latitude: editing?.latitude ?? 37.5503, longitude: editing?.longitude ?? 127.0731,
+            latitude: coordinate?.latitude ?? 37.5503, longitude: coordinate?.longitude ?? 127.0731,
             latitudeDelta: 0.02, longitudeDelta: 0.02,
           }}
           onPress={event => {
             const { latitude, longitude } = event.nativeEvent.coordinate;
-            change('latitude', String(latitude));
-            change('longitude', String(longitude));
+            if(!validCoordinatePair313(latitude,longitude))return;
+            setDraft(previous=>previous?{...previous,latitude:String(latitude),longitude:String(longitude)}:previous);
           }}>
           {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
           {validCoordinate && coordinate && <Marker coordinate={coordinate} />}
@@ -1147,6 +1255,7 @@ export default function OrganizerPanel({
             accessibilityLabel="Longitude" keyboardType="numbers-and-punctuation"
             value={draft.longitude} onChangeText={value => change('longitude', value)} />
         </View>}
+        {!validCoordinate&&<Text accessibilityLiveRegion="polite" style={styles.hint}>Choose a valid map location or enter latitude and longitude.</Text>}
 
         {!editing && <Pressable accessibilityRole="button"
           accessibilityLabel="Quick test: event starts in 10 min"
@@ -1445,6 +1554,8 @@ const styles = StyleSheet.create({
     alignItems: 'center' },
   managementRefreshText: { color: '#2e658f', fontSize: 12, fontWeight: '800' },
   managementStations: { gap: 9 },
+  stationTitle306:{fontSize:15,fontWeight:'800',color:AM108.ink},
+  stationStatus306:{fontSize:13,fontWeight:'700',color:AM108.primaryDark},
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
   organizedCard:{backgroundColor:AM108.surface,borderRadius:20,borderWidth:1,
     borderColor:AM108.border,paddingHorizontal:16,paddingVertical:15,gap:9},

@@ -1,5 +1,5 @@
-import {chatEditConflict287} from './chatEditConflict287';
-import type {ChatEditVersion287} from './chatEditConflict287';
+import {chatEditConflict287} from './chatEditConflict287.ts';
+import type {ChatEditVersion287} from './chatEditConflict287.ts';
 
 /** v288: classify an authenticated edit ACK against latest committed history.
  * An ACK is NOT proof that the same message remains current after a poll.

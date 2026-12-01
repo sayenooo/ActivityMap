@@ -10,14 +10,14 @@ const picker=read('../ForwardMessagePicker.tsx');
 const old=read('./messageForward.test.mjs');
 const helper=read('../forwardGroupWindow233.ts');
 const begin='2026-11-20T10:00:00Z',end='2026-11-23T10:00:00Z';
-const cutoff=Date.parse(end)+20*3600_000;
+const cutoff=Date.parse(end);
 const group=(status='COMPLETED')=>({status,start_at:begin,end_at:end,cancelled_at:null});
-test('v233 COMPLETED is writable before its end',()=>assert.equal(forwardGroupWritable233(group(),Date.parse(end)-1),true));
-test('v233 COMPLETED remains writable inside 20h grace',()=>assert.equal(forwardGroupWritable233(group(),cutoff-1),true));
+test('v300 COMPLETED is never writable before its end',()=>assert.equal(forwardGroupWritable233(group(),Date.parse(end)-1),false));
+test('v300 COMPLETED is not writable in the former grace period',()=>assert.equal(forwardGroupWritable233(group(),cutoff+19*3600_000),false));
 test('v233 COMPLETED is excluded at the exact close instant',()=>assert.equal(forwardGroupWritable233(group(),cutoff),false));
-test('v233 COMPLETED is excluded after grace',()=>assert.equal(forwardGroupWritable233(group(),cutoff+1),false));
+test('v300 COMPLETED is excluded after scheduled end',()=>assert.equal(forwardGroupWritable233(group(),cutoff+1),false));
 test('v233 ACTIVE remains available until close',()=>assert.equal(forwardGroupWritable233(group('ACTIVE'),cutoff-1),true));
-test('v233 ACTIVE closes at exactly 20h',()=>assert.equal(forwardGroupWritable233(group('ACTIVE'),cutoff),false));
+test('v300 ACTIVE closes at exact scheduled end',()=>assert.equal(forwardGroupWritable233(group('ACTIVE'),cutoff),false));
 test('v233 CANCELLED must never be offered as a write target',()=>assert.equal(forwardGroupWritable233({...group('CANCELLED'),cancelled_at:begin},Date.parse(begin)+1),false));
 test('v233 missing cancelled timestamp never creates writable cancelled group',()=>assert.equal(forwardGroupWritable233(group('CANCELLED'),Date.parse(begin)),false));
 test('v233 missing group returns false',()=>assert.equal(forwardGroupWritable233(null,Date.parse(begin)),false));
@@ -26,10 +26,12 @@ test('v233 invalid start fails closed',()=>assert.equal(forwardGroupWritable233(
 test('v233 invalid end fails closed',()=>assert.equal(forwardGroupWritable233({...group(),end_at:'bad'},Date.parse(begin)),false));
 test('v233 reversed event interval fails closed',()=>assert.equal(forwardGroupWritable233({...group(),start_at:'2026-11-24T10:00:00Z'},Date.parse(begin)),false));
 test('v233 invalid current time fails closed',()=>{for(const now of [NaN,Infinity,-Infinity])assert.equal(forwardGroupWritable233(group(),now),false);});
-test('v233 timezone offsets preserve exact close instant',()=>assert.equal(forwardGroupWritable233({...group(),end_at:'2026-11-23T19:00:00+09:00'},cutoff-1),true));
+test('v233 timezone offsets preserve exact close instant',()=>assert.equal(forwardGroupWritable233({...group('ACTIVE'),end_at:'2026-11-23T19:00:00+09:00'},cutoff-1),true));
 test('v233 forward cutoff matches existing inbox chatWindow119 helper',()=>{
- assert.equal(chatClosesAt119(group()),cutoff);
- for(const now of [cutoff-1,cutoff,cutoff+1])assert.equal(forwardGroupWritable233(group(),now),chatWindowOpen119(group(),now));
+ assert.equal(chatClosesAt119(group('ACTIVE')),cutoff);
+ assert.equal(chatClosesAt119(group('COMPLETED')),null);
+ for(const status of ['ACTIVE','COMPLETED','CANCELLED'])
+  for(const now of [cutoff-1,cutoff,cutoff+1])assert.equal(forwardGroupWritable233(group(status),now),chatWindowOpen119(group(status),now));
 });
 test('v233 App requires same eligibility before any Forward POST',()=>{
  const forward=app.slice(app.indexOf('async function sendForwardText('),app.indexOf('function openActivityDetails('));
@@ -37,7 +39,7 @@ test('v233 App requires same eligibility before any Forward POST',()=>{
  const post=forward.indexOf('const saved=await api<Message>(');
  assert.ok(policy>=0&&post>policy);
 });
-test('v233 Forward modal lists completed writable groups using same helper',()=>{
+test('v300 Forward modal lists only eligible groups using same helper',()=>{
  assert.ok(picker.includes('forwardGroupWritable233(row.activity,now233)'));
  assert.ok(picker.includes('},[groups,directs,now233]);'));
  assert.ok(!picker.includes("row.activity.status==='ACTIVE'"));
@@ -54,7 +56,7 @@ test('v233 Send guard checks actual time before submitting',()=>{
  assert.ok(clock>=0&&send>clock);
  assert.ok(src.includes('setChosen(null);'));
 });
-test('v233 corrected older Forward source tests recognize completed chat',()=>{
+test('v233 Forward source tests use shared policy helper',()=>{
  assert.ok(old.includes('forwardGroupWritable233(row.activity,now233)'));
  assert.ok(old.includes('forwardGroupWritable233(row.activity,Date.now())'));
 });

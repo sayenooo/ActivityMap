@@ -38,6 +38,7 @@ import {chatBubbleGrouping134} from './chatBubbleGrouping134';
 import {countNewIncoming137,newIncomingLabel137} from './newIncomingHint137';
 import {loadedDayChoices141,loadedDayPage141} from './chatDayNavigator141';
 import {reconcileDirectPoll133} from './directPoll133';
+import {ExploreReadEpoch312} from './exploreRefresh312';
 import {ActivityIndicator,Alert,FlatList,Keyboard,KeyboardAvoidingView,Platform,Pressable,
   ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
@@ -328,6 +329,8 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
   const lastPrivateViewport152=useRef<number|null>(null);
   const scroll=useRef<FlatList<DirectMessage>>(null);
   const instance=useRef(0);
+  // A confirmed mutation invalidates any older in-flight history snapshot.
+  const directHistory316=useRef(new ExploreReadEpoch312());
   const sendLock=useRef(false);
   // v167: a finished POST may only change the conversation which owns it.
   const sendOwner167=useRef<DirectSendOwner167|null>(null);
@@ -616,10 +619,13 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
     async function load(){
       if(busy)return;
       busy=true;
+      const historyTicket316=directHistory316.current.begin();
       try{
         const data=await api<unknown>(`/me/direct-messages/${encodeURIComponent(peerId)}`,token);
-        if(instance.current!==current)return;
-        const rows=Array.isArray(data)?data.filter(validDirectMessage):[];
+        if(instance.current!==current||latestDirectScope167.current!==directScope156||
+           !directHistory316.current.isCurrent(historyTicket316))return;
+        if(!Array.isArray(data))throw Error('Invalid private messages response');
+        const rows=data.filter(validDirectMessage);
         // Capture the unread target BEFORE the existing read receipt POST.
         // Refreshes after read_at changes must not erase this in-chat shortcut.
         const unreadInvite77=findLatestUnreadInvitation77(rows,userId);
@@ -692,6 +698,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         // Changed session while POST was in flight: do not touch another chat.
         return;
       }
+      directHistory316.current.begin();
       setMessages(old=>mergeDirectMessages(old,[saved]));
       setPendingDirect131(rows=>markDirectOutbox131(rows,localId131,'sent',saved.id));
       // This network response must not erase a newer draft typed while sending.
@@ -762,6 +769,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
         const live288=committedReaction282.current.scope===directScope156
           ?committedReaction282.current.rows.find(row=>row.id===editTarget270)
           :null;
+        directHistory316.current.begin();
         const ack288=chatEditAck288(editingMessage,saved,live288,submittedEditText288);
         if(ack288==='conflict'){
           if(editIntentRevision270.current===savedEditTicket270.editIntent)
@@ -822,6 +830,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
            target282,committedReaction282.current.rows,directScope156,
            committedReaction282.current.scope,isForeground))return;
       const verified=safeDirectReactions(saved.reactions);
+      directHistory316.current.begin();
       setMessages(rows=>rows.map(row=>
         row.id===target282.id&&row.sender_id===target282.sender_id&&
         row.sent_at===target282.sent_at&&!row.deleted_at
@@ -995,6 +1004,7 @@ export default function DirectChatPanel({token,userId,peer,isForeground,onBack,o
                latestDirectScope167.current===directScope156&&
                deleteLock283.current===ticket283){
               // Do not resurrect an evicted message using a late DELETE ACK.
+              directHistory316.current.begin();
               setMessages(before=>before.some(row=>
                 row.id===currentRow283.id&&row.sender_id===currentRow283.sender_id&&
                 row.sent_at===currentRow283.sent_at&&!row.deleted_at)

@@ -43,7 +43,7 @@ test('v271 ordinary group swipe still opens Reply and focuses composer',()=>{
 test('v271 group context menu hides Reply while an Edit exists',()=>{
  assert.ok(groupMenu.includes('writable&&!editingMessage&&!actionMessage.deleted_at&&<Pressable'));
  assert.ok(groupMenu.includes('if(editingMessage)return;'));
- assert.ok(groupMenu.includes('setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(groupMenu.includes('setReplyTo(original286);setActionMessage(null);'));
 });
 test('v271 group Edit remains available and independently cancellable',()=>{
  assert.ok(groupMenu.includes('onPress={()=>beginGroupEdit(actionMessage)}'));
@@ -56,10 +56,10 @@ test('v271 a private swipe during active Edit never selects Reply',()=>{
    dmSwipe.indexOf('dmSwipeHandled.current=true;'));
 });
 test('v271 direct Reply handler rejects stale row calls while editing',()=>{
- assert.ok(dmReply.includes('if(editingMessage||message.deleted_at||sending||!isForeground||'));
+ assert.ok(dmReply.includes('if(editingMessage||!original286||sending||!isForeground||'));
  assert.ok(dmReply.includes('latestDirectScope167.current!==directScope156'));
  assert.ok(dmReply.indexOf('if(editingMessage||')<
-   dmReply.indexOf('setReplyTo(message);'));
+   dmReply.indexOf('setReplyTo(original286);'));
 });
 test('v271 private context menu hides Reply while editing',()=>{
  assert.ok(dmMenu.includes('!editingMessage&&<Pressable'));
@@ -68,7 +68,7 @@ test('v271 private context menu hides Reply while editing',()=>{
 test('v271 ordinary private swipe and Reply focus remain intact',()=>{
  assert.ok(dmSwipe.includes('action?.scope===directScope156)action.reply(message);'));
  assert.ok(dmReply.includes('if(!fromContextMenu)replyComposerRef183.current?.focus();'));
- assert.ok(dmReply.includes('setReplyTo(message);setSelectedMessage(null);setEditingMessage(null);'));
+ assert.ok(dmReply.includes('setReplyTo(original286);setSelectedMessage(null);setEditingMessage(null);'));
 });
 test('v271 Save/Cancel Edit and encrypted unsent composer drafts remain unchanged',()=>{
  assert.ok(group.includes('value={composerValue243}'));
@@ -83,7 +83,10 @@ test('v271 group reply gestures still require writable and non-deleted original'
  assert.ok(group.includes('writable&&!editingMessage&&!actionMessage.deleted_at&&<Pressable'));
 });
 test('v271 private reply still rejects deleted and stale conversations',()=>{
- assert.ok(dmReply.includes('message.deleted_at||sending||!isForeground'));
+ assert.ok(dmReply.includes('if(editingMessage||!original286||sending||!isForeground||'));
+ assert.ok(dmReply.includes('resolveDirectMenuAction284(message)'));
+ assert.match(dmReply,/currentDirectReaction282\(message,committedReaction282\.current\.rows,\s*directScope156,committedReaction282\.current\.scope,isForeground\)/);
+ assert.ok(read('../currentDirectReaction282.ts').includes('!!current.deleted_at)return null;'));
  assert.ok(dmReply.includes('latestDirectScope167.current!==directScope156'));
 });
 test('v271 Windows local gate requires the exact draft feature branch only when opted in',()=>{

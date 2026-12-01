@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {ProfileWriteGate318} from './profileWriteGate318';
 import {AM108} from './activityMapTheme108';
+import MyRfidCard306 from './MyRfidCard306';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { BASE_URL } from './api';
@@ -63,6 +65,25 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const preferredName = displayName?.trim() || '';
+  const photoGate318=useRef(new ProfileWriteGate318());
+  const [socialBusy318,setSocialBusy318]=useState(false);
+  const latestProfile318=useRef(socialProfile);latestProfile318.current=socialProfile;
+  useEffect(()=>()=>{photoGate318.current.invalidate();},[]);
+  function beginSocial318(){
+    if(!userId||!authToken||!latestProfile318.current)return null;
+    const ticket=photoGate318.current.acquire(0);
+    if(ticket)setSocialBusy318(true);
+    return ticket;
+  }
+  function finishSocial318(ticket:object){
+    if(photoGate318.current.release(ticket))setSocialBusy318(false);
+  }
+
+  function closeAccountSettings329(){
+    if(saving||savingHandle)return;
+    setAccountSettingsOpen(false);setEditing(false);setEditingHandle(false);
+    setError('');setHandleError('');
+  }
 
   function startEditing() {
     setDraft(preferredName);
@@ -96,7 +117,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     finally { setSavingHandle(false); }
   }
   async function chooseProfilePhoto() {
-    if (photoBusy) return;
+    const ticket=beginSocial318();if(!ticket)return;
     setPhotoBusy(true); setPhotoError('');
     try {
       // iOS system photo picker supports limited-library choice, without
@@ -105,7 +126,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1],
         quality: 0.75, base64: true, exif: false,
       });
-      if (chosen.canceled || !chosen.assets?.[0]) return;
+      if (!photoGate318.current.owns(ticket)||chosen.canceled || !chosen.assets?.[0]) return;
       const asset = chosen.assets[0];
       // fileSize may describe the original iPhone HEIC, not the cropped
       // JPEG returned as base64. Validate the actual upload bytes instead.
@@ -114,29 +135,30 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       }
       await onUploadAvatar(asset.base64);
     } catch (reason) {
-      setPhotoError(reason instanceof Error ? reason.message : 'Could not upload photo.');
-    } finally { setPhotoBusy(false); }
+      if(photoGate318.current.owns(ticket))setPhotoError(reason instanceof Error ? reason.message : 'Could not upload photo.');
+    } finally { if(photoGate318.current.owns(ticket))setPhotoBusy(false);finishSocial318(ticket); }
   }
 
   async function removeProfilePhoto() {
-    if (photoBusy) return;
+    const ticket=beginSocial318();if(!ticket)return;
     setPhotoBusy(true); setPhotoError('');
     try { await onDeleteAvatar(); }
-    catch (reason) { setPhotoError(reason instanceof Error ? reason.message : 'Could not remove photo.'); }
-    finally { setPhotoBusy(false); }
+    catch (reason) { if(photoGate318.current.owns(ticket))setPhotoError(reason instanceof Error ? reason.message : 'Could not remove photo.'); }
+    finally { if(photoGate318.current.owns(ticket))setPhotoBusy(false);finishSocial318(ticket); }
   }
 
   async function saveBio() {
     const errorText = validateBio(bioDraft);
     if (errorText) { setBioError(errorText); return; }
+    const ticket=beginSocial318();if(!ticket)return;
     setSavingBio(true); setBioError('');
     try {
       await onSaveSocial({ bio: normalizeBio(bioDraft), is_shared: shareDraft,
-        avatar_is_shared: socialProfile?.avatar_is_shared ?? false });
-      setEditingBio(false);
+        avatar_is_shared: latestProfile318.current?.avatar_is_shared ?? false });
+      if(photoGate318.current.owns(ticket))setEditingBio(false);
     } catch (reason) {
-      setBioError(reason instanceof Error ? reason.message : 'Unable to save About me.');
-    } finally { setSavingBio(false); }
+      if(photoGate318.current.owns(ticket))setBioError(reason instanceof Error ? reason.message : 'Unable to save About me.');
+    } finally { if(photoGate318.current.owns(ticket))setSavingBio(false);finishSocial318(ticket); }
   }
   const initial = profileInitial(preferredName, email);
   const headline = preferredName || (username ? '@' + username : 'ActivityMap member');
@@ -165,7 +187,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         </View>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Add or change profile photo"
-        disabled={!userId || photoBusy}
+        disabled={!userId || !socialProfile || socialBusy318}
         onPress={() => void chooseProfilePhoto()}
         style={[styles.heroPhotoAction, (!userId || photoBusy) && styles.disabled]}>
         <Text style={styles.heroPhotoActionText}>
@@ -258,7 +280,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <TextInput value={bioDraft} onChangeText={setBioDraft}
             accessibilityLabel="About me text"
             placeholder="E.g. Love hiking, coding and weekend adventures!"
-            maxLength={160} multiline style={[styles.nameInput, styles.bioInput]} />
+            maxLength={160} editable={!savingBio} multiline style={[styles.nameInput, styles.bioInput]} />
           <Text style={styles.bioLength}>{bioDraft.length}/160</Text>
           <View style={styles.shareRow}>
             <View style={styles.shareText}>
@@ -266,7 +288,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
               <Text style={styles.hint}>Off by default. Only people with access to the same group chat can see this bio.</Text>
             </View>
             <Switch accessibilityLabel="Share About me with activity members"
-              value={shareDraft} onValueChange={setShareDraft} />
+              value={shareDraft} onValueChange={setShareDraft} disabled={savingBio} />
           </View>
           {!!bioError && <Text style={styles.error}>{bioError}</Text>}
           {savingBio && <ActivityIndicator size="small" />}
@@ -275,7 +297,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
               onPress={() => { setEditingBio(false); setBioError(''); }}
               style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Save About me"
-              disabled={savingBio} onPress={() => void saveBio()}
+              disabled={socialBusy318} onPress={() => void saveBio()}
               style={[styles.save, savingBio && styles.disabled]}>
               <Text style={styles.saveText}>Save About me</Text>
             </Pressable>
@@ -296,12 +318,12 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.hint}>A private photo you control. Sharing with activity members is off by default.</Text>
       <View style={styles.photoActions}>
         <Pressable accessibilityRole="button" accessibilityLabel="Choose profile photo"
-          disabled={!userId || photoBusy} onPress={() => void chooseProfilePhoto()}
+          disabled={!userId || !socialProfile || socialBusy318} onPress={() => void chooseProfilePhoto()}
           style={[styles.photoPrimary, photoBusy && styles.disabled]}>
           <Text style={styles.primaryQuickText}>Choose photo</Text>
         </Pressable>
         {hasAvatar(socialProfile?.avatar_version) && <Pressable accessibilityRole="button"
-          accessibilityLabel="Remove profile photo" disabled={photoBusy}
+          accessibilityLabel="Remove profile photo" disabled={socialBusy318}
           onPress={() => void removeProfilePhoto()} style={styles.photoRemove}>
           <Text style={styles.photoRemoveText}>Remove photo</Text>
         </Pressable>}
@@ -314,22 +336,27 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.hint}>Only members with access to the same group chat. Saving is separate from About me visibility.</Text>
         </View>
         <Switch accessibilityLabel="Share profile photo with activity members"
-          value={socialProfile.avatar_is_shared} disabled={photoBusy || savingBio}
+          value={socialProfile.avatar_is_shared} disabled={socialBusy318}
           onValueChange={value => {
+            const ticket=beginSocial318();if(!ticket)return;
+            const latest=latestProfile318.current!;
+            setPhotoError('');
             void onSaveSocial({
-              bio: socialProfile.bio, is_shared: socialProfile.is_shared,
+              bio: latest.bio, is_shared: latest.is_shared,
               avatar_is_shared: value,
-            }).catch(reason => setPhotoError(
-              reason instanceof Error ? reason.message : 'Could not update photo privacy.'));
+            }).catch(reason => {
+              if(photoGate318.current.owns(ticket))setPhotoError(reason instanceof Error ? reason.message : 'Could not update photo privacy.');
+            }).finally(()=>finishSocial318(ticket));
           }} />
       </View>}
     </View>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
-      accessibilityState={{ expanded: accountSettingsOpen }}
+      accessibilityState={{ expanded: accountSettingsOpen, disabled: saving||savingHandle }}
+      disabled={saving||savingHandle}
       onPress={() => {
-        setAccountSettingsOpen(value => !value);
-        setEditing(false); setEditingHandle(false); setError(''); setHandleError('');
+        if(accountSettingsOpen)closeAccountSettings329();
+        else setAccountSettingsOpen(true);
       }} style={styles.settingsToggle}>
       <Text style={styles.settingsToggleText}>Edit profile & account</Text>
       <Text style={styles.settingsToggleArrow}>{accountSettingsOpen ? '⌃' : '⌄'}</Text>
@@ -385,7 +412,13 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       </Pressable>}
     </View>
     <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close account settings"
+      disabled={saving||savingHandle} onPress={closeAccountSettings329}
+      style={[styles.editButton,(saving||savingHandle)&&styles.disabled]}>
+      <Text style={styles.editButtonText}>Done · Back to profile</Text>
+    </Pressable>
     </View>}
+    {authToken&&userId&&<MyRfidCard306 key={userId} token={authToken}/>}
     <View style={styles.sessionSection}>
       <Text style={styles.sectionTitle}>Account & security</Text>
     <Pressable style={styles.switchAccount} accessibilityRole="button"

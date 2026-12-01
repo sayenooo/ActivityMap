@@ -87,7 +87,9 @@ test('the card offers a deliberate, non-saving external action and handles failu
   assert.ok(details.includes("Alert.alert('Leave this activity?'"));
   assert.ok(details.includes("text: 'Stay joined', style: 'cancel'"));
   assert.ok(details.includes("onPress: () => onLeaveConfirmed(activity.id)"));
-  assert.ok(details.includes('onPress={onOpenChat}'));
+  assert.ok(details.includes('onPress={openCurrentChat307}'));
+  assert.ok(details.includes('if(!token||!userId||busy||!chatAvailable||!chatWindowOpen119(activity,Date.now()))return;'));
+  assert.ok(details.includes('onOpenChat();'));
   assert.ok(details.includes('onPress={onToggleFavorite}'));
   assert.ok(launcher.includes("$expectedCalendarMarker = 'Calendar v27.0'"));
   assert.ok(launcher.includes('STALE ACTIVITYMAP CALENDAR'));

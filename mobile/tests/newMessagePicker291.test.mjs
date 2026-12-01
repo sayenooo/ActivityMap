@@ -71,7 +71,7 @@ test('v291 inbox New message opens the authorized picker and uses the existing D
  assert.ok(inbox.includes('onSelect={peer=>{setNewMessageOpen291(false);onOpenPrivate(peer);}}'));
  assert.ok(inbox.includes('setNewMessageOpen291(false);},[accountId]'));
  assert.ok(app.includes('accountId={userId} authToken={token} groups={inboxRows} directs={directInboxRows}'));
- assert.ok(app.includes('onOpenPrivate={peer => setDirectPeer(peer)}'));
+ assert.ok(app.includes('onOpenPrivate={peer => {profileChatOrigin329.current=null;setDirectPeer(peer);}}'));
 });
 test('v291 keyboard, close and error retry controls remain accessible',()=>{
  for(const v of ['accessibilityLabel="Close new message picker"',

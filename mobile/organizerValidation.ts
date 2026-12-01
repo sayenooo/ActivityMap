@@ -1,3 +1,4 @@
+import {parseCoordinatePair313} from './coordinateInput313.ts';
 export type ManagedActivity = {
   id: string;
   title: string;
@@ -127,12 +128,9 @@ export function validateActivityDraft(draft: Draft, editing: ManagedActivity | n
   if (!category || category.length > 60) throw new Error('Category is required (maximum 60 characters).');
   if (!locationName || locationName.length > 200) throw new Error('Location name is required (maximum 200 characters).');
   if (draft.description.length > 3000) throw new Error('Description is too long.');
-  const latitude = Number(draft.latitude);
-  const longitude = Number(draft.longitude);
-  if (!draft.latitude.trim() || !Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-      !draft.longitude.trim() || !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-    throw new Error('Choose a valid map location or enter valid coordinates.');
-  }
+  const coordinate=parseCoordinatePair313(draft.latitude,draft.longitude);
+  if(!coordinate)throw new Error('Choose a valid map location or enter valid coordinates.');
+  const {latitude,longitude}=coordinate;
   const start = timestamp(draft.startAt, 'Start');
   const end = timestamp(draft.endAt, 'End');
   if (end <= start) throw new Error('End must be later than start.');

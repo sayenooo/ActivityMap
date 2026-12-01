@@ -95,7 +95,7 @@ test('v98 Members route remains accessible via group options',()=>{
 });
 test('v98 header uses on-server verified directory result only after request',()=>{
  assert.ok(screen.includes('const result = await onLoadMembers()'));
- assert.ok(screen.includes('if (membersRequest.current === generation) setMembers(result)'));
+ assert.match(screen,/if \(membersRequest\.current === generation&&\s*currentGroupSend202\(startedRevision214,memberOwner214\.current\)\)\s*setMembers\(result\);/);
  assert.ok(screen.includes('setMembersLoading(true)'));
  assert.ok(screen.includes('setMembersError('));
  assert.ok(screen.includes('groupChatHeader98(chat.status,membersOpen,membersLoading,'));

@@ -42,6 +42,8 @@ export function activityCardFacts89(activity:CardFactsInput89,now:number):Explor
     statusLabel='Schedule unavailable';
   }else if(now>=end){
     statusLabel='Event ended';statusTone='closed';
+  }else if(activity?.status==='ACTIVE'&&now>=start){
+    statusLabel='Registration closed';statusTone='closed';
   }else if(activity?.status==='ACTIVE'&&activity.registration_open===true){
     statusLabel='Registration open';statusTone='open';
   }else if(activity?.status==='ACTIVE'&&activity.registration_open===false){

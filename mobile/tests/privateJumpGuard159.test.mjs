@@ -121,7 +121,7 @@ test('v159 committed history ref is updated after React commit',()=>{
 test('v159 delayed timeout validates fresh row and latest before scrolling',()=>{
  assert.ok(screen.includes('const fresh=privateVirtualReplayIndex159('));
  assert.ok(screen.includes('committedNow.scope,committedNow.rows,followLatest.current'));
- assert.ok(screen.includes('if(fresh!==null)scroll.current?.scrollToIndex({'));
+ assert.ok(screen.includes('if(fresh!==null&&isForeground&&latestDirectScope167.current===directScope156)'));
  assert.ok(!screen.includes('const fresh=directVisibleIndex156(messages,expected.id);'));
 });
 test('v159 explicit Latest cancels older jump before scrolling down',()=>{
@@ -154,7 +154,7 @@ test('v159 account scope cleanup removes committed snapshot and timer',()=>{
 });
 test('v159 current failure callback also checks committed scope and latest',()=>{
  assert.ok(screen.includes('const committed=committedHistory159.current;'));
- assert.ok(screen.includes('if(committed.scope!==directScope156||followLatest.current)return;'));
+ assert.ok(screen.includes('committed.scope!==directScope156||followLatest.current)return;'));
  assert.ok(screen.includes('pendingVirtualJump156.current,committed.scope,committed.rows'));
 });
 test('v159 still uses bounded v156 retry helper rather than a new interval',()=>{

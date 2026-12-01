@@ -26,8 +26,8 @@ test('v180 group edit uses same composer and preserves existing independent unse
   assert.ok(group.includes('value={editingText} onChangeText={setEditingText}'));
   assert.ok(group.includes('value={composerValue243}'));
   assert.ok(group.includes('onChangeText={changeGroupDraft243}'));
-  assert.ok(group.includes("setEditingMessage(message);"));
-  assert.ok(group.includes('setEditingText(message.content);'));
+  assert.ok(group.includes("setEditingMessage(original286);"));
+  assert.ok(group.includes('setEditingText(original286.content);'));
   assert.ok(group.includes('setReplyTo(null);'));
   assert.ok(group.includes('onPress={()=>void saveGroupEdit()}'));
   assert.ok(group.includes('onPress={sendSelectedReply}'));
@@ -35,7 +35,7 @@ test('v180 group edit uses same composer and preserves existing independent unse
   assert.ok(!group.includes('<View style={styles.editBox}>'));
 });
 test('v180 direct edit uses existing composer without touching saved unsent text',()=>{
-  assert.ok(direct.includes('value={editingText} onChangeText={setEditingText}'));
+  assert.match(direct,/value=\{editingText\} onChangeText=\{value=>\{\s*editTypingEpoch288\.current\+=1;setEditingText\(value\);/);
   assert.ok(direct.includes('value={composerValue131} onChangeText={changePrivateDraft130}'));
   assert.ok(direct.includes('onPress={()=>void editOwnMessage()}'));
   assert.ok(direct.includes('onPress={()=>void send()}'));

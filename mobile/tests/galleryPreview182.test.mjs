@@ -42,7 +42,7 @@ test('v182 a gallery selection is staged, never silently sent to the group',()=>
   assert.ok(beforePreview.includes('ImagePicker.launchImageLibraryAsync({'));
   assert.ok(beforePreview.includes('if(picked.canceled||!picked.assets?.[0])return;'));
   assert.ok(beforePreview.includes('gallerySelection184(picked.assets,'));
-  assert.ok(beforePreview.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
+  assert.match(beforePreview,/setStagedGallery182\(\{\.\.\.owner123,sessionRevision212:startedRevision212,\s*asset:first\.asset,kind:first\.kind,items:preflight184\.items\}\)/);
   assert.ok(!beforePreview.includes('await onUploadMedia('));
   assert.ok(screen.includes('visible={stagedGalleryVisible182}'));
   assert.ok(screen.includes('accessibilityLabel="Cancel selected attachment"'));
@@ -53,7 +53,7 @@ test('v182 a second explicit Send is locked before upload begins',()=>{
   assert.ok(send.includes('uploadLockedNow212()||uploadBusy||busy'));
   assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:true};'));
   assert.ok(send.indexOf('uploadInFlight123.current={revision:startedRevision212,active:true};')<
-    send.indexOf('await onUploadMedia(item.asset)'));
+    send.indexOf('await onUploadMedia(item.asset,stillAuthorized327)'));
   assert.ok(send.includes('uploadInFlight123.current={revision:startedRevision212,active:false};'));
 });
 test('v182 permissions and authenticated chat are rechecked at Send time',()=>{

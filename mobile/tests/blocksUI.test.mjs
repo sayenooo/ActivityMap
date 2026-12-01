@@ -28,9 +28,10 @@ test('member card offers explicit confirmed Block and Unblock controls',()=>{
  assert.ok(card.includes("Alert.alert('Block this member?'"));
  assert.ok(card.includes("void onBlockMember('block')"));
  assert.ok(card.includes("void onBlockMember('unblock')"));
- assert.ok(chat.includes("api<Friendship>('/me/blocks/action', authToken, 'POST'"));
- assert.ok(chat.includes('target_id: verifiedId, action, activity_id: activityId'));
- assert.ok(chat.includes('friendTargetRef.current === verifiedId'));
+ assert.ok(chat.includes("api<Friendship>('/me/blocks/action',authToken,'POST'"));
+ assert.ok(chat.includes('target_id:verifiedId,action,activity_id:activityId'));
+ assert.ok(chat.includes('profileCurrent219(revision,verifiedId)&&friendTargetRef.current === verifiedId'));
+ assert.ok(chat.includes('!beginProfileAction219(revision,verifiedId))return;'));
  assert.ok(chat.includes('onBlockMember={authToken && activityId ? changeBlock : undefined}'));
 });
 
@@ -42,7 +43,8 @@ test('own Profile lists only user-created blocks and supports Unblock',()=>{
  assert.ok(friends.includes('onPress={() => setShowBlocked(open => !open)}'));
  assert.ok(friends.includes("const [showBlocked, setShowBlocked] = useState(false)"));
  assert.ok(friends.includes("blockedLoaded ? `(${blocked.length})` : '(loading)'"));
- assert.ok(friends.includes('showBlocked && blockedLoaded && !blockedLoadFailed'));
+ assert.ok(friends.includes('showBlocked && currentList317&&blockedLoaded && !blockedLoadFailed'));
+ assert.ok(friends.includes('view.loadedGeneration317===ticket'));
  assert.ok(friends.includes("onPress={() => { void performBlock(member.user_id,'unblock'); }}"));
  assert.ok(friends.includes('Unblock'));
  assert.ok(friends.includes("api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST'"));

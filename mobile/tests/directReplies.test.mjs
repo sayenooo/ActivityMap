@@ -54,11 +54,11 @@ test('authenticated backend accepts reply_to_id but never user-supplied sender',
 
 test('DM swipe and long press reply use the same draft and real UUID, not quoted text',()=>{
  assert.ok(dm.includes('const [replyTo,setReplyTo]=useState<DirectMessage|null>(null)'));
- assert.ok(dm.includes('function beginDirectReply(message:DirectMessage)'));
+ assert.ok(dm.includes('function beginDirectReply(message:DirectMessage,fromContextMenu=false)'));
  assert.ok(dm.includes('const replyId=replyTo?.id'));
  assert.ok(dm.includes('replyId?{content,reply_to_id:replyId}:{content}'));
   // v130: a confirmed send cannot erase newer typing or a changed reply.
-  assert.ok(dm.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+  assert.match(dm,/if\(directDraftMayClear251\(submittedDraft130,latestDraft130\.current,\s*submittedDraftEpoch251,draftEditEpoch251\.current\)\)\{/);
   assert.ok(dm.includes("setDraft('');"));
   assert.ok(dm.includes('if(latestReplyId130.current===replyId)setReplyTo(null);'));
  assert.ok(dm.includes('onTouchStart={event=>'));
@@ -81,12 +81,12 @@ test('DM source quote is guarded for deleted and unavailable message',()=>{
  assert.ok(dm.includes('Original message unavailable'));
  assert.ok(dm.includes('messageById.get(message.reply_to_id)'));
  assert.ok(dm.includes('setReplyTo(null)'));
- assert.ok(dm.includes('setReplyTo(message);setSelectedMessage(null);setEditingMessage(null)'));
+ assert.ok(dm.includes('setReplyTo(original286);setSelectedMessage(null);setEditingMessage(null)'));
  assert.ok(dm.includes('setReplyTo(null);setEditingMessage(null)'));
 });
 
 test('DM replies survive v85 header polish with real reaction and launcher guards',()=>{
- assert.ok(dm.includes('function beginDirectReply(message:DirectMessage)'));
+ assert.ok(dm.includes('function beginDirectReply(message:DirectMessage,fromContextMenu=false)'));
  assert.ok(dm.includes('REACTION_EMOJIS.map(emoji=>'));
  assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));
  assert.ok(launcher.includes("$dmSource.Contains('reactToDirectMessage(selectedMessage,emoji)'"));

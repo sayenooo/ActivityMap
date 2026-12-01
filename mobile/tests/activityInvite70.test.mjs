@@ -128,7 +128,7 @@ test('v70 App opens existing private chat rather than another messenger',()=>{
   assert.ok(app.includes('onInviteFriend70={peer=>'));
 });
 test('v70 Back from invite returns to Details and clears context',()=>{
-  assert.ok(app.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats')"));
+  assert.ok(app.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':profileBack)"));
   assert.ok(app.includes("inviteIntent70?.origin==='my-events'"));
   assert.ok(app.includes('setInviteIntent70(null)'));
   assert.ok(app.includes('setDirectInboxRefreshTick(value => value + 1)'));
@@ -149,10 +149,12 @@ test('v70 encrypted DM drafts are never automatically overwritten',()=>{
   assert.ok(direct.includes("useChatDraft(userId,'private',peer.user_id)"));
   assert.ok(direct.includes('disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}'));
   assert.ok(direct.includes('if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return'));
-  assert.ok(hook.includes('if(active&&!touched.current)setLocalDraft(value)'));
-  assert.ok(hook.includes('if(active)setDraftReady70(true)'));
-  assert.ok(hook.includes('if(active)setDraftLoadError70(true)'));
-  assert.ok(hook.includes('return [draft,setDraft,draftReady70,draftLoadError70] as const;'));
+  assert.ok(hook.includes('if(editorCurrent249()&&applyLoadedDraft205(active,scope,scopeOwner205.current,'));
+  assert.ok(hook.includes('touched.current.scope===scope&&touched.current.dirty'));
+  assert.ok(hook.includes('!draftReady70||draftLoadError70)return;'));
+  assert.ok(hook.includes('setLoadStatus205({scope,revision:editorRevision249,ready:true,error:false})'));
+  assert.ok(hook.includes('setLoadStatus205({scope,revision:editorRevision249,ready:false,error:true})'));
+  assert.ok(hook.includes('return [draft,setDraft,draftReady70,draftLoadError70,retryDraft250] as const;'));
 });
 test('v70 Copy works even if a private draft already exists',()=>{
   assert.ok(direct.includes('accessibilityLabel="Copy activity invitation"'));
@@ -161,7 +163,9 @@ test('v70 Copy works even if a private draft already exists',()=>{
 });
 test('v70 original DM delivery validation and reply lifecycle remain',()=>{
   // v130: a confirmed send cannot erase newer typing or a changed reply.
-  assert.ok(direct.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+  assert.ok(direct.includes('if(directDraftMayClear251(submittedDraft130,latestDraft130.current,'));
+  assert.ok(direct.includes('submittedDraftEpoch251,draftEditEpoch251.current))'));
+  assert.ok(direct.includes('chatDraftVault106.confirmSent252(draftTicket252)'));
   assert.ok(direct.includes("setDraft('');"));
   assert.ok(direct.includes('if(latestReplyId130.current===replyId)setReplyTo(null);'));
   assert.ok(direct.includes('if(!validDirectMessage(saved))throw'));
@@ -177,9 +181,9 @@ test('v70 no new backend endpoints or device permissions',()=>{
 });
 
 test('v70 unavailable encrypted storage never enables invitation insertion',()=>{
-  assert.ok(hook.includes('setDraftReady70(false)'));
-  assert.ok(hook.includes('setDraftLoadError70(false)'));
-  assert.ok(hook.includes('if(active)setDraftLoadError70(true)'));
+  assert.ok(hook.includes('setLoadStatus205({scope,revision:editorRevision249,ready:false,error:false})'));
+  assert.ok(hook.includes('scopedDraftStatus205(scope,loadStatus205,editorRevision249)'));
+  assert.ok(hook.includes('setLoadStatus205({scope,revision:editorRevision249,ready:false,error:true})'));
   assert.ok(!hook.includes('.finally(()=>{\n      // Never insert an invitation'));
   assert.ok(direct.includes("draftLoadError70?'Draft unavailable'"));
   assert.ok(direct.includes('disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}'));

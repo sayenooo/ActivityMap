@@ -19,7 +19,8 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .auth_failure_v325 import auth_failure_status
+from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, AttendanceCorrectionV302, CardEnrollment, HardwareCheckIn,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, QuickHeartInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -230,9 +231,12 @@ def login(payload: Login, response: Response):
         return {'access_token': result.session.access_token, 'refresh_token': result.session.refresh_token,
                 'expires_in': result.session.expires_in, 'token_type': 'bearer',
                 'email': verified_email}
-    except Exception:
+    except HTTPException:
+        raise
+    except Exception as exc:
         # Neither wrong password nor unknown handle reveals the account email.
-        raise HTTPException(401, 'Invalid credentials') from None
+        status, message = auth_failure_status(exc, 'Invalid credentials')
+        raise HTTPException(status, message) from None
 
 
 @app.post('/api/v1/auth/refresh')
@@ -248,8 +252,9 @@ def refresh_session(payload: Refresh, response: Response):
                 'expires_in': result.session.expires_in, 'token_type': 'bearer'}
     except HTTPException:
         raise
-    except Exception:
-        raise HTTPException(401, 'Session expired; please sign in again') from None
+    except Exception as exc:
+        status, message = auth_failure_status(exc, 'Session expired; please sign in again')
+        raise HTTPException(status, message) from None
 
 
 @app.get('/api/v1/activities')
@@ -900,6 +905,30 @@ def manual_check_in(activity_id: UUID, user_id: UUID, user: Identity = Depends(a
     return rpc('manual_check_in', {'p_activity_id': str(activity_id), 'p_user_id': str(user_id)}, user.token)
 
 
+@app.post('/api/v1/activities/{activity_id}/attendance/{user_id}/correction')
+def correct_attendance_v302(activity_id: UUID, user_id: UUID, payload: AttendanceCorrectionV302,
+                            response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('correct_attendance_v302', {
+        'p_activity_id': str(activity_id), 'p_user_id': str(user_id),
+        'p_expected_revision': payload.expected_revision,
+        'p_new_status': payload.new_status, 'p_reason': payload.reason,
+    }, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/attendance/{user_id}/history')
+def attendance_history_v302(activity_id: UUID, user_id: UUID, response: Response,
+                            before_revision: int | None = None,
+                            user: Identity = Depends(authenticated_user)):
+    if before_revision is not None and not 1 <= before_revision <= 9007199254740991:
+        raise HTTPException(422, 'Invalid revision')
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('attendance_history_v302', {
+        'p_activity_id': str(activity_id), 'p_user_id': str(user_id),
+        'p_before_revision': before_revision,
+    }, user.token)
+
+
 @app.get('/api/v1/activities/{activity_id}/chat-access')
 def chat_access(activity_id: UUID, user: Identity = Depends(authenticated_user)):
     return rpc('chat_access', {'p_activity_id': str(activity_id)}, user.token)
@@ -1320,6 +1349,31 @@ def assign_station(station_id: UUID, payload: StationAssignment, user: Identity 
 @app.post('/api/v1/admin/cards', status_code=201)
 def enroll_card(payload: CardEnrollment, user: Identity = Depends(authenticated_user)):
     return rpc('enroll_card', {'p_user_id': str(payload.user_id), 'p_card_uid': payload.card_uid}, user.token)
+
+
+@app.get('/api/v1/me/card')
+def my_card_v303(response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('my_card_v303', {}, user.token)
+
+
+@app.delete('/api/v1/me/card/{link_id}')
+def unlink_my_card_v303(link_id: UUID, response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('revoke_card_v303', {'p_user_id': user.id, 'p_link_id': str(link_id)}, user.token)
+
+
+@app.get('/api/v1/admin/cards/{user_id}')
+def admin_card_v303(user_id: UUID, response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('admin_card_v303', {'p_user_id': str(user_id)}, user.token)
+
+
+@app.delete('/api/v1/admin/cards/{user_id}/{link_id}')
+def revoke_admin_card_v303(user_id: UUID, link_id: UUID, response: Response,
+                           user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('revoke_card_v303', {'p_user_id': str(user_id), 'p_link_id': str(link_id)}, user.token)
 
 
 @app.delete('/api/v1/admin/activities/{activity_id}')

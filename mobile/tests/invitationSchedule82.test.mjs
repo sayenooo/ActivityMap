@@ -165,7 +165,7 @@ test('v82 combines existing sender/title filters before event date ordering',()=
 test('v82 controls reset with account or peer and clear filters stays complete',()=>{
   assert.ok(chat.includes("setInvitationSort82('recent');setInvitationWindow82('all');"));
   assert.ok(chat.includes("setInvitationDirection80('all');"));
-  assert.ok(chat.includes('},[peerId,userId]);'));
+  assert.ok(chat.includes('},[peerId,userId,token]);'));
   assert.ok(chat.includes('setInvitationSort82('));
 });
 

@@ -466,14 +466,20 @@ def test_login_and_refresh_return_rotating_tokens(monkeypatch):
 
 
 def test_refresh_rejects_invalid_tokens_without_leaking_secret(monkeypatch):
-    def reject(_):
+    seen = []
+    def reject(token):
+        seen.append(token)
         raise ValueError('invalid token private-sensitive-value')
     monkeypatch.setattr(main, 'new_client', lambda: SimpleNamespace(
         auth=SimpleNamespace(refresh_session=reject)))
-    assert client.post('/api/v1/auth/refresh', json={'refresh_token': 'short'}).status_code == 422
-    response = client.post('/api/v1/auth/refresh', json={'refresh_token': 'a' * 32})
-    assert response.status_code == 401
-    assert 'private-sensitive-value' not in response.text
+    # Opaque refresh tokens need not have JWT length. Auth validates them.
+    for token in ('short', 'abc123def456', 'a' * 32):
+        response = client.post('/api/v1/auth/refresh', json={'refresh_token': token})
+        assert response.status_code == 401
+        assert 'private-sensitive-value' not in response.text
+        assert 'access_token' not in response.json()
+        assert 'refresh_token' not in response.json()
+    assert seen == ['short', 'abc123def456', 'a' * 32]
 
 
 def test_me_returns_only_verified_callers_identity_and_public_nickname(monkeypatch):

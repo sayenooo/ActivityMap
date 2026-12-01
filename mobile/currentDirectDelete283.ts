@@ -1,5 +1,5 @@
-import {currentDirectReaction282} from './currentDirectReaction282';
-import type {DirectReactionTarget282} from './currentDirectReaction282';
+import {currentDirectReaction282} from './currentDirectReaction282.ts';
+import type {DirectReactionTarget282} from './currentDirectReaction282.ts';
 
 /** v283: a native destructive Alert can outlive its Direct conversation.
  * Confirmation must be authorized AGAIN at tap time, not only when opened.

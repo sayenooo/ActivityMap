@@ -88,7 +88,7 @@ test('v135 manual DM search and reply navigation stay intact',()=>{
  assert.ok(direct.includes('setAtBottom(false)'));
 });
 test('v135 DM still cannot send an empty or overly long message',()=>{
- assert.ok(direct.includes('disabled={!draft.trim()||sending||'));
+ assert.match(direct,/disabled=\{!draftReady70\|\|draftLoadError70\|\|!draft\.trim\(\)\|\|sending\|\|\s*draft\.trim\(\)\.length>CHAT_TEXT_LIMIT130\|\|replyUnavailable165\}/);
  assert.ok(direct.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
  assert.ok(direct.includes('onPress={()=>void send()}'));
  assert.ok(direct.includes('submitBehavior="newline"'));
@@ -147,12 +147,12 @@ test('v135 multiline input never sends automatically when pressing Return',()=>{
  assert.ok(direct.includes('onPress={()=>void send()}'));
 });
 test('v135 both composers use an accessible 48-point minimum, rounded pill and focus contrast',()=>{
- assert.ok(direct.includes('input:{flex:1,minWidth:0,borderWidth:1,borderColor:AM108.border'));
- assert.ok(direct.includes('borderRadius:24,paddingHorizontal:15'));
+ assert.ok(direct.includes('input:{flex:1,minWidth:0,borderWidth:1,borderColor:\'#3D3D46\''));
+ assert.ok(direct.includes('borderRadius:24,paddingHorizontal:16'));
  assert.ok(direct.includes('minHeight:48,maxHeight:140,fontSize:15'));
  assert.ok(group.includes('messageInput:{flex:1,minWidth:0,minHeight:48,maxHeight:140'));
- for(const ui of [direct,group])
-  assert.ok(ui.includes('inputFocused135:{borderColor:AM108.primary,backgroundColor:AM108.surface}'));
+ assert.ok(direct.includes("inputFocused135:{borderColor:'#7E82F1',backgroundColor:'#30313B'}"));
+ assert.ok(group.includes("inputFocused135:{borderColor:'#8581FF',backgroundColor:'#292B39'}"));
  assert.ok(group.includes('accessibilityLabel="Send message"'));
  assert.ok(direct.includes('accessibilityLabel="Send private message"'));
 });

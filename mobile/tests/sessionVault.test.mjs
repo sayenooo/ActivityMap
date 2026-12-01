@@ -67,7 +67,7 @@ test('a fresh session after logout replaces the old session', async () => {
 
 test('invalid JSON, malformed tokens, and wrong shapes are cleared safely', async () => {
   for (const bad of ['{broken', JSON.stringify({token: 'abc'}), JSON.stringify({
-    email: 'a@example.com', refreshToken: 'short',
+    email: 'a@example.com', refreshToken: 'invalid token',
   })]) {
     const store = memoryStore(bad);
     assert.equal(await new SessionVault(store).load(), null);
@@ -91,4 +91,12 @@ test('storage errors propagate to UI while future storage work can succeed', asy
   fail = false;
   await vault.remember(b);
   assert.deepEqual(await vault.load(), b);
+});
+
+test('provider 12-character refresh token survives secure storage reload', async () => {
+  const store = memoryStore();
+  const account = {email:'test@example.com',refreshToken:'abc123def456'};
+  await new SessionVault(store).remember(account);
+  assert.deepEqual(await new SessionVault(store).load(),account);
+  await assert.rejects(new SessionVault(store).remember({...account,refreshToken:'  '}),/Invalid session/);
 });

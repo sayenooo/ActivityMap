@@ -29,10 +29,16 @@ export function isJoinedToActivity(participation: ParticipationDetailData | null
 }
 
 export function canJoinActivity(activity: ActivityDetailData, now: number): boolean {
+  return activity.registration_open === true && canLeaveActivity(activity, now);
+}
+
+/** Proposal v300: voluntary Join and Leave close at the scheduled start.
+ * A closed registration flag does not prevent an existing member from leaving. */
+export function canLeaveActivity(activity: Pick<ActivityDetailData,'status'|'start_at'|'end_at'>, now: number): boolean {
+  const start = Date.parse(activity.start_at);
   const end = Date.parse(activity.end_at);
-  // v96 fail closed for malformed API values and non-finite clocks.
-  return activity.status === 'ACTIVE' && activity.registration_open === true &&
-    Number.isFinite(now) && Number.isFinite(end) && end > now;
+  return activity.status === 'ACTIVE' && Number.isFinite(now) &&
+    Number.isFinite(start) && Number.isFinite(end) && end > start && now < start;
 }
 
 export function activityAvailability(activity: ActivityDetailData, now: number): string {
@@ -42,6 +48,9 @@ export function activityAvailability(activity: ActivityDetailData, now: number):
   if (!Number.isFinite(now) || !Number.isFinite(end)) return 'Schedule unavailable';
   if (end <= now) return 'Ended';
   if (activity.status !== 'ACTIVE') return 'Registration unavailable';
+  const start = Date.parse(activity.start_at);
+  if (!Number.isFinite(start) || end <= start) return 'Schedule unavailable';
+  if (now >= start) return 'Registration closed';
   if (activity.registration_open === true) return 'Registration open';
   if (activity.registration_open === false) return 'Registration closed';
   return 'Registration unavailable';

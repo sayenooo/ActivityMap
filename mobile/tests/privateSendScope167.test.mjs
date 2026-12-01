@@ -167,7 +167,7 @@ test('v167 existing send duplicate lock remains and optimistic outbox stays boun
  assert.ok(send.includes('setPendingDirect131(rows=>[...rows,optimistic131].slice(-20))'));
 });
 test('v167 preserving newer typing remains gated to real successful current request',()=>{
- assert.ok(success.includes('shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)'));
+ assert.ok(success.includes('directDraftMayClear251(submittedDraft130,latestDraft130.current,'));
  assert.ok(success.includes("setDraft('');"));
 });
 test('v167 original request uses existing authenticated DM API and reply payload',()=>{

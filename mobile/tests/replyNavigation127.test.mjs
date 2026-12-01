@@ -68,7 +68,7 @@ test('v127 group quote is an explicit accessible, independently tappable action'
 test('v127 group FlatList virtualized navigation retries only known loaded targets',()=>{
  assert.ok(group.includes('const link=replyJump127(visibleMessages,sourceId)'));
  assert.ok(group.includes('pending.scope!==photoScope124||pending.retries>=2'));
- assert.ok(group.includes('visibleMessages.some(item=>item.id===pending.id&&!item.deleted_at)'));
+ assert.ok(group.includes('const freshIndex=visibleMessages.findIndex('));
  assert.ok(group.includes('replyReturnIndex127(visibleMessages,activeReplyLink127)'));
  assert.ok(group.includes('nearBottom.current=false;'));
  assert.ok(group.includes('setTimeout(()=>{'));
@@ -104,7 +104,7 @@ test('v127 no new network calls, message history fetches or cross-account persis
  assert.ok(!helper.includes('AsyncStorage'));
  assert.ok(!helper.includes('SecureStore'));
  assert.ok(!helper.includes('api('));
- assert.ok(group.includes('const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);'));
+ assert.ok(group.includes('const replyTo=visibleGroupReply217(replySelection217,replyRevision217);'));
  assert.ok(direct.includes('const [replyTo,setReplyTo]=useState<DirectMessage|null>(null);'));
 });
 test('v127 helper and both edited screens parse as TypeScript/TSX',()=>{

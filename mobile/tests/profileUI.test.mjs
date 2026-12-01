@@ -30,7 +30,7 @@ test('profile next event and quick actions route to existing tabs without a back
 
 test('old secure name/username editing and full sign out remain available',()=>{
   assert.ok(panel.includes('accessibilityLabel="Edit profile settings"'));
-  assert.ok(panel.includes('accessibilityState={{ expanded: accountSettingsOpen }}'));
+  assert.ok(panel.includes('accessibilityState={{ expanded: accountSettingsOpen, disabled: saving||savingHandle }}'));
   assert.ok(panel.includes('Edit display name'));
   assert.ok(panel.includes('Save display name'));
   assert.ok(panel.includes('Edit username'));

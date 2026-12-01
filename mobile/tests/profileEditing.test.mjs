@@ -23,6 +23,8 @@ test('profile edits use authenticated caller endpoint and refresh JWT for chat d
   assert.ok(app.includes('updated.id !== userId'));
   assert.ok(app.includes('setDisplayName(updated.display_name)'));
   assert.ok(app.includes("api<AuthSession>('/auth/refresh', undefined, 'POST'"));
-  assert.ok(app.includes('acceptSession(renewed)'));
+  assert.ok(app.includes('await rotateActiveSession311(generation)'));
+  assert.ok(app.includes('activeRefresh311.current===captured'));
+  assert.ok(app.includes('acceptSession(session,false,captured.email)'));
   assert.ok(app.includes('onSaveName={saveProfileName}'));
 });

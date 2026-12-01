@@ -102,7 +102,7 @@ test('v66 only verified journey statuses produce membership copy',()=>{
   }
 });
 test('v66 hero uses existing validated activity and journey, never invented roster',()=>{
-  assert.ok(details.includes('activityOverview66(activity,journey.status,Date.now())'));
+  assert.ok(details.includes('activityOverview66(activity,journey.status,clock307)'));
   assert.ok(details.includes('overview66.participationLabel'));
   assert.ok(details.includes('overview66.capacityLabel'));
   assert.ok(details.includes('overview66.durationLabel'));
@@ -149,18 +149,18 @@ test('v66/v71 hero shortcuts are four distinct accessible buttons in two columns
 test('v66 protected Join and Leave stay in the sticky bottom panel',()=>{
   assert.ok(details.includes('onPress={joinOrConfirmLeave}'));
   assert.ok(details.includes('onLeaveConfirmed(activity.id)'));
-  assert.ok(details.includes('disabled={busy || (!joined && !canJoin)}'));
+  assert.ok(details.includes('disabled={busy || (joined ? !canLeave : !canJoin)}'));
   assert.ok(details.includes('style={styles.actions}'));
   assert.ok(details.indexOf('<View style={styles.actions}>')>
     details.indexOf('</ScrollView>'));
 });
-test('v66 chat is still server-verified, with existing unread and read-only state',()=>{
-  assert.ok(details.includes('canShowChat(joined, organizer, chat !== null)'));
+test('v66 chat is still server-verified, with unread state and scheduled closure',()=>{
+  assert.ok(details.includes('canShowChat(joined, organizer, chat?.status===\'ACTIVE\') && chatWindowOpen300'));
   assert.ok(details.includes('chatAvailable &&'));
-  assert.ok(details.includes('onPress={onOpenChat}'));
+  assert.ok(details.includes('onPress={openCurrentChat307}'));
   assert.ok(details.includes('unreadCount > 0'));
-  assert.ok(details.includes("chat?.status === 'READ_ONLY'"));
-  assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
+  assert.ok(details.includes('!chatWindowOpen119(activity,Date.now()))return;'));
+  assert.ok(app.includes('onOpenChat={openExploreChat227}'));
 });
 test('v66 original arrival confirmation and guest-safe views remain',()=>{
   assert.ok(details.includes("membership?.attendance_status === 'CHECKED_IN'"));
@@ -189,10 +189,10 @@ test('v66 detail navigation retains all four original origins',()=>{
   // v88 returns to the originating private chat when verified; all normal origins remain.
   const detailsBack=app.slice(
     app.indexOf('onBack={() => {',app.indexOf('<ActivityDetailsPanel')),
-    app.indexOf('onJoinLeave={joinLeaveSelectedActivity}',app.indexOf('<ActivityDetailsPanel')));
+    app.indexOf('onJoinLeave={()=>joinLeaveSelectedActivity(',app.indexOf('<ActivityDetailsPanel')));
   assert.ok(detailsBack.includes('canReturnToPrivateChat88(directReturn88,userId,selected.id)'));
   assert.ok(detailsBack.includes('setSelected(null);'));
-  assert.ok(detailsBack.includes('else setScreen(detailsOrigin);'));
+  assert.ok(detailsBack.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
 });
 
 test('v66 one day plus half hour is not mislabeled as one day zero hours',()=>{

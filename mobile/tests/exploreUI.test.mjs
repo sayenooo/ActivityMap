@@ -65,7 +65,7 @@ test('cards use real API category/location/schedule/capacity and open existing d
 
 test('Explore presentation does not introduce backend writes or new permissions', () => {
   assert.ok(app.includes('await loadActivities(); await loadMine();'));
-  assert.ok(app.includes('if (!token || !selected || screen !== \'explore\' || !isForeground) return;'));
+  assert.ok(app.includes("if (!token || !selected || (screen !== 'explore' && !chatOpen) || !isForeground) return;"));
   assert.ok(!card.includes('expo-location'));
   assert.ok(!filters.includes('fetch('));
 });

@@ -61,8 +61,8 @@ test('invalid schedules and NaN time never fabricate events', () => {
 test('organizer chat shortcut respects the server chat closing window', () => {
   const ended = event({start_at:'2026-11-16T10:00:00Z',end_at:'2026-11-16T11:00:00Z'});
   const end = Date.parse(ended.end_at);
-  assert.equal(canOpenOrganizerChat(ended,end + 20*60*60*1000 - 1),true);
-  assert.equal(canOpenOrganizerChat(ended,end + 20*60*60*1000),false);
+  assert.equal(canOpenOrganizerChat(ended,end - 1),true);
+  assert.equal(canOpenOrganizerChat(ended,end),false);
   assert.equal(canOpenOrganizerChat(event(),now),true);
   assert.equal(canOpenOrganizerChat(event({end_at:'bad'}),now),false);
   assert.equal(canOpenOrganizerChat(event({start_at:'bad'}),now),false);
@@ -72,14 +72,16 @@ test('organizer chat shortcut respects the server chat closing window', () => {
   const cancellationTime=Date.parse('2026-11-17T11:00:00Z');
   const cancelled=event({status:'CANCELLED',cancelled_at:new Date(cancellationTime).toISOString(),
     end_at:'2026-11-24T11:00:00Z'});
-  assert.equal(canOpenOrganizerChat(cancelled,cancellationTime+20*3600_000-1),true);
-  assert.equal(canOpenOrganizerChat(cancelled,cancellationTime+20*3600_000),false);
+  assert.equal(canOpenOrganizerChat(cancelled,cancellationTime),false);
+  assert.equal(canOpenOrganizerChat(cancelled,cancellationTime+1),false);
 });
 
 test('organizer hub is shown only after /me/organized resolves; no fake pending counts', () => {
   assert.ok(panel.includes('Organizer Hub v36.0'));
   assert.ok(panel.includes('const [organizedLoaded, setOrganizedLoaded] = useState(false)'));
-  assert.ok(panel.includes('setOrganized([]); setOrganizedLoaded(false); setOrganizedLoadFailed(false)'));
+  assert.ok(panel.includes('setOrganizedLoaded(false); setOrganizedLoadFailed(false); setScheduleAcknowledged(false)'));
+  assert.ok(panel.includes('!active||!organizedReads315.current.isCurrent(ticket)'));
+  assert.ok(panel.includes("if(!Array.isArray(rows))throw new Error('Invalid organized activities response')"));
   assert.ok(panel.includes('setOrganizedLoadFailed(true)'),
     'a network error cannot be mistaken for zero organized events');
   assert.ok(panel.includes('Organized events unavailable. Tap Refresh to retry.'));
