@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ACTIVITY_CATEGORIES340,availableCategories340} from '../activityCategories340.ts';
+import {categoryCounts109} from '../categoryCounts109.ts';
+import {activityCategoryVisual108} from '../activityMapTheme108.ts';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('v340 all presets remain visible without any event',()=>{assert.deepEqual(availableCategories340([]),[...ACTIVITY_CATEGORIES340]);assert.equal(ACTIVITY_CATEGORIES340.length,11)});
+test('v340 preserves custom categories and avoids case duplicates',()=>{assert.deepEqual(availableCategories340([{category:' sports '},{category:'Book Club'},{category:'BOOK CLUB'},{category:null},{category:' '},{category:'x'.repeat(61)}]),[...ACTIVITY_CATEGORIES340,'Book Club'])});
+test('v340 empty categories do not invent event counts',()=>{const c=categoryCounts109([{category:'Sports'}]);assert.equal(c.get('sports'),1);for(const n of ACTIVITY_CATEGORIES340.slice(1))assert.equal(c.get(n.toLowerCase())||0,0)});
+test('v340 same catalog used by Explore and organizer, custom input stays',()=>{assert.ok(read('App.tsx').includes('availableCategories340(liveDiscoverable)'));assert.ok(read('OrganizerPanel.tsx').includes('ACTIVITY_CATEGORIES340.map(option'));assert.ok(read('OrganizerPanel.tsx').includes("onChangeText={value => change('category', value)}"))});
+test('v340 additional categories use distinct visual symbols',()=>{assert.equal(new Set(ACTIVITY_CATEGORIES340.map(n=>activityCategoryVisual108(n).symbol)).size,11)});

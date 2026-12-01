@@ -8,8 +8,8 @@ const section=group.slice(group.indexOf('    {groupOptionsOpen195&&(onLoadMember
   group.indexOf('    {/* v99 uses'));
 
 test('v197 group options are a real overlay, not a scroll-moving inline tray',()=>{
-  assert.ok(group.includes("groupOptionsOverlay197:{...StyleSheet.absoluteFillObject,zIndex:100,elevation:30"));
-  assert.ok(group.includes("groupOptionsBackdrop197:{...StyleSheet.absoluteFillObject"));
+  assert.ok(group.includes("groupOptionsOverlay197:{...StyleSheet.absoluteFill,zIndex:100,elevation:30"));
+  assert.ok(group.includes("groupOptionsBackdrop197:{...StyleSheet.absoluteFill"));
   assert.ok(section.includes('style={styles.groupOptionsOverlay197}'));
   assert.ok(section.includes('style={styles.groupOptionsTray195}'));
   assert.ok(section.includes('accessibilityViewIsModal'));

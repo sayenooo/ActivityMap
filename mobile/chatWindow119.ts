@@ -1,12 +1,9 @@
 /**
  * Client-only hint for a server-authorized group chat.
  *
- * Mirrors the existing PostgreSQL private.chat_readable() closing instant:
- *  - CANCELLED -> cancelled_at + 20 hours
- *  - ACTIVE / COMPLETED -> scheduled end_at + 20 hours
- *
- * Neither this hint nor a saved event gives membership. Chat-access RLS/RPC
- * remains the source of truth. Missing cancellation timestamps fail closed.
+ * Proposal v300: ACTIVE events close at scheduled end; CANCELLED and
+ * COMPLETED events are immediately unavailable. The matching SQL candidate
+ * must be integrated before release. Server authorization remains mandatory.
  */
 export type ChatWindowActivity119 = {
   status: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
@@ -15,21 +12,14 @@ export type ChatWindowActivity119 = {
   cancelled_at?: string | null;
 };
 
-const CHAT_GRACE_MS119 = 20 * 60 * 60 * 1000;
-
 export function chatClosesAt119(activity: ChatWindowActivity119 | null | undefined): number | null {
-  if (!activity || !['ACTIVE', 'COMPLETED', 'CANCELLED'].includes(activity.status))
+  if (!activity || activity.status !== 'ACTIVE')
     return null;
   const starts = Date.parse(activity.start_at);
   const ends = Date.parse(activity.end_at);
   if (!Number.isFinite(starts) || !Number.isFinite(ends) || ends <= starts)
     return null;
-  const cutoff = activity.status === 'CANCELLED'
-    ? (typeof activity.cancelled_at === 'string' ? Date.parse(activity.cancelled_at) : NaN)
-    : ends;
-  if (!Number.isFinite(cutoff)) return null;
-  const closes = cutoff + CHAT_GRACE_MS119;
-  return Number.isFinite(closes) ? closes : null;
+  return ends;
 }
 
 export function chatWindowOpen119(

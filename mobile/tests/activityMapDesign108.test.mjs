@@ -89,7 +89,7 @@ test('v108 five-tab app continues to show the original authenticated badges',()=
 
 test('v108 visual language reaches all five destinations',()=>{
  assert.ok(source.events.includes('AM108.radius')||source.events.includes('AM108.surface'));
- assert.ok(source.chats.includes('backgroundColor:AM108.canvas'));
+ assert.ok(source.chats.includes("backgroundColor:'#101014'"));
  assert.ok(source.profile.includes('backgroundColor:AM108.ink'));
  assert.ok(source.organizer.includes('backgroundColor:AM108.primary'));
  assert.ok(source.app.includes('backgroundColor:AM108.canvas'));

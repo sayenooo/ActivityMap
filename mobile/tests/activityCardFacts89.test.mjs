@@ -49,13 +49,13 @@ test('v89 cancelled and completed state takes precedence',()=>{
 });
 test('v89 event expires at its real end instant',()=>{
  const end=Date.parse(event().end_at);
- assert.equal(activityCardFacts89(event(),end-1).statusLabel,'Registration open');
+ assert.equal(activityCardFacts89(event(),end-1).statusLabel,'Registration closed');
  assert.equal(activityCardFacts89(event(),end).statusLabel,'Event ended');
  assert.equal(activityCardFacts89(event(),end+1).showAvailabilityNote,false);
 });
-test('v89 ongoing event uses actual registration flag',()=>{
+test('v301 ongoing event has closed registration regardless of old flag',()=>{
  const start=Date.parse(event().start_at);
- assert.equal(activityCardFacts89(event(),start+1).statusLabel,'Registration open');
+ assert.equal(activityCardFacts89(event(),start+1).statusLabel,'Registration closed');
  assert.equal(activityCardFacts89(event({registration_open:false}),start+1).statusLabel,'Registration closed');
 });
 test('v89 unknown status or missing boolean never implies open',()=>{

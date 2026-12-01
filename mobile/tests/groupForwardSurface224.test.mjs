@@ -73,7 +73,7 @@ test('v224 group Forward keeps one server-side POST and no hidden retry',()=>{
  assert.ok(!group.includes('setTimeout('));
 });
 test('v224 Forward stamps a write barrier before displaying confirmed message',()=>{
- const check=group.indexOf('if(mayApplyGroupForward224(forwardStarted224');
+ const check=group.indexOf('if(destinationWindowOpen330()&&mayApplyGroupForward224(forwardStarted224');
  const barrier=group.indexOf('noteHistoryWrite221();',check);
  const update=group.indexOf('setMessages(rows=>',check);
  assert.ok(check>=0&&barrier>check&&update>barrier);
@@ -88,7 +88,7 @@ test('v224 direct-message Forward API and authenticated eligibility remain intac
 test('v224 legacy My Events tests now assert ordered GET and actual session guard',()=>{
  assert.ok(nav.includes('!currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)'));
  assert.ok(resilience.includes('applyHistoryRead221(ticket221,rows)'));
- assert.ok(resilience.includes('activity.id, userId, token, isForeground'));
+ assert.ok(resilience.includes('activity.id, activity.start_at, activity.end_at, activity.status, userId, token, isForeground'));
 });
 test('v224 pure helper and App retain valid TypeScript syntax',()=>{
  for(const [name,code,kind] of [

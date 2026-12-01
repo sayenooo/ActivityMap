@@ -65,8 +65,11 @@ test('v250 encrypted loading makes failed group bubbles Copy-only until hydrated
  assert.ok(chat.includes("?latestGroupDraft243.current:'Secure draft not loaded'"));
 });
 test('v250 private failed message Restore stays disabled until secure hydration',()=>{
- assert.ok(direct.includes('disabled={!draftReady70||draftLoadError70||!!draft.trim()||sending}'));
- assert.ok(direct.includes('if(!draftReady70||draftLoadError70||draft.trim()||sending)return;'));
+ assert.ok(direct.includes('disabled={!canRestore272}'));
+ assert.match(direct,/const canRestore272=canRestoreFailedDraft272\(\{\s*draft,draftReady:draftReady70,draftError:!!draftLoadError70,\s*editing:!!editingMessage,sending:sending\|\|mutating,/);
+ assert.match(direct,/if\(!canRestoreFailedDraft272\(\{\s*draft:latestDraft130\.current,draftReady:draftReady70,\s*draftError:!!draftLoadError70,editing:!!editingMessage,/);
+ const guard=read('../failedDraftRestore272.ts');
+ assert.ok(guard.includes('draftReady'));assert.ok(guard.includes('draftError'));
 });
 test('v250 helper and hook retain valid TypeScript syntax',()=>{
  for(const [name,s] of [['scopedChatDraft205.ts',source],['useChatDraft.ts',hook]]){

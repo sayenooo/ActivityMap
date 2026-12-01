@@ -31,8 +31,10 @@ test('accessible Browse appears in Map toolbar even with no focused pin', () => 
 });
 
 test('preview Save is visible only for authenticated users', () => {
-  const preview = app.slice(app.indexOf('focusedMapActivity && <View style={styles.mapFocusBanner}'),
-    app.indexOf('            <MapView ref={exploreMapRef}'));
+  const start=app.indexOf('focusedMapActivity && <View style={styles.mapFocusBanner}');
+  const end=app.indexOf('{focusedMapActivity && focusedPinPosition.total > 1',start);
+  assert.ok(start>=0 && end>start);
+  const preview=app.slice(start,end);
   assert.ok(preview.includes('{!!token && !!userId && <Pressable'));
   assert.ok(preview.includes('Remove focused activity from favorites'));
   assert.ok(preview.includes('Save focused activity to favorites'));

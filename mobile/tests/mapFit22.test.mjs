@@ -64,7 +64,7 @@ test('Show all pins uses the current filtered results with a ready native map', 
   assert.ok(app.includes('onPress={showAllVisiblePins}'));
   assert.ok(app.includes('onMapReady={() => setMapIsReady(true)}'));
   assert.ok(app.includes('setMapIsReady(false); // Details unmounts the map'));
-  assert.ok(app.includes("if (exploreMode !== 'map') setMapIsReady(false)"));
+  assert.ok(app.includes("if (exploreMode !== 'map' || screen !== 'explore' || selected || directPeer || joinedChatActivity || chatOpen) setMapIsReady(false)"));
   assert.ok(app.includes("if (!mapIsReady || !exploreMapRef.current || visibleMapViewport.kind === 'empty') return;"));
   assert.ok(app.includes("setMapFocusId(null); // Remove v21.0 highlight"));
   assert.ok(app.includes('animateToRegion(visibleMapViewport.region, 350)'));

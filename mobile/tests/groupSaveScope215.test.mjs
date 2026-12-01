@@ -43,18 +43,20 @@ test('v215 epoch changes expire former group, account, token and foreground',()=
    assert.equal(currentGroupSend202(a.revision,scopeOwner),false);
 });
 test('v215 request lock is acquired before server POST',()=>{
- const acquire=save.indexOf('groupSaveLock215.current={revision:revision208,messageId:message.id};');
+ const acquire=save.indexOf('groupSaveLock215.current={revision:revision208,messageId:canonical285.id};');
  const network=save.indexOf('const result=await api<');
  assert.ok(acquire>=0&&network>acquire);
  assert.ok(save.includes('setGroupSaveState215(groupSaveLock215.current);'));
 });
 test('v215 old event handler cannot submit Save after group navigation',()=>{
  assert.ok(save.includes('mutationOwner207.current.scope!==mutationScope207'));
+ assert.ok(save.includes('const canonical285=resolveGroupMenuAction285(message);'));
+ assert.match(save,/currentGroupMenuAction285\(\s*message,committedMenu285\.current,mutationScope207,\s*menuRevision218,menuTicket285,isForeground\)/);
  assert.ok(save.includes('groupSaveLocked215(groupSaveLock215.current,mutationOwner207.current.revision)'));
- assert.ok(save.includes('!activityId||!authToken||!isForeground||!copyableMessage(message)'));
+ assert.ok(save.includes('!canonical285||!activityId||!authToken||!copyableMessage(canonical285)'));
 });
 test('v215 old completions cannot change current alerts or saving indicator',()=>{
- assert.ok(save.includes('if(!currentGroupSend202(revision208,mutationOwner207.current))return;'));
+ assert.match(save,/if\(!currentGroupSend202\(revision208,mutationOwner207\.current\)\|\|\s*committedMenu285\.current\.ticket!==ticket285\)return;/);
  assert.ok(save.includes('groupSaveLock215.current=releaseGroupSave215('));
  assert.ok(save.includes('setGroupSaveState215(null);'));
  assert.ok(!save.includes('setSavingMessageId('));
@@ -67,7 +69,7 @@ test('v215 spinner is masked during render, not in a late effect',()=>{
 test('v215 only original authenticated, confirmed Save endpoint remains',()=>{
  assert.equal(save.split('await api<').length-1,1);
  assert.ok(save.includes("'/me/saved-messages/group'"));
- assert.ok(save.includes("authToken,'POST',{activity_id:activityId,message_id:message.id}"));
+ assert.ok(save.includes("authToken,'POST',{activity_id:activityId,message_id:canonical285.id}"));
  assert.ok(save.includes("if(!result?.id)throw Error('Save was not confirmed.');"));
 });
 test('v215 pure helper contains no network, storage, timers, secrets',()=>{

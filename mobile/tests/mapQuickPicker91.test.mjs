@@ -122,11 +122,12 @@ test('v91 picker is driven only by current visible filtered public results',()=>
  assert.ok(app.includes('filterFavoriteActivities('));
  assert.ok(app.includes('filterExploreJoinable(chronologicalResults, registrationOpenOnly, discoveryNow)'));
 });
-test('v91 horizontal picker appears before selected banner and native map',()=>{
+test('v91 optional horizontal picker follows native map and precedes selected banner',()=>{
  const picker=app.indexOf('{mapIsReady && quickMapPage91.total > 0 && <View style={styles.mapQuickPicker91}>');
  const banner=app.indexOf('{focusedMapActivity && <View style={styles.mapFocusBanner}>');
  const map=app.indexOf('<MapView ref={exploreMapRef}');
- assert.ok(picker>0&&banner>picker&&map>banner);
+ assert.ok(map>0&&picker>map&&banner>picker);
+ assert.ok(app.includes('{mapPickerExpanded94 && <>'));
  assert.ok(app.includes('<ScrollView key={quickMapPage91.page} horizontal'));
 });
 test('v91 each individual chip focuses its exact validated pin without navigating',()=>{

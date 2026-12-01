@@ -61,7 +61,7 @@ test('v228 every open-chat entry still rechecks access before allowing Send',()=
  assert.ok(app.includes('function openExploreChat227()'));
  assert.ok(app.includes('setChat(previous=>pauseGroupChatUntilVerified227(previous))'));
  assert.ok(app.includes('onOpenChat={openExploreChat227}'));
- assert.ok(app.includes('chatOpen, isForeground]);'));
+ assert.ok(app.includes('chatOpen, isForeground, chatRetryTick242]);'));
 });
 test('v228 pure helper cannot send or store data',()=>{
  for(const invalid of ['fetch(','api(','request(','AsyncStorage','SecureStore','setTimeout(']){
@@ -76,4 +76,15 @@ test('v228 TypeScript and App TSX both parse without syntax diagnostics',()=>{
   const ast=ts.createSourceFile(path,src,ts.ScriptTarget.Latest,true,kind);
   assert.deepEqual(ast.parseDiagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')),[],path);
  }
+});
+
+test('v330.8 Forward rechecks scheduled expiry after awaited access preflight and before history ACK',()=>{
+ const begin=forward.indexOf('await Promise.all([');
+ const gate=forward.indexOf('if(!destinationWindowOpen330())');
+ const post=forward.indexOf('const saved=await api<Message>(',gate);
+ const ack=forward.indexOf('if(destinationWindowOpen330()&&mayApplyGroupForward224(',post);
+ assert.ok(begin>=0&&gate>begin&&post>gate&&ack>post);
+ const check=forward.slice(forward.indexOf('const destinationWindowOpen330='),gate);
+ assert.ok(check.includes('row.activity.id===target.id'));
+ assert.ok(check.includes('forwardGroupWritable233(row.activity,Date.now())'));
 });

@@ -48,11 +48,13 @@ test('v95 ended event is not advertised as open even when old API flag is true',
  const end=Date.parse(activity().end_at);
  assert.equal(activityCardAction95(activity(),end).label,'View details');
  assert.equal(activityCardAction95(activity(),end+1).label,'View details');
- assert.equal(activityCardAction95(activity(),end-1).label,'Check registration');
+ assert.equal(activityCardAction95(activity(),end-1).label,'View details');
 });
-test('v95 currently running activity may still have registration open',()=>{
+test('v301 registration closes at the scheduled start despite a stale open flag',()=>{
  const start=Date.parse(activity().start_at);
- assert.equal(activityCardAction95(activity(),start+1).label,'Check registration');
+ assert.equal(activityCardAction95(activity(),start-1).label,'Check registration');
+ assert.equal(activityCardAction95(activity(),start).label,'View details');
+ assert.equal(activityCardAction95(activity(),start+1).label,'View details');
 });
 test('v95 missing, false or forged registration cannot advertise open sign-up',()=>{
  for(const registration_open of [undefined,null,false,'true',1]){

@@ -133,7 +133,9 @@ test('v79 layout is compact and per-account state resets',()=>{
   assert.ok(chat.includes('invitationListPageButton79:{minHeight:44'));
   assert.ok(chat.includes('numberOfLines={1} style={styles.invitationListRowTitle79}'));
   assert.ok(chat.includes('setInvitationListOpen79(false);setInvitationListPage79(0)'));
-  assert.ok(chat.includes('},[peerId,userId]);'));
+  const reset=chat.slice(chat.indexOf('setUnreadInvitationId77(null);setFocusedInvitationId77(null);'));
+  assert.match(reset,/^([\s\S]*?)\},\[peerId,userId,token\]\);/);
+  assert.ok(reset.slice(0,reset.indexOf('},[peerId,userId,token]);')).includes('setInvitationListOpen79(false);setInvitationListPage79(0)'));
 });
 
 test('v79 preserves v77/v78 navigation, v74 event open and original search',()=>{

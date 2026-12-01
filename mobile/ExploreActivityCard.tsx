@@ -5,6 +5,7 @@ import { activityTimeBadge } from './activityCardPresentation';
 import { activityCardFacts89 } from './activityCardFacts89';
 import { activityCardAction95 } from './activityCardAction95';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 
 export type ExploreCardEvent = {
   id: string; title: string; description: string; category: string;
@@ -18,6 +19,8 @@ type Props = {
   activity: ExploreCardEvent;
   onOpen: (activity: ExploreCardEvent) => void;
   compact?: boolean;
+  /** Night presentation only; explicit preview opt-in keeps the actual Explore appearance. */
+  night334?: boolean;
   /** v53: identical card visuals but no navigation when shown as a draft preview. */
   preview?: boolean;
   /** Caller clock is shared with Explore's 30-second freshness tick. */
@@ -36,7 +39,8 @@ function categoryEmoji(value: string): string {
 }
 
 /** A lightweight card: real activity data only, with no invented rating/image. */
-export default function ExploreActivityCard({ activity, onOpen, compact = false, preview = false, now = Date.now(), onShowOnMap }: Props) {
+export default function ExploreActivityCard({ activity, onOpen, compact = false, preview = false, now = Date.now(), onShowOnMap, night334 = false }: Props) {
+  const styles = night334 ? nightCardStyles334 : baseCardStyles334;
   const category = activity.category.trim() || 'Activity';
   const visual108=activityCategoryVisual108(category);
   const description = activity.description?.trim();
@@ -123,10 +127,8 @@ export default function ExploreActivityCard({ activity, onOpen, compact = false,
 
 const styles = StyleSheet.create({
   card:{backgroundColor:AM108.surface,borderRadius:AM108.radius.card,
-    borderWidth:1,borderColor:AM108.border,padding:16,gap:12,
-    shadowColor:'#1A3155',shadowOpacity:0.055,shadowRadius:10,
-    shadowOffset:{width:0,height:4},elevation:2},
-  accent108:{width:50,height:5,borderRadius:5,marginBottom:-4},
+    borderWidth:1,borderColor:AM108.border,padding:AM108.spacing.lg,gap:AM108.spacing.md},
+  accent108:{width:30,height:4,borderRadius:2,marginBottom:-3},
   compact: { padding: 12, gap: 8 },
   cardBody: { gap: 10, minHeight: 44 },
   cardActions95: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'stretch', gap: 8 },
@@ -145,8 +147,8 @@ const styles = StyleSheet.create({
   showOnMapText: { color: '#1769c2', fontSize: 13, fontWeight: '700' },
   showOnMapArrow: { color: '#1769c2', fontSize: 23 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 11 },
-  emojiCircle:{width:54,height:54,backgroundColor:'#EAF2FD',
-    borderRadius:18,justifyContent:'center',alignItems:'center'},
+  emojiCircle:{width:48,height:48,backgroundColor:AM108.primarySoft,
+    borderRadius:15,justifyContent:'center',alignItems:'center'},
   emoji: { fontSize: 24 },
   titleGroup: { flex: 1, gap: 5 },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
@@ -157,10 +159,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8, paddingVertical: 4 },
   scheduleLive: { color: '#176944', backgroundColor: '#e1f6e9' },
   scheduleSoon: { color: '#a45a14', backgroundColor: '#fff1db' },
-  title:{color:AM108.ink,fontSize:18,lineHeight:24,fontWeight:'900',
-    letterSpacing:-0.35},
+  title:{color:AM108.ink,fontSize:AM108.type.title,lineHeight:26,fontWeight:'800',
+    letterSpacing:-0.45},
   chevron: { color: '#6c85a6', fontSize: 29, fontWeight: '400' },
-  description: { color: '#4c6079', fontSize: 13, lineHeight: 20 },
+  description: { color: AM108.textSecondary, fontSize: 14, lineHeight: 21 },
   infoRow: { gap: 7 },
   info: { color: '#4f657e', fontSize: 12, lineHeight: 18 },
   footer89:{borderTopWidth:1,borderColor:'#edf1f6',paddingTop:10,gap:7},
@@ -171,10 +173,40 @@ const styles = StyleSheet.create({
   statusClosed89:{backgroundColor:'#fff1e6',color:'#99622b'},
   duration89:{fontSize:11,color:'#536c86',fontWeight:'700'},
   capacity89:{fontSize:11,color:'#536c86',fontWeight:'700'},
-  availabilityNote89:{fontSize:11,lineHeight:16,color:'#76879a'},
+  availabilityNote89:{fontSize:12,lineHeight:17,color:AM108.textSecondary},
   footer: { borderTopWidth: 1, borderColor: '#edf1f6', paddingTop: 9,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   status: { color: '#176746', fontWeight: '700', fontSize: 11 },
   closed: { color: '#a1632d' },
   capacity: { color: '#718298', fontSize: 11 },
+});
+
+// Explore can adopt Chats' palette without changing Organizer draft previews.
+const baseCardStyles334=styles;
+const nightCardStyles334=StyleSheet.create({
+  ...baseCardStyles334,
+  card:{...styles.card,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  primaryAction95:{...styles.primaryAction95,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border},
+  primaryActionAvailable95:{...styles.primaryActionAvailable95,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  primaryActionText95:{...styles.primaryActionText95,color:NIGHT334.accent},
+  primaryActionTextAvailable95:{color:NIGHT334.onAccent},
+  primaryActionArrow95:{...styles.primaryActionArrow95,color:NIGHT334.accent},
+  primaryActionArrowAvailable108:{color:NIGHT334.onAccent},
+  showOnMapButton:{...styles.showOnMapButton,backgroundColor:NIGHT334.control},
+  showOnMapText:{...styles.showOnMapText,color:NIGHT334.accent},
+  showOnMapArrow:{...styles.showOnMapArrow,color:NIGHT334.accent},
+  scheduleBadge:{...styles.scheduleBadge,backgroundColor:NIGHT334.control,color:NIGHT334.muted},
+  scheduleLive:{backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  scheduleSoon:{backgroundColor:NIGHT334.notice,color:NIGHT334.noticeText},
+  title:{...styles.title,color:NIGHT334.text},
+  chevron:{...styles.chevron,color:NIGHT334.muted},
+  description:{...styles.description,color:NIGHT334.muted},
+  info:{...styles.info,color:NIGHT334.muted},
+  footer89:{...styles.footer89,borderColor:NIGHT334.border},
+  status89:{...styles.status89,backgroundColor:NIGHT334.control,color:NIGHT334.muted},
+  statusOpen89:{backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  statusClosed89:{backgroundColor:NIGHT334.notice,color:NIGHT334.noticeText},
+  duration89:{...styles.duration89,color:NIGHT334.muted},
+  capacity89:{...styles.capacity89,color:NIGHT334.muted},
+  availabilityNote89:{...styles.availabilityNote89,color:NIGHT334.muted},
 });

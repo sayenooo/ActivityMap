@@ -37,9 +37,9 @@ test('v280 malformed current scope fails closed',()=>{
 });
 test('v280 requires exact boolean true for both foreground signals',()=>{
  for(const flag of ['true',1,{},[],null,undefined])
-  assert.equal(owns('u|p|t','u|p|t',flag,true),false);
+  assert.equal(composerFocusOwnsJump280('u|p|t','u|p|t',flag,true),false);
  for(const flag of ['true',1,{},[],null,undefined])
-  assert.equal(owns('u|p|t','u|p|t',true,flag),false);
+  assert.equal(composerFocusOwnsJump280('u|p|t','u|p|t',true,flag),false);
 });
 test('v280 substring matches never authenticate a focus callback',()=>{
  assert.equal(owns('u|p|t','u|p|token-more'),false);

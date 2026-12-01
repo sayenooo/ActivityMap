@@ -135,6 +135,9 @@ test('v69 pending request actions are explicit and reuse authenticated flow',()=
 test('v69 Message can be used only from an accepted friend preview',()=>{
   assert.ok(panel.includes('highlights69.quickChats.map(entry =>'));
   assert.ok(panel.includes("onMessage({user_id:entry.user_id,display_name:entry.display_name})"));
+  assert.ok(panel.includes('onPress={()=>openMessage317(entry.user_id)}'));
+  assert.ok(panel.includes("allowed317(peerId,'remove',renderGeneration317)"));
+  assert.ok(panel.includes('currentList317&&!loading && !friendsLoadFailed'));
   assert.ok(model.includes("item.status==='friends'"));
   assert.ok(panel.includes('disabled={!!workingId}'));
 });

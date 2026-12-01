@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import ChatScreen from './ChatScreen';
+import {chatWindowOpen119} from './chatWindow119';
+import type {ChatWindowActivity119} from './chatWindow119';
+import {useGroupWindow309} from './useGroupWindow309';
 import {joinedChatDenied118,nextJoinedChatRefresh118,safeJoinedChat118} from './joinedChatResilience118';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
 import {nextGroupHistoryScope221,beginGroupHistoryRead221,acceptGroupHistory221,barrierGroupHistoryWrite221,revokeGroupHistory223} from './groupHistoryClock221';
@@ -16,7 +19,7 @@ import type { SharedSocialProfile } from './socialProfile';
 import type { FriendAction, Friendship } from './friends';
 import type { DirectPeer } from './directMessages';
 
-type ActivitySummary = { id: string; title: string; start_at?:string|null; end_at?:string|null; location_name?:string|null; status?:string|null };
+type ActivitySummary = ChatWindowActivity119 & { id: string; title: string; location_name?:string|null };
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
 
 type Props = {
@@ -36,7 +39,7 @@ type Props = {
 /**
  * A standalone chat entered from My Events. It intentionally does not touch
  * Explore's selected activity or scroll position. The server's chat-access
- * RPC controls membership, read-only status and the 20-hour closing rule.
+ * RPC controls membership and read access; v300 also closes at event end.
  */
 export default function JoinedChatPanel({
   activity, token, userId, isForeground, request, onBack, onOpenDirectMessage,
@@ -52,12 +55,14 @@ export default function JoinedChatPanel({
   const [error, setError] = useState('');
   const [retryRequest118, setRetryRequest118] = useState(0);
   const latestReadReported = useRef('');
+  const windowOpen309=useGroupWindow309(activity,isForeground);
+  const currentWindow309=()=>chatWindowOpen119(activity,Date.now());
   // Reusing the standalone screen for A -> B -> A must never show previous
   // group's history or apply a late fetch/POST to the new instance.
   // A return from the background is a new authorization session. Avoid
   // displaying cached private history even for one frame before revalidation.
   const currentScope204=[activity.id,userId,token,
-    isForeground?'foreground':'background'].join('|');
+    isForeground?'foreground':'background',windowOpen309?'live':'expired'].join('|');
   const currentOwner204=useRef({scope:currentScope204,revision:0});
   currentOwner204.current=nextGroupSendOwner202(currentOwner204.current,currentScope204);
   const historyClock221=useRef<GroupHistoryClock221>({
@@ -79,6 +84,7 @@ export default function JoinedChatPanel({
   }
   const verifiedHistoryRevision230=useRef<number|null>(null);
   function joinedWritesVerified230():boolean{
+    if(!currentWindow309())return false;
     return canWriteJoinedChat230({
       status:chat?.status??null,hasError:!!error,loading,isForeground,
       verifiedOwnerRevision:verifiedRevision204,
@@ -95,8 +101,15 @@ export default function JoinedChatPanel({
   const [verifiedRevision204,setVerifiedRevision204]=useState<number|null>(null);
   useEffect(()=>{latestReadReported.current='';},[activity.id,userId,token]);
 
+  useEffect(()=>{
+    if(windowOpen309)return;
+    revokeHistory223();setChat(null);setMessages([]);
+    setVerifiedRevision204(null);setLoading(false);
+    setError('This activity chat is closed.');
+  },[activity.id,windowOpen309]);
+
   useEffect(() => {
-    if (!isForeground) return;
+    if (!isForeground || !windowOpen309) return;
     let active = true;
     const startedRevision204=currentOwner204.current.revision;
     let consecutiveFailures118 = 0;
@@ -107,14 +120,14 @@ export default function JoinedChatPanel({
     setLoading(true);
     setError('Verifying chat access…');
     async function refresh() {
-      if (!active) return;
+      if (!active || !currentWindow309()) return;
       try {
         const ticket221=startHistoryRead221();
         const [access, rows] = await Promise.all([
           request<ChatAccess>(`/activities/${activity.id}/chat-access`, token),
           request<ChatMessage[]>(`/activities/${activity.id}/messages`, token),
         ]);
-        if (!active || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;
+        if (!active || !currentWindow309() || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;
         if (!access || !['ACTIVE', 'READ_ONLY'].includes(access.status) || !Array.isArray(rows)) {
           throw new Error('Invalid verified chat response');
         }
@@ -130,7 +143,7 @@ export default function JoinedChatPanel({
         consecutiveFailures118 = 0;
         accessDenied118 = false;
       } catch (reason) {
-        if (!active || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;
+        if (!active || !currentWindow309() || !currentGroupSend202(startedRevision204,currentOwner204.current)) return;
         // A timeout does not erase messages but immediately suspends writes.
         verifiedHistoryRevision230.current=null;
         consecutiveFailures118 = Math.min(4, consecutiveFailures118 + 1);
@@ -148,7 +161,7 @@ export default function JoinedChatPanel({
           setError('Unable to verify chat access. Messages are temporarily read-only.');
         }
       } finally {
-        if (active && currentGroupSend202(startedRevision204,currentOwner204.current)) {
+        if (active && currentWindow309() && currentGroupSend202(startedRevision204,currentOwner204.current)) {
           setLoading(false);
           timer118 = setTimeout(() => { void refresh(); },
             nextJoinedChatRefresh118(consecutiveFailures118, accessDenied118));
@@ -157,10 +170,11 @@ export default function JoinedChatPanel({
     }
     void refresh();
     return () => { active = false; if (timer118) clearTimeout(timer118); };
-  }, [activity.id, userId, token, isForeground, request, retryRequest118]);
+  }, [activity.id, activity.start_at, activity.end_at, activity.status, userId, token, isForeground, request, retryRequest118, windowOpen309]);
 
   // Only a chat actually displayed to the member advances its read position.
   useEffect(() => {
+    if(!currentWindow309())return;
     if (!chat || !isForeground ||
       !currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)) return;
     const latest = messages.filter(message => message.sender_id !== userId)
@@ -185,7 +199,7 @@ export default function JoinedChatPanel({
     const saved = await request<ChatMessage>(`/activities/${activity.id}/messages`, token, 'POST',
       replyToId ? { content: text, reply_to_id: replyToId } : { content: text });
     if (!saved?.id) throw new Error('Server did not confirm your message.');
-    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+    if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)){
       if(historyClock221.current.revision===startedHistoryRevision223){
         noteHistoryWrite221();
         setMessages(previous => previous.some(message => message.id === saved.id)
@@ -203,7 +217,7 @@ export default function JoinedChatPanel({
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'PATCH',{content});
     if(!saved?.id||saved.id!==messageId)throw Error('Edit was not confirmed.');
-    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+    if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)){
       if(historyClock221.current.revision===startedHistoryRevision223){
         noteHistoryWrite221();
         setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
@@ -218,7 +232,7 @@ export default function JoinedChatPanel({
     const saved=await request<ChatMessage>(
       `/activities/${activity.id}/messages/${messageId}`,token,'DELETE');
     if(!saved?.id||saved.id!==messageId||!saved.deleted_at)throw Error('Deletion was not confirmed.');
-    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+    if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)){
       if(historyClock221.current.revision===startedHistoryRevision223){
         noteHistoryWrite221();
         setMessages(old=>old.map(row=>row.id===messageId?{...row,...saved}:row));
@@ -226,12 +240,15 @@ export default function JoinedChatPanel({
     }
     return saved;
   }
-  async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+  async function sendUploadedMedia(asset: ImagePicker.ImagePickerAsset,stillAuthorized:()=>boolean): Promise<void> {
     if(!joinedWritesVerified230())throw Error('Chat is not writable.');
     const startedRevision204=currentOwner204.current.revision;
     const startedHistoryRevision223=historyClock221.current.revision;
-    const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset);
-    if(currentGroupSend202(startedRevision204,currentOwner204.current)){
+    const canDispatch327=()=>stillAuthorized()&&currentWindow309()&&
+      currentGroupSend202(startedRevision204,currentOwner204.current)&&
+      historyClock221.current.revision===startedHistoryRevision223&&joinedWritesVerified230();
+    const saved=await uploadGroupMedia<ChatMessage>(activity.id,token,asset,canDispatch327);
+    if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)){
       if(historyClock221.current.revision===startedHistoryRevision223){
         noteHistoryWrite221();
         setMessages(previous=>previous.some(message=>message.id===saved.id)?previous:[...previous,saved]);
@@ -245,10 +262,10 @@ export default function JoinedChatPanel({
     const startedHistoryRevision223=historyClock221.current.revision;
     try {
       await send(content);
-      return currentGroupSend202(startedRevision204,currentOwner204.current)&&
+      return currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)&&
         historyClock221.current.revision===startedHistoryRevision223;
     } catch (reason) {
-      if(currentGroupSend202(startedRevision204,currentOwner204.current)&&
+      if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)&&
          historyClock221.current.revision===startedHistoryRevision223)
         Alert.alert('ActivityMap', reason instanceof Error ? reason.message : 'Unable to send media.');
       return false;
@@ -260,7 +277,7 @@ export default function JoinedChatPanel({
     if(!joinedWritesVerified230())return false;
     const startedRevision204=currentOwner204.current.revision;
     const historyRevision221=historyClock221.current.revision;
-    const stillCurrent=()=>currentGroupSend202(startedRevision204,currentOwner204.current)&&
+    const stillCurrent=()=>currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)&&
       historyClock221.current.revision===historyRevision221&&isForeground;
     try {
       return await reactionWriteAndRefresh220(
@@ -290,6 +307,13 @@ export default function JoinedChatPanel({
   const verifiedChat118 =
     currentGroupSend202(verifiedRevision204??-1,currentOwner204.current)
       ?safeJoinedChat118(chat, !error && !loading && isForeground):null;
+  if (!windowOpen309) return <View style={styles.fallback}>
+    <Pressable accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
+      onPress={onBack} style={styles.back}>
+      <Text style={styles.backText}>‹ {backAccessibilityLabel}</Text>
+    </Pressable>
+    <Text accessibilityLiveRegion="polite" style={styles.message}>This activity chat is closed.</Text>
+  </View>;
   if (verifiedChat118) {
     return <View style={styles.root}>
       {!!error && <View style={styles.retryBar118}>
@@ -331,7 +355,7 @@ export default function JoinedChatPanel({
   return <View style={styles.fallback}>
     <Pressable accessibilityRole="button" accessibilityLabel={backAccessibilityLabel}
       onPress={onBack} style={styles.back}>
-      <Text style={styles.backText}>‹ Back to My Events</Text>
+      <Text style={styles.backText}>‹ {backAccessibilityLabel}</Text>
     </Pressable>
     {loading && <ActivityIndicator color="#AAAFFF" />}
     <Text style={styles.message}>

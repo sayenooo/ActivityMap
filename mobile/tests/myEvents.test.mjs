@@ -60,7 +60,7 @@ test('status is truthful across cancellation, completion, live and ended', () =>
   assert.equal(myEventStatus(event('bad', {end_at:'invalid'}), now), 'Schedule unavailable');
 });
 
-test('chat shortcut respects signed-in membership and existing 20h closure', () => {
+test('chat shortcut respects membership and v300 scheduled-end closure', () => {
   const end = Date.parse('2026-11-17T11:00:00Z');
   // The event starts BEFORE its end: the old fixture accidentally started
   // on Nov 18 but ended on Nov 17, and v119 rightly rejects that schedule.
@@ -68,26 +68,26 @@ test('chat shortcut respects signed-in membership and existing 20h closure', () 
     start_at: '2026-11-17T09:00:00Z',
     end_at: new Date(end).toISOString(),
   }));
-  assert.equal(canOpenMyEventChat(row, end + 19 * 3600_000), true);
-  assert.equal(canOpenMyEventChat(row, end + 20 * 3600_000), false);
+  assert.equal(canOpenMyEventChat(row, end - 1), true);
+  assert.equal(canOpenMyEventChat(row, end), false);
   assert.equal(canOpenMyEventChat(participation(event('reversed', {
     end_at: new Date(end).toISOString(),
-  })), end + 19 * 3600_000), false,
+  })), end - 1), false,
   'the same cutoff cannot make a reversed schedule eligible');
   assert.equal(canOpenMyEventChat(participation(row.activity, {left_at:'2026-11-17T11:30:00Z'}), now), false);
   assert.equal(canOpenMyEventChat({...row, activity:null}, now), false);
   assert.equal(canOpenMyEventChat({...row, activity:event('invalid', {end_at:'broken'})}, now), false);
 });
 
-test('v119 cancellation cutoff matches server timestamp rather than planned end',()=>{
+test('v300 cancellation and completion close chat immediately',()=>{
   const early='2026-11-17T09:00:00Z';
   const cancelled=participation(event('cancelled-chat',{
     status:'CANCELLED',cancelled_at:early,
     end_at:'2026-11-25T12:00:00Z',
   }));
-  const cutoff=Date.parse(early)+20*3600_000;
-  assert.equal(canOpenMyEventChat(cancelled,cutoff-1),true);
-  assert.equal(canOpenMyEventChat(cancelled,cutoff),false);
+  assert.equal(canOpenMyEventChat(cancelled,Date.parse(early)),false);
+  assert.equal(canOpenMyEventChat(cancelled,Date.parse(early)+1),false);
+  assert.equal(canOpenMyEventChat(participation(event('completed',{status:'COMPLETED'})),now),false);
   assert.equal(canOpenMyEventChat(participation(event('cancelled-unknown',{
     status:'CANCELLED',cancelled_at:null,
   })),Date.parse(early)),false);

@@ -110,7 +110,7 @@ test('v267 both screens retain manual user scroll and keyboard-safe follow behav
  assert.ok(group.includes('onScrollBeginDrag={()=>{\n        cancelGroupSearchJump145();'));
  assert.ok(direct.includes('onScrollBeginDrag={()=>{\n        // A manual scroll takes precedence'));
  assert.ok(group.includes('if(shouldFollowComposer135(searchOpen,nearBottom.current))'));
- assert.ok(direct.includes('if(shouldFollowComposer135(searchOpen,followLatest.current))'));
+ assert.ok(direct.includes('if(follow&&shouldFollowComposer135(searchOpen,followLatest.current))'));
 });
 test('v267 source and both chat screens parse cleanly with TypeScript',()=>{
  for(const [path,src] of [

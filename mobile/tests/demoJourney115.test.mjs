@@ -234,7 +234,9 @@ test('v115 original App keeps server-verified Join and chat transitions',()=>{
   "api<Participation | null>(\x60/activities/\x24{id}/participation\x60, token)",
   "api<Chat>(\x60/activities/\x24{id}/chat-access\x60, token)",
   "api<Message[]>(\x60/activities/\x24{id}/messages\x60, token)",
-  "wasJoined ? 'DELETE' : 'POST'",
+  "const method=participationMethod310(intent,current.selected,current.membership,current.userId,Date.now());",
+  "if(!method)return;",
+  "await api(\x60/activities/\x24{eventId}/join\x60, requestToken, method);",
   "onSend={sendChatMessage}",
   "setChatOpen(true)",
  ])assert.ok(app.includes(marker),marker);

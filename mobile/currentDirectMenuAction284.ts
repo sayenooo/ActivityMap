@@ -1,5 +1,5 @@
-import {currentDirectReaction282} from './currentDirectReaction282';
-import type {DirectReactionTarget282} from './currentDirectReaction282';
+import {currentDirectReaction282} from './currentDirectReaction282.ts';
+import type {DirectReactionTarget282} from './currentDirectReaction282.ts';
 
 /** v284: a native Copy/Forward/Save press can outlive the menu that rendered
  * it. Recheck the exact committed menu opening AND current server history.

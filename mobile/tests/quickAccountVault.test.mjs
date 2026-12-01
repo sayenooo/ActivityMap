@@ -68,7 +68,7 @@ test('malformed data cannot be turned into selectable accounts',async()=>{
  s.data.set('activitymap.auth.quickaccounts.v1','{invalid');
  const vault=new QuickAccountVault(s);
  assert.deepEqual(await vault.listEmails(),[]);
- s.data.set('activitymap.auth.quickaccounts.v1',JSON.stringify([{email:'x@a.co',refreshToken:'too-short'},null,{}]));
+ s.data.set('activitymap.auth.quickaccounts.v1',JSON.stringify([{email:'x@a.co',refreshToken:'invalid token'},null,{}]));
  assert.deepEqual(await vault.listEmails(),[]);
  await assert.rejects(vault.remember({email:'bad',refreshToken:'123'}),/Invalid account/);
 });
@@ -80,4 +80,11 @@ test('storage can recover after a transient write failure',async()=>{
  fail=false;
  await vault.remember(account('b'));
  assert.deepEqual(await vault.listEmails(),['b@example.com']);
+});
+
+test('provider 12-character refresh token remains selectable across reload',async()=>{
+ const storage=store(),account={email:'test@example.com',refreshToken:'abc123def456'};
+ await new QuickAccountVault(storage).remember(account);
+ assert.deepEqual(await new QuickAccountVault(storage).get(account.email),account);
+ await assert.rejects(new QuickAccountVault(storage).remember({...account,refreshToken:''}),/Invalid account/);
 });

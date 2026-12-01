@@ -62,7 +62,7 @@ test('v227 entry points all call the same verified reopen flow',()=>{
 });
 test('v227 opening in non-Explore tab still initiates immediate access refresh',()=>{
  assert.ok(app.includes("(screen !== 'explore' && !chatOpen)"));
- assert.ok(app.includes('}, [token, selected?.id, screen, chatOpen, isForeground]);'));
+ assert.ok(app.includes('}, [token, selected?.id, screen, chatOpen, isForeground, chatRetryTick242]);'));
 });
 test('v227 same event open/closed state belongs to history scope',()=>{
  assert.ok(app.includes("chatOpen?'open':'closed',isForeground?'foreground':'background'"));

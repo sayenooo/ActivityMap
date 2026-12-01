@@ -74,7 +74,7 @@ test('Details save/unsave is a separate, disabled-while-busy action from Join',(
  assert.ok(details.includes('accessibilityLabel={isFavorite?\'Remove activity from favorites\':\'Save activity to favorites\'}'));
  assert.ok(details.includes("isFavorite?'★ Saved':'☆ Save'"));
  assert.ok(details.includes('onPress={onToggleFavorite} disabled={favoriteBusy}'));
- assert.ok(details.includes("onPress={joinOrConfirmLeave} disabled={busy || (!joined && !canJoin)}"));
+ assert.ok(details.includes("onPress={joinOrConfirmLeave} disabled={busy || (joined ? !canLeave : !canJoin)}"));
  assert.ok(details.includes("Alert.alert('Leave this activity?'"));
  assert.ok(details.includes('onPress: () => onLeaveConfirmed(activity.id)'));
  assert.ok(app.includes('onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}'));

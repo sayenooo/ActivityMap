@@ -41,7 +41,8 @@ test('expired saved account is deleted without deleting other accounts',()=>{
   assert.ok(app.includes('const emails = await quickVault.current.forget(saved.email)'));
   assert.ok(app.includes('const emails = await quickVault.current.forget(expiredEmail)'));
   assert.ok(app.includes('This saved login expired. Use your password once'));
-  assert.ok(app.includes('void expireSession(email)'));
+  assert.ok(app.includes('if (isSessionRejected326(reason))'));
+  assert.ok(app.includes('void expireSession(captured?.email??email)'));
   assert.ok(app.includes("sessionEpoch.current.invalidate()"));
 });
 

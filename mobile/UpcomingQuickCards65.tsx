@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React,{useState} from 'react';
 import {Alert,Pressable,StyleSheet,Text,View} from 'react-native';
 import {displayEventTime} from './timeUI';
@@ -104,7 +105,7 @@ export default function UpcomingQuickCards65<T extends MyEventParticipation>({
     </View>}
   </View>;
 }
-const styles=StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   section65:{backgroundColor:'#f0f6ff',borderRadius:15,padding:10,gap:9},
   headingButton65:{flexDirection:'row',alignItems:'center',
     minHeight:44,paddingHorizontal:3,gap:9},
@@ -133,3 +134,22 @@ const styles=StyleSheet.create({
   calendarText65:{color:'#7251a0',fontSize:11,fontWeight:'800'},
   disabled65:{opacity:.45},
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  section65:{...baseStyles335.section65,backgroundColor:NIGHT334.surface,borderRadius:18},
+  heading65:{...baseStyles335.heading65,color:NIGHT334.text},
+  caption65:{...baseStyles335.caption65,color:NIGHT334.muted},
+  fold65:{...baseStyles335.fold65,color:NIGHT334.accent},
+  card65:{...baseStyles335.card65,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:14},
+  status65:{...baseStyles335.status65,color:NIGHT334.greenText},
+  unread65:{...baseStyles335.unread65,backgroundColor:NIGHT334.dangerSurface,color:NIGHT334.text},
+  title65:{...baseStyles335.title65,color:NIGHT334.text},
+  meta65:{...baseStyles335.meta65,color:NIGHT334.muted},
+  chat65:{...baseStyles335.chat65,backgroundColor:NIGHT334.greenSurface},
+  details65:{...baseStyles335.details65,backgroundColor:NIGHT334.control},
+  calendar65:{...baseStyles335.calendar65,backgroundColor:NIGHT334.control},
+  chatText65:{...baseStyles335.chatText65,color:NIGHT334.greenText},
+  detailsText65:{...baseStyles335.detailsText65,color:NIGHT334.accent},
+  calendarText65:{...baseStyles335.calendarText65,color:NIGHT334.accent},
+})};

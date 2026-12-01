@@ -155,7 +155,7 @@ test('v88 Back from verified event returns to the exact original DM',()=>{
  assert.ok(app.includes("if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}"));
 });
 test('v88 old Explore, My Events and organizer Back destinations remain',()=>{
- assert.ok(app.includes('else setScreen(detailsOrigin);'));
+ assert.ok(app.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
  assert.ok(app.includes("detailsOrigin === 'joined' ? 'Back to My Events'"));
  assert.ok(app.includes("detailsOrigin === 'organize' ? 'Back to Organize'"));
  assert.ok(app.includes("detailsOrigin === 'calendar' ? 'Back to Calendar'"));
@@ -175,7 +175,7 @@ test('v88 user switch, login and full sign out clear private navigation',()=>{
  assert.ok(detailsBack.includes('setDirectReturn88(null);'));
  assert.ok(detailsBack.includes('setSelected(null);'));
  assert.ok(detailsBack.includes("if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}"));
- assert.ok(detailsBack.includes('else setScreen(detailsOrigin);'));
+ assert.ok(detailsBack.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
 });
 test('v88 DM Back or Find cancels an in-flight private event lookup',()=>{
  const index=app.indexOf('<DirectChatPanel');

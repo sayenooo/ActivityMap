@@ -1,4 +1,4 @@
-import {canJoinActivity} from './activityDetails.ts';
+import {canJoinActivity,canLeaveActivity} from './activityDetails.ts';
 import type {ActivityDetailData} from './activityDetails.ts';
 import type {JoinJourney} from './activityJoinJourney39.ts';
 
@@ -44,7 +44,7 @@ export function activityJoinReadiness96(
   if(journey.status==='joined')return {
     title:'Your place is confirmed',tone:'confirmed',
     description:'Your participation was verified by the server. Group chat requires separate access.',
-    footerHint:'You are joined. Leaving requires confirmation.',
+    footerHint:canLeaveActivity(activity,now)?'You are joined. Leaving requires confirmation.':'You are joined. Leaving is unavailable after the event starts or closes.',
   };
   // v39 availability is presentation state, while this fresh check protects
   // against a previously-open event expiring while Details is visible.
@@ -73,6 +73,17 @@ export function activityJoinReadiness96(
     title:'Event ended',tone:'warning',
     description:'The event has ended, so new registrations are unavailable.',
     footerHint:'Joining is disabled after the event ends.',
+  };
+  const start=typeof activity?.start_at==='string'?Date.parse(activity.start_at):NaN;
+  if(!Number.isFinite(start)||end<=start)return {
+    title:'Schedule unavailable',tone:'warning',
+    description:'The event schedule cannot be verified.',
+    footerHint:'Joining is disabled until a valid schedule is available.',
+  };
+  if(now>=start&&activity.status==='ACTIVE')return {
+    title:'Event started',tone:'warning',
+    description:'Registration ends when the event starts.',
+    footerHint:'Joining is disabled after the event starts.',
   };
   if(activity?.registration_open===false)return {
     title:'Registration closed',tone:'warning',

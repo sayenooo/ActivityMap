@@ -1,5 +1,5 @@
-import {currentLoadedMenu281} from './currentLoadedMenu281';
-import type {MenuMessage281} from './currentLoadedMenu281';
+import {currentLoadedMenu281} from './currentLoadedMenu281.ts';
+import type {MenuMessage281} from './currentLoadedMenu281.ts';
 
 /** v285: a group menu action must use the exact message from the LAST
  * committed, foreground history and the current long-press opening.

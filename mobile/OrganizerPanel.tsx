@@ -1,5 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
+import {ACTIVITY_CATEGORIES340} from './activityCategories340';
+import AttendanceCorrection306 from './AttendanceCorrection306';
+import {stationLabel306,validRevision306} from './attendanceUi306';
+import {parseCoordinatePair313,validCoordinatePair313} from './coordinateInput313';
+import {managementActionCurrent314} from './managementAction314';
+import {managementReadCurrent324} from './managementRead324';
+import {ExploreReadEpoch312} from './exploreRefresh312';
 import { ActivityIndicator, Alert, Button, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { Platform } from 'react-native';
@@ -48,6 +56,7 @@ type Attendee = {
   attendance_status: 'JOINED' | 'CHECKED_IN';
   checked_in_at: string | null;
   check_in_method: 'RFID' | 'MANUAL' | null;
+  attendance_revision?: number;
 };
 
 type Station = {
@@ -55,6 +64,7 @@ type Station = {
   label: string;
   activity_id: string | null;
   available: boolean;
+  last_seen?: string | null;
 };
 
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -105,6 +115,8 @@ export default function OrganizerPanel({
   const [stationsLoaded, setStationsLoaded] = useState(false);
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [categoryPickerOpen,setCategoryPickerOpen]=useState(false);
+  const [customCategoryOpen,setCustomCategoryOpen]=useState(false);
   const [timeInputs, setTimeInputs] = useState<TimeInputs | null>(null);
   // v54: only explicit, scoped drafts; never restore an edit automatically.
   const [recoverableDraft,setRecoverableDraft]=useState<OrganizerDraftSnapshot54|null>(null);
@@ -127,6 +139,12 @@ export default function OrganizerPanel({
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [error, setError] = useState('');
   const detailsRequestId = useRef(0);
+  const organizedReads315=useRef(new ExploreReadEpoch312());
+  const organizedScope315=useRef({token,accountId,request});
+  if(organizedScope315.current.token!==token||organizedScope315.current.accountId!==accountId||organizedScope315.current.request!==request){
+    organizedReads315.current.begin();
+    organizedScope315.current={token,accountId,request};
+  }
   const actionInFlight = useRef(false);
   const [clock, setClock] = useState(Date.now());
   useEffect(() => {
@@ -137,6 +155,28 @@ export default function OrganizerPanel({
   }, [isForeground]);
 
   const selected = organized.find(activity => activity.id === selectedId) ?? null;
+  const stateContext310=useRef({token,accountId,isForeground,selected});
+  const managementEpoch314=useRef(0);
+  const detailsEpoch324=useRef(-1);
+  const previousScope314=stateContext310.current;
+  if(previousScope314.token!==token||previousScope314.accountId!==accountId||previousScope314.isForeground!==isForeground)
+    managementEpoch314.current+=1;
+  const renderedEpoch314=managementEpoch314.current;
+  stateContext310.current={token,accountId,isForeground,selected};
+  const latestRoster314=useRef({attendance,attendanceLoaded,stations,stationsLoaded});
+  latestRoster314.current={attendance,attendanceLoaded,stations,stationsLoaded};
+  function captureManagement314(eventId:string){
+    return {epoch:renderedEpoch314,requestId:detailsRequestId.current,eventId};
+  }
+  function currentManagement314(ticket:ReturnType<typeof captureManagement314>){
+    const context=stateContext310.current;
+    return detailsEpoch324.current===managementEpoch314.current&&managementActionCurrent314(ticket,{
+      epoch:managementEpoch314.current,requestId:detailsRequestId.current,
+      eventId:context.selected?.id??null,isForeground:context.isForeground,status:context.selected?.status??null,
+    });
+  }
+  const statePrompt310=useRef<object|null>(null);
+  useEffect(()=>{statePrompt310.current=null;pendingArrivalRef.current=null;return()=>{statePrompt310.current=null;pendingArrivalRef.current=null;};},[token,accountId,isForeground,selectedId]);
   // Organizer List v30.0 only refines /me/organized; it never asks for other users' events.
   const matchingOrganized = filterOrganizedEvents(organized, organizedQuery, organizedFilter, clock);
   const displayedOrganized = matchingOrganized.slice(0, organizedLimit);
@@ -152,9 +192,8 @@ export default function OrganizerPanel({
   // Organizer Roster v33.0: local ID/name search, filters and manageable paging.
   const matchedRoster = searchOrganizerRoster(attendance, attendanceView, rosterQuery, rosterNames);
   const visibleAttendance = rosterPage(matchedRoster.matches, rosterLimit);
-  const coordinate = draft ? { latitude: Number(draft.latitude), longitude: Number(draft.longitude) } : null;
-  const validCoordinate = !!coordinate && Number.isFinite(coordinate.latitude) &&
-    Number.isFinite(coordinate.longitude) && Math.abs(coordinate.latitude) <= 90 && Math.abs(coordinate.longitude) <= 180;
+  const coordinate = draft ? parseCoordinatePair313(draft.latitude,draft.longitude) : null;
+  const validCoordinate = coordinate!==null;
   // v52: this is advisory only; submit still runs validateActivityDraft.
   let reviewSchedule:{start:string;end:string}|null=null;
   if(draft&&timeInputs){
@@ -219,19 +258,20 @@ export default function OrganizerPanel({
   // list without destroying an open form or a selected activity.
   useEffect(() => {
     let active = true;
-    setOrganized([]); setOrganizedLoaded(false); setOrganizedLoadFailed(false);
+    const ticket=organizedReads315.current.begin();
+    setOrganizedLoaded(false); setOrganizedLoadFailed(false); setScheduleAcknowledged(false);
     void request<ManagedActivity[]>('/me/organized', token)
       .then(rows => {
-        if (!active) return;
+        if (!active||!organizedReads315.current.isCurrent(ticket)) return;
         if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
         setOrganized(rows);
         setOrganizedLoaded(true);
         setOrganizedLoadFailed(false);
         setScheduleAcknowledged(false);
       })
-      .catch(() => { if (active) { setOrganizedLoadFailed(true); setError('Could not refresh organized activities.'); } });
+      .catch(() => { if (active&&organizedReads315.current.isCurrent(ticket)) { setOrganizedLoaded(false); setOrganizedLoadFailed(true); setScheduleAcknowledged(false); setError('Could not refresh organized activities.'); } });
     return () => { active = false; };
-  }, [token, request]);
+  }, [token, accountId, request]);
   useEffect(() => {
     let active=true;
     setJoinedSchedules([]);
@@ -256,11 +296,13 @@ export default function OrganizerPanel({
       });
     return ()=>{active=false;};
   },[token,request]);
-  useEffect(() => () => { detailsRequestId.current += 1; }, []);
+  useEffect(() => () => { detailsRequestId.current += 1; organizedReads315.current.begin(); }, []);
 
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
     setDraft(next);
+    setCategoryPickerOpen(false);
+    setCustomCategoryOpen(!!next && !ACTIVITY_CATEGORIES340.some(option=>option.toLowerCase()===next.category.trim().toLowerCase()));
     setDraftSaveStatus('pending');
     setTimeInputs(next ? toTimeInputs(next) : null);
     setOpenSchedulePicker(null);
@@ -542,7 +584,7 @@ export default function OrganizerPanel({
             accessibilityLabel={`Type ${label} date manually`}
             autoCorrect={false} maxLength={10} placeholder="20.11.2026"
             value={timeInputs[key].date}
-            onChangeText={value=>changeTime(key,'date',value)} />
+            onChangeText={value=>changeTime(key,'date',value)} placeholderTextColor={NIGHT334.muted} />
         </View>
         <View style={styles.half}>
           <Text style={styles.hint}>Time · 24-hour</Text>
@@ -550,7 +592,7 @@ export default function OrganizerPanel({
             accessibilityLabel={`Type ${label} time manually`}
             autoCorrect={false} maxLength={5} placeholder="15:00"
             value={timeInputs[key].time}
-            onChangeText={value=>changeTime(key,'time',value)} />
+            onChangeText={value=>changeTime(key,'time',value)} placeholderTextColor={NIGHT334.muted} />
         </View>
       </View>}
     </View>;
@@ -562,27 +604,44 @@ export default function OrganizerPanel({
     setDraft(previous => previous ? { ...previous, [key]: value } : previous);
   }
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void>, acceptError:()=>boolean=()=>true) {
     // Prevent duplicate publishes and lifecycle requests before a rerender.
     if (actionInFlight.current) return;
     actionInFlight.current = true;
     setBusy(true); setError('');
     try { await work(); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Request failed. Please retry.'); }
+    catch (reason) { if(acceptError())setError(reason instanceof Error ? reason.message : 'Request failed. Please retry.'); }
     finally { actionInFlight.current = false; setBusy(false); }
   }
 
   async function refreshOrganized() {
-    const rows=await request<ManagedActivity[]>('/me/organized', token);
-    if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
-    setOrganized(rows);
-    setOrganizedLoaded(true);
-    setOrganizedLoadFailed(false);
-    setScheduleAcknowledged(false);
+    const scope=organizedScope315.current;
+    if(scope.token!==token||scope.accountId!==accountId||scope.request!==request)return;
+    const ticket=organizedReads315.current.begin();
+    setOrganizedLoaded(false);setOrganizedLoadFailed(false);setScheduleAcknowledged(false);
+    try{
+      const rows=await request<ManagedActivity[]>('/me/organized', token);
+      if(!organizedReads315.current.isCurrent(ticket))return;
+      if(!Array.isArray(rows))throw new Error('Invalid organized activities response');
+      setOrganized(rows);
+      setOrganizedLoaded(true);
+      setOrganizedLoadFailed(false);
+    }catch(reason){
+      if(!organizedReads315.current.isCurrent(ticket))return;
+      setOrganizedLoaded(false);setOrganizedLoadFailed(true);
+      setError(reason instanceof Error?reason.message:'Could not refresh organized activities.');
+    }
   }
 
   async function showDetails(activity: ManagedActivity) {
+    if(!isForeground||renderedEpoch314!==managementEpoch314.current)return;
     const requestId = ++detailsRequestId.current;
+    const epoch=renderedEpoch314;
+    detailsEpoch324.current=epoch;
+    const current324=()=>managementReadCurrent324({epoch,requestId},{
+      epoch:managementEpoch314.current,requestId:detailsRequestId.current,
+      isForeground:stateContext310.current.isForeground,
+    });
     if (selectedId !== activity.id) {
       pendingArrivalRef.current = null;
       setCheckInNotice('');
@@ -605,13 +664,13 @@ export default function OrganizerPanel({
     // A late reply after event switch/close is ignored by request ID.
     void request<unknown>('/activities/' + activity.id + '/members', token)
       .then(rows => {
-        if (detailsRequestId.current !== requestId) return;
+        if (!current324()) return;
         const ok = Array.isArray(rows);
         setRosterDirectory(ok ? rows : null);
         setRosterNamesAvailable(ok);
       })
       .catch(() => {
-        if (detailsRequestId.current !== requestId) return;
+        if (!current324()) return;
         setRosterDirectory(null);
         setRosterNamesAvailable(false);
       });
@@ -622,7 +681,7 @@ export default function OrganizerPanel({
         request<Attendee[]>('/activities/' + activity.id + '/attendance', token),
         request<Station[]>('/stations', token),
       ]);
-      if (detailsRequestId.current !== requestId) return;
+      if (!current324()) return;
       const attendanceOk = attendeeResult.status === 'fulfilled' && Array.isArray(attendeeResult.value);
       const stationsOk = stationResult.status === 'fulfilled' && Array.isArray(stationResult.value);
       setAttendance(attendanceOk ? attendeeResult.value : []);
@@ -632,12 +691,26 @@ export default function OrganizerPanel({
       if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
       }
-    } finally { if (detailsRequestId.current === requestId) setLoadingDetails(false); }
+    } finally { if (current324()) setLoadingDetails(false); }
   }
+
+  // v324: on a token/foreground change, old reads are already invalidated by
+  // the render epoch. Refresh the current selection using the new scope.
+  useEffect(()=>{
+    detailsRequestId.current+=1;
+    detailsEpoch324.current=-1;
+    setAttendance([]);setStations([]);setAttendanceLoaded(false);setStationsLoaded(false);
+    setRosterDirectory(null);setRosterNamesAvailable(false);setLoadingDetails(false);
+    setCheckInNotice('');
+    const activity=stateContext310.current.selected;
+    if(isForeground&&activity)void showDetails(activity);
+  },[token,accountId,isForeground]);
 
   // Organizer Navigation v29.0: one close path also invalidates in-flight roster requests.
   function closeManagement() {
     detailsRequestId.current += 1;
+    detailsEpoch324.current=-1;
+    statePrompt310.current=null;
     pendingArrivalRef.current = null;
     setCheckInNotice('');
     setSelectedId(null);
@@ -688,6 +761,9 @@ export default function OrganizerPanel({
       // A temporary discovery-network error must not invite a duplicate publish.
       draftWriteSuppressedRef.current=true;
       draftSnapshotRef.current=null;
+      // A read started before this confirmed mutation must not undo it.
+      organizedReads315.current.begin();
+      setScheduleAcknowledged(false);
       setOrganized(previous => [saved, ...previous.filter(item => item.id !== saved.id)]
         .sort((left, right) => left.start_at.localeCompare(right.start_at)));
       setRecoverableDraft(null);
@@ -704,21 +780,36 @@ export default function OrganizerPanel({
   }
 
   function changeState(status: 'COMPLETED' | 'CANCELLED') {
-    if (!selected) return;
+    if (!selected || selected.status!=='ACTIVE' || !isForeground ||
+        actionInFlight.current || statePrompt310.current) return;
+    const activityId=selected.id, requestId=detailsRequestId.current;
+    const prompt={};statePrompt310.current=prompt;
+    const clearPrompt=()=>{if(statePrompt310.current===prompt)statePrompt310.current=null;};
+    const sameSession=()=>stateContext310.current.token===token&&
+      stateContext310.current.accountId===accountId&&stateContext310.current.isForeground;
+    const sameView=()=>sameSession()&&detailsRequestId.current===requestId&&
+      stateContext310.current.selected?.id===activityId;
     Alert.alert(status === 'CANCELLED' ? 'Cancel activity?' : 'Complete activity?',
-      status === 'CANCELLED' ? 'Registration stops immediately. The chat becomes read-only.' :
-        'Registration and check-in stop. The chat follows its scheduled closing time.',
-      [{ text: 'Keep activity', style: 'cancel' }, { text: 'Confirm', style: 'destructive', onPress: () => {
-        void run(async () => {
-          await request('/activities/' + selected.id + '/state', token, 'PATCH', { status });
-          // A successful state RPC is authoritative. Avoid a second GET that
-          // could fail and falsely suggest the cancellation/completion failed.
-          const changed: ManagedActivity = { ...selected, status, registration_open: false };
-          setOrganized(previous => previous.map(item => item.id === changed.id ? changed : item));
-          await onSaved(changed, false);
-          await showDetails(changed);
-        });
-      } }]);
+      status === 'CANCELLED' ? 'Registration and chat access stop immediately.' :
+        'Registration, check-in and event chat access stop.',
+      [{ text: 'Keep activity', style: 'cancel', onPress:clearPrompt },
+        { text: 'Confirm', style: 'destructive', onPress: () => {
+          if(statePrompt310.current!==prompt||!sameView()||actionInFlight.current||
+             stateContext310.current.selected?.status!=='ACTIVE'){clearPrompt();return;}
+          clearPrompt();
+          void run(async () => {
+            await request('/activities/' + activityId + '/state', token, 'PATCH', { status });
+            if(!sameSession())return;
+            // Preserve other current event fields; never reopen a departed view.
+            const changed:ManagedActivity={...selected,status,registration_open:false};
+            organizedReads315.current.begin();
+            setScheduleAcknowledged(false);
+            setOrganized(previous=>previous.map(item=>item.id===activityId?{...item,status,registration_open:false}:item));
+            await onSaved(changed,false);
+            if(sameView())await showDetails(changed);
+          });
+        } }],
+      {cancelable:true,onDismiss:clearPrompt});
   }
 
   function confirmArrival(person: Attendee) {
@@ -728,6 +819,8 @@ export default function OrganizerPanel({
     const activity = selected;
     if (!activity || !canConfirmArrival(activity, person, Date.now()) ||
         actionInFlight.current || pendingArrivalRef.current) return;
+    const ticket=captureManagement314(activity.id);
+    if(!currentManagement314(ticket)||!latestRoster314.current.attendanceLoaded)return;
     const requestId = detailsRequestId.current;
     const confirmation = { activityId: activity.id, userId: person.user_id, requestId };
     pendingArrivalRef.current = confirmation;
@@ -741,9 +834,11 @@ export default function OrganizerPanel({
     Alert.alert('Confirm arrival?', `Is ${label} physically present? This action is recorded.`,
       [{ text: 'Not yet', style: 'cancel', onPress: clearPrompt },
         { text: 'Confirm arrival', onPress: () => {
+          const roster=latestRoster314.current;
+          const latestPerson=roster.attendance.find(row=>row.user_id===person.user_id);
           if (pendingArrivalRef.current !== confirmation ||
-              detailsRequestId.current !== requestId ||
-              !canConfirmArrival(activity, person, Date.now()) || actionInFlight.current) {
+              detailsRequestId.current !== requestId || !currentManagement314(ticket) ||
+              !roster.attendanceLoaded || !canConfirmArrival(stateContext310.current.selected, latestPerson, Date.now()) || actionInFlight.current) {
             clearPrompt();
             return;
           }
@@ -751,21 +846,27 @@ export default function OrganizerPanel({
           void run(async () => {
             await request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST');
             // A closed/switching panel must not reopen the old event.
-            if (detailsRequestId.current !== requestId) return;
+            if (!currentManagement314(ticket)) return;
             setCheckInNotice(`Arrival recorded for ${label}.`);
-            await showDetails(activity);
-          }).finally(clearPrompt);
+            await showDetails(stateContext310.current.selected!);
+          },()=>currentManagement314(ticket)).finally(clearPrompt);
         } }],
       { cancelable: true, onDismiss: clearPrompt });
   }
 
   async function assignStation(station: Station) {
     if (!selected) return;
+    const activityId=selected.id,ticket=captureManagement314(activityId);
+    const current=latestRoster314.current;
+    const latestStation=current.stations.find(row=>row.id===station.id);
+    if(!currentManagement314(ticket)||!stateContext310.current.selected?.attendance_enabled||
+       !current.stationsLoaded||!latestStation||(!latestStation.available&&latestStation.activity_id!==activityId))return;
     await run(async () => {
-      await request('/stations/' + station.id + '/assignment', token, 'PUT', { activity_id: selected.id });
-      await showDetails(selected);
+      await request('/stations/' + station.id + '/assignment', token, 'PUT', { activity_id: activityId });
+      if(!currentManagement314(ticket))return;
       Alert.alert('Station assigned', 'Check the station screen confirms the correct event before scans.');
-    });
+      await showDetails(stateContext310.current.selected!);
+    },()=>currentManagement314(ticket));
   }
 
   const canCheckIn = organizerCheckInOpen(selected, clock);
@@ -785,7 +886,7 @@ export default function OrganizerPanel({
       </Pressable>
     </View>
     {!!error && <Text style={styles.error}>{error}</Text>}
-    {busy && <ActivityIndicator />}
+    {busy && <ActivityIndicator color={NIGHT334.accent} />}
     {selected && <View style={styles.editor}>
       <View style={styles.managementHeader}>
         <Text accessibilityRole="header" style={[styles.heading, styles.managementTitle]}>
@@ -821,7 +922,7 @@ export default function OrganizerPanel({
           </View>
         </View>}
       </>}
-      {loadingDetails && <ActivityIndicator />}
+      {loadingDetails && <ActivityIndicator color={NIGHT334.accent} />}
       <Text style={styles.label}>Attendance</Text>
       {attendanceLoaded && <>
         <View style={styles.attendanceSummary}>
@@ -880,7 +981,7 @@ export default function OrganizerPanel({
             placeholder="Search name or participant ID"
             style={styles.rosterSearchInput} value={rosterQuery}
             autoCapitalize="none" autoCorrect={false} maxLength={80}
-            onChangeText={value => { setRosterQuery(value); setRosterLimit(12); }} />
+            onChangeText={value => { setRosterQuery(value); setRosterLimit(12); }} placeholderTextColor={NIGHT334.muted} />
           {!!rosterQuery && <Pressable accessibilityRole="button"
             accessibilityLabel="Clear participant search"
             onPress={() => { setRosterQuery(''); setRosterLimit(12); }}
@@ -944,6 +1045,16 @@ export default function OrganizerPanel({
               onPress={() => confirmArrival(person)}>
               <Text style={styles.quickConfirmText}>✓ Confirm present</Text>
             </Pressable>}
+          {isForeground&&validRevision306(person.attendance_revision)&&
+            <AttendanceCorrection306 key={accountId+':'+selected.id+':'+person.user_id+':'+person.attendance_revision}
+              activityId={selected.id} userId={person.user_id} token={token}
+              revision={person.attendance_revision} status={person.attendance_status}
+              disabled={busy||loadingDetails}
+              canCorrect={person.left_at===null&&(person.attendance_status==='CHECKED_IN'||canConfirmArrival(selected,person,clock))}
+              canConfirmNow={()=>canConfirmArrival(selected,person,Date.now())}
+              request={request} onChanged={()=>{void showDetails(selected);}}/>}
+          {!validRevision306(person.attendance_revision)&&
+            <Text style={styles.hint}>Correction history unavailable on this server version.</Text>}
         </View>)}
         {visibleAttendance.length < matchedRoster.matches.length &&
           <Pressable accessibilityRole="button" accessibilityLabel="Show more participants"
@@ -973,7 +1084,10 @@ export default function OrganizerPanel({
         {stationsLoaded && stations.length === 0 &&
           <Text style={styles.hint}>No enabled stations are configured.</Text>}
         {stations.map(station => <View key={station.id} style={styles.item}>
-          <Text>{station.label}</Text>
+          <Text style={styles.stationTitle306}>{station.label}</Text>
+          <Text style={styles.stationStatus306}>{stationLabel306(station.last_seen,clock)}</Text>
+          {typeof station.last_seen==='string'&&Number.isFinite(Date.parse(station.last_seen))&&
+            <Text style={styles.hint}>Last seen: {displayEventTime(station.last_seen)} · Refresh for latest status</Text>}
           <Text style={styles.hint}>{station.activity_id === selected.id ? 'Assigned to this event' :
             station.available ? 'Available' : 'In use by another activity'}</Text>
           {selected.status === 'ACTIVE' && (station.available || station.activity_id === selected.id) &&
@@ -1071,43 +1185,57 @@ export default function OrganizerPanel({
         <Text style={styles.label}>Activity title *</Text>
         <TextInput accessibilityLabel="Activity title" style={styles.input}
           placeholder="e.g. Weekend lacrosse practice" value={draft.title} maxLength={120}
-          onChangeText={value => change('title', value)} />
+          onChangeText={value => change('title', value)} placeholderTextColor={NIGHT334.muted} />
         <Text style={styles.counter}>{remainingCharacters(draft.title, 120)} characters left</Text>
 
         <Text style={styles.label}>Category *</Text>
-        <View style={styles.categoryOptions}>
-          {['Sports', 'Study', 'Social', 'Arts', 'Outdoors'].map(option =>
-            <Pressable key={option} accessibilityRole="button"
-              accessibilityLabel={`Choose ${option} category`}
-              accessibilityState={{ selected: draft.category === option }}
-              style={[styles.categoryOption,
-                draft.category === option && styles.categoryOptionSelected]}
-              onPress={() => change('category', option)}>
-              <View style={[styles.categoryIcon111,
-                {backgroundColor:activityCategoryVisual108(option).tint}]}>
-                <Text style={styles.categoryEmoji111}>
-                  {activityCategoryVisual108(option).symbol}
-                </Text>
-              </View>
-              <Text style={[styles.categoryText,
-                draft.category === option && styles.categoryTextSelected]}>
-                {option}
-              </Text>
-              <Text style={[styles.categoryArrow111,
-                draft.category === option && styles.categoryArrowActive111]}>
-                {draft.category === option?'✓':'›'}
-              </Text>
-            </Pressable>)}
-        </View>
-        <TextInput accessibilityLabel="Activity category" style={styles.input}
-          placeholder="Or type a category" value={draft.category} maxLength={60}
-          onChangeText={value => change('category', value)} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Choose activity category"
+          accessibilityState={{expanded:categoryPickerOpen}}
+          onPress={()=>setCategoryPickerOpen(open=>!open)} style={styles.categoryPickerSummary}>
+          <View style={[styles.categoryIcon111,{backgroundColor:activityCategoryVisual108(draft.category).tint}]}>
+            <Text style={styles.categoryEmoji111}>{activityCategoryVisual108(draft.category).symbol}</Text>
+          </View>
+          <Text style={styles.categoryText} numberOfLines={2}>{draft.category.trim()||'Choose a category'}</Text>
+          <Text style={styles.categoryArrow111}>{categoryPickerOpen?'⌃':'⌄'}</Text>
+        </Pressable>
+        {categoryPickerOpen && <View style={styles.categoryPickerBody}>
+          <View style={styles.categoryOptions}>
+            {ACTIVITY_CATEGORIES340.map(option =>
+              <Pressable key={option} accessibilityRole="button"
+                accessibilityLabel={`Choose ${option} category`}
+                accessibilityState={{selected:!customCategoryOpen&&draft.category.trim().toLowerCase()===option.toLowerCase()}}
+                style={[styles.categoryOption,
+                  !customCategoryOpen&&draft.category.trim().toLowerCase()===option.toLowerCase()&&styles.categoryOptionSelected]}
+                onPress={()=>{change('category',option);setCustomCategoryOpen(false);setCategoryPickerOpen(false);}}>
+                <View style={[styles.categoryIcon111,{backgroundColor:activityCategoryVisual108(option).tint}]}>
+                  <Text style={styles.categoryEmoji111}>{activityCategoryVisual108(option).symbol}</Text>
+                </View>
+                <Text style={styles.categoryText}>{option}</Text>
+              </Pressable>)}
+            <Pressable accessibilityRole="button" accessibilityLabel="Use a custom category"
+              accessibilityState={{selected:customCategoryOpen}}
+              style={[styles.categoryOption,customCategoryOpen&&styles.categoryOptionSelected]}
+              onPress={()=>setCustomCategoryOpen(true)}>
+              <Text style={styles.categoryText}>＋ Custom category</Text>
+            </Pressable>
+          </View>
+          {customCategoryOpen && <View style={styles.categoryPickerBody}>
+            <TextInput accessibilityLabel="Activity category" style={styles.input}
+              placeholder="e.g. Photography" placeholderTextColor={NIGHT334.muted} value={draft.category} maxLength={60}
+              onChangeText={value => change('category', value)} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Done choosing category"
+              disabled={!draft.category.trim()} accessibilityState={{disabled:!draft.category.trim()}}
+              style={styles.categoryPickerDone} onPress={()=>setCategoryPickerOpen(false)}>
+              <Text style={styles.categoryTextSelected}>Done</Text>
+            </Pressable>
+          </View>}
+        </View>}
 
         <Text style={styles.label}>Description</Text>
         <TextInput accessibilityLabel="Activity description" style={[styles.input, styles.descriptionInput]}
           placeholder="What will happen? What should participants bring?"
           value={draft.description} multiline textAlignVertical="top"
-          maxLength={3000} onChangeText={value => change('description', value)} />
+          maxLength={3000} onChangeText={value => change('description', value)} placeholderTextColor={NIGHT334.muted} />
         <Text style={styles.counter}>{remainingCharacters(draft.description, 3000)} characters left</Text>
       </View>}
 
@@ -1117,19 +1245,19 @@ export default function OrganizerPanel({
         <Text style={styles.label}>Location name *</Text>
         <TextInput accessibilityLabel="Activity location name" style={styles.input}
           placeholder="e.g. Sejong University sports field" value={draft.locationName}
-          onChangeText={value => change('locationName', value)} maxLength={200} />
+          onChangeText={value => change('locationName', value)} maxLength={200} placeholderTextColor={NIGHT334.muted} />
         <Text style={styles.hint}>Tap the map to place your event pin. The initial marker is at Sejong University; move it to your actual venue.</Text>
         <MapView provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
           style={styles.map} mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
           key={editing?.id ?? 'new'}
           initialRegion={{
-            latitude: editing?.latitude ?? 37.5503, longitude: editing?.longitude ?? 127.0731,
+            latitude: coordinate?.latitude ?? 37.5503, longitude: coordinate?.longitude ?? 127.0731,
             latitudeDelta: 0.02, longitudeDelta: 0.02,
           }}
           onPress={event => {
             const { latitude, longitude } = event.nativeEvent.coordinate;
-            change('latitude', String(latitude));
-            change('longitude', String(longitude));
+            if(!validCoordinatePair313(latitude,longitude))return;
+            setDraft(previous=>previous?{...previous,latitude:String(latitude),longitude:String(longitude)}:previous);
           }}>
           {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
           {validCoordinate && coordinate && <Marker coordinate={coordinate} />}
@@ -1142,11 +1270,12 @@ export default function OrganizerPanel({
         {showCoordinates && <View style={styles.row}>
           <TextInput style={[styles.input, styles.half]} placeholder="Latitude"
             accessibilityLabel="Latitude" keyboardType="numbers-and-punctuation"
-            value={draft.latitude} onChangeText={value => change('latitude', value)} />
+            value={draft.latitude} onChangeText={value => change('latitude', value)} placeholderTextColor={NIGHT334.muted} />
           <TextInput style={[styles.input, styles.half]} placeholder="Longitude"
             accessibilityLabel="Longitude" keyboardType="numbers-and-punctuation"
-            value={draft.longitude} onChangeText={value => change('longitude', value)} />
+            value={draft.longitude} onChangeText={value => change('longitude', value)} placeholderTextColor={NIGHT334.muted} />
         </View>}
+        {!validCoordinate&&<Text accessibilityLiveRegion="polite" style={styles.hint}>Choose a valid map location or enter latitude and longitude.</Text>}
 
         {!editing && <Pressable accessibilityRole="button"
           accessibilityLabel="Quick test: event starts in 10 min"
@@ -1165,7 +1294,7 @@ export default function OrganizerPanel({
         <Text style={styles.label}>Capacity</Text>
         <TextInput accessibilityLabel="Event capacity" style={styles.input}
           placeholder="Leave blank for unlimited" value={draft.capacity}
-          keyboardType="number-pad" onChangeText={value => change('capacity', value)} />
+          keyboardType="number-pad" onChangeText={value => change('capacity', value)} placeholderTextColor={NIGHT334.muted} />
         <View style={styles.settingRow}>
           <View style={styles.settingText}>
             <Text style={styles.label}>Registration open</Text>
@@ -1311,7 +1440,7 @@ export default function OrganizerPanel({
             placeholder="Search by name, category or place"
             style={styles.organizedSearchInput} value={organizedQuery} maxLength={120}
             autoCapitalize="none" autoCorrect={false} returnKeyType="search"
-            onChangeText={value => { setOrganizedQuery(value); setOrganizedLimit(20); }} />
+            onChangeText={value => { setOrganizedQuery(value); setOrganizedLimit(20); }} placeholderTextColor={NIGHT334.muted} />
           {!!organizedQuery && <Pressable accessibilityRole="button" accessibilityLabel="Clear organized event search"
             onPress={() => { setOrganizedQuery(''); setOrganizedLimit(20); }}
             style={styles.organizedClearSearch}>
@@ -1390,7 +1519,7 @@ export default function OrganizerPanel({
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles336=StyleSheet.create({
   section:{padding:15,borderWidth:1,borderColor:AM108.border,
     borderRadius:21,gap:12,backgroundColor:AM108.surface},
   editor:{padding:16,borderRadius:21,borderColor:AM108.border,
@@ -1445,6 +1574,8 @@ const styles = StyleSheet.create({
     alignItems: 'center' },
   managementRefreshText: { color: '#2e658f', fontSize: 12, fontWeight: '800' },
   managementStations: { gap: 9 },
+  stationTitle306:{fontSize:15,fontWeight:'800',color:AM108.ink},
+  stationStatus306:{fontSize:13,fontWeight:'700',color:AM108.primaryDark},
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
   organizedCard:{backgroundColor:AM108.surface,borderRadius:20,borderWidth:1,
     borderColor:AM108.border,paddingHorizontal:16,paddingVertical:15,gap:9},
@@ -1602,16 +1733,19 @@ const styles = StyleSheet.create({
     letterSpacing:-0.3},
   counter: { fontSize: 10, color: '#788ba1', textAlign: 'right', marginTop: -5 },
   descriptionInput: { minHeight: 100 },
-  categoryOptions:{flexDirection:'row',gap:9,flexWrap:'wrap'},
-  categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:126,minHeight:73,
+  categoryPickerSummary:{flexDirection:'row',alignItems:'center',minHeight:52,gap:9,paddingHorizontal:10,paddingVertical:7,borderRadius:13,borderWidth:1,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  categoryPickerBody:{gap:8},
+  categoryPickerDone:{minHeight:44,alignItems:'center',justifyContent:'center',backgroundColor:NIGHT334.selection,borderRadius:12},
+  categoryOptions:{flexDirection:'row',gap:7,flexWrap:'wrap'},
+  categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:112,minHeight:48,
     flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:10,
     paddingVertical:10,borderRadius:16,backgroundColor:AM108.surface,
     borderWidth:1,borderColor:AM108.border},
   categoryOptionSelected:{backgroundColor:AM108.primarySoft,
     borderColor:AM108.primary},
-  categoryIcon111:{width:35,height:35,borderRadius:12,
+  categoryIcon111:{width:28,height:28,borderRadius:9,
     alignItems:'center',justifyContent:'center'},
-  categoryEmoji111:{fontSize:19},
+  categoryEmoji111:{fontSize:16},
   categoryArrow111:{fontSize:18,fontWeight:'900',color:'#9BA7B6'},
   categoryArrowActive111:{color:AM108.primary},
   categoryText:{flex:1,color:AM108.ink,fontSize:12,fontWeight:'900'},
@@ -1651,3 +1785,160 @@ const styles = StyleSheet.create({
     backgroundColor:AM108.primary,borderRadius:16,paddingHorizontal:12},
   primaryActionText:{color:'#FFFFFF',fontWeight:'900',fontSize:14},
 });
+
+// v336: presentation-only night palette, existing organizer actions unchanged.
+const styles={...baseStyles336,...StyleSheet.create({
+  section:{...baseStyles336.section,borderWidth:0,backgroundColor:NIGHT334.canvas,borderRadius:0,padding:0},
+  editor:{...baseStyles336.editor,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18,padding:14},
+  draftRecovery:{...baseStyles336.draftRecovery,borderColor:NIGHT334.accent,backgroundColor:NIGHT334.selection},
+  draftRecoveryTitle:{...baseStyles336.draftRecoveryTitle,color:NIGHT334.text},
+  draftRecoveryInfo:{...baseStyles336.draftRecoveryInfo,color:NIGHT334.muted},
+  draftPrimaryButton:{...baseStyles336.draftPrimaryButton,backgroundColor:NIGHT334.accent},
+  draftPrimaryText:{...baseStyles336.draftPrimaryText,color:NIGHT334.onAccent},
+  draftSecondaryButton:{...baseStyles336.draftSecondaryButton,backgroundColor:NIGHT334.control},
+  draftSecondaryText:{...baseStyles336.draftSecondaryText,color:NIGHT334.accent},
+  draftSaveHint:{...baseStyles336.draftSaveHint,color:NIGHT334.greenText},
+  draftStorageWarning:{...baseStyles336.draftStorageWarning,color:NIGHT334.noticeText,backgroundColor:NIGHT334.notice},
+  hubContainer:{...baseStyles336.hubContainer,borderWidth:0,backgroundColor:NIGHT334.canvas,borderRadius:0,padding:0,gap:10},
+  hubHeading:{...baseStyles336.hubHeading,color:NIGHT334.text},
+  hubMetric:{...baseStyles336.hubMetric,backgroundColor:NIGHT334.control,paddingVertical:10,borderRadius:14},
+  hubMetricValue:{...baseStyles336.hubMetricValue,color:NIGHT334.accent},
+  hubMetricLabel:{...baseStyles336.hubMetricLabel,color:NIGHT334.muted},
+  hubSpotlight:{...baseStyles336.hubSpotlight,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  hubEyebrow:{...baseStyles336.hubEyebrow,color:NIGHT334.greenText},
+  hubEventTitle:{...baseStyles336.hubEventTitle,color:NIGHT334.text},
+  hubNote:{...baseStyles336.hubNote,color:NIGHT334.muted},
+  hubChatShortcut:{...baseStyles336.hubChatShortcut,backgroundColor:NIGHT334.control},
+  hubChatShortcutText:{...baseStyles336.hubChatShortcutText,color:NIGHT334.accent},
+  managementTitle:{...baseStyles336.managementTitle,color:NIGHT334.text},
+  managementClose:{...baseStyles336.managementClose,backgroundColor:NIGHT334.control},
+  managementCloseText:{...baseStyles336.managementCloseText,color:NIGHT334.accent},
+  managementStatus:{...baseStyles336.managementStatus,color:NIGHT334.accent},
+  managementMetaText:{...baseStyles336.managementMetaText,color:NIGHT334.muted},
+  managementDisclosure:{...baseStyles336.managementDisclosure,backgroundColor:NIGHT334.control},
+  managementDisclosureText:{...baseStyles336.managementDisclosureText,color:NIGHT334.accent},
+  managementChevron:{...baseStyles336.managementChevron,color:NIGHT334.accent},
+  managementActions:{...baseStyles336.managementActions,backgroundColor:NIGHT334.dangerSurface},
+  managementRefresh:{...baseStyles336.managementRefresh,backgroundColor:NIGHT334.control},
+  managementRefreshText:{...baseStyles336.managementRefreshText,color:NIGHT334.accent},
+  stationTitle306:{...baseStyles336.stationTitle306,color:NIGHT334.text},
+  stationStatus306:{...baseStyles336.stationStatus306,color:NIGHT334.accent},
+  item:{...baseStyles336.item,backgroundColor:NIGHT334.control},
+  organizedCard:{...baseStyles336.organizedCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  organizedCardTitle:{...baseStyles336.organizedCardTitle,color:NIGHT334.text},
+  organizedStatus:{...baseStyles336.organizedStatus,backgroundColor:NIGHT334.control,color:NIGHT334.muted},
+  organizedStatusActive:{...baseStyles336.organizedStatusActive,backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  organizedStatusCancelled:{...baseStyles336.organizedStatusCancelled,backgroundColor:NIGHT334.dangerSurface,color:NIGHT334.dangerText},
+  organizedCardMeta:{...baseStyles336.organizedCardMeta,color:NIGHT334.muted},
+  organizedManageButton:{...baseStyles336.organizedManageButton,backgroundColor:NIGHT334.accent},
+  organizedManageText:{...baseStyles336.organizedManageText,color:NIGHT334.onAccent},
+  organizedSecondaryButton:{...baseStyles336.organizedSecondaryButton,backgroundColor:NIGHT334.control},
+  organizedSecondaryText:{...baseStyles336.organizedSecondaryText,color:NIGHT334.accent},
+  organizedSearchRow:{...baseStyles336.organizedSearchRow,backgroundColor:NIGHT334.search,borderColor:NIGHT334.border,borderRadius:19},
+  organizedSearchIcon:{...baseStyles336.organizedSearchIcon,color:NIGHT334.muted},
+  organizedSearchInput:{...baseStyles336.organizedSearchInput,color:NIGHT334.text},
+  organizedClearSearchText:{...baseStyles336.organizedClearSearchText,color:NIGHT334.muted},
+  organizedFilterChip:{...baseStyles336.organizedFilterChip,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border,borderRadius:99},
+  organizedFilterChipActive:{...baseStyles336.organizedFilterChipActive,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  organizedFilterText:{...baseStyles336.organizedFilterText,color:NIGHT334.muted},
+  organizedFilterTextActive:{...baseStyles336.organizedFilterTextActive,color:NIGHT334.onAccent},
+  organizedCount:{...baseStyles336.organizedCount,color:NIGHT334.muted},
+  organizedEmpty:{...baseStyles336.organizedEmpty,backgroundColor:NIGHT334.surface},
+  organizedReset:{...baseStyles336.organizedReset,backgroundColor:NIGHT334.control},
+  organizedResetText:{...baseStyles336.organizedResetText,color:NIGHT334.accent},
+  organizedLoadMore:{...baseStyles336.organizedLoadMore,backgroundColor:NIGHT334.control},
+  organizedLoadMoreText:{...baseStyles336.organizedLoadMoreText,color:NIGHT334.accent},
+  heading:{...baseStyles336.heading,color:NIGHT334.text,fontSize:20},
+  label:{...baseStyles336.label,color:NIGHT334.text},
+  hint:{...baseStyles336.hint,color:NIGHT334.muted},
+  unreadNote:{...baseStyles336.unreadNote,color:NIGHT334.dangerText},
+  attendanceMetric:{...baseStyles336.attendanceMetric,backgroundColor:NIGHT334.control},
+  attendanceMetricValue:{...baseStyles336.attendanceMetricValue,color:NIGHT334.accent},
+  attendanceMetricLabel:{...baseStyles336.attendanceMetricLabel,color:NIGHT334.muted},
+  rosterSearchRow:{...baseStyles336.rosterSearchRow,borderColor:NIGHT334.border,backgroundColor:NIGHT334.search},
+  rosterSearchInput:{...baseStyles336.rosterSearchInput,color:NIGHT334.text},
+  rosterSearchClearText:{...baseStyles336.rosterSearchClearText,color:NIGHT334.accent},
+  rosterCount:{...baseStyles336.rosterCount,color:NIGHT334.muted},
+  rosterPersonName:{...baseStyles336.rosterPersonName,color:NIGHT334.text},
+  quickCheckInSummary:{...baseStyles336.quickCheckInSummary,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  quickCheckInTitle:{...baseStyles336.quickCheckInTitle,color:NIGHT334.greenText},
+  quickCheckInCount:{...baseStyles336.quickCheckInCount,color:NIGHT334.greenText},
+  quickProgressTrack:{...baseStyles336.quickProgressTrack,backgroundColor:NIGHT334.control},
+  quickProgressFill:{...baseStyles336.quickProgressFill,backgroundColor:NIGHT334.greenText},
+  quickWaitingButton:{...baseStyles336.quickWaitingButton,backgroundColor:NIGHT334.control},
+  quickWaitingButtonText:{...baseStyles336.quickWaitingButtonText,color:NIGHT334.greenText},
+  quickWaitingBadge:{...baseStyles336.quickWaitingBadge,color:NIGHT334.noticeText,backgroundColor:NIGHT334.notice},
+  quickPendingCard:{...baseStyles336.quickPendingCard,borderColor:NIGHT334.border,backgroundColor:NIGHT334.greenSurface},
+  quickConfirmButton:{...baseStyles336.quickConfirmButton,backgroundColor:NIGHT334.greenSurface},
+  quickConfirmText:{...baseStyles336.quickConfirmText,color:NIGHT334.greenText},
+  quickSuccess:{...baseStyles336.quickSuccess,backgroundColor:NIGHT334.greenSurface,color:NIGHT334.greenText},
+  rosterLoadMore:{...baseStyles336.rosterLoadMore,backgroundColor:NIGHT334.control},
+  rosterLoadMoreText:{...baseStyles336.rosterLoadMoreText,color:NIGHT334.accent},
+  attendanceFilter:{...baseStyles336.attendanceFilter,backgroundColor:NIGHT334.control},
+  attendanceFilterActive:{...baseStyles336.attendanceFilterActive,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  attendanceFilterText:{...baseStyles336.attendanceFilterText,color:NIGHT334.muted},
+  attendanceFilterTextActive:{...baseStyles336.attendanceFilterTextActive,color:NIGHT334.onAccent},
+  error:{...baseStyles336.error,color:NIGHT334.dangerText},
+  input:{...baseStyles336.input,borderColor:NIGHT334.border,backgroundColor:NIGHT334.search,color:NIGHT334.text},
+  dateTimePickerButton:{...baseStyles336.dateTimePickerButton,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border},
+  pickerActive:{...baseStyles336.pickerActive,borderColor:NIGHT334.accent,backgroundColor:NIGHT334.selection},
+  dateTimePickerHint:{...baseStyles336.dateTimePickerHint,color:NIGHT334.muted},
+  dateTimePickerValue:{...baseStyles336.dateTimePickerValue,color:NIGHT334.text},
+  manualScheduleText:{...baseStyles336.manualScheduleText,color:NIGHT334.accent},
+  timeGroup:{...baseStyles336.timeGroup,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  createButton:{...baseStyles336.createButton,backgroundColor:NIGHT334.accent},
+  createButtonText:{...baseStyles336.createButtonText,color:NIGHT334.onAccent},
+  refreshButton:{...baseStyles336.refreshButton,backgroundColor:NIGHT334.control},
+  refreshButtonText:{...baseStyles336.refreshButtonText,color:NIGHT334.accent},
+  wizardBanner111:{...baseStyles336.wizardBanner111,backgroundColor:NIGHT334.canvas,minHeight:0,padding:4,borderRadius:0},
+  wizardOrbit111:{...baseStyles336.wizardOrbit111,backgroundColor:NIGHT334.surface,opacity:0},
+  wizardOrbitInner111:{...baseStyles336.wizardOrbitInner111,backgroundColor:NIGHT334.surface,opacity:0},
+  wizardBannerEyebrowText111:{...baseStyles336.wizardBannerEyebrowText111,color:NIGHT334.accent},
+  wizardBannerSpark111:{...baseStyles336.wizardBannerSpark111,color:NIGHT334.accent},
+  wizardBannerTitle111:{...baseStyles336.wizardBannerTitle111,color:NIGHT334.text},
+  wizardBannerCaption111:{...baseStyles336.wizardBannerCaption111,color:NIGHT334.muted},
+  wizardProgressTrack111:{...baseStyles336.wizardProgressTrack111,backgroundColor:NIGHT334.control},
+  wizardProgressFill111:{...baseStyles336.wizardProgressFill111,backgroundColor:NIGHT334.accent},
+  stepItem:{...baseStyles336.stepItem,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border,borderRadius:13},
+  stepItemActive:{...baseStyles336.stepItemActive,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent},
+  stepItemCurrent111:{...baseStyles336.stepItemCurrent111,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent},
+  stepNumber111:{...baseStyles336.stepNumber111,backgroundColor:NIGHT334.control},
+  stepNumberActive111:{...baseStyles336.stepNumberActive111,backgroundColor:NIGHT334.accent},
+  stepNumberText111:{...baseStyles336.stepNumberText111,color:NIGHT334.muted},
+  stepNumberTextActive111:{...baseStyles336.stepNumberTextActive111,color:NIGHT334.onAccent},
+  stepText:{...baseStyles336.stepText,color:NIGHT334.muted},
+  stepTextActive:{...baseStyles336.stepTextActive,color:NIGHT334.accent},
+  formSectionEyebrow111:{...baseStyles336.formSectionEyebrow111,color:NIGHT334.accent},
+  formSectionTitle:{...baseStyles336.formSectionTitle,color:NIGHT334.text},
+  counter:{...baseStyles336.counter,color:NIGHT334.muted},
+  categoryOption:{...baseStyles336.categoryOption,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,minHeight:48},
+  categoryOptionSelected:{...baseStyles336.categoryOptionSelected,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent},
+  categoryArrow111:{...baseStyles336.categoryArrow111,color:NIGHT334.muted},
+  categoryArrowActive111:{...baseStyles336.categoryArrowActive111,color:NIGHT334.accent},
+  categoryText:{...baseStyles336.categoryText,color:NIGHT334.text},
+  categoryTextSelected:{...baseStyles336.categoryTextSelected,color:NIGHT334.accent},
+  linkText:{...baseStyles336.linkText,color:NIGHT334.accent},
+  demoButton:{...baseStyles336.demoButton,backgroundColor:NIGHT334.control},
+  demoButtonText:{...baseStyles336.demoButtonText,color:NIGHT334.accent},
+  settingRow:{...baseStyles336.settingRow,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  reviewCard:{...baseStyles336.reviewCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  reviewEyebrow111:{...baseStyles336.reviewEyebrow111,color:NIGHT334.accent},
+  reviewHeading:{...baseStyles336.reviewHeading,color:NIGHT334.text},
+  reviewNote:{...baseStyles336.reviewNote,color:NIGHT334.muted},
+  scheduleReview:{...baseStyles336.scheduleReview,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  scheduleReviewWarning:{...baseStyles336.scheduleReviewWarning,backgroundColor:NIGHT334.notice,borderColor:NIGHT334.border},
+  scheduleReviewTitle:{...baseStyles336.scheduleReviewTitle,color:NIGHT334.text},
+  scheduleReviewOkay:{...baseStyles336.scheduleReviewOkay,color:NIGHT334.greenText},
+  scheduleReviewWarningText:{...baseStyles336.scheduleReviewWarningText,color:NIGHT334.noticeText},
+  conflictItem:{...baseStyles336.conflictItem,backgroundColor:NIGHT334.surface},
+  conflictItemTitle:{...baseStyles336.conflictItemTitle,color:NIGHT334.text},
+  conflictItemMeta:{...baseStyles336.conflictItemMeta,color:NIGHT334.muted},
+  scheduleConfirm:{...baseStyles336.scheduleConfirm,borderColor:NIGHT334.border,backgroundColor:NIGHT334.notice},
+  scheduleConfirmText:{...baseStyles336.scheduleConfirmText,color:NIGHT334.noticeText},
+  wizardError:{...baseStyles336.wizardError,color:NIGHT334.dangerText,backgroundColor:NIGHT334.dangerSurface},
+  wizardButtons:{...baseStyles336.wizardButtons,borderColor:NIGHT334.border},
+  secondaryAction:{...baseStyles336.secondaryAction,backgroundColor:NIGHT334.control},
+  secondaryActionText:{...baseStyles336.secondaryActionText,color:NIGHT334.accent},
+  primaryAction:{...baseStyles336.primaryAction,backgroundColor:NIGHT334.accent},
+  primaryActionText:{...baseStyles336.primaryActionText,color:NIGHT334.onAccent},
+})};

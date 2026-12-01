@@ -115,7 +115,7 @@ test('v87 App opens unsent private DM preview, not a send endpoint',()=>{
 test('v87 selected=null does not lose the intended preview, Back returns My Events',()=>{
  assert.ok(app.includes('inviteIntent70.peerId===directPeer.user_id?inviteIntent70.text:undefined'));
  assert.ok(app.includes("inviteIntent70?.origin==='my-events'"));
- assert.ok(app.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats')"));
+ assert.ok(app.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':profileBack)"));
 });
 test('v87 original Activity Details intent preserves its own Back behavior',()=>{
  assert.ok(app.includes("activityId:selected.id,text,origin:'details'"));

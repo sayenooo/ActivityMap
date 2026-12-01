@@ -47,7 +47,7 @@ test('v130 the helper does not send, fetch, persist or mutate accounts',()=>{
 test('v130 group typing limits match backend and explicit Send remains single-action',()=>{
  assert.ok(group.includes('maxLength={CHAT_TEXT_LIMIT130}'));
  assert.ok(group.includes('content.length>CHAT_TEXT_LIMIT130'));
- assert.ok(group.includes('disabled={busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
+ assert.ok(group.includes('disabled={!draftReady250 || draftError250 || busy || !composerValue243.trim() || composerValue243.trim().length>CHAT_TEXT_LIMIT130 || replyUnavailable200}'));
  assert.ok(group.includes('onPress={sendSelectedReply}'));
  assert.ok(group.includes('submitBehavior="newline"'));
  assert.ok(!group.includes('maxLength={3000}'));
@@ -64,12 +64,12 @@ test('v130 direct composer remains editable while send is in flight',()=>{
  assert.ok(dm.includes('setDraft(value);'));
  assert.ok(!dm.includes('editable={!sending}'));
  assert.ok(dm.includes('sendLock.current=true'));
- assert.ok(dm.includes('disabled={!draft.trim()||sending||'));
+ assert.ok(dm.includes('disabled={!draftReady70||draftLoadError70||!draft.trim()||sending||'));
  assert.ok(dm.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
 });
 test('v130 direct send preserves all newer typing after server confirmation',()=>{
  assert.ok(dm.includes('const submittedDraft130=draft;'));
- assert.ok(dm.includes('if(shouldClearConfirmedDraft130(submittedDraft130,latestDraft130.current)){'));
+ assert.ok(dm.includes('if(directDraftMayClear251(submittedDraft130,latestDraft130.current,'));
  assert.ok(dm.includes("latestDraft130.current='';"));
  assert.ok(dm.includes("setDraft('');"));
  assert.ok(dm.includes('const current=instance.current;'));
@@ -104,13 +104,13 @@ test('v130 direct input keeps multiline Return distinct from Send',()=>{
 test('v130 both chats share quiet character counters and safe UI size',()=>{
  for(const screen of [group,dm]){
   assert.ok(screen.includes("import {CHAT_TEXT_LIMIT130,composerLimitHint130"));
-  assert.ok(screen.includes("composerLimitHint130:{fontSize:11,color:AM108.muted"));
+  assert.ok(screen.includes('composerLimitHint130:{fontSize:11,color:'));
   assert.ok(screen.includes('minHeight:48'));
  }
  // Editing a group message reuses the same composer but the counter must
  // use the edit text, never the newer unrelated unsent draft.
  assert.ok(group.includes('{composerLimitHint130(editingMessage?editingText:composerValue243)}'));
- assert.ok(dm.includes("style={styles.composerLimitHint130}>{composerLimitHint130(draft)}</Text>"));
+ assert.ok(dm.includes("{composerLimitHint130(editingMessage?editingText:draft)}"));
 });
 test('v130 touched screens and helper parse as valid TS/TSX',()=>{
  for(const [file,body,kind] of [

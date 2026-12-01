@@ -18,7 +18,8 @@ test('Explore defaults to Map but can toggle to an accessible List', () => {
 
 test('Explore keeps secure server discovery and categories/search', () => {
   assert.ok(app.includes("filterDiscoverableActivities(items, category, search, discoveryNow)"));
-  assert.ok(app.includes("filterDiscoverableActivities(items, '', '', discoveryNow)"));
+  assert.match(app,/const\s+liveDiscoverable\s*=\s*filterDiscoverableActivities\(items,\s*'',\s*'',\s*discoveryNow\)/);
+  assert.ok(app.includes('availableCategories340(liveDiscoverable)'));
   assert.ok(app.includes('sortExploreActivities(filterExploreTime(visible, timeFilter, discoveryNow))'));
   assert.ok(app.includes("onPress={() => setCategory(option)}"));
   assert.ok(app.includes("onPress={() => setCategory('')}"));
@@ -65,7 +66,7 @@ test('cards use real API category/location/schedule/capacity and open existing d
 
 test('Explore presentation does not introduce backend writes or new permissions', () => {
   assert.ok(app.includes('await loadActivities(); await loadMine();'));
-  assert.ok(app.includes('if (!token || !selected || screen !== \'explore\' || !isForeground) return;'));
+  assert.ok(app.includes("if (!token || !selected || (screen !== 'explore' && !chatOpen) || !isForeground) return;"));
   assert.ok(!card.includes('expo-location'));
   assert.ok(!filters.includes('fetch('));
 });

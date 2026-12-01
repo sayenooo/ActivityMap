@@ -53,7 +53,9 @@ test('v217 render-time selection derives from send owner, not unscoped state',()
  assert.ok(setup.includes('const replyRevision217=sendOwner202.current.revision;'));
  assert.ok(setup.includes('const replyTo=visibleGroupReply217(replySelection217,replyRevision217);'));
  assert.ok(setup.includes('const [replySelection217,setReplySelection217]=useState<'));
- assert.ok(setup.includes('setReplySelection217({revision:replyRevision217,message:next});'));
+ assert.ok(setup.includes('if(next!==null&&!original286)return;'));
+ assert.ok(setup.includes('currentGroupReply286('));
+ assert.ok(setup.includes('setReplySelection217({revision:replyRevision217,message:original286});'));
 });
 test('v217 an old callback cannot assign a Reply to newly opened B',()=>{
  assert.ok(setup.includes('currentGroupSend202(replyRevision217,sendOwner202.current)'));
@@ -78,7 +80,7 @@ test('v217 ordinary Send, optimistic bubbles and durable drafts keep their previ
 test('v217 swipe and long-press reply still work with the scoped setter',()=>{
  assert.ok(screen.includes('setReplyTo(item); setActionMessage(null);'));
  assert.ok(screen.includes("kind:'reply',scope:photoScope124,revision:menuRevision218,"));
- assert.ok(screen.includes('setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(screen.includes('setReplyTo(original286);setActionMessage(null);'));
  assert.ok(screen.includes('onPress={() => setReplyTo(null)}'));
 });
 test('v217 no API, storage, identifier guessing or mutable global cache introduced',()=>{

@@ -135,13 +135,13 @@ test('v139 existing six emoji pickers still call original authorized reaction ha
  assert.ok(dm.includes('onPress={()=>void reactToDirectMessage(selectedMessage,emoji)}'));
 });
 test('v139 group picker cannot send while another reaction is in flight',()=>{
- assert.ok(group.includes('disabled={!onReact||reactionBusyId128!==null||!!actionMessage.deleted_at}'));
- assert.ok(group.includes('quickHeartAllowed128(messages.find(item=>item.id===messageId))'));
- assert.ok(group.includes('reactionLock128.current=true;'));
+ assert.ok(group.includes('disabled={!canReactMenu206}'));
+ assert.ok(group.includes('groupQuickHeartAllowed203(confirmedMessage240,'));
+ assert.ok(group.includes('reactionLock128.current={revision:revision203,messageId};'));
 });
 test('v139 DM picker retains original request lock and deletion guard',()=>{
  assert.ok(dm.includes('disabled={!!reactionBusyId}'));
- assert.ok(dm.includes('if(!isForeground||message.deleted_at||reactionLock.current'));
+ assert.ok(dm.includes('if(!target282||reactionLock.current||'));
  assert.ok(dm.includes('reactionLock.current=true;'));
 });
 test('v181 primary Reply Copy Forward Edit and directly visible gated actions remain',()=>{

@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
-const joined = readFileSync(new URL('../JoinedChatPanel.tsx', import.meta.url), 'utf8');
-const mainChat = readFileSync(new URL('../ChatScreen.tsx', import.meta.url), 'utf8');
-const myEventsPanel = readFileSync(new URL('../MyEventsPanel.tsx', import.meta.url), 'utf8');
+const readSource = path => readFileSync(new URL(path, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const app = readSource('../App.tsx');
+const joined = readSource('../JoinedChatPanel.tsx');
+const mainChat = readSource('../ChatScreen.tsx');
+const myEventsPanel = readSource('../MyEventsPanel.tsx');
 
 test('My Events has a direct chat button and separate event-details action', () => {
   const listStart = app.indexOf("{token && screen === 'joined' && <MyEventsPanel");

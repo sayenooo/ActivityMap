@@ -136,7 +136,7 @@ test('v113 private chat remains private and does not expose event invitations as
 });
 test('v113 existing navigation keeps two distinct chat entrypoints and new styling does not add APIs',()=>{
  assert.ok(app.includes('<UnifiedChatsPanel key={userId}'));
- assert.ok(app.includes('onOpenPrivate={peer => setDirectPeer(peer)}'));
+ assert.ok(app.includes('onOpenPrivate={peer => {profileChatOrigin329.current=null;setDirectPeer(peer);}}'));
  assert.ok(app.includes('onOpenChat={openExploreChat227}'));
  for(const source of [group,dm]){
   assert.ok(!source.includes('/api/v113'));

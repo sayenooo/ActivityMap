@@ -1,5 +1,6 @@
 import React from 'react';
 import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import MyCalendarPanel46 from './MyCalendarPanel46';
 import {groupMyEvents} from './myEvents';
@@ -81,7 +82,7 @@ export default function CalendarScreen63({
       onCreateWithDuration59={onCreateWithDuration59}/>
   </View>;
 }
-const styles=StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   root63:{gap:15,paddingBottom:19},
   header63:{flexDirection:'row',alignItems:'center',gap:9,
     padding:20,backgroundColor:AM108.ink,borderRadius:24,
@@ -108,3 +109,22 @@ const styles=StyleSheet.create({
   backText63:{fontSize:13,fontWeight:'900',color:AM108.ink},
   rule63:{height:1,backgroundColor:AM108.border},
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  root63:{...baseStyles335.root63,gap:12},
+  header63:{...baseStyles335.header63,backgroundColor:NIGHT334.canvas,borderRadius:0,minHeight:0,padding:0},
+  headerOrbit112:{...baseStyles335.headerOrbit112,backgroundColor:NIGHT334.surface,opacity:0},
+  headerOrbitSmall112:{...baseStyles335.headerOrbitSmall112,backgroundColor:NIGHT334.surface,opacity:0},
+  titleGroup63:{...baseStyles335.titleGroup63,gap:4},
+  eyebrow112:{...baseStyles335.eyebrow112,color:NIGHT334.accent},
+  title63:{...baseStyles335.title63,color:NIGHT334.text},
+  subtitle63:{...baseStyles335.subtitle63,color:NIGHT334.muted},
+  refresh63:{...baseStyles335.refresh63,backgroundColor:NIGHT334.control,borderRadius:24,width:44,height:44},
+  refreshText63:{...baseStyles335.refreshText63,color:NIGHT334.accent},
+  chatsButton64:{...baseStyles335.chatsButton64,backgroundColor:NIGHT334.control},
+  chatsText64:{...baseStyles335.chatsText64,color:NIGHT334.accent},
+  back63:{...baseStyles335.back63,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  backText63:{...baseStyles335.backText63,color:NIGHT334.text},
+  rule63:{...baseStyles335.rule63,backgroundColor:NIGHT334.border},
+})};

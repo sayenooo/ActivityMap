@@ -93,7 +93,7 @@ test('v211 Explore sender ignores success/error from closed/reopened identical a
   const action=app.slice(app.indexOf('async function sendChatMedia(content: string)'),
     app.indexOf('async function reactChatMessage(',app.indexOf('async function sendChatMedia(content: string)')));
   for(const marker of [
-    "if(!selected||!chatOpen||!isForeground)return false;",
+    "if(!selected||!chatOpen||!isForeground||!canWriteCurrentGroup229())return false;",
     'const revision211=chatMediaOwner211.current.revision;',
     'const accountEpoch211=sessionEpoch.current.snapshot();',
     'currentGroupSend202(revision211,chatMediaOwner211.current)',
@@ -111,7 +111,7 @@ test('v211 My Events sender keeps prior session ownership for media errors',()=>
   const media=joined.slice(joined.indexOf('async function sendMedia(content: string)'),
     joined.indexOf('async function react(',joined.indexOf('async function sendMedia(content: string)')));
   assert.ok(media.includes('currentGroupSend202(startedRevision204,currentOwner204.current)'));
-  assert.ok(media.includes("if(currentGroupSend202(startedRevision204,currentOwner204.current))"));
+  assert.ok(media.includes("if(currentWindow309()&&currentGroupSend202(startedRevision204,currentOwner204.current)&&"));
 });
 
 test('v211 helper has no networking, tracking, persistence or source leaks',()=>{

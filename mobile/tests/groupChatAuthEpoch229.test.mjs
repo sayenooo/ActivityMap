@@ -78,7 +78,10 @@ test('v229 each message mutation checks verified write authority',()=>{
  }
 });
 test('v229 Forward cannot bypass the current group verification',()=>{
- assert.ok(app.includes('mayForwardToCurrentGroup228(target.id,selectedEventId.current,verifiedChat229?.status??null)'));
+ assert.ok(app.includes('mayForwardToCurrentGroup228(target.id,'));
+ assert.ok(app.includes("visible231?.kind==='explore'?visible231.id:null,verifiedChat229?.status??null"));
+ assert.ok(app.includes('needsJoinedForwardPreflight231(target.id,visible231)'));
+ assert.ok(app.includes("freshAccess231.status!=='ACTIVE'"));
 });
 test('v229 transient outages synchronously suspend previous write authority',()=>{
  const handler=poll.slice(poll.indexOf('function handleChatRefreshFailure225('),

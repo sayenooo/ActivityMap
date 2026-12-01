@@ -84,7 +84,7 @@ test('v165 unavailable Reply disables Send and disabled styling',()=>{
  assert.ok(input.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
 });
 test('v165 empty, busy, and oversized draft still disable Send',()=>{
- assert.ok(input.includes('disabled={!draft.trim()||sending||'));
+ assert.ok(input.includes('disabled={!draftReady70||draftLoadError70||!draft.trim()||sending||'));
  assert.ok(input.includes('draft.trim().length>CHAT_TEXT_LIMIT130||replyUnavailable165}'));
 });
 test('v165 screen reader hears why the reply cannot be sent',()=>{

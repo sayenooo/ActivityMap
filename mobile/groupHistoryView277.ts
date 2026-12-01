@@ -1,4 +1,4 @@
-import {isVerifiedChatEpoch229} from './groupChatAuthEpoch229';
+import {isVerifiedChatEpoch229} from './groupChatAuthEpoch229.ts';
 
 /** v277: Only show server-provided group history in the same currently
  * verified auth/history epoch. A new account, event, JWT, foreground epoch,
