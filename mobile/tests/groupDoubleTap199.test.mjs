@@ -57,9 +57,9 @@ test('v199 read-only, disabled reactions and pending IDs never register',()=>{
 
 test('v199 invalid coordinates, timestamps and malformed input fail closed',()=>{
   for(const value of [NaN,Infinity,-Infinity,undefined,null,'40',{}]){
-    assert.deepEqual(tap(null,'verified',value),{heart:false,next:null});
-    assert.deepEqual(tap(null,'verified',1000,value),{heart:false,next:null});
-    assert.deepEqual(tap(null,'verified',1000,20,value),{heart:false,next:null});
+    assert.deepEqual(groupDoubleTap199(null,'verified',scope,value,20,30,true),{heart:false,next:null});
+    assert.deepEqual(groupDoubleTap199(null,'verified',scope,1000,value,30,true),{heart:false,next:null});
+    assert.deepEqual(groupDoubleTap199(null,'verified',scope,1000,20,value,true),{heart:false,next:null});
   }
 });
 

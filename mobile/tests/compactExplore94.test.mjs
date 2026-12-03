@@ -17,7 +17,7 @@ test('v94 optional pin picker is collapsed on initial render',()=>{
  assert.ok(app.includes('const [mapPickerExpanded94, setMapPickerExpanded94] = useState(false);'));
 });
 test('v94 a real accessible disclosure precedes the optional event strip',()=>{
- assert.ok(before>0&&picker>before&&preview>picker&&nativeMap>preview);
+ assert.ok(nativeMap>=0&&before>nativeMap&&picker>before&&preview>picker);
  assert.ok(toggler.includes('accessibilityRole="button"'));
  assert.ok(toggler.includes('accessibilityLabel="Toggle map event strip"'));
  assert.ok(toggler.includes('accessibilityState={{expanded:mapPickerExpanded94}}'));
@@ -37,8 +37,9 @@ test('v94 does not expose picker until native map is ready and a pin exists',()=
 test('v94 collapsed event strip does not hide the native map itself',()=>{
  assert.ok(strip.includes('</>}'));
  const endGate=app.indexOf('</>}',picker);
- assert.ok(endGate>picker&&endGate<preview&&endGate<nativeMap);
- assert.ok(nativeMap>endGate);
+ assert.ok(endGate>picker&&endGate<preview&&nativeMap<before);
+ assert.ok(app.indexOf('</MapView>',nativeMap)<before);
+ assert.ok(app.indexOf('{mapPickerExpanded94 && <>',before)>before);
 });
 test('v94 a focused event preview is outside the optional strip',()=>{
  const endGate=app.indexOf('</>}',picker);
@@ -88,7 +89,7 @@ test('v94 map disclosure is not rendered as a nested Pressable',()=>{
  assert.equal((toggler.match(/<\/Pressable>/g)||[]).length,1);
 });
 test('v94 shorter Explore subtitle is visible without release boilerplate',()=>{
- assert.ok(app.includes('<Text style={styles.exploreSubheading}>Discover activities, people and places.</Text>'));
+ assert.ok(app.includes('<Text style={styles.exploreSubheading}>Find your next plan.</Text>'));
  assert.ok(!app.includes('<Text style={styles.exploreSubheading}>Find something worth showing up for. ·'));
 });
 test('v94 legacy launcher markers remain in source without dominating UI',()=>{

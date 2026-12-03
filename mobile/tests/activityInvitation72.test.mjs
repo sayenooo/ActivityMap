@@ -114,7 +114,7 @@ test('v72 original v70 preview and protected manual Send remain intact',()=>{
   // v87 adds My Events as a third Back destination without changing manual Send.
   const back=app.slice(app.indexOf('onBack={() => {',app.indexOf('<DirectChatPanel')),
     app.indexOf('onFindActivity72=',app.indexOf('<DirectChatPanel')));
-  assert.ok(back.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');"));
+  assert.ok(back.includes("setScreen(returnToMyEvents?'joined':returnToDetails?'explore':profileBack);"));
   assert.ok(back.includes("inviteIntent70?.origin==='my-events'"));
   assert.ok(back.includes("inviteIntent70?.activityId===selected?.id"));
 });

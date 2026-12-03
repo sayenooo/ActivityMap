@@ -48,7 +48,9 @@ test('v260 all primary tabs never trigger an extra selected duplicate',()=>{
 test('v260 helper never manufactures a folder not present in its input',()=>{
  const subset=folders.filter(item=>['all','private','drafts'].includes(item.value));
  assert.deepEqual(names(primaryInboxFolders260(subset,'drafts',false)),
-   ['all','private','drafts']);
+   ['drafts','all','private']);
+ assert.deepEqual(names(primaryInboxFolders260(subset,'drafts',true)),['all','private']);
+ assert.deepEqual(names(primaryInboxFolders260(subset,'archived',false)),['all','private']);
  assert.deepEqual(names(secondaryInboxFolders260(subset)),['drafts']);
 });
 test('v260 helper returns original folder object references, without modifying source',()=>{

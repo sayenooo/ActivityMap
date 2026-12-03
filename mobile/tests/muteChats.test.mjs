@@ -64,7 +64,7 @@ test('mute actions are separate from archive, preserve badge counts and show ðŸ”
  assert.ok(panel.includes('onToggleMute(row.key)'));
  assert.ok(panel.includes('mutedSet.has(row.key)'));
  assert.ok(panel.includes('ðŸ”•'));
- assert.ok(panel.includes("v15.0"));
+ assert.ok(panel.includes("accessibilityLabel=\"Chat alerts muted\""));
  assert.ok(panel.includes("value:'archived',label:'Archived'"));
  assert.ok(app.includes('const combinedUnread = allUnread + directUnread;'));
  assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}'));

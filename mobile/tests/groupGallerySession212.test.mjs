@@ -93,9 +93,9 @@ test('v212 multi-file queue checks session between every authorized upload',()=>
   assert.ok(queue.includes('currentGroupSend202(startedRevision212,gallerySession212.current)&&'));
   assert.ok(queue.includes('if(!isCurrent184())return;'));
   assert.ok(queue.includes('if(galleryRuntime184.current.status!==\'ACTIVE\')'));
-  assert.ok(queue.includes('await onUploadMedia(item.asset)'));
+  assert.ok(queue.includes('await onUploadMedia(item.asset,stillAuthorized327)'));
   assert.ok(queue.indexOf('if(!isCurrent184())return;')<
-    queue.indexOf('await onUploadMedia(item.asset)'));
+    queue.indexOf('await onUploadMedia(item.asset,stillAuthorized327)'));
   assert.ok(!queue.includes('Promise.all('));
 });
 
@@ -142,7 +142,7 @@ test('v212 malformed batch cannot be auto-retried or bypass media permissions',(
   assert.ok(queue.includes('gallerySelection184(selection.items.map(item=>item.asset)'));
   assert.ok(queue.includes('galleryPilotPreflight123(item.asset,'));
   assert.ok(queue.includes('Stop at the first ambiguous failure'));
-  assert.equal((queue.match(/await onUploadMedia\(item.asset\)/g)||[]).length,1);
+  assert.equal((queue.match(/await onUploadMedia\(item.asset,stillAuthorized327\)/g)||[]).length,1);
 });
 
 test('v212 code and tests parse with TypeScript',()=>{

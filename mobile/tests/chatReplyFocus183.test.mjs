@@ -9,10 +9,10 @@ const dm=read('../DirectChatPanel.tsx');
 const overlay=read('../MessageActionPopover180.tsx');
 
 test('v183 group Reply from context actions focuses the existing composer after popup closes',()=>{
- assert.ok(group.includes('const replyComposerRef183=useRef<TextInput>(null)'));
+ assert.ok(group.includes('const replyComposerRef183=useRef<React.ComponentRef<typeof TextInput>>(null)'));
  assert.ok(group.includes('const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null)'));
  assert.ok(group.includes("kind:'reply',scope:photoScope124,revision:menuRevision218,"));
- assert.ok(group.includes('setReplyTo(actionMessage);setActionMessage(null);'));
+ assert.ok(group.includes('setReplyTo(original286);setActionMessage(null);'));
  assert.ok(group.includes('chatMenuFocusTarget269(pending,photoScope124,'));
  assert.ok(group.includes("else if(target==='reply')replyComposerRef183.current?.focus();"));
  assert.ok(group.includes('replyComposerRef183.current?.focus()'));
@@ -21,7 +21,7 @@ test('v183 group Reply from context actions focuses the existing composer after 
 });
 
 test('v183 direct Reply focuses only for its live authorized conversation',()=>{
- assert.ok(dm.includes('const replyComposerRef183=useRef<TextInput>(null)'));
+ assert.ok(dm.includes('const replyComposerRef183=useRef<React.ComponentRef<typeof TextInput>>(null)'));
  assert.ok(dm.includes('const menuFocus269=useRef<ChatMenuFocusTicket269|null>(null)'));
  assert.ok(dm.includes('onPress={()=>beginDirectReply(selectedMessage,true)}'));
  assert.ok(dm.includes('chatMenuFocusTarget269(pending,directScope156,0,'));
@@ -45,8 +45,8 @@ test('v183 swipe-to-Reply opens the keyboard without an extra tap or send',()=>{
 
 test('v183 Reply does not send, erase drafts, or reuse edit composer refs',()=>{
  for(const screen of [group,dm]){
-  assert.ok(screen.includes('const editComposerRef181=useRef<TextInput>(null)'));
-  assert.ok(screen.includes('const replyComposerRef183=useRef<TextInput>(null)'));
+  assert.ok(screen.includes('const editComposerRef181=useRef<React.ComponentRef<typeof TextInput>>(null)'));
+  assert.ok(screen.includes('const replyComposerRef183=useRef<React.ComponentRef<typeof TextInput>>(null)'));
   assert.ok(screen.includes('onDismiss={()=>{')||screen.includes('onDismiss={() => {'));
  }
  assert.ok(group.includes('onPress={sendSelectedReply}'));
@@ -66,9 +66,13 @@ test('v183 account and peer switches clear pending reply focus',()=>{
 
 test('v183 gallery picker no longer uploads on selection (old test regression)',()=>{
  const mediaTest=read('./galleryMedia.test.mjs');
- assert.ok(mediaTest.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
- assert.ok(mediaTest.includes('await onUploadMedia(item.asset)'));
+ assert.ok(mediaTest.includes('setStagedGallery182({...owner123,sessionRevision212:startedRevision212,'));
+ assert.ok(mediaTest.includes('await onUploadMedia(item.asset,stillAuthorized327)'));
  assert.ok(mediaTest.includes('Send selected attachment'));
+ const select=group.indexOf('setStagedGallery182({...owner123,sessionRevision212:startedRevision212,');
+ const upload=group.indexOf('await onUploadMedia(item.asset,stillAuthorized327)');
+ assert.ok(select>=0&&upload>select);
+ assert.ok(group.includes("const stillAuthorized327=()=>isCurrent184()&&galleryRuntime184.current.status==='ACTIVE'"));
  assert.ok(!mediaTest.includes("chat.includes('onUploadMedia(asset)')"));
 });
 

@@ -46,7 +46,7 @@ test('full sign-out invalidates the account and erases both secure credential st
 });
 
 test('invalid sessions are deleted, network failures keep recoverable credentials', () => {
-  assert.ok(app.includes("reason.message === 'Please sign in again.'"));
+  assert.ok(app.includes('isSessionRejected326(reason)'));
   assert.ok(app.includes("await sessionVault.current.clear()"));
   assert.ok(app.includes('Saved sign-in could not be restored.'));
   assert.ok(app.includes('setRestoringSession(false)'));

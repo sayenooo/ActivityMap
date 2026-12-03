@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React,{useEffect,useMemo,useState} from 'react';
 import {ActivityIndicator,Modal,Pressable,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
 import {api} from './api';
@@ -45,11 +46,11 @@ export default function ActivityInvitePicker70({token,onClose,onChoose}:Props){
           <Text style={styles.closeText}>Cancel</Text>
         </Pressable>
       </View>
-      <TextInput accessibilityLabel="Find a friend to invite"
+      <TextInput placeholderTextColor={NIGHT334.muted} accessibilityLabel="Find a friend to invite"
         placeholder="Search your friends…" value={query} maxLength={80}
         autoCorrect={false} autoCapitalize="none"
         onChangeText={setQuery} style={styles.search}/>
-      {loading&&<ActivityIndicator size="small"/>}
+      {loading&&<ActivityIndicator color={NIGHT334.accent} size="small"/>}
       {!!error&&<View style={styles.message}>
         <Text style={styles.error}>{error}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel="Retry loading invitation friends"
@@ -81,7 +82,7 @@ export default function ActivityInvitePicker70({token,onClose,onChoose}:Props){
     </View>
   </Modal>;
 }
-const styles=StyleSheet.create({
+const baseStyles338=StyleSheet.create({
   root:{flex:1,backgroundColor:'#fff',paddingTop:18,gap:12},
   head:{flexDirection:'row',alignItems:'flex-start',paddingHorizontal:16,gap:10},
   heading:{flex:1,gap:5},
@@ -110,3 +111,23 @@ const styles=StyleSheet.create({
   footer:{paddingHorizontal:17,paddingVertical:14,
     borderTopWidth:1,borderTopColor:'#e7eef6',fontSize:11,color:'#607891'},
 });
+
+// v338: match the shared night design for details and invitations.
+const styles={...baseStyles338,...StyleSheet.create({
+  root:{...baseStyles338.root,backgroundColor:NIGHT334.canvas},
+  title:{...baseStyles338.title,color:NIGHT334.text},
+  hint:{...baseStyles338.hint,color:NIGHT334.muted},
+  closeText:{...baseStyles338.closeText,color:NIGHT334.accent},
+  search:{...baseStyles338.search,backgroundColor:NIGHT334.search,color:NIGHT334.muted,borderRadius:19},
+  error:{...baseStyles338.error,color:NIGHT334.dangerText},
+  empty:{...baseStyles338.empty,color:NIGHT334.muted},
+  retry:{...baseStyles338.retry,backgroundColor:NIGHT334.control},
+  retryText:{...baseStyles338.retryText,color:NIGHT334.accent},
+  person:{...baseStyles338.person,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  avatar:{...baseStyles338.avatar,backgroundColor:NIGHT334.selection},
+  avatarText:{...baseStyles338.avatarText,color:NIGHT334.accent},
+  name:{...baseStyles338.name,color:NIGHT334.text},
+  status:{...baseStyles338.status,color:NIGHT334.muted},
+  arrow:{...baseStyles338.arrow,color:NIGHT334.accent},
+  footer:{...baseStyles338.footer,color:NIGHT334.muted,borderTopColor:NIGHT334.border},
+})};

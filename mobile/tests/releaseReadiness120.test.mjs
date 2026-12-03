@@ -78,16 +78,23 @@ test('v120 offline gate never prints private env values or runs npm',()=>{
 test('v120 both CI workflows use strict lock check before reproducible npm ci',()=>{
  for(const p of ['../../.github/workflows/mobile-checks.yml',
                   '../../.github/workflows/backend-ci.yml']){
-  const workflow=read(p);
+  const source=read(p);
+  // The backend workflow also installs isolated database dependencies.
+  // Only compare steps in its mobile job, not unrelated jobs above it.
+  const workflow=p.endsWith('backend-ci.yml')?source.slice(source.indexOf('\n  mobile:\n')):source;
   const gate='node ../scripts/verify_mobile_lockfile_v120.cjs --strict';
   assert.ok(workflow.includes(gate),p);
   assert.ok(workflow.includes('npm ci --'),p);
   assert.ok(workflow.indexOf(gate)<workflow.indexOf('npm ci --'),p);
  }
 });
-test('v120 README never claims that v119.1 iPhone acceptance or runner checks passed',()=>{
+test('historical v120 and current v341 readiness do not claim unverified acceptance',()=>{
  const overview=read('../../README.md');
- assert.ok(overview.includes('not yet confirmed'));
- assert.ok(overview.includes('runner_id=0'));
+ const historical=read('../../docs/DEMO_FINAL_V120.md');
+ assert.ok(historical.includes('not yet confirmed'));
+ assert.ok(historical.includes('0 job steps'));
  assert.ok(overview.includes('docs/DEMO_FINAL_V120.md'));
+ assert.ok(overview.includes('docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md'));
+ assert.ok(overview.includes('acceptance are not yet confirmed'));
+ assert.ok(overview.includes('no green hosted CI is claimed'));
 });

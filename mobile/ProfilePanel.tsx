@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import {ProfileWriteGate318} from './profileWriteGate318';
 import {AM108} from './activityMapTheme108';
+import {NIGHT334} from './activityMapTheme108';
+import MyRfidCard306 from './MyRfidCard306';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { BASE_URL } from './api';
@@ -63,6 +66,25 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const preferredName = displayName?.trim() || '';
+  const photoGate318=useRef(new ProfileWriteGate318());
+  const [socialBusy318,setSocialBusy318]=useState(false);
+  const latestProfile318=useRef(socialProfile);latestProfile318.current=socialProfile;
+  useEffect(()=>()=>{photoGate318.current.invalidate();},[]);
+  function beginSocial318(){
+    if(!userId||!authToken||!latestProfile318.current)return null;
+    const ticket=photoGate318.current.acquire(0);
+    if(ticket)setSocialBusy318(true);
+    return ticket;
+  }
+  function finishSocial318(ticket:object){
+    if(photoGate318.current.release(ticket))setSocialBusy318(false);
+  }
+
+  function closeAccountSettings329(){
+    if(saving||savingHandle)return;
+    setAccountSettingsOpen(false);setEditing(false);setEditingHandle(false);
+    setError('');setHandleError('');
+  }
 
   function startEditing() {
     setDraft(preferredName);
@@ -96,7 +118,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
     finally { setSavingHandle(false); }
   }
   async function chooseProfilePhoto() {
-    if (photoBusy) return;
+    const ticket=beginSocial318();if(!ticket)return;
     setPhotoBusy(true); setPhotoError('');
     try {
       // iOS system photo picker supports limited-library choice, without
@@ -105,7 +127,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1],
         quality: 0.75, base64: true, exif: false,
       });
-      if (chosen.canceled || !chosen.assets?.[0]) return;
+      if (!photoGate318.current.owns(ticket)||chosen.canceled || !chosen.assets?.[0]) return;
       const asset = chosen.assets[0];
       // fileSize may describe the original iPhone HEIC, not the cropped
       // JPEG returned as base64. Validate the actual upload bytes instead.
@@ -114,29 +136,30 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       }
       await onUploadAvatar(asset.base64);
     } catch (reason) {
-      setPhotoError(reason instanceof Error ? reason.message : 'Could not upload photo.');
-    } finally { setPhotoBusy(false); }
+      if(photoGate318.current.owns(ticket))setPhotoError(reason instanceof Error ? reason.message : 'Could not upload photo.');
+    } finally { if(photoGate318.current.owns(ticket))setPhotoBusy(false);finishSocial318(ticket); }
   }
 
   async function removeProfilePhoto() {
-    if (photoBusy) return;
+    const ticket=beginSocial318();if(!ticket)return;
     setPhotoBusy(true); setPhotoError('');
     try { await onDeleteAvatar(); }
-    catch (reason) { setPhotoError(reason instanceof Error ? reason.message : 'Could not remove photo.'); }
-    finally { setPhotoBusy(false); }
+    catch (reason) { if(photoGate318.current.owns(ticket))setPhotoError(reason instanceof Error ? reason.message : 'Could not remove photo.'); }
+    finally { if(photoGate318.current.owns(ticket))setPhotoBusy(false);finishSocial318(ticket); }
   }
 
   async function saveBio() {
     const errorText = validateBio(bioDraft);
     if (errorText) { setBioError(errorText); return; }
+    const ticket=beginSocial318();if(!ticket)return;
     setSavingBio(true); setBioError('');
     try {
       await onSaveSocial({ bio: normalizeBio(bioDraft), is_shared: shareDraft,
-        avatar_is_shared: socialProfile?.avatar_is_shared ?? false });
-      setEditingBio(false);
+        avatar_is_shared: latestProfile318.current?.avatar_is_shared ?? false });
+      if(photoGate318.current.owns(ticket))setEditingBio(false);
     } catch (reason) {
-      setBioError(reason instanceof Error ? reason.message : 'Unable to save About me.');
-    } finally { setSavingBio(false); }
+      if(photoGate318.current.owns(ticket))setBioError(reason instanceof Error ? reason.message : 'Unable to save About me.');
+    } finally { if(photoGate318.current.owns(ticket))setSavingBio(false);finishSocial318(ticket); }
   }
   const initial = profileInitial(preferredName, email);
   const headline = preferredName || (username ? '@' + username : 'ActivityMap member');
@@ -165,7 +188,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         </View>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Add or change profile photo"
-        disabled={!userId || photoBusy}
+        disabled={!userId || !socialProfile || socialBusy318}
         onPress={() => void chooseProfilePhoto()}
         style={[styles.heroPhotoAction, (!userId || photoBusy) && styles.disabled]}>
         <Text style={styles.heroPhotoActionText}>
@@ -253,12 +276,12 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.editButtonText}>Edit</Text>
         </Pressable>}
       </View>
-      {!socialProfile ? <ActivityIndicator size="small" /> : editingBio
+      {!socialProfile ? <ActivityIndicator color={NIGHT334.accent} size="small" /> : editingBio
         ? <View style={styles.editor}>
           <TextInput value={bioDraft} onChangeText={setBioDraft}
             accessibilityLabel="About me text"
             placeholder="E.g. Love hiking, coding and weekend adventures!"
-            maxLength={160} multiline style={[styles.nameInput, styles.bioInput]} />
+            maxLength={160} editable={!savingBio} multiline style={[styles.nameInput, styles.bioInput]} placeholderTextColor={NIGHT334.muted} />
           <Text style={styles.bioLength}>{bioDraft.length}/160</Text>
           <View style={styles.shareRow}>
             <View style={styles.shareText}>
@@ -266,16 +289,16 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
               <Text style={styles.hint}>Off by default. Only people with access to the same group chat can see this bio.</Text>
             </View>
             <Switch accessibilityLabel="Share About me with activity members"
-              value={shareDraft} onValueChange={setShareDraft} />
+              value={shareDraft} onValueChange={setShareDraft} disabled={savingBio} />
           </View>
           {!!bioError && <Text style={styles.error}>{bioError}</Text>}
-          {savingBio && <ActivityIndicator size="small" />}
+          {savingBio && <ActivityIndicator color={NIGHT334.accent} size="small" />}
           <View style={styles.row}>
             <Pressable accessibilityRole="button" disabled={savingBio}
               onPress={() => { setEditingBio(false); setBioError(''); }}
               style={styles.cancel}><Text style={styles.cancelText}>Cancel</Text></Pressable>
             <Pressable accessibilityRole="button" accessibilityLabel="Save About me"
-              disabled={savingBio} onPress={() => void saveBio()}
+              disabled={socialBusy318} onPress={() => void saveBio()}
               style={[styles.save, savingBio && styles.disabled]}>
               <Text style={styles.saveText}>Save About me</Text>
             </Pressable>
@@ -296,17 +319,17 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.hint}>A private photo you control. Sharing with activity members is off by default.</Text>
       <View style={styles.photoActions}>
         <Pressable accessibilityRole="button" accessibilityLabel="Choose profile photo"
-          disabled={!userId || photoBusy} onPress={() => void chooseProfilePhoto()}
+          disabled={!userId || !socialProfile || socialBusy318} onPress={() => void chooseProfilePhoto()}
           style={[styles.photoPrimary, photoBusy && styles.disabled]}>
           <Text style={styles.primaryQuickText}>Choose photo</Text>
         </Pressable>
         {hasAvatar(socialProfile?.avatar_version) && <Pressable accessibilityRole="button"
-          accessibilityLabel="Remove profile photo" disabled={photoBusy}
+          accessibilityLabel="Remove profile photo" disabled={socialBusy318}
           onPress={() => void removeProfilePhoto()} style={styles.photoRemove}>
           <Text style={styles.photoRemoveText}>Remove photo</Text>
         </Pressable>}
       </View>
-      {photoBusy && <ActivityIndicator size="small" />}
+      {photoBusy && <ActivityIndicator color={NIGHT334.accent} size="small" />}
       {!!photoError && <Text style={styles.error}>{photoError}</Text>}
       {hasAvatar(socialProfile?.avatar_version) && socialProfile && <View style={styles.shareRow}>
         <View style={styles.shareText}>
@@ -314,22 +337,27 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
           <Text style={styles.hint}>Only members with access to the same group chat. Saving is separate from About me visibility.</Text>
         </View>
         <Switch accessibilityLabel="Share profile photo with activity members"
-          value={socialProfile.avatar_is_shared} disabled={photoBusy || savingBio}
+          value={socialProfile.avatar_is_shared} disabled={socialBusy318}
           onValueChange={value => {
+            const ticket=beginSocial318();if(!ticket)return;
+            const latest=latestProfile318.current!;
+            setPhotoError('');
             void onSaveSocial({
-              bio: socialProfile.bio, is_shared: socialProfile.is_shared,
+              bio: latest.bio, is_shared: latest.is_shared,
               avatar_is_shared: value,
-            }).catch(reason => setPhotoError(
-              reason instanceof Error ? reason.message : 'Could not update photo privacy.'));
+            }).catch(reason => {
+              if(photoGate318.current.owns(ticket))setPhotoError(reason instanceof Error ? reason.message : 'Could not update photo privacy.');
+            }).finally(()=>finishSocial318(ticket));
           }} />
       </View>}
     </View>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings"
-      accessibilityState={{ expanded: accountSettingsOpen }}
+      accessibilityState={{ expanded: accountSettingsOpen, disabled: saving||savingHandle }}
+      disabled={saving||savingHandle}
       onPress={() => {
-        setAccountSettingsOpen(value => !value);
-        setEditing(false); setEditingHandle(false); setError(''); setHandleError('');
+        if(accountSettingsOpen)closeAccountSettings329();
+        else setAccountSettingsOpen(true);
       }} style={styles.settingsToggle}>
       <Text style={styles.settingsToggleText}>Edit profile & account</Text>
       <Text style={styles.settingsToggleArrow}>{accountSettingsOpen ? '⌃' : '⌄'}</Text>
@@ -340,9 +368,9 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       <Text style={styles.inputLabel}>Display name</Text>
       <TextInput style={styles.nameInput} autoCorrect={false} autoCapitalize="words"
         maxLength={80} value={draft} onChangeText={setDraft}
-        placeholder="Your name" accessibilityLabel="Display name" />
+        placeholder="Your name" accessibilityLabel="Display name" placeholderTextColor={NIGHT334.muted} />
       {!!error && <Text style={styles.error}>{error}</Text>}
-      {saving && <ActivityIndicator />}
+      {saving && <ActivityIndicator color={NIGHT334.accent} />}
       <View style={styles.row}>
         <Pressable accessibilityRole="button" disabled={saving}
           onPress={() => { setEditing(false); setError(''); }}
@@ -364,9 +392,9 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
         <TextInput style={styles.nameInput} placeholder="e.g. sayenooo"
           accessibilityLabel="Unique username" value={handleDraft}
           autoCapitalize="none" autoCorrect={false} maxLength={31}
-          onChangeText={setHandleDraft} />
+          onChangeText={setHandleDraft} placeholderTextColor={NIGHT334.muted} />
         {!!handleError && <Text style={styles.error}>{handleError}</Text>}
-        {savingHandle && <ActivityIndicator />}
+        {savingHandle && <ActivityIndicator color={NIGHT334.accent} />}
         <View style={styles.row}>
           <Pressable accessibilityRole="button" disabled={savingHandle}
             onPress={() => { setEditingHandle(false); setHandleError(''); }}
@@ -385,7 +413,13 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
       </Pressable>}
     </View>
     <Text style={styles.hint}>New chat messages use your updated name after your session refreshes. Previous messages keep their original sender name.</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close account settings"
+      disabled={saving||savingHandle} onPress={closeAccountSettings329}
+      style={[styles.editButton,(saving||savingHandle)&&styles.disabled]}>
+      <Text style={styles.editButtonText}>Done · Back to profile</Text>
+    </Pressable>
     </View>}
+    {authToken&&userId&&<MyRfidCard306 key={userId} token={authToken}/>}
     <View style={styles.sessionSection}>
       <Text style={styles.sectionTitle}>Account & security</Text>
     <Pressable style={styles.switchAccount} accessibilityRole="button"
@@ -401,7 +435,7 @@ export default function ProfilePanel({ email, displayName, userId, activeEvents,
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles337=StyleSheet.create({
   panel:{gap:16,backgroundColor:AM108.canvas},
   friendRequestBanner: { minHeight: 64, borderRadius: 13,
     backgroundColor: '#e9f6ef', borderWidth: 1, borderColor: '#c8e7d7',
@@ -499,3 +533,70 @@ const styles = StyleSheet.create({
     alignItems: 'center' },
   signOutText: { color: '#a23838', fontWeight: '600', fontSize: 14 },
 });
+
+// v337: shared night presentation, no account or friendship behavior changes.
+const styles={...baseStyles337,...StyleSheet.create({
+  panel:{...baseStyles337.panel,backgroundColor:NIGHT334.canvas,gap:12},
+  friendRequestBanner:{...baseStyles337.friendRequestBanner,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  friendRequestBannerTitle:{...baseStyles337.friendRequestBannerTitle,color:NIGHT334.greenText},
+  friendRequestBannerCaption:{...baseStyles337.friendRequestBannerCaption,color:NIGHT334.greenText},
+  profileHero:{...baseStyles337.profileHero,backgroundColor:NIGHT334.canvas,borderWidth:0,borderRadius:0,padding:4,gap:10},
+  aboutCard:{...baseStyles337.aboutCard,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  aboutEdit:{...baseStyles337.aboutEdit,backgroundColor:NIGHT334.control},
+  aboutBody:{...baseStyles337.aboutBody,color:NIGHT334.text},
+  bioLength:{...baseStyles337.bioLength,color:NIGHT334.muted},
+  shareTitle:{...baseStyles337.shareTitle,color:NIGHT334.text},
+  shareStatus:{...baseStyles337.shareStatus,color:NIGHT334.muted},
+  shareStatusActive:{...baseStyles337.shareStatusActive,color:NIGHT334.greenText},
+  heroEyebrow:{...baseStyles337.heroEyebrow,color:NIGHT334.accent},
+  heroFootnote:{...baseStyles337.heroFootnote,color:NIGHT334.muted},
+  heroAccountHint108:{...baseStyles337.heroAccountHint108,color:NIGHT334.muted},
+  heroPhotoAction:{...baseStyles337.heroPhotoAction,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border,minHeight:44,justifyContent:'center',alignSelf:'stretch',alignItems:'center'},
+  heroPhotoActionText:{...baseStyles337.heroPhotoActionText,color:NIGHT334.accent},
+  heading:{...baseStyles337.heading,color:NIGHT334.text},
+  avatar:{...baseStyles337.avatar,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.accent,borderRadius:38},
+  avatarText:{...baseStyles337.avatarText,color:NIGHT334.accent},
+  avatarPhoto:{...baseStyles337.avatarPhoto,borderRadius:36},
+  photoCard:{...baseStyles337.photoCard,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  photoPrimary:{...baseStyles337.photoPrimary,backgroundColor:NIGHT334.accent},
+  photoRemove:{...baseStyles337.photoRemove,backgroundColor:NIGHT334.dangerSurface},
+  photoRemoveText:{...baseStyles337.photoRemoveText,color:NIGHT334.dangerText},
+  sectionTitle:{...baseStyles337.sectionTitle,color:NIGHT334.text},
+  nextCard:{...baseStyles337.nextCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  nextLabel:{...baseStyles337.nextLabel,color:NIGHT334.accent},
+  nextTitle:{...baseStyles337.nextTitle,color:NIGHT334.text},
+  nextMeta:{...baseStyles337.nextMeta,color:NIGHT334.muted},
+  nextLink:{...baseStyles337.nextLink,color:NIGHT334.accent},
+  emptyNext:{...baseStyles337.emptyNext,backgroundColor:NIGHT334.surface},
+  emptyNextTitle:{...baseStyles337.emptyNextTitle,color:NIGHT334.text},
+  primaryQuickAction:{...baseStyles337.primaryQuickAction,backgroundColor:NIGHT334.accent},
+  primaryQuickText:{...baseStyles337.primaryQuickText,color:NIGHT334.onAccent},
+  secondaryQuickAction:{...baseStyles337.secondaryQuickAction,backgroundColor:NIGHT334.control},
+  secondaryQuickText:{...baseStyles337.secondaryQuickText,color:NIGHT334.accent},
+  settingsToggle:{...baseStyles337.settingsToggle,borderColor:NIGHT334.border},
+  settingsToggleText:{...baseStyles337.settingsToggleText,color:NIGHT334.text},
+  settingsToggleArrow:{...baseStyles337.settingsToggleArrow,color:NIGHT334.accent},
+  accountSettings:{...baseStyles337.accountSettings,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  identityLabel:{...baseStyles337.identityLabel,color:NIGHT334.muted},
+  displayName:{...baseStyles337.displayName,color:NIGHT334.text},
+  handle:{...baseStyles337.handle,color:NIGHT334.accent},
+  handleSection:{...baseStyles337.handleSection,backgroundColor:NIGHT334.control},
+  email:{...baseStyles337.email,color:NIGHT334.muted},
+  hint:{...baseStyles337.hint,color:NIGHT334.muted},
+  editor:{...baseStyles337.editor,backgroundColor:NIGHT334.control},
+  inputLabel:{...baseStyles337.inputLabel,color:NIGHT334.text},
+  nameInput:{...baseStyles337.nameInput,backgroundColor:NIGHT334.search,borderColor:NIGHT334.border,color:NIGHT334.text},
+  cancelText:{...baseStyles337.cancelText,color:NIGHT334.muted},
+  save:{...baseStyles337.save,backgroundColor:NIGHT334.accent,minHeight:44,justifyContent:'center'},
+  saveText:{...baseStyles337.saveText,color:NIGHT334.onAccent},
+  editButton:{...baseStyles337.editButton,backgroundColor:NIGHT334.control},
+  editButtonText:{...baseStyles337.editButtonText,color:NIGHT334.accent},
+  error:{...baseStyles337.error,color:NIGHT334.dangerText},
+  stat:{...baseStyles337.stat,backgroundColor:NIGHT334.canvas,paddingVertical:9},
+  count:{...baseStyles337.count,color:NIGHT334.accent,fontSize:23},
+  statLabel:{...baseStyles337.statLabel,color:NIGHT334.muted},
+  switchAccount:{...baseStyles337.switchAccount,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  switchText:{...baseStyles337.switchText,color:NIGHT334.accent},
+  signOut:{...baseStyles337.signOut,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  signOutText:{...baseStyles337.signOutText,color:NIGHT334.dangerText},
+})};

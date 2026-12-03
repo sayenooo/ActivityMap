@@ -1,11 +1,13 @@
-import React,{useState} from 'react';
+import {NIGHT334} from './activityMapTheme108';
+import React,{useEffect,useState} from 'react';
 import {AM108,activityCategoryVisual108} from './activityMapTheme108';
 import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, PROVIDER_GOOGLE, UrlTile } from 'react-native-maps';
 import { TILE_URL } from './mapTiles';
 import { displayEventTime } from './timeUI';
 import { buildActivityInvitation, canShareActivity } from './activityShare';
-import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import { activityAvailability, canJoinActivity, canLeaveActivity, canShowChat, isJoinedToActivity } from './activityDetails';
+import {chatWindowOpen119} from './chatWindow119';
 import { activityJoinJourney } from './activityJoinJourney39';
 import { activityOverview66 } from './activityOverview66';
 import { activityJoinReadiness96 } from './activityJoinReadiness96';
@@ -47,24 +49,38 @@ export default function ActivityDetailsPanel({
   isFavorite,favoriteBusy,onToggleFavorite,onOpenChat,onOpenMyEvents97,onOpenMembers67,onInviteFriend70,
 }: Props) {
   const [invitePicker70,setInvitePicker70]=useState(false);
+  // Refresh eligibility while the details screen stays open. Server checks
+  // remain authoritative and action handlers recheck the wall clock.
+  const [clock307,setClock307]=useState(Date.now);
+  useEffect(()=>{
+    setClock307(Date.now());
+    const timer=setInterval(()=>setClock307(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[activity.id]);
   const joined = isJoinedToActivity(membership);
   const organizer = !!userId && activity.organizer_id === userId;
-  const canJoin = canJoinActivity(activity, Date.now());
-  const chatAvailable = canShowChat(joined, organizer, chat !== null);
+  const canJoin = canJoinActivity(activity, clock307);
+  const canLeave = canLeaveActivity(activity, clock307);
+  const chatWindowOpen300 = chatWindowOpen119(activity, clock307);
+  const chatAvailable = canShowChat(joined, organizer, chat?.status==='ACTIVE') && chatWindowOpen300;
   // Joining Journey v39.0: only verified membership can claim attendance.
   const journey = activityJoinJourney(activity, membership, membershipReady,
-    !!token, organizer, Date.now());
-  const overview66 = activityOverview66(activity,journey.status,Date.now());
-  const readiness96 = activityJoinReadiness96(activity,journey,busy,Date.now());
+    !!token, organizer, clock307);
+  const overview66 = activityOverview66(activity,journey.status,clock307);
+  const readiness96 = activityJoinReadiness96(activity,journey,busy,clock307);
   const postJoin97 = postJoinChat97(activity.id,membership,membershipReady,
-    !!token&&!!userId,organizer,chat,busy);
+    !!token&&!!userId,organizer,chatAvailable?chat:null,busy);
   const directionsUrl = directionsUrlForActivity(activity);
   const hasCoordinates = directionsUrl !== null;
   const calendarUrl = calendarDraftUrlForActivity(activity);
   const categoryVisual110=activityCategoryVisual108(activity.category);
-  const registrationLabel110=activityAvailability(activity,Date.now());
+  const registrationLabel110=activityAvailability(activity,clock307);
 
   // Directions v26.0: open a third-party maps destination only after a deliberate tap.
+  function openCurrentChat307(){
+    if(!token||!userId||busy||!chatAvailable||!chatWindowOpen119(activity,Date.now()))return;
+    onOpenChat();
+  }
   async function openDirections() {
     const url = directionsUrlForActivity(activity);
     if (!url) {
@@ -100,6 +116,10 @@ export default function ActivityDetailsPanel({
         return;
       }
       onJoinLeave();
+      return;
+    }
+    if (!canLeaveActivity(activity, Date.now())) {
+      Alert.alert('Leaving unavailable', 'You can leave an active event only before it starts.');
       return;
     }
     Alert.alert('Leave this activity?',
@@ -200,7 +220,7 @@ export default function ActivityDetailsPanel({
         </View>
         {/* v97: this shortcut is visible only after server-confirmed membership.
             A missing chat-access response never produces a clickable chat. */}
-        {postJoin97.kind!=='hidden' && <View style={styles.postJoinCard97}>
+        {chatWindowOpen300 && postJoin97.kind!=='hidden' && <View style={styles.postJoinCard97}>
           <Text style={styles.postJoinTitle97}>{postJoin97.title}</Text>
           <Text style={styles.postJoinDescription97}>{postJoin97.description}</Text>
           <View style={styles.postJoinActions97}>
@@ -208,7 +228,7 @@ export default function ActivityDetailsPanel({
               accessibilityLabel={postJoin97.buttonLabel ?? 'Open group chat'}
               accessibilityHint="Opens the server-authorized conversation for this activity"
               disabled={busy}
-              onPress={onOpenChat}
+              onPress={openCurrentChat307}
               style={[styles.postJoinChatButton97,busy&&styles.disabledButton]}>
               <Text style={styles.postJoinChatText97}>{postJoin97.buttonLabel} ›</Text>
             </Pressable>}
@@ -333,7 +353,7 @@ export default function ActivityDetailsPanel({
           {!token && <Text style={styles.secondary}>Sign in to join this activity.</Text>}
           {!!token && (!userId || !membershipReady) &&
             <View style={styles.loadingRow}>
-              <ActivityIndicator size="small" />
+              <ActivityIndicator color={NIGHT334.accent} size="small" />
               <Text style={styles.secondary}>Checking your participation…</Text>
             </View>}
           {journey.status === 'available' && <View style={styles.joinSteps}>
@@ -343,8 +363,8 @@ export default function ActivityDetailsPanel({
           </View>}
           {journey.status === 'joined' && <>
             <Text style={styles.joinChatStatus}>
-              {chatAvailable ? '✓ Group chat available — open below' :
-                'Group chat access is being checked. It may take a moment.'}
+              {!chatWindowOpen300 ? 'Event chat is closed.' : chatAvailable ?
+                '✓ Group chat available — open below' : 'Group chat access is being checked.'}
             </Text>
             {membership?.attendance_status === 'CHECKED_IN' && membership.checked_in_at ?
               <Text style={styles.secondary}>Arrival confirmed · {membership.check_in_method ?? 'MANUAL'} · {displayEventTime(membership.checked_in_at)}</Text>
@@ -382,15 +402,15 @@ export default function ActivityDetailsPanel({
       </View>
       {!!token && !!userId && chatAvailable &&
         <Pressable accessibilityRole="button" accessibilityLabel="Open activity chat"
-          onPress={onOpenChat} disabled={busy} style={[styles.chatButton, busy && styles.disabledButton]}>
+          onPress={openCurrentChat307} disabled={busy} style={[styles.chatButton, busy && styles.disabledButton]}>
           <Text style={styles.chatText}>Open group chat{unreadCount > 0 ? ` · ${unreadCount} new` : ''}</Text>
-          <Text style={styles.chatHint}>{chat?.status === 'READ_ONLY' ? 'Read only' : '›'}</Text>
+          <Text style={styles.chatHint}>›</Text>
         </Pressable>}
       {!!token && !!userId && membershipReady && !organizer &&
         <Pressable accessibilityRole="button" accessibilityLabel={joined ? 'Leave activity' : 'Join activity'}
-          onPress={joinOrConfirmLeave} disabled={busy || (!joined && !canJoin)}
+          onPress={joinOrConfirmLeave} disabled={busy || (joined ? !canLeave : !canJoin)}
           style={[styles.primaryButton, joined && styles.leaveSecondaryButton,
-            (busy || (!joined && !canJoin)) && styles.disabledButton]}>
+            (busy || (joined ? !canLeave : !canJoin)) && styles.disabledButton]}>
           <Text style={[styles.primaryText, joined && styles.leaveSecondaryText]}>
             {busy ? 'Working…' : joined ? 'Leave activity' : 'Join activity'}
           </Text>
@@ -402,7 +422,7 @@ export default function ActivityDetailsPanel({
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles338=StyleSheet.create({
   root:{flex:1,backgroundColor:AM108.canvas},
   navigation:{paddingHorizontal:16,paddingVertical:12,flexDirection:'row',gap:10,
     alignItems:'center',backgroundColor:AM108.surface,borderBottomWidth:1,
@@ -414,15 +434,15 @@ const styles = StyleSheet.create({
     backgroundColor:AM108.primarySoft,alignItems:'center',justifyContent:'center'},
   favoriteButtonText:{fontSize:12,fontWeight:'900',color:AM108.primaryDark},
   scroll: { flex: 1 },
-  content:{padding:14,gap:15,paddingBottom:28},
+  content:{padding:AM108.spacing.lg,gap:AM108.spacing.lg,paddingBottom:28},
   hero:{backgroundColor:AM108.surface,borderRadius:24,padding:13,gap:13,
     borderWidth:1,borderColor:AM108.border,overflow:'hidden'},
   heroFeature110:{position:'relative',overflow:'hidden',borderRadius:20,
-    backgroundColor:AM108.ink,padding:19,gap:14,minHeight:212},
+    backgroundColor:AM108.ink,padding:AM108.spacing.lg,gap:10,minHeight:160},
   heroOrbit110:{position:'absolute',width:176,height:176,borderRadius:90,
     top:-89,right:-64,backgroundColor:AM108.primary,opacity:0.91},
   heroOrbitSmall110:{position:'absolute',width:70,height:70,borderRadius:36,
-    top:20,right:21,backgroundColor:'#7061E5',opacity:0.8},
+    top:20,right:21,borderWidth:1,borderColor:AM108.lime,opacity:0.4},
   heroEyebrow110:{flexDirection:'row',justifyContent:'space-between',
     alignItems:'center',gap:8},
   heroEyebrowText110:{fontSize:9,color:'#E0E9FF',letterSpacing:1.2,fontWeight:'900'},
@@ -486,7 +506,7 @@ const styles = StyleSheet.create({
   calendarHint: { color: '#617893', fontSize: 11 },
   card:{backgroundColor:AM108.surface,borderRadius:22,padding:18,gap:11,
     borderWidth:1,borderColor:AM108.border},
-  cardTitle:{color:AM108.ink,fontSize:17,fontWeight:'900',marginBottom:4},
+  cardTitle:{color:AM108.ink,fontSize:AM108.type.title,fontWeight:'800',marginBottom:4},
   label: { fontSize: 11, color: '#7a8ba0', fontWeight: '600' },
   value: { fontSize: 15, fontWeight: '600', color: '#293e57' },
   separator: { height: 1, backgroundColor: '#e6ecf4', marginVertical: 4 },
@@ -502,7 +522,7 @@ const styles = StyleSheet.create({
   joinChatStatus: { color: '#226749', fontSize: 12, fontWeight: '700', lineHeight: 18 },
   joinDisclosure: { color: '#64768c', fontSize: 11, lineHeight: 16 },
   loadingRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  map:{height:193,width:'100%',borderRadius:18,marginTop:5,overflow:'hidden'},
+  map:{height:210,width:'100%',borderRadius:AM108.radius.button,marginTop:5,overflow:'hidden'},
   attribution: { fontSize: 10, color: '#64758a' },
   directionsButton:{minHeight:48,marginTop:6,flexDirection:'row',
     alignItems:'center',justifyContent:'space-between',paddingHorizontal:14,
@@ -535,5 +555,89 @@ const styles = StyleSheet.create({
   chatText:{color:AM108.primaryDark,fontWeight:'900',fontSize:14,flex:1},
   chatHint: { color: '#4775a8', fontWeight: '700', fontSize: 13 },
   signInHint: { color: '#60728a', fontSize: 13, textAlign: 'center' },
-  joinFooterHint96:{fontSize:11,lineHeight:16,color:'#5f738b',textAlign:'center'},
+  joinFooterHint96:{fontSize:12,lineHeight:18,color:AM108.textSecondary,textAlign:'center'},
 });
+
+// v338: match the shared night design for details and invitations.
+const styles={...baseStyles338,...StyleSheet.create({
+  root:{...baseStyles338.root,backgroundColor:NIGHT334.canvas},
+  navigation:{...baseStyles338.navigation,backgroundColor:NIGHT334.surface,borderBottomColor:NIGHT334.border},
+  backText:{...baseStyles338.backText,color:NIGHT334.accent},
+  navigationTitle:{...baseStyles338.navigationTitle,color:NIGHT334.text},
+  favoriteButton:{...baseStyles338.favoriteButton,backgroundColor:NIGHT334.control},
+  favoriteButtonText:{...baseStyles338.favoriteButtonText,color:NIGHT334.accent},
+  hero:{...baseStyles338.hero,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  heroFeature110:{...baseStyles338.heroFeature110,backgroundColor:NIGHT334.surface,minHeight:0,padding:8},
+  heroOrbit110:{...baseStyles338.heroOrbit110,backgroundColor:NIGHT334.surface,opacity:0},
+  heroOrbitSmall110:{...baseStyles338.heroOrbitSmall110,borderColor:NIGHT334.border,opacity:0},
+  heroEyebrowText110:{...baseStyles338.heroEyebrowText110,color:NIGHT334.accent},
+  heroEyebrowMark110:{...baseStyles338.heroEyebrowMark110,color:NIGHT334.accent},
+  availabilityOpen110:{...baseStyles338.availabilityOpen110,color:NIGHT334.greenText},
+  overviewDate66:{...baseStyles338.overviewDate66,backgroundColor:NIGHT334.control},
+  overviewDuration66:{...baseStyles338.overviewDuration66,backgroundColor:NIGHT334.control},
+  overviewLabel66:{...baseStyles338.overviewLabel66,color:NIGHT334.muted},
+  overviewPrimary66:{...baseStyles338.overviewPrimary66,color:NIGHT334.text},
+  overviewSecondary66:{...baseStyles338.overviewSecondary66,color:NIGHT334.muted},
+  participationPill66:{...baseStyles338.participationPill66,backgroundColor:NIGHT334.greenSurface},
+  participationText66:{...baseStyles338.participationText66,color:NIGHT334.greenText},
+  overviewCapacity66:{...baseStyles338.overviewCapacity66,color:NIGHT334.muted},
+  peopleShortcut67:{...baseStyles338.peopleShortcut67,backgroundColor:NIGHT334.control},
+  peopleText67:{...baseStyles338.peopleText67,color:NIGHT334.accent},
+  heroShortcut66:{...baseStyles338.heroShortcut66,backgroundColor:NIGHT334.control},
+  heroShortcutIcon66:{...baseStyles338.heroShortcutIcon66,color:NIGHT334.accent},
+  heroShortcutLabel66:{...baseStyles338.heroShortcutLabel66,color:NIGHT334.accent},
+  heroDisclaimer66:{...baseStyles338.heroDisclaimer66,color:NIGHT334.muted},
+  joinReadiness96:{...baseStyles338.joinReadiness96,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  joinReadinessReady96:{...baseStyles338.joinReadinessReady96,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.border},
+  joinReadinessConfirmed96:{...baseStyles338.joinReadinessConfirmed96,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  joinReadinessWarning96:{...baseStyles338.joinReadinessWarning96,backgroundColor:NIGHT334.notice,borderColor:NIGHT334.border},
+  joinReadinessTitle96:{...baseStyles338.joinReadinessTitle96,color:NIGHT334.text},
+  joinReadinessBody96:{...baseStyles338.joinReadinessBody96,color:NIGHT334.text},
+  postJoinCard97:{...baseStyles338.postJoinCard97,backgroundColor:NIGHT334.selection,borderColor:NIGHT334.border},
+  postJoinTitle97:{...baseStyles338.postJoinTitle97,color:NIGHT334.text},
+  postJoinDescription97:{...baseStyles338.postJoinDescription97,color:NIGHT334.muted},
+  postJoinChatButton97:{...baseStyles338.postJoinChatButton97,backgroundColor:NIGHT334.accent},
+  postJoinChatText97:{...baseStyles338.postJoinChatText97,color:NIGHT334.onAccent},
+  postJoinMyEventsButton97:{...baseStyles338.postJoinMyEventsButton97,backgroundColor:NIGHT334.control},
+  postJoinMyEventsText97:{...baseStyles338.postJoinMyEventsText97,color:NIGHT334.accent},
+  availability:{...baseStyles338.availability,color:NIGHT334.muted},
+  title:{...baseStyles338.title,color:NIGHT334.text},
+  locationSummary:{...baseStyles338.locationSummary,color:NIGHT334.muted},
+  calendarButton:{...baseStyles338.calendarButton,backgroundColor:NIGHT334.control},
+  calendarText:{...baseStyles338.calendarText,color:NIGHT334.accent},
+  calendarChevron:{...baseStyles338.calendarChevron,color:NIGHT334.accent},
+  calendarHint:{...baseStyles338.calendarHint,color:NIGHT334.muted},
+  card:{...baseStyles338.card,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  cardTitle:{...baseStyles338.cardTitle,color:NIGHT334.text},
+  label:{...baseStyles338.label,color:NIGHT334.muted},
+  value:{...baseStyles338.value,color:NIGHT334.text},
+  separator:{...baseStyles338.separator,backgroundColor:NIGHT334.border},
+  description:{...baseStyles338.description,color:NIGHT334.text},
+  secondary:{...baseStyles338.secondary,color:NIGHT334.muted},
+  statusGood:{...baseStyles338.statusGood,color:NIGHT334.greenText},
+  joinJourneyCard:{...baseStyles338.joinJourneyCard,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border},
+  joinJourneyConfirmed:{...baseStyles338.joinJourneyConfirmed,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  joinJourneyTitle:{...baseStyles338.joinJourneyTitle,color:NIGHT334.text},
+  joinStep:{...baseStyles338.joinStep,color:NIGHT334.muted},
+  joinChatStatus:{...baseStyles338.joinChatStatus,color:NIGHT334.greenText},
+  joinDisclosure:{...baseStyles338.joinDisclosure,color:NIGHT334.muted},
+  attribution:{...baseStyles338.attribution,color:NIGHT334.muted},
+  directionsButton:{...baseStyles338.directionsButton,backgroundColor:NIGHT334.control},
+  directionsText:{...baseStyles338.directionsText,color:NIGHT334.accent},
+  directionsArrow:{...baseStyles338.directionsArrow,color:NIGHT334.accent},
+  directionsHint:{...baseStyles338.directionsHint,color:NIGHT334.muted},
+  error:{...baseStyles338.error,color:NIGHT334.dangerText},
+  actions:{...baseStyles338.actions,backgroundColor:NIGHT334.surface,borderTopColor:NIGHT334.border},
+  actionEyebrow110:{...baseStyles338.actionEyebrow110,color:NIGHT334.accent},
+  actionHeadline110:{...baseStyles338.actionHeadline110,color:NIGHT334.text},
+  actionAccent110:{...baseStyles338.actionAccent110,backgroundColor:NIGHT334.accent},
+  primaryButton:{...baseStyles338.primaryButton,backgroundColor:NIGHT334.accent},
+  primaryText:{...baseStyles338.primaryText,color:NIGHT334.onAccent},
+  leaveSecondaryButton:{...baseStyles338.leaveSecondaryButton,backgroundColor:NIGHT334.control,borderColor:NIGHT334.border},
+  leaveSecondaryText:{...baseStyles338.leaveSecondaryText,color:NIGHT334.text},
+  chatButton:{...baseStyles338.chatButton,backgroundColor:NIGHT334.control},
+  chatText:{...baseStyles338.chatText,color:NIGHT334.accent},
+  chatHint:{...baseStyles338.chatHint,color:NIGHT334.accent},
+  signInHint:{...baseStyles338.signInHint,color:NIGHT334.muted},
+  joinFooterHint96:{...baseStyles338.joinFooterHint96,color:NIGHT334.muted},
+})};

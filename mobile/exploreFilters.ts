@@ -1,4 +1,5 @@
 import { exploreSearchTerms, normalizeExploreText } from './discovery.ts';
+import {canLeaveActivity} from './activityDetails.ts';
 
 /** Explore-only local presentation filters. Server visibility stays authoritative. */
 export type ExploreTimeFilter = 'all' | 'now' | 'today' | 'week';
@@ -85,9 +86,7 @@ export function filterExploreJoinable<T extends RegistrationEvent>(
 ): T[] {
   if (!enabled) return events;
   if (!Number.isFinite(now)) return [];
-  return events.filter(event => event.status === 'ACTIVE' &&
-    event.registration_open === true && Number.isFinite(Date.parse(event.end_at)) &&
-    Date.parse(event.end_at) > now);
+  return events.filter(event => event.registration_open === true && canLeaveActivity(event,now));
 }
 
 /**

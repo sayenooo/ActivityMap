@@ -54,8 +54,12 @@ test('v186 bearer secret stays in the header, never the URL or app-visible text'
 test('v186 pending/removed/deleted photos do not request photo bytes',()=>{
   assert.ok(component.includes("if(presentation.display==='status')return <View"));
   assert.ok(component.includes("if(presentation.display==='none')return null"));
-  assert.ok(component.indexOf("if(presentation.display==='status')return")
-    <component.indexOf("return <View style={styles.photoWrap}"));
+  const status=component.indexOf("if(presentation.display==='status')return");
+  const none=component.indexOf("if(presentation.display==='none')return null");
+  const image=component.indexOf("<Image key=");
+  assert.ok(none>=0&&status>none&&image>status);
+  assert.ok(component.includes("presentation.display==='photo'&&activityId&&authToken"));
+  assert.ok(component.includes("if(!source)return <View"));
   assert.ok(presentation.includes("if(deletedAt)return"));
   assert.ok(presentation.includes("if(media.status==='removed')return"));
   assert.ok(presentation.includes("if(media.status==='pending')return"));

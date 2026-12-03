@@ -97,7 +97,7 @@ test('phone-first UI uses one list with all folders, safe pin controls and origi
  assert.ok(panel.includes('saveQueue.current=saveQueue.current.catch'));
  assert.ok(panel.includes("row.kind==='group'"));
  assert.ok(app.includes('onOpenGroup={openChatFromInbox}'));
- assert.ok(app.includes('onOpenPrivate={peer => setDirectPeer(peer)}'));
+ assert.ok(app.includes('onOpenPrivate={peer => {profileChatOrigin329.current=null;setDirectPeer(peer);}}'));
  assert.ok(!panel.includes('/me/direct-messages'));
  assert.ok(!panel.includes('SUPABASE_SERVICE_ROLE'));
 });

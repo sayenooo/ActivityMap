@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React,{useEffect,useState} from 'react';
 import {Pressable,StyleSheet,Text,View} from 'react-native';
 import {calendarWeekAvailability60} from './weekAvailability60';
@@ -219,7 +220,7 @@ export default function WeekPlannerPanel60({
   </View>;
 }
 
-const styles=StyleSheet.create({
+const baseStyles335=StyleSheet.create({
   panel60:{borderRadius:14,borderWidth:1,borderColor:'#d7e2ee',
     backgroundColor:'#fff',padding:11,gap:10},
   header60:{flexDirection:'row',alignItems:'center',minHeight:44,gap:8},
@@ -276,3 +277,41 @@ const styles=StyleSheet.create({
   expired60:{fontSize:11,fontWeight:'800',color:'#aa4e3a'},
   footnote60:{fontSize:10,color:'#73879c',lineHeight:16},
 });
+
+// v335: presentation-only night palette; preserve existing event callbacks.
+const styles={...baseStyles335,...StyleSheet.create({
+  panel60:{...baseStyles335.panel60,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  title60:{...baseStyles335.title60,color:NIGHT334.text},
+  subtitle60:{...baseStyles335.subtitle60,color:NIGHT334.muted},
+  toggle60:{...baseStyles335.toggle60,color:NIGHT334.accent},
+  durationTitle60:{...baseStyles335.durationTitle60,color:NIGHT334.text},
+  durationChip60:{...baseStyles335.durationChip60,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  durationActive60:{...baseStyles335.durationActive60,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  durationText60:{...baseStyles335.durationText60,color:NIGHT334.muted},
+  durationTextActive60:{...baseStyles335.durationTextActive60,color:NIGHT334.onAccent},
+  overview60:{...baseStyles335.overview60,color:NIGHT334.greenText},
+  legend60:{...baseStyles335.legend60,color:NIGHT334.muted},
+  dayCard60:{...baseStyles335.dayCard60,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface},
+  activeDayCard60:{...baseStyles335.activeDayCard60,borderColor:NIGHT334.accent,backgroundColor:NIGHT334.selection},
+  dayTitle60:{...baseStyles335.dayTitle60,color:NIGHT334.text},
+  daySub60:{...baseStyles335.daySub60,color:NIGHT334.muted},
+  expandDay62:{...baseStyles335.expandDay62,backgroundColor:NIGHT334.greenSurface},
+  expandDayText62:{...baseStyles335.expandDayText62,color:NIGHT334.greenText},
+  openDay60:{...baseStyles335.openDay60,backgroundColor:NIGHT334.control},
+  openDayText60:{...baseStyles335.openDayText60,color:NIGHT334.accent},
+  periodButton60:{...baseStyles335.periodButton60,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  periodFree60:{...baseStyles335.periodFree60,backgroundColor:NIGHT334.greenSurface,borderColor:NIGHT334.border},
+  periodChosen60:{...baseStyles335.periodChosen60,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  periodName60:{...baseStyles335.periodName60,color:NIGHT334.greenText},
+  periodCount60:{...baseStyles335.periodCount60,color:NIGHT334.greenText},
+  periodTime60:{...baseStyles335.periodTime60,color:NIGHT334.greenText},
+  chosenText60:{...baseStyles335.chosenText60,color:NIGHT334.onAccent},
+  confirm60:{...baseStyles335.confirm60,backgroundColor:NIGHT334.control},
+  confirmTitle60:{...baseStyles335.confirmTitle60,color:NIGHT334.accent},
+  confirmHint60:{...baseStyles335.confirmHint60,color:NIGHT334.muted},
+  confirmButton60:{...baseStyles335.confirmButton60,backgroundColor:NIGHT334.accent},
+  confirmButtonText60:{...baseStyles335.confirmButtonText60,color:NIGHT334.onAccent},
+  info60:{...baseStyles335.info60,color:NIGHT334.muted},
+  expired60:{...baseStyles335.expired60,color:NIGHT334.dangerText},
+  footnote60:{...baseStyles335.footnote60,color:NIGHT334.muted},
+})};

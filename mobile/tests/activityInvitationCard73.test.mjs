@@ -86,10 +86,12 @@ test('v73 compact card remains readable on iPhone mini and for both bubble direc
 });
 
 test('v73 retains long press actions and never modifies the actual stored message',()=>{
-  assert.ok(chat.includes('onLongPress={()=>{'));
+  assert.ok(chat.includes('onLongPress={event=>{'));
   assert.ok(chat.includes('setSelectedMessage(message);'));
-  assert.ok(chat.includes('Clipboard.setStringAsync(message.content'));
-  assert.ok(chat.includes('onForwardText(selectedMessage.content)'));
+  assert.ok(chat.includes('Clipboard.setStringAsync(currentRow284.content'));
+  assert.ok(chat.includes('onForwardText(currentRow284.content)'));
+  assert.ok(chat.includes('const currentRow284=resolveDirectMenuAction284(message)'));
+  assert.ok(chat.includes('return currentDirectMenuAction284('));
   assert.ok(chat.includes('onPress={()=>void send()}'));
   assert.ok(app.includes('onFindActivity72={title=>'));
 });
@@ -110,6 +112,6 @@ test('v73 pre-send invitation uses the same card without replacing the private d
   assert.ok(chat.includes(': <Text style={styles.invitePreview70} numberOfLines={5}>{invitationDraft70}</Text>'));
   assert.ok(chat.includes('disabled={!draftReady70||!!draft.trim()||sending||invitationDraft70.length>2000}'));
   assert.ok(chat.includes('if(!draftReady70||draft.trim()||sending||invitationDraft70.length>2000)return;'));
-  assert.ok(chat.includes('setDraft(invitationDraft70);'));
+  assert.ok(chat.includes('changePrivateDraft130(invitationDraft70);'));
   assert.ok(chat.includes('onPress={()=>void send()}'));
 });

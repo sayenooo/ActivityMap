@@ -101,7 +101,7 @@ test('v146 Reply and day jumps still force intentional history-reading mode',()=
  assert.ok(direct.includes('loadedDayChoices141(messages,messageChrome132)'));
 });
 test('v146 keyboard layout handling remains nonanimated and preserves search position',()=>{
- assert.ok(direct.includes('if(shouldFollowComposer135(searchOpen,followLatest.current))'));
+ assert.ok(direct.includes('if(follow&&shouldFollowComposer135(searchOpen,followLatest.current))'));
  assert.ok(direct.includes('scroll.current?.scrollToEnd({animated:false});'));
  assert.ok(direct.includes("behavior={Platform.OS==='ios'?'padding':undefined}"));
 });

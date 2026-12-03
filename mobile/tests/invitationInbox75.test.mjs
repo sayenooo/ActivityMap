@@ -103,7 +103,9 @@ test('v75 both inboxes render a neutral preview without replacing message conten
 test('v75 muted and archived chats keep existing rules and no push notifications are claimed',()=>{
   assert.ok(panel.includes('mutedSet.has(row.key)'));
   assert.ok(panel.includes('archivedSet.has(row.key)'));
-  assert.ok(panel.includes('Long-press a conversation for Archive'));
-  assert.ok(panel.includes('It does not control phone push notifications.'));
+  assert.ok(panel.includes('Long-press a chat to pin, mute or archive.'));
+  assert.ok(panel.includes('Mute in-app alerts'));
+ assert.ok(!panel.includes('expo-notifications'));
+ assert.ok(!panel.includes('requestPermissionsAsync'));
   assert.ok(!helper.includes('expo-notifications'));
 });

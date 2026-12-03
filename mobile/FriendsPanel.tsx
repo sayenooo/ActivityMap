@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from './api';
@@ -10,6 +11,7 @@ import { friendsHub69 } from './friendsHub69';
 import type { ConnectionView } from './friendConnections37';
 import { isBlockedMember } from './blocks';
 import type { BlockedMember } from './blocks';
+import {FriendActionGate317,friendActionAllowed317} from './friendActionGate317';
 
 type Props = { token: string; userId?: string; onMessage: (peer: DirectPeer) => void;
   initialView?: ConnectionView; focusRequestsTick?: number; onChanged?: () => void };
@@ -31,9 +33,29 @@ export default function FriendsPanel({ token, userId, onMessage,
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
   const generation = useRef(0);
+  const [loadedGeneration317,setLoadedGeneration317]=useState(-1);
+  const gate317=useRef(new FriendActionGate317());
+  const scope317=useRef({token,userId});
+  if(scope317.current.token!==token||scope317.current.userId!==userId){
+    scope317.current={token,userId};
+    generation.current+=1;
+    gate317.current.invalidate();
+  }
+  const renderGeneration317=generation.current;
+  const currentList317=loadedGeneration317===renderGeneration317;
+  const view317=useRef({rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed,loadedGeneration317});
+  view317.current={rows,blocked,loading,blockedLoaded,friendsLoadFailed,blockedLoadFailed,loadedGeneration317};
+  function allowed317(peerId:string,action:FriendAction|'block'|'unblock',ticket:number){
+    const view=view317.current;
+    return ticket===generation.current&&view.loadedGeneration317===ticket&&peerId!==userId&&friendActionAllowed317(action,
+      view.rows.find(row=>row.user_id===peerId)?.status??null,
+      view.blocked.some(row=>row.user_id===peerId),
+      !view.loading&&!view.friendsLoadFailed,view.blockedLoaded&&!view.blockedLoadFailed);
+  }
 
   useEffect(() => {
     const current = ++generation.current;
+    gate317.current.invalidate();setWorkingId(null);setLoadedGeneration317(current);
     setRows([]); setBlocked([]); setBlockedLoaded(false); setLoading(true); setError('');
     setFriendsLoadFailed(false); setBlockedLoadFailed(false);
     void api<unknown>('/me/friends', token).then(result => {
@@ -68,64 +90,80 @@ export default function FriendsPanel({ token, userId, onMessage,
     }).finally(() => {
       if (generation.current === current) setBlockedLoaded(true);
     });
-    return () => { generation.current += 1; };
+    return () => { generation.current += 1; gate317.current.invalidate(); };
   }, [token, userId, refresh]);
 
-  async function performAction(peerId: string, action: FriendAction) {
-    if (workingId) return;
+  async function performAction(peerId: string, action: FriendAction, current=renderGeneration317) {
+    if(!allowed317(peerId,action,current))return;
+    const ticket=gate317.current.acquire();if(!ticket)return;
     setWorkingId(peerId); setError('');
-    const current = generation.current;
     try {
       await api<Friendship>('/me/friends/action', token, 'POST', {
         target_id: peerId, action,
       });
-      if (current === generation.current) {
+      if (current === generation.current&&gate317.current.owns(ticket)) {
+        generation.current+=1; // Reject stale alerts and earlier reads before refresh.
+        setRows(previous=>previous.filter(row=>row.user_id!==peerId));
+        setLoading(true);setBlockedLoaded(false);
         setRefresh(value => value + 1);
         onChanged?.();
       }
     } catch (reason) {
-      if (current === generation.current) {
+      if (current === generation.current&&gate317.current.owns(ticket)) {
         setError(reason instanceof Error ? reason.message : 'Could not update friendship.');
       }
     } finally {
-      if (current === generation.current) setWorkingId(null);
+      if(gate317.current.release(ticket))setWorkingId(null);
     }
   }
 
-  async function performBlock(peerId: string, action: 'block' | 'unblock') {
-    if (workingId) return;
+  async function performBlock(peerId: string, action: 'block' | 'unblock', current=renderGeneration317) {
+    if(!allowed317(peerId,action,current))return;
+    const ticket=gate317.current.acquire();if(!ticket)return;
     setWorkingId(peerId); setError('');
-    const current = generation.current;
     try {
-      await api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST', {
+      const saved=await api<{status: 'blocked' | 'none'}>('/me/blocks/action', token, 'POST', {
         target_id: peerId, action,
       });
-      if (current === generation.current) {
+      if(saved?.status!==(action==='block'?'blocked':'none'))throw Error('Block status was not confirmed. Refresh to retry.');
+      if (current === generation.current&&gate317.current.owns(ticket)) {
+        generation.current+=1;
+        setRows(previous=>previous.filter(row=>row.user_id!==peerId));
+        setBlocked(previous=>previous.filter(row=>row.user_id!==peerId));
+        setLoading(true);setBlockedLoaded(false);
         setRefresh(value => value + 1);
         onChanged?.();
       }
     } catch (reason) {
-      if (current === generation.current)
+      if (current === generation.current&&gate317.current.owns(ticket))
         setError(reason instanceof Error ? reason.message : 'Unable to update block.');
     } finally {
-      if (current === generation.current) setWorkingId(null);
+      if(gate317.current.release(ticket))setWorkingId(null);
     }
   }
 
   function confirmBlock(peerId: string, name: string) {
+    if(!allowed317(peerId,'block',renderGeneration317))return;
     Alert.alert('Block this person?',
       `${name} will not be able to send you friend requests or direct messages. Your friendship will end. Existing group chats remain unchanged.`, [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Block', style: 'destructive', onPress: () => { void performBlock(peerId, 'block'); } },
+      { text: 'Block', style: 'destructive', onPress: () => { void performBlock(peerId, 'block',renderGeneration317); } },
     ]);
   }
 
   function confirmAction(peerId: string, action: FriendAction) {
+    if(!allowed317(peerId,action,renderGeneration317))return;
     if (action !== 'remove') { void performAction(peerId, action); return; }
     Alert.alert('Remove friend?', 'You can send another request later.', [
       { text: 'Keep friend', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => { void performAction(peerId, 'remove'); } },
+      { text: 'Remove', style: 'destructive', onPress: () => { void performAction(peerId, 'remove',renderGeneration317); } },
     ]);
+  }
+
+  function openMessage317(peerId:string){
+    if(gate317.current.busy()||!allowed317(peerId,'remove',renderGeneration317))return;
+    const entry=view317.current.rows.find(row=>row.user_id===peerId);
+    if(entry)onMessage({user_id:entry.user_id,display_name:entry.display_name});
   }
 
   // Social Connections v37.0. Only filter verified /me/friends entries.
@@ -154,7 +192,7 @@ export default function FriendsPanel({ token, userId, onMessage,
               {entry.status === 'friends' && <Pressable accessibilityRole="button"
                 accessibilityLabel={`Message ${entry.display_name}`}
                 disabled={!!workingId}
-                onPress={() => onMessage({user_id:entry.user_id,display_name:entry.display_name})}
+                onPress={() => openMessage317(entry.user_id)}
                 style={[styles.action,styles.primary,!!workingId&&styles.disabled]}>
                 <Text style={styles.primaryText}>Message</Text>
               </Pressable>}
@@ -187,14 +225,14 @@ export default function FriendsPanel({ token, userId, onMessage,
         <Text style={styles.hint}>Connect with people you meet in activities. Requests require approval.</Text>
       </View>
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh friends and requests"
-        disabled={loading} style={styles.refresh}
-        onPress={() => setRefresh(value => value + 1)}>
+        disabled={loading||!!workingId} style={styles.refresh}
+        onPress={() => {if(!gate317.current.busy()&&renderGeneration317===generation.current){generation.current+=1;setLoading(true);setBlockedLoaded(false);setRefresh(value => value + 1);}}}>
         <Text style={styles.refreshText}>Refresh</Text>
       </Pressable>
     </View>
-    {loading && <ActivityIndicator size="small" />}
+    {loading && <ActivityIndicator color={NIGHT334.accent} size="small" />}
     {!!error && <Text style={styles.error}>{error}</Text>}
-    {!loading && !friendsLoadFailed && <>
+    {currentList317&&!loading && !friendsLoadFailed && <>
       <View style={styles.connectionMetrics}>
         <View style={styles.connectionMetric}>
           <Text style={styles.connectionNumber}>{counts.friends}</Text>
@@ -282,7 +320,7 @@ export default function FriendsPanel({ token, userId, onMessage,
               <Pressable accessibilityRole="button"
                 accessibilityLabel={`Message ${entry.display_name} from quick connections`}
                 disabled={!!workingId}
-                onPress={()=>onMessage({user_id:entry.user_id,display_name:entry.display_name})}
+                onPress={()=>openMessage317(entry.user_id)}
                 style={[styles.quickHubAction69,styles.quickHubPrimary69,
                   !!workingId&&styles.disabled]}>
                 <Text style={styles.quickHubPrimaryText69}>Message</Text>
@@ -315,7 +353,7 @@ export default function FriendsPanel({ token, userId, onMessage,
         <TextInput accessibilityLabel="Search my friends and requests"
           placeholder="Search friends and requests by name"
           style={styles.friendSearchInput} autoCorrect={false}
-          value={friendSearch} maxLength={80} onChangeText={setFriendSearch}/>
+          value={friendSearch} maxLength={80} onChangeText={setFriendSearch} placeholderTextColor={NIGHT334.muted} />
         {!!friendSearch && <Pressable accessibilityRole="button"
           accessibilityLabel="Clear friends search" style={styles.friendSearchClear}
           onPress={() => setFriendSearch('')}>
@@ -335,12 +373,12 @@ export default function FriendsPanel({ token, userId, onMessage,
       <Pressable accessibilityRole="button" accessibilityLabel="Toggle blocked users"
         accessibilityState={{ expanded: showBlocked }} style={styles.blockedToggle}
         onPress={() => setShowBlocked(open => !open)}>
-        <Text style={styles.groupTitle}>Blocked users {blockedLoadFailed ? '(unavailable)' : blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
+        <Text style={styles.groupTitle}>Blocked users {!currentList317?'(loading)':blockedLoadFailed ? '(unavailable)' : blockedLoaded ? `(${blocked.length})` : '(loading)'}</Text>
         <Text style={styles.toggleArrow}>{showBlocked ? '⌃' : '⌄'}</Text>
       </Pressable>
-      {showBlocked && !blockedLoaded && <ActivityIndicator size="small" />}
-      {showBlocked && blockedLoadFailed && <Text style={styles.empty}>Blocked members unavailable. Refresh to retry.</Text>}
-      {showBlocked && blockedLoaded && !blockedLoadFailed && (blocked.length === 0
+      {showBlocked && (!currentList317||!blockedLoaded) && <ActivityIndicator color={NIGHT334.accent} size="small" />}
+      {showBlocked && currentList317&&blockedLoadFailed && <Text style={styles.empty}>Blocked members unavailable. Refresh to retry.</Text>}
+      {showBlocked && currentList317&&blockedLoaded && !blockedLoadFailed && (blocked.length === 0
         ? <Text style={styles.empty}>No blocked users.</Text>
         : blocked.map(member => <View key={member.user_id} style={styles.person}>
           <View style={styles.avatar}>
@@ -363,7 +401,7 @@ export default function FriendsPanel({ token, userId, onMessage,
   </View>;
 }
 
-const styles = StyleSheet.create({
+const baseStyles337=StyleSheet.create({
   card: { borderWidth: 1, borderColor: '#dbe6f2', borderRadius: 16, padding: 15, gap: 14 },
   header: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   heading: { flex: 1, gap: 6 }, title: { color: '#1c304b', fontSize: 17, fontWeight: '800' },
@@ -441,3 +479,55 @@ const styles = StyleSheet.create({
   dangerText: { color: '#b53b4e', fontSize: 11, fontWeight: '700' },
   foot: { color: '#74869b', fontSize: 11, lineHeight: 16 },
 });
+
+// v337: shared night presentation, no account or friendship behavior changes.
+const styles={...baseStyles337,...StyleSheet.create({
+  card:{...baseStyles337.card,borderColor:NIGHT334.border,backgroundColor:NIGHT334.surface,borderRadius:18},
+  title:{...baseStyles337.title,color:NIGHT334.text},
+  hint:{...baseStyles337.hint,color:NIGHT334.muted},
+  refresh:{...baseStyles337.refresh,backgroundColor:NIGHT334.control,minHeight:44,justifyContent:'center'},
+  refreshText:{...baseStyles337.refreshText,color:NIGHT334.accent},
+  connectionMetric:{...baseStyles337.connectionMetric,backgroundColor:NIGHT334.control},
+  connectionNumber:{...baseStyles337.connectionNumber,color:NIGHT334.accent},
+  connectionMetricLabel:{...baseStyles337.connectionMetricLabel,color:NIGHT334.muted},
+  quickHub69:{...baseStyles337.quickHub69,backgroundColor:NIGHT334.canvas,borderColor:NIGHT334.border,borderRadius:16},
+  quickHubHeading69:{...baseStyles337.quickHubHeading69,color:NIGHT334.text},
+  quickHubHint69:{...baseStyles337.quickHubHint69,color:NIGHT334.muted},
+  quickHubSectionTitle69:{...baseStyles337.quickHubSectionTitle69,color:NIGHT334.text},
+  quickHubCount69:{...baseStyles337.quickHubCount69,color:NIGHT334.muted},
+  quickHubPerson69:{...baseStyles337.quickHubPerson69,backgroundColor:NIGHT334.surface},
+  quickHubAvatar69:{...baseStyles337.quickHubAvatar69,backgroundColor:NIGHT334.selection},
+  quickHubAvatarText69:{...baseStyles337.quickHubAvatarText69,color:NIGHT334.accent},
+  quickHubName69:{...baseStyles337.quickHubName69,color:NIGHT334.text},
+  quickHubSub69:{...baseStyles337.quickHubSub69,color:NIGHT334.muted},
+  quickHubAction69:{...baseStyles337.quickHubAction69,backgroundColor:NIGHT334.control},
+  quickHubPrimary69:{...baseStyles337.quickHubPrimary69,backgroundColor:NIGHT334.accent},
+  quickHubPrimaryText69:{...baseStyles337.quickHubPrimaryText69,color:NIGHT334.onAccent},
+  quickHubActionText69:{...baseStyles337.quickHubActionText69,color:NIGHT334.accent},
+  quickHubMoreText69:{...baseStyles337.quickHubMoreText69,color:NIGHT334.accent},
+  quickHubChatRow69:{...baseStyles337.quickHubChatRow69,backgroundColor:NIGHT334.surface},
+  connectionTab:{...baseStyles337.connectionTab,backgroundColor:NIGHT334.control,borderRadius:99},
+  connectionTabActive:{...baseStyles337.connectionTabActive,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  connectionTabText:{...baseStyles337.connectionTabText,color:NIGHT334.muted},
+  connectionTabTextActive:{...baseStyles337.connectionTabTextActive,color:NIGHT334.onAccent},
+  friendSearchRow:{...baseStyles337.friendSearchRow,borderColor:NIGHT334.border,backgroundColor:NIGHT334.search,borderRadius:19},
+  friendSearchInput:{...baseStyles337.friendSearchInput,color:NIGHT334.text},
+  friendSearchClearText:{...baseStyles337.friendSearchClearText,color:NIGHT334.accent},
+  connectionStatus:{...baseStyles337.connectionStatus,color:NIGHT334.muted},
+  blockedToggle:{...baseStyles337.blockedToggle,backgroundColor:NIGHT334.control},
+  toggleArrow:{...baseStyles337.toggleArrow,color:NIGHT334.accent},
+  groupTitle:{...baseStyles337.groupTitle,color:NIGHT334.text},
+  empty:{...baseStyles337.empty,color:NIGHT334.muted},
+  person:{...baseStyles337.person,borderBottomColor:NIGHT334.border},
+  avatar:{...baseStyles337.avatar,backgroundColor:NIGHT334.selection},
+  avatarText:{...baseStyles337.avatarText,color:NIGHT334.accent},
+  personName:{...baseStyles337.personName,color:NIGHT334.text},
+  personStatus:{...baseStyles337.personStatus,color:NIGHT334.muted},
+  action:{...baseStyles337.action,backgroundColor:NIGHT334.control,minHeight:44,justifyContent:'center'},
+  actionText:{...baseStyles337.actionText,color:NIGHT334.accent},
+  primary:{...baseStyles337.primary,backgroundColor:NIGHT334.accent},
+  primaryText:{...baseStyles337.primaryText,color:NIGHT334.onAccent},
+  error:{...baseStyles337.error,color:NIGHT334.dangerText},
+  dangerText:{...baseStyles337.dangerText,color:NIGHT334.dangerText},
+  foot:{...baseStyles337.foot,color:NIGHT334.muted},
+})};

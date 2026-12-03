@@ -20,7 +20,7 @@ test('Manage click scrolls the app to the beginning of Organize, not to roster b
   assert.ok(organizer.includes('onManagementOpen?: () => void'));
   assert.ok(organizer.includes('onManagementOpen?.(); void showDetails(activity);'));
   assert.ok(app.includes('onManagementOpen={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}'));
-  assert.ok(app.includes('ref={mainScrollRef} style={styles.scroll}'));
+  assert.ok(app.includes('ref={mainScrollRef} style={[styles.scroll,'));
   assert.ok(organizer.includes('onEditorStepChange?.()'));
 });
 
@@ -64,6 +64,6 @@ test('Management navigation changes no backend endpoints or Expo permissions', (
   assert.ok(!organizer.includes('expo-location'));
   assert.ok(!organizer.includes('expo-calendar'));
   assert.ok(!organizer.includes('Linking.openURL'));
-  assert.ok(organizer.includes("request('/activities/' + selected.id + '/state', token, 'PATCH'"));
+  assert.ok(organizer.includes("request('/activities/' + activityId + '/state', token, 'PATCH'"));
   assert.ok(organizer.includes("request('/activities/' + activity.id + '/attendance/' + person.user_id, token, 'POST'"));
 });

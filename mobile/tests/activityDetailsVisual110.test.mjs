@@ -38,12 +38,12 @@ test('v110 opens activity detail from existing routes without changing authentic
  assert.ok(app.includes("openActivityDetails(activity, 'explore')"));
  assert.ok(app.includes("openActivityDetails(p.activity, 'joined')"));
  assert.ok(details.includes('membershipReady'));
- assert.ok(details.includes('chatAvailable = canShowChat(joined, organizer, chat !== null)'));
+ assert.ok(details.includes("chatAvailable = canShowChat(joined, organizer, chat?.status==='ACTIVE')"));
 });
 test('v110 hero status uses real schedule and join state, not a fabricated booking',()=>{
- assert.ok(details.includes('activityAvailability(activity,Date.now())'));
+ assert.ok(details.includes('activityAvailability(activity,clock307)'));
  assert.ok(details.includes('canJoin&&styles.availabilityOpen110'));
- assert.ok(details.includes('activityOverview66(activity,journey.status,Date.now())'));
+ assert.ok(details.includes('activityOverview66(activity,journey.status,clock307)'));
  assert.ok(details.includes('overview66.capacityLabel'));
  assert.ok(details.includes('Capacity is not a live attendee count'));
  assert.ok(details.includes('readiness96.description'));
@@ -61,7 +61,7 @@ test('v110 When and Duration cards preserve time source, labels and adaptive fle
 test('v110 original Join is not duplicated or made available to unauthorized people',()=>{
  assert.ok(details.includes('onPress={joinOrConfirmLeave}'));
  assert.equal((details.match(/onPress=\{joinOrConfirmLeave\}/g)||[]).length,1);
- assert.ok(details.includes('disabled={busy || (!joined && !canJoin)}'));
+ assert.ok(details.includes('disabled={busy || (joined ? !canLeave : !canJoin)}'));
  assert.ok(details.includes('!token || !userId || !membershipReady || organizer'));
  assert.ok(details.includes('!canJoinActivity(activity, Date.now())'));
  assert.ok(details.includes('onJoinLeave();'));
@@ -77,8 +77,8 @@ test('v110 chat is only available after authenticated authorized membership',()=
  assert.ok(details.includes('postJoinChat97(activity.id,membership,membershipReady,'));
  assert.ok(details.includes('postJoin97.canOpen && <Pressable'));
  assert.ok(details.includes('chatAvailable &&'));
- assert.ok(details.includes('onPress={onOpenChat}'));
- assert.ok(details.includes("chat?.status === 'READ_ONLY'"));
+ assert.ok(details.includes('onPress={openCurrentChat307}'));
+ assert.ok(details.includes("!chatWindowOpen119(activity,Date.now())"));
  assert.ok(details.includes('unreadCount > 0'));
 });
 test('v110 human-readable fixed footer respects each verified role',()=>{

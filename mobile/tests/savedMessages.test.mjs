@@ -36,10 +36,10 @@ test('Save actions exist for any authorized confirmed group or direct text messa
  assert.ok(group.includes('accessibilityLabel="Save group message"'));
  assert.ok(group.includes('copyableMessage(actionMessage)&&activityId&&authToken'));
  assert.ok(group.includes("'/me/saved-messages/group'"));
- assert.ok(group.includes('activity_id:activityId,message_id:message.id'));
+ assert.ok(group.includes('activity_id:activityId,message_id:canonical285.id'));
  assert.ok(direct.includes('accessibilityLabel="Save private message"'));
  assert.ok(direct.includes("'/me/saved-messages/direct'"));
- assert.ok(direct.includes('peer_id:peerId,message_id:message.id'));
+ assert.ok(direct.includes('peer_id:peerId,message_id:currentRow284.id'));
  assert.ok(group.includes('{groupHeader98.subtitle}'),
     'the group header displays live chat status instead of an obsolete version label');
  assert.ok(direct.includes('{privateChatSubtitle85(messages.length,loading)}'));

@@ -1,5 +1,5 @@
-import {currentLoadedMenu281} from './currentLoadedMenu281';
-import type {MenuMessage281} from './currentLoadedMenu281';
+import {currentLoadedMenu281} from './currentLoadedMenu281.ts';
+import type {MenuMessage281} from './currentLoadedMenu281.ts';
 
 /** v286: a swipe or draft recovery may hold an old group Reply snapshot.
  * Only the latest layout-committed server row in the same foreground

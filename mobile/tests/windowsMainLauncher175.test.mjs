@@ -11,8 +11,8 @@ test('v175 main is the preferred verified demo branch',()=>{
 test('v175 legacy organizer branch stays supported for old local demos',()=>{
  assert.ok(launcher.includes("$expectedBranch = 'feat/mobile-organizer-workflow-20261116'"));
 });
-test('v175 allowlist consists only of main and legacy organizer branch',()=>{
- assert.ok(launcher.includes('$allowedBranches175 = @($preferredBranch, $expectedBranch)'));
+test('v175 allowlist consists only of main, legacy organizer and exact chat feature branch',()=>{
+ assert.ok(launcher.includes('$allowedBranches175 = @($preferredBranch, $expectedBranch, $chatFeatureBranch192)'));
 });
 test('v175 current branch is determined by git and trimmed',()=>{
  assert.ok(launcher.includes('$actualBranch = (& git -C $root branch --show-current 2>$null)'));
@@ -31,9 +31,8 @@ test('v175 branch gate happens before source reads and npm checks',()=>{
  const tests=launcher.indexOf('& npm run typecheck');
  assert.ok(gate>0&&code>gate&&tests>code);
 });
-test('v175 wrong branch message recommends safe explicit main switch and pull',()=>{
- assert.ok(launcher.includes('Check \'git status\' before \'git switch main\''));
- assert.ok(launcher.includes('git pull --ff-only origin main'));
+test('v175 wrong branch message recommends inspecting status without automatic branch changes',()=>{
+ assert.ok(launcher.includes("Run 'git branch --show-current' and 'git status --short'. Do not switch branches with uncommitted changes."));
 });
 test('v175 legacy branch warning never falsely labels old demo as latest',()=>{
  assert.ok(launcher.includes('if ($actualBranchName175 -eq $expectedBranch)'));
@@ -88,41 +87,44 @@ test('v175 launcher still checks app configuration before QR',()=>{
  assert.ok(launcher.includes('scripts\\demo_readiness_v114.cjs'));
  assert.ok(launcher.includes('& node $demoGate114 $root'));
 });
-test('v175 README makes main the latest release source',()=>{
- assert.ok(readme.includes('latest merged [main branch]'));
- assert.ok(readme.includes('git switch main'));
- assert.ok(readme.includes('git pull --ff-only origin main'));
+test('current README identifies the actual Night Edition demo rather than older main',()=>{
+ assert.ok(readme.includes('default main branch is the earlier integration baseline'));
+ assert.ok(readme.includes('feat/chat-inspired-design-20261129'));
+ assert.ok(readme.includes('docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md'));
 });
-test('v175 README retains explicit legacy demo policy',()=>{
+test('README retains explicit legacy demo policy',()=>{
  assert.ok(readme.includes('legacy demos'));
  assert.ok(readme.includes('not the latest integration target'));
 });
-test('v175 README warns never to overwrite uncommitted work',()=>{
+test('README warns never to overwrite uncommitted work',()=>{
  assert.ok(readme.includes('do not force, reset, or delete them'));
 });
-test('v175 README includes read-only lockfile diagnostics before Expo',()=>{
+test('README includes read-only lockfile diagnostics before Expo',()=>{
  assert.ok(readme.includes('node scripts\\repair_mobile_lockfile_v174.cjs'));
+ assert.ok(readme.includes('read-only without the explicit repair flag'));
 });
-test('v175 README does not falsely say committed Expo lock is ready',()=>{
+test('README distinguishes historical Expo 57 lock from current strict SDK 58 gate',()=>{
  assert.ok(readme.includes('committed')&&readme.includes('package-lock.json'));
- assert.ok(readme.includes('Expo 57'));
- assert.ok(readme.includes('reproducible mobile CI'));
+ assert.ok(readme.includes('historical Expo 57 lockfile issue'));
+ assert.ok(readme.includes('strict lockfile gate'));
+ assert.ok(readme.includes('not a\nclaim that the current lockfile is stale'));
 });
-test('v175 README does not falsely claim currently green GitHub Actions',()=>{
- assert.ok(readme.includes('Recent GitHub Actions jobs report failures'));
- assert.ok(readme.includes('cause of every job failure is not confirmed'));
+test('README does not falsely claim currently green GitHub Actions',()=>{
+ assert.ok(readme.includes('GitHub Actions jobs failed before'));
+ assert.ok(readme.includes('no green hosted CI is claimed'));
 });
-test('v175 previous release readiness markers remain for tests',()=>{
- assert.ok(readme.includes('not yet confirmed'));
- assert.ok(readme.includes('runner_id=0'));
+test('README keeps separate historical and current release acceptance boundaries',()=>{
+ assert.ok(readme.includes('acceptance are not yet confirmed'));
  assert.ok(readme.includes('docs/DEMO_FINAL_V120.md'));
+ assert.ok(readme.includes('docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md'));
+ assert.ok(readme.includes('Metro export and iPhone'));
 });
 test('v175 no new credentials or secrets embedded in launcher',()=>{
  assert.ok(!launcher.includes('SUPABASE_SERVICE_ROLE_KEY='));
  assert.ok(!launcher.includes('EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL=https://user:password'));
 });
 test('v175 explicit allowed branch policy can be reasoned independently',()=>{
- const accepted=['main','feat/mobile-organizer-workflow-20261116'];
+ const accepted=['main','feat/mobile-organizer-workflow-20261116','feat/telegram-inspired-chat-v178-20261122'];
  for(const branch of accepted)assert.equal(accepted.includes(branch),true);
  for(const branch of ['','HEAD','feature/test','other-user-branch','main-extra','refs/heads/main'])
   assert.equal(accepted.includes(branch),false,branch);

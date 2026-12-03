@@ -25,7 +25,7 @@ test('v123 ordinary iPhone JPEG photo passes only when group allows photos',()=>
 test('v123 HEIC Photos export is accepted for later safe local conversion',()=>{
  const asset={...photo,uri:'file:///tmp/export.HEIC',mimeType:'image/heic',
   fileName:'photo.heic'};
- assert.deepEqual(gallerySelection184(picked.assets,true,true),{ok:true,kind:'photo'});
+ assert.deepEqual(galleryPilotPreflight123(asset,true,true),{ok:true,kind:'photo'});
  assert.equal(sourcePhotoMime(asset.mimeType,asset.fileName,asset.uri),null);
 });
 test('v123 exported video extension wins over the original filename',()=>{
@@ -115,7 +115,8 @@ test('v123 beta iPhone gallery requires explicit confirmation and is not globall
  assert.ok(group.includes('accessibilityLabel="Try gallery upload beta"'));
  assert.ok(group.includes("Alert.alert('Try photo/video upload · beta'"));
  assert.ok(group.includes("{text:'Cancel',style:'cancel'}"));
- assert.ok(group.includes("{text:'Choose file',onPress:()=>{setMediaToolsOpen121(false);"));
+ assert.ok(group.includes("{text:'Choose file',onPress:()=>{"));
+ assert.ok(group.includes('if(!currentGroupSend202(alertRevision212,gallerySession212.current))return;'));
  assert.ok(group.includes('attachments122.gallery && <Pressable'));
 });
 test('v123 selecting a media asset is protected against duplicate picker taps',()=>{
@@ -134,8 +135,9 @@ test('v123 beta gallery never advertises permissions the server has not granted'
  assert.ok(group.includes('galleryRuntime184.current.allowPhotos,galleryRuntime184.current.allowVideos'));
  assert.ok(group.includes('chat.status!==\'ACTIVE\''));
  assert.ok(group.includes('disabled={uploadBusy||busy||!groupSettings}'));
- assert.ok(group.includes('await onUploadMedia(item.asset)'));
- assert.ok(group.includes('setStagedGallery182({...owner123,asset:first.asset,kind:first.kind,items:preflight184.items})'));
+ assert.ok(group.includes('await onUploadMedia(item.asset,stillAuthorized327)'));
+ assert.ok(group.includes('setStagedGallery182({...owner123,sessionRevision212:startedRevision212,'));
+ assert.ok(group.includes('asset:first.asset,kind:first.kind,items:preflight184.items}'));
 });
 test('v123 repo keeps private authenticated raw uploads and no public asset URLs',()=>{
  const api=read('../../backend/app/main.py');

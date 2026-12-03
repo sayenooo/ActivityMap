@@ -1,5 +1,6 @@
 /** UI-only organizer wizard guidance. Backend validation stays authoritative. */
 import type { Draft, ManagedActivity } from './organizerValidation.ts';
+import {parseCoordinatePair313} from './coordinateInput313.ts';
 
 export type OrganizerStep = 0 | 1 | 2;
 export const ORGANIZER_STEPS = [
@@ -26,11 +27,7 @@ export function organizerStepError(
 
   if (!draft.locationName.trim() || draft.locationName.trim().length > 200)
     return 'Enter the event location name.';
-  const lat = Number(draft.latitude);
-  const lon = Number(draft.longitude);
-  if (!draft.latitude.trim() || !draft.longitude.trim() ||
-    !Number.isFinite(lat) || !Number.isFinite(lon) ||
-    Math.abs(lat) > 90 || Math.abs(lon) > 180)
+  if (!parseCoordinatePair313(draft.latitude,draft.longitude))
     return 'Tap the map or enter valid coordinates.';
   const start = Date.parse(startAt ?? '');
   const end = Date.parse(endAt ?? '');

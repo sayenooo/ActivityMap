@@ -21,8 +21,8 @@ test('report categories fixed, details bounded',()=>{
 test('report is available only from membership-verified profile',()=>{
  assert.ok(chat.includes('verifiedMemberFromDirectory(members, selectedMemberId)'));
  assert.ok(chat.includes('friendTargetRef.current !== verifiedId'));
- assert.ok(chat.includes("api<{status: 'submitted'}>('/me/reports', authToken, 'POST'"));
- assert.ok(chat.includes('target_id: verifiedId, activity_id: activityId, reason, details'));
+ assert.ok(chat.includes("api<{status:'submitted'}>('/me/reports',authToken,'POST'"));
+ assert.ok(chat.includes('target_id:verifiedId,activity_id:activityId,reason,details'));
  assert.ok(chat.includes('onReportMember={authToken && activityId ? submitMemberReport : undefined}'));
  assert.ok(card.includes('!isSelf && onReportMember'));
  assert.ok(chat.includes("key={`${activityId ?? ''}:${selectedMember.user_id}`}"),

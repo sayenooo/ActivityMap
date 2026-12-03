@@ -113,7 +113,8 @@ test('slow or denied member lookup never delays attendance and check-in', () => 
   assert.ok(memberCall >= 0 && attendanceBatch > memberCall);
   assert.ok(!open.includes('memberResult] = await Promise.allSettled'));
   assert.ok(open.includes('.catch(() => {'));
-  assert.ok(open.includes('if (detailsRequestId.current !== requestId) return;'));
+  assert.ok(open.includes('if (!current324()) return;'));
+  assert.ok(open.includes('epoch:managementEpoch314.current,requestId:detailsRequestId.current'));
   assert.ok(open.includes('setRosterDirectory(null)'));
   assert.ok(open.includes('setRosterNamesAvailable(false)'));
   assert.ok(open.includes('setAttendanceLoaded(attendanceOk)'));

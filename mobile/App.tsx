@@ -9,6 +9,10 @@ import OrganizerPanel from './OrganizerPanel';
 import {calendarCreateDraft55} from './calendarCreate55';
 import {calendarChatEligible64} from './calendarChatShortcut64';
 import ChatScreen from './ChatScreen';
+import {participationMethod310} from './participationIntent310';
+import type {ParticipationIntent310} from './participationIntent310';
+import {chatWindowOpen119} from './chatWindow119';
+import {useGroupWindow309} from './useGroupWindow309';
 import {uploadGroupMedia} from './groupMedia';
 import type * as ImagePicker from 'expo-image-picker';
 import {useChatDraft} from './useChatDraft';
@@ -30,13 +34,16 @@ import {findPublicInvitedActivity74} from './activityInvitation74';
 import MyEventsPanel from './MyEventsPanel';
 import {prepareMyEventInvite87} from './myEventsInvite87';
 import {canReturnToPrivateChat88} from './eventChatNavigation88';
+import {profileChatBack329} from './profileNavigation329';
+import type {ProfileChatOrigin329} from './profileNavigation329';
 import type {PrivateChatReturn88} from './eventChatNavigation88';
 import CalendarScreen63 from './CalendarScreen63';
 import { buildChatInbox } from './chatInbox';
 import type { InboxRow } from './chatInbox';
 import BottomTabs from './BottomTabs';
-import {AM108,activityCategoryVisual108} from './activityMapTheme108';
+import {AM108,activityCategoryVisual108,NIGHT334} from './activityMapTheme108';
 import {categoryCounts109,categoryCountText109} from './categoryCounts109';
+import {availableCategories340} from './activityCategories340';
 import type { MainTab } from './BottomTabs';
 import ProfilePanel from './ProfilePanel';
 import { profileActivitySummary } from './profileSummary';
@@ -46,6 +53,8 @@ import { incomingFriendRequestCount } from './friendRequests38';
 import { displayEventTime } from './timeUI';
 import { api, ApiHttpError } from './api';
 import { SessionEpoch } from './sessionEpoch';
+import {RefreshFlight311,validAuthSession311} from './sessionRefresh311';
+import {isSessionRejected326,refreshRetryDelay326,nextRefreshDelay326} from './sessionRecovery326';
 import {advanceManualInboxRefresh293} from './manualInboxRefresh293';
 import type {ManualInboxRefresh293} from './manualInboxRefresh293';
 import {nextGroupSendOwner202,currentGroupSend202} from './groupSendOwner202';
@@ -66,6 +75,8 @@ import { ReadTracker, unreadByActivity, unreadCount } from './unreadTracker';
 import {nextNotificationPollDelay117,verifiedIncomingNotifications117} from './notificationResilience117';
 import type { IncomingChatEvent, ReadMarkers } from './unreadTracker';
 import { filterDiscoverableActivities } from './discovery';
+import {ExploreReadEpoch312,nextDiscoveryDelay312} from './exploreRefresh312';
+import {ProfileWriteGate318} from './profileWriteGate318';
 import {normalizeFavoriteIds,filterFavoriteActivities,countUnavailableFavorites,MAX_FAVORITES} from './favoriteActivities';
 import { filterExploreTime, sortExploreActivities, rankExploreSearch, filterExploreJoinable, sortExploreResults } from './exploreFilters';
 import type { ExploreTimeFilter, ExploreSortMode } from './exploreFilters';
@@ -110,7 +121,10 @@ export default function App() {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState<string>();
   const [sessionExpiresAt, setSessionExpiresAt] = useState<number>();
+  const [sessionRetryAt326,setSessionRetryAt326]=useState<number>();
+  const sessionFailures326=useRef(0);
   const [items, setItems] = useState<Activity[]>([]);
+  const exploreRead312=useRef(new ExploreReadEpoch312());
   const [mine, setMine] = useState<Participation[]>([]);
   const [organizedChats, setOrganizedChats] = useState<Activity[]>([]);
   const [calendarOrganizedFor,setCalendarOrganizedFor]=useState<string|null>(null);
@@ -128,7 +142,8 @@ export default function App() {
   const [directInboxLoading, setDirectInboxLoading] = useState(true);
   const [directInboxError, setDirectInboxError] = useState('');
   const [directInboxRefreshTick, setDirectInboxRefreshTick] = useState(0);
-  const [category, setCategory] = useState('');
+  const [category, setCategoryValue] = useState('');
+  const categoryFitPending = useRef(false);
   const [search, setSearch] = useState('');
   const [exploreMode, setExploreMode] = useState<'map' | 'list'>('list');
   const [mapFocusId, setMapFocusId] = useState<string | null>(null);
@@ -156,6 +171,8 @@ export default function App() {
   const [draft, setDraft, draftReady250, draftError250, retryDraft250] =
     useChatDraft(userId ?? '', 'group', selected?.id ?? '');
   const [socialProfile, setSocialProfile] = useState<SocialProfile | null>(null);
+  const socialRead318=useRef(new ExploreReadEpoch312());
+  const profileWrite318=useRef(new ProfileWriteGate318());
   const [chatOpen, setChatOpen] = useState(false);
   // User-initiated retry invalidates any in-flight poll and immediately
   // starts the same authenticated access + history verification path.
@@ -169,6 +186,7 @@ export default function App() {
     {accountId:string;activityId:string;source:'standalone';
       origin:'joined'|'chats'|'organize'|'calendar';activity:Activity}|null>(null);
   const [directPeer, setDirectPeer] = useState<DirectPeer | null>(null);
+  const profileChatOrigin329=useRef<ProfileChatOrigin329|null>(null);
   const [directReturn88,setDirectReturn88]=useState<PrivateChatReturn88|null>(null);
   const eventOpenRequest88=useRef(0);
   const [inviteIntent70,setInviteIntent70]=useState<{
@@ -187,6 +205,7 @@ export default function App() {
   const muteQueue=useRef<Promise<void>>(Promise.resolve());
   const [joinedChatOrigin, setJoinedChatOrigin] = useState<'joined' | 'chats' | 'organize' | 'calendar'>('joined');
   useEffect(() => {
+    profileChatOrigin329.current=null;
     setDirectPeer(null);setForwardText(null);setSavedOpen(false);
     setInviteIntent70(null);setDirectReturn88(null);setGroupChatReturn99(null);
     eventOpenRequest88.current++;
@@ -205,6 +224,8 @@ export default function App() {
   const pendingMapScroll = useRef(false);
   const pendingListScroll93 = useRef(false);
   const sessionEpoch = useRef(new SessionEpoch());
+  const refreshFlight311=useRef(new RefreshFlight311());
+  const activeRefresh311=useRef<{generation:number;refreshToken:string;email:string}|null>(null);
   const selectedEventId = useRef<string | null>(null);
   const [connection, setConnection] = useState('');
   const [screen, setScreen] = useState<AppScreen63>('explore');
@@ -288,10 +309,13 @@ export default function App() {
   // Do not schedule a timer while the app is in the background.
   useEffect(() => {
     if (!isForeground) return;
-    setDiscoveryNow(Date.now());
-    const interval = setInterval(() => setDiscoveryNow(Date.now()), 30_000);
-    return () => clearInterval(interval);
-  }, [isForeground]);
+    let timer:ReturnType<typeof setTimeout>;
+    function tick(){
+      const now=Date.now();setDiscoveryNow(now);
+      timer=setTimeout(tick,nextDiscoveryDelay312(items,now));
+    }
+    tick();return()=>clearTimeout(timer);
+  }, [isForeground,items]);
 
   // The picker reveals only saved account email labels; refresh credentials
   // are retrieved from encrypted SecureStore only on explicit user tap.
@@ -322,7 +346,7 @@ export default function App() {
           setConnection('');
         } catch (reason) {
           if (!active || !sessionEpoch.current.isCurrent(generation)) return;
-          if (reason instanceof Error && reason.message === 'Please sign in again.') {
+          if (isSessionRejected326(reason)) {
             await sessionVault.current.clear();
             const emails = await quickVault.current.forget(saved.email);
             if (active && sessionEpoch.current.isCurrent(generation)) setQuickEmails(emails);
@@ -344,6 +368,7 @@ export default function App() {
 
   // A fresh login changes the account generation; routine token rotation does not.
   function acceptSession(session: AuthSession, freshLogin = false, sessionEmail = email) {
+    if(!validAuthSession311(session))throw Error('Invalid sign-in response. Please try again.');
     if (freshLogin) {
       sessionEpoch.current.invalidate();
       // Login intentionally advances the generation while inside action().
@@ -351,6 +376,7 @@ export default function App() {
       actionInFlight.current = false;
       setBusy(false);
       setGuestExplore298(false);setPasswordVisible298(false);
+      clearPrivateSurfaces311();
       setUserId(undefined); setDisplayName(null); setUsername(null); setSocialProfile(null); setMine([]); setSelected(null);
       setMembership(null); setChat(null); setMessages([]); setChatOpen(false);
       setJoinedChatActivity(null);setGroupChatReturn99(null);
@@ -359,9 +385,11 @@ export default function App() {
       setJoinedChatOrigin('joined');
       setOrganizedChats([]); setInboxError('');
     }
+    activeRefresh311.current={generation:sessionEpoch.current.snapshot(),refreshToken:session.refresh_token,email:sessionEmail.trim()};
     if (sessionEmail.trim()) setEmail(sessionEmail.trim());
     setRefreshToken(session.refresh_token);
-    setSessionExpiresAt(Date.now() + Math.max(30, session.expires_in) * 1000);
+    sessionFailures326.current=0;setSessionRetryAt326(undefined);
+    setSessionExpiresAt(Date.now() + session.expires_in * 1000);
     setToken(session.access_token);
     setConnection('');
     if (sessionEmail.trim()) {
@@ -382,6 +410,26 @@ export default function App() {
         }
       });
     }
+  }
+  // Timer and profile rename share one refresh request per active credential.
+  function rotateActiveSession311(generation:number):Promise<void>{
+    const captured=activeRefresh311.current;
+    if(!captured||captured.generation!==generation||!sessionEpoch.current.isCurrent(generation))return Promise.resolve();
+    return refreshFlight311.current.run(generation,captured.refreshToken,async()=>{
+      const session=await api<AuthSession>('/auth/refresh', undefined, 'POST', {refresh_token:captured.refreshToken});
+      if(sessionEpoch.current.isCurrent(generation)&&activeRefresh311.current===captured)
+        acceptSession(session,false,captured.email);
+    });
+  }
+  function clearPrivateSurfaces311(){
+    profileChatOrigin329.current=null;
+    setForwardText(null);setSavedOpen(false);setInviteIntent70(null);setDirectReturn88(null);
+    setGroupChatReturn99(null);eventOpenRequest88.current++;
+    setMembershipReady(false);setChatMembersIntent67(false);
+    setReadMarkers(null);setIncomingEvents([]);setIncomingFriendRequests(null);
+    setCalendarOrganizedFor(null);setCalendarDay63(null);setCalendarCreateIntent55(null);
+    setFavoriteLoadedFor(null);setFavoriteIds([]);setFavoritesOnly(false);
+    setManualRefresh293(null);
   }
   // Cloud-synced favorites. Never display saved IDs until loaded for this user.
   useEffect(()=>{
@@ -448,7 +496,12 @@ export default function App() {
       }},
     ]);
   }
-  async function loadActivities() { setItems(await api<Activity[]>('/activities')); }
+  async function loadActivities() {
+    const ticket=exploreRead312.current.begin();
+    const rows=await api<Activity[]>('/activities');
+    if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
+    if(exploreRead312.current.isCurrent(ticket))setItems(rows);
+  }
   async function loadMine() {
     if (!token) return;
     const generation = sessionEpoch.current.snapshot();
@@ -478,14 +531,16 @@ export default function App() {
   useEffect(() => {
     if (!isForeground) return;
     let active = true;
+    const ticket=exploreRead312.current.begin();
     void api<Activity[]>('/activities')
       .then(rows => {
-        if (!active) return;
+        if (!active||!exploreRead312.current.isCurrent(ticket)) return;
+        if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
         setItems(rows);
         setConnection(previous => previous === 'Unable to load activities. Tap Refresh.' ? '' : previous);
       })
       .catch(() => {
-        if (active) setConnection('Unable to load activities. Tap Refresh.');
+        if (active&&exploreRead312.current.isCurrent(ticket)) setConnection('Unable to load activities. Tap Refresh.');
       });
     return () => { active = false; };
   }, [isForeground]);
@@ -518,12 +573,13 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const generation = sessionEpoch.current.snapshot();
+    const ticket318=socialRead318.current.begin();
     if (!token || !userId) { setSocialProfile(null); return; }
     void api<SocialProfile>('/me/social-profile', token)
       .then(profile => {
-        if (active && sessionEpoch.current.isCurrent(generation)) setSocialProfile(profile);
+        if (active && sessionEpoch.current.isCurrent(generation) && socialRead318.current.isCurrent(ticket318)) setSocialProfile(profile);
       }).catch(() => {
-        if (active && sessionEpoch.current.isCurrent(generation)) {
+        if (active && sessionEpoch.current.isCurrent(generation) && socialRead318.current.isCurrent(ticket318)) {
           setConnection('Unable to load About me. Check the social profile service.');
         }
       });
@@ -732,30 +788,28 @@ export default function App() {
   // each new refresh token replaces the previous one in native secure storage.
   // Offline refresh failures are retried without deleting saved credentials.
   useEffect(() => {
-    if (!token || !refreshToken || !sessionExpiresAt) return;
+    if (!token || !refreshToken || !sessionExpiresAt || !isForeground) return;
     let cancelled = false;
     const generation = sessionEpoch.current.snapshot();
-    const delay = Math.max(10_000, sessionExpiresAt - Date.now() - 90_000);
+    const delay=nextRefreshDelay326(Date.now(),sessionExpiresAt,sessionRetryAt326);
+    const captured=activeRefresh311.current;
     const timeout = setTimeout(() => {
-      void api<AuthSession>('/auth/refresh', undefined, 'POST', { refresh_token: refreshToken })
-        .then(session => {
-          if (!cancelled && sessionEpoch.current.isCurrent(generation)) {
-            acceptSession(session); setConnection('');
-          }
-        })
+      if(cancelled||activeRefresh311.current!==captured)return;
+      void rotateActiveSession311(generation)
         .catch(reason => {
-          if (cancelled || !sessionEpoch.current.isCurrent(generation)) return;
-          if (reason instanceof Error && reason.message === 'Please sign in again.') {
-            void expireSession(email);
+          if (cancelled || !sessionEpoch.current.isCurrent(generation) || activeRefresh311.current!==captured) return;
+          if (isSessionRejected326(reason)) {
+            void expireSession(captured?.email??email);
             Alert.alert('Session ended', 'Your saved login expired. Choose another saved account or sign in with your password.');
           } else {
             setConnection('Connection unavailable; retrying session refresh shortly.');
-            setSessionExpiresAt(Date.now() + 25_000);
+            sessionFailures326.current+=1;
+            setSessionRetryAt326(Date.now()+refreshRetryDelay326(sessionFailures326.current,reason));
           }
         });
     }, delay);
     return () => { cancelled = true; clearTimeout(timeout); };
-  }, [token, refreshToken, sessionExpiresAt]);
+  }, [token, refreshToken, sessionExpiresAt,sessionRetryAt326,isForeground]);
 
   // A refreshed JWT is still the same user's session. Keep an in-progress
   // chat message through refresh and temporary navigation to Organize.
@@ -765,11 +819,20 @@ export default function App() {
   }, [selected?.id]);
 
   selectedEventId.current = selected?.id ?? null;
+  const participationScope310=[selected?.id??'',userId??'',token??'',screen,isForeground?'foreground':'background'].join('|');
+  const participationOwner310=useRef({scope:participationScope310,revision:0});
+  participationOwner310.current=nextGroupSendOwner202(participationOwner310.current,participationScope310);
+  const participationRevision310=participationOwner310.current.revision;
+  const participationContext310=useRef({selected,membership,membershipReady,token,userId,isForeground});
+  participationContext310.current={selected,membership,membershipReady,token,userId,isForeground};
+  const participationPending310=useRef<{eventId:string;generation:number}|null>(null);
+  const groupWindowOpen309=useGroupWindow309(selected,isForeground);
+  const joinedWindowOpen309=useGroupWindow309(joinedChatActivity,isForeground);
   // Group sticker/GIF sends can resolve after closing and reopening the
   // same activity. The session revision distinguishes even A -> closed -> A.
   const chatMediaScope211=[
     selected?.id??'',userId??'',token??'',chatOpen?'open':'closed',
-    isForeground?'foreground':'background',chat?.status??'',
+    isForeground?'foreground':'background',chat?.status??'',groupWindowOpen309?'live':'expired',
   ].join('|');
   const chatMediaOwner211=useRef({scope:chatMediaScope211,revision:0});
   chatMediaOwner211.current=nextGroupSendOwner202(chatMediaOwner211.current,chatMediaScope211);
@@ -777,14 +840,14 @@ export default function App() {
   // An A-B-A transition or app background invalidates its preflight.
   const joinedForwardScope231=[
     joinedChatActivity?.id??'',userId??'',token??'',
-    isForeground?'foreground':'background',
+    isForeground?'foreground':'background',joinedWindowOpen309?'live':'expired',
   ].join('|');
   const joinedForwardOwner231=useRef({scope:joinedForwardScope231,revision:0});
   joinedForwardOwner231.current=nextGroupSendOwner202(joinedForwardOwner231.current,joinedForwardScope231);
   // Closing and reopening the SAME activity is a new chat authorization
   // session, not a continuation of the previous history GET.
   const historyScope221=[selected?.id??'',userId??'',token??'',screen,
-    chatOpen?'open':'closed',isForeground?'foreground':'background'].join('|');
+    chatOpen?'open':'closed',isForeground?'foreground':'background',groupWindowOpen309?'live':'expired'].join('|');
   const historyClock221=useRef<GroupHistoryClock221>({
     scope:historyScope221,revision:0,lastStarted:0,lastApplied:0,writeBarrier:0,
   });
@@ -802,10 +865,10 @@ export default function App() {
   const verifiedGroupRows277=verifiedGroupMessages277(
     messages,verifiedGroupHistoryRevision229.current,
     historyClock221.current.revision,
-    !!token&&!!userId&&!!selected&&chatOpen&&isForeground);
+    !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&groupWindowOpen309);
   function canWriteCurrentGroup229():boolean{
     return !!token&&!!userId&&!!selected&&chatOpen&&isForeground&&
-      chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
+      chatWindowOpen119(selected,Date.now())&&chat?.status==='ACTIVE'&&isVerifiedChatEpoch229(
         verifiedGroupHistoryRevision229.current,historyClock221.current.revision);
   }
   function startHistoryRead221():GroupHistoryTicket221{
@@ -825,8 +888,20 @@ export default function App() {
     historyClock221.current=revokeGroupHistory223(historyClock221.current);
     verifiedGroupHistoryRevision229.current=null;
   }
+  // Mask expired history during render; invalidate callbacks and clear the
+  // in-memory timeline before returning to the activity details screen.
+  useEffect(()=>{
+    if(!selected||groupWindowOpen309)return;
+    revokeHistory223();
+    setMessages([]);setChat(null);setChatOpen(false);
+    setChatMembersIntent67(false);
+    if(chatOpen)setForwardText(null);
+  },[selected?.id,groupWindowOpen309]);
+  useEffect(()=>{
+    if(joinedChatActivity&&!joinedWindowOpen309)setForwardText(null);
+  },[joinedChatActivity?.id,joinedWindowOpen309]);
   function openExploreChat227(){
-    if(!selected||!token||!userId||!chat||!isForeground)return;
+    if(!selected||!token||!userId||!chat||!isForeground||!chatWindowOpen119(selected,Date.now()))return;
     // A previous ACTIVE status is never authority to SEND after reopening.
     // Preserve previously verified bubbles as read-only while a fresh
     // authenticated access check is dispatched immediately.
@@ -868,7 +943,7 @@ export default function App() {
       }
     }
     async function refresh() {
-      if (inFlight) return;
+      if (inFlight || (participationPending310.current?.eventId===id && participationPending310.current.generation===generation)) return;
       inFlight = true;
       const historyRevision226=historyClock221.current.revision;
       try {
@@ -882,18 +957,26 @@ export default function App() {
         setMembership(p); setMembershipReady(true); setSelected(details); setConnection('');
         // Keep the Explore list in sync with changes observed in a selected event.
         setItems(previous => previous.map(item => item.id === details.id ? details : item));
+        // Use the refreshed event, not a stale card, before requesting history.
+        if(!chatWindowOpen119(details,Date.now())){
+          revokeHistory223();setChat(null);setMessages([]);setChatOpen(false);
+          if(chatOpen)setForwardText(null);
+          return;
+        }
         try {
           const access = await api<Chat>(`/activities/${id}/chat-access`, token);
           if (!active || !sessionEpoch.current.isCurrent(generation) ||
               selectedEventId.current!==id ||
               historyClock221.current.revision!==historyRevision226) return;
+          if(!chatWindowOpen119(details,Date.now()))return;
           const ticket221=startHistoryRead221();
           const rows = await api<Message[]>(`/activities/${id}/messages`, token);
           if(!access||!['ACTIVE','READ_ONLY'].includes(access.status)||!Array.isArray(rows))
             throw Error('Invalid verified chat response.');
           if (active && sessionEpoch.current.isCurrent(generation) &&
               selectedEventId.current===id &&
-              historyClock221.current.revision===historyRevision226) {
+              historyClock221.current.revision===historyRevision226 &&
+              chatWindowOpen119(details,Date.now())) {
             // Mark the verified epoch only after BOTH responses were validated.
             // Message GET ordering is independent, but permission must belong
             // to the current open/foreground chat before enabling composer.
@@ -931,6 +1014,9 @@ export default function App() {
 
   function clearLiveAccount() {
     sessionEpoch.current.invalidate();
+    activeRefresh311.current=null;
+    sessionFailures326.current=0;setSessionRetryAt326(undefined);
+    clearPrivateSurfaces311();
     revokeHistory223();
     actionInFlight.current = false;
     setBusy(false);
@@ -1000,18 +1086,23 @@ export default function App() {
   }
 
   function signInWithSavedAccount(savedEmail: string) {
+    const generation=sessionEpoch.current.snapshot();
     void action(async () => {
       const saved = await quickVault.current.get(savedEmail);
+      if(!sessionEpoch.current.isCurrent(generation))return;
       if (!saved) throw new Error('This account is no longer saved on this device.');
       setEmail(saved.email);
       try {
         const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
           { refresh_token: saved.refreshToken });
+        if(!sessionEpoch.current.isCurrent(generation))return;
         acceptSession(renewed, true, saved.email);
         setPassword('');
       } catch (reason) {
-        if (reason instanceof Error && reason.message === 'Please sign in again.') {
+        if(!sessionEpoch.current.isCurrent(generation))return;
+        if (isSessionRejected326(reason)) {
           const emails = await quickVault.current.forget(saved.email);
+          if(!sessionEpoch.current.isCurrent(generation))return;
           setQuickEmails(emails);
           throw new Error('This saved login expired. Use your password once to sign in again.');
         }
@@ -1053,14 +1144,14 @@ export default function App() {
     if (mapFocusId && !focusedMapActivity) {
       setMapFocusId(null);
       // Filters may remove the selected pin while the map stays mounted.
-      if (exploreMode === 'map') exploreMapRef.current?.animateToRegion(CAMPUS_MAP_REGION, 350);
+      if (exploreMode === 'map' && mapIsReady) exploreMapRef.current?.animateToRegion(CAMPUS_MAP_REGION, 350);
     }
-  }, [mapFocusId, focusedMapActivity, exploreMode]);
+  }, [mapFocusId, focusedMapActivity, exploreMode, mapIsReady]);
   useEffect(() => {
-    if (exploreMode !== 'map' || !focusedMapActivity) return;
+    if (exploreMode !== 'map' || !mapIsReady || !focusedMapActivity) return;
     const target = regionForActivity(focusedMapActivity);
     if (target) exploreMapRef.current?.animateToRegion(target, 350);
-  }, [exploreMode, focusedMapActivity?.id, focusedMapActivity?.latitude, focusedMapActivity?.longitude]);
+  }, [exploreMode, mapIsReady, focusedMapActivity?.id, focusedMapActivity?.latitude, focusedMapActivity?.longitude]);
   function showActivityOnMap(activity: Activity) {
     if (!findVisibleMapFocus(exploreResults, activity.id)) {
       Alert.alert('Map unavailable', 'This activity has no valid map location.');
@@ -1090,6 +1181,21 @@ export default function App() {
     pendingListScroll93.current=true;
     setExploreMode('list');
   }
+  function setCategory(next:string) {
+    if(next!==category){
+      setCategoryValue(next);
+      setMapFocusId(null);
+      setVisibleLimit(20);
+      categoryFitPending.current=true;
+    }
+  }
+  useEffect(()=>{
+    if(!categoryFitPending.current || exploreMode!=='map' || screen!=='explore' || !mapIsReady || !exploreMapRef.current)return;
+    if(focusedMapActivity){categoryFitPending.current=false;return;}
+    if(mapFocusId || visibleMapViewport.kind==='empty')return;
+    categoryFitPending.current=false;
+    showAllVisiblePins();
+  },[category,exploreMode,screen,mapIsReady,mapFocusId,focusedMapActivity,visibleMapViewport]);
   function showAllVisiblePins() {
     // A cancelled/expired/filtered activity never enters this current viewport.
     if (!mapIsReady || !exploreMapRef.current || visibleMapViewport.kind === 'empty') return;
@@ -1104,14 +1210,9 @@ export default function App() {
     }
   }
   useEffect(() => {
-    if (exploreMode !== 'map') setMapIsReady(false);
-  }, [exploreMode]);
-  const availableCategories = Array.from(new Map(
-    filterDiscoverableActivities(items, '', '', discoveryNow)
-      .map(activity => activity.category.trim())
-      .filter(Boolean)
-      .map(name => [name.toLocaleLowerCase(), name] as const)
-  ).values()).sort((a, b) => a.localeCompare(b));
+    if (exploreMode !== 'map' || screen !== 'explore' || selected || directPeer || joinedChatActivity || chatOpen) setMapIsReady(false);
+  }, [exploreMode,screen,selected?.id,directPeer?.user_id,joinedChatActivity?.id,chatOpen]);
+  const availableCategories = availableCategories340(liveDiscoverable);
   // v109 category counts are real, public discovery records (before search,
   // date and joinability filters); these are discoverable, not guaranteed spots.
   const categoryTotals109=categoryCounts109(liveDiscoverable);
@@ -1135,6 +1236,7 @@ export default function App() {
   const renderedGeneration = sessionEpoch.current.snapshot();
 
   async function saveProfileName(value: string): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !refreshToken || !userId) throw new Error('Sign in before updating your profile.');
     if (actionInFlight.current) throw new Error('Finish the current action and retry.');
     const generation = sessionEpoch.current.snapshot();
@@ -1150,12 +1252,7 @@ export default function App() {
       // New sender names are snapshotted from JWT user_metadata at send time.
       // Rotate after editing to update that claim without requiring re-login.
       try {
-        const renewed = await api<AuthSession>('/auth/refresh', undefined, 'POST',
-          { refresh_token: refreshToken });
-        if (sessionEpoch.current.isCurrent(generation)) {
-          acceptSession(renewed);
-          setConnection('');
-        }
+        await rotateActiveSession311(generation);
       } catch {
         if (sessionEpoch.current.isCurrent(generation)) {
           setConnection('Name saved. Sign in again if the chat still shows your previous name.');
@@ -1170,6 +1267,7 @@ export default function App() {
   }
 
   async function saveUsername(value: string): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in to set your username.');
     const generation = sessionEpoch.current.snapshot();
     const result = await api<{username: string}>('/me/username', token, 'PUT',
@@ -1179,45 +1277,64 @@ export default function App() {
   }
 
   async function saveSocialProfile(value: SocialProfileUpdate): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in before changing About me.');
     const generation = sessionEpoch.current.snapshot();
-    const saved = await api<SocialProfile>('/me/social-profile', token, 'PUT', value);
-    if (!sessionEpoch.current.isCurrent(generation)) {
-      throw new Error('Account changed. Reopen your profile.');
-    }
-    setSocialProfile(saved);
+    const ticket=profileWrite318.current.acquire(generation);
+    if(!ticket)throw Error('Finish the current profile update first.');
+    try{
+      const saved = await api<SocialProfile>('/me/social-profile', token, 'PUT', value);
+      if (!sessionEpoch.current.isCurrent(generation)) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      socialRead318.current.begin();
+      setSocialProfile(saved);
+    }finally{profileWrite318.current.release(ticket);}
   }
 
   async function uploadProfilePhoto(base64: string): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in before uploading a photo.');
     const generation = sessionEpoch.current.snapshot();
-    const saved = await api<{ avatar_version: number; avatar_is_shared: boolean }>(
-      '/me/avatar', token, 'POST', { base64 });
-    if (!sessionEpoch.current.isCurrent(generation)) {
-      throw new Error('Account changed. Reopen your profile.');
-    }
-    setSocialProfile(previous => previous ? {
-      ...previous, avatar_version: saved.avatar_version,
-      avatar_is_shared: saved.avatar_is_shared,
-    } : null);
+    const ticket=profileWrite318.current.acquire(generation);
+    if(!ticket)throw Error('Finish the current profile update first.');
+    try{
+      const saved = await api<{ avatar_version: number; avatar_is_shared: boolean }>(
+        '/me/avatar', token, 'POST', { base64 });
+      if (!sessionEpoch.current.isCurrent(generation)) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      socialRead318.current.begin();
+      setSocialProfile(previous => previous ? {
+        ...previous, avatar_version: saved.avatar_version,
+        avatar_is_shared: saved.avatar_is_shared,
+      } : null);
+    }finally{profileWrite318.current.release(ticket);}
   }
 
   async function deleteProfilePhoto(): Promise<void> {
+    if(!sessionEpoch.current.isCurrent(renderedGeneration))throw Error('Account changed. Reopen your profile.');
     if (!token || !userId) throw new Error('Sign in before removing a photo.');
     const generation = sessionEpoch.current.snapshot();
-    await api('/me/avatar', token, 'DELETE');
-    if (!sessionEpoch.current.isCurrent(generation)) {
-      throw new Error('Account changed. Reopen your profile.');
-    }
-    setSocialProfile(previous => previous ? {
-      ...previous, avatar_version: 0, avatar_is_shared: false,
-    } : null);
+    const ticket=profileWrite318.current.acquire(generation);
+    if(!ticket)throw Error('Finish the current profile update first.');
+    try{
+      await api('/me/avatar', token, 'DELETE');
+      if (!sessionEpoch.current.isCurrent(generation)) {
+        throw new Error('Account changed. Reopen your profile.');
+      }
+      socialRead318.current.begin();
+      setSocialProfile(previous => previous ? {
+        ...previous, avatar_version: 0, avatar_is_shared: false,
+      } : null);
+    }finally{profileWrite318.current.release(ticket);}
   }
 
   function openChatFromInbox(row: InboxRow) {
     const activity = organizedChats.find(item => item.id === row.activity.id) ??
       mine.find(item => item.activity_id === row.activity.id)?.activity;
     if (!activity) return;
+    if (!token || !userId || !isForeground || !chatWindowOpen119(activity, Date.now())) return;
     setJoinedChatOrigin('chats');
     setJoinedChatActivity(activity);
   }
@@ -1290,12 +1407,16 @@ export default function App() {
     }
     return saved;
   }
-  async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset): Promise<void> {
+  async function uploadChatMedia(asset: ImagePicker.ImagePickerAsset,stillAuthorized:()=>boolean): Promise<void> {
     if(!token||!userId||!selected||chat?.status!=='ACTIVE'||!canWriteCurrentGroup229())throw Error('Chat is not writable.');
     const activityId=selected.id;
     const generation=sessionEpoch.current.snapshot();
     const historyRevision221=historyClock221.current.revision;
-    const saved=await uploadGroupMedia<Message>(activityId,token,asset);
+    const revision327=chatMediaOwner211.current.revision;
+    const canDispatch327=()=>stillAuthorized()&&sessionEpoch.current.isCurrent(generation)&&
+      currentGroupSend202(revision327,chatMediaOwner211.current)&&selectedEventId.current===activityId&&
+      historyClock221.current.revision===historyRevision221&&canWriteCurrentGroup229();
+    const saved=await uploadGroupMedia<Message>(activityId,token,asset,canDispatch327);
     if(sessionEpoch.current.isCurrent(generation)&&selectedEventId.current===activityId&&
        historyClock221.current.revision===historyRevision221){
       noteHistoryWrite221();
@@ -1381,6 +1502,11 @@ export default function App() {
         if(!freshAccess231||freshAccess231.status!=='ACTIVE'||!Array.isArray(freshRows231))
           throw Error('This group is read-only until access is verified.');
       }
+      // A Joined access preflight can cross the scheduled end. Recheck at
+      // dispatch time, and again before applying a late ACK to visible history.
+      const destinationWindowOpen330=()=>inboxRows.some(row=>row.activity.id===target.id&&
+        forwardGroupWritable233(row.activity,Date.now()));
+      if(!destinationWindowOpen330())throw Error('This activity chat is no longer available.');
       // Capture both view and history lifetimes BEFORE the network request.
       // A -> B -> A, closing/reopening a chat, losing access or backgrounding
       // must not re-insert an old response into a newly authorized timeline.
@@ -1394,7 +1520,7 @@ export default function App() {
         `/activities/${encodeURIComponent(target.id)}/messages`,token,'POST',{content});
       if(!saved?.id||!sessionEpoch.current.isCurrent(session)||userId!==verified)
         throw Error('Forward status is unknown. Check the destination chat first.');
-      if(mayApplyGroupForward224(forwardStarted224,{
+      if(destinationWindowOpen330()&&mayApplyGroupForward224(forwardStarted224,{
         destinationId:target.id,visibleId:selectedEventId.current,
         chatOpen:visibleGroupForward231(
           joinedChatActivity?.id??null,selectedEventId.current,chatOpen)?.kind==='explore'&&chatOpen,
@@ -1430,26 +1556,50 @@ export default function App() {
     setSelected(activity);
   }
 
-  function joinLeaveSelectedActivity() {
-    if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;
-    const wasJoined = membership !== null && membership.left_at === null;
-    if (!wasJoined && (selected.status !== 'ACTIVE' || !selected.registration_open ||
-        Date.parse(selected.end_at) <= Date.now())) return;
+  function joinLeaveSelectedActivity(intent:ParticipationIntent310,eventId:string,revision:number,generation:number) {
+    // Native confirmation callbacks can outlive a render, token or event.
+    if (!sessionEpoch.current.isCurrent(generation) ||
+        !currentGroupSend202(revision,participationOwner310.current) ||
+        actionInFlight.current) return;
+    const current=participationContext310.current;
+    if(!current.token||!current.userId||!current.isForeground||
+       current.selected?.id!==eventId||!current.membershipReady)return;
+    const method=participationMethod310(intent,current.selected,current.membership,current.userId,Date.now());
+    if(!method)return;
+    const requestToken=current.token;
+    const pending={eventId,generation};
     void action(async () => {
-      const eventId = selected.id;
-      const generation = sessionEpoch.current.snapshot();
-      await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST');
-      if (!sessionEpoch.current.isCurrent(generation)) return;
-      if (wasJoined && selectedEventId.current === eventId) {
-        revokeHistory223();
-        setChat(null); setMessages([]); setChatOpen(false);
+      participationPending310.current=pending;
+      // Old GET responses must not overwrite the result of this mutation.
+      revokeHistory223();
+      setMembershipReady(false);
+      const sameView=()=>sessionEpoch.current.isCurrent(generation)&&
+        currentGroupSend202(revision,participationOwner310.current)&&
+        selectedEventId.current===eventId;
+      try {
+        await api(`/activities/${eventId}/join`, requestToken, method);
+        if (!sessionEpoch.current.isCurrent(generation)) return;
+        if (sameView() && intent==='leave') {
+          revokeHistory223();
+          setMembership(null);setChat(null);setMessages([]);setChatOpen(false);setForwardText(null);
+        }
+        // A committed mutation is not a failed mutation just because a GET
+        // fails afterwards. Leave participation unverified and refresh.
+        try {
+          const updated=await api<Participation | null>(`/activities/${eventId}/participation`,requestToken);
+          if(updated!==null&&updated.activity_id!==eventId)throw Error('Invalid participation response.');
+          if(sameView()){setMembership(updated);setMembershipReady(true);}
+        } catch {
+          if(sameView())setConnection('Participation changed. Checking current status…');
+        }
+        if(sessionEpoch.current.isCurrent(generation)){
+          try{await loadMine();}
+          catch{if(sessionEpoch.current.isCurrent(generation))setConnection('Participation changed. Refresh My Events to update the list.');}
+        }
+      } finally {
+        if(participationPending310.current===pending)participationPending310.current=null;
+        if(sameView())setChatRetryTick242(value=>value+1);
       }
-      const updated = await api<Participation | null>(`/activities/${eventId}/participation`, token);
-      if (sessionEpoch.current.isCurrent(generation) && selectedEventId.current === eventId) {
-        setMembership(updated);
-        setMembershipReady(true);
-      }
-      await loadMine();
     });
   }
 
@@ -1459,20 +1609,29 @@ export default function App() {
       <KeyboardAvoidingView style={styles.scroll} behavior={Platform.OS==='ios'?'padding':undefined}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.authContent298}>
           <View style={styles.authBrand298}>
-            <View style={styles.authLogo298}><Text style={styles.authLogoText298}>A</Text><View style={styles.authLogoDot298}/></View>
-            <Text style={styles.authWordmark298}>ActivityMap</Text>
-            <Text style={styles.authTagline298}>Find your people. Make plans together.</Text>
+            <View pointerEvents="none" style={styles.authOrbit305}/>
+            <View pointerEvents="none" style={styles.authOrbitInner305}/>
+            <View style={styles.authBrandRow305}>
+              <View style={styles.authLogo298}><Text style={styles.authLogoText298}>A</Text><View style={styles.authLogoDot298}/></View>
+              <Text style={styles.authWordmark298}>ActivityMap</Text>
+            </View>
+            <Text style={styles.authEyebrow305}>MAKE TIME FOR REAL LIFE</Text>
+            <Text style={styles.authDisplay305}>Find your people.</Text>
+            <Text style={styles.authTagline298}>Discover activities, make plans, and meet in person.</Text>
           </View>
         {restoringSession || switchingAccount ? <View style={styles.authLoading298}>
           <ActivityIndicator />
           <Text style={styles.muted}>Restoring your secure sign-in…</Text>
         </View> : !token ? <View style={styles.authForm298}>
           <Text style={styles.authTitle298}>{authMode === 'signin' ? 'Welcome back' : 'Create your account'}</Text>
+          <Text style={styles.authIntro305}>{authMode === 'signin'
+            ? 'Sign in to join activities and keep track of your plans.'
+            : 'Create a profile to start exploring and joining activities.'}</Text>
           {authMode === 'register' && <TextInput style={styles.authInput298}
             placeholder="Display name" accessibilityLabel="Display name" placeholderTextColor="#66758A" value={name} onChangeText={setName}
             autoCapitalize="words" autoComplete="name" />}
           {authMode === 'register' && <TextInput style={styles.authInput298}
-            placeholder="Choose username (e.g. sayenooo)" accessibilityLabel="Choose username" placeholderTextColor="#66758A" value={registrationUsername}
+            placeholder="Choose a username" accessibilityLabel="Choose username" placeholderTextColor="#66758A" value={registrationUsername}
             onChangeText={setRegistrationUsername} autoCapitalize="none"
             autoCorrect={false} maxLength={30} />}
           <TextInput style={styles.authInput298}
@@ -1493,8 +1652,10 @@ export default function App() {
           {authMode === 'signin' ? <View style={styles.authActions298}>
             <AuthButton298 title="Sign in" disabled={busy||!email.trim()||!password} onPress={() => void action(async () => {
               const normalizedEmail = email.trim();
+              const generation=sessionEpoch.current.snapshot();
               const result = await api<AuthSession>('/auth/login', undefined, 'POST',
                 { identifier: normalizedEmail, password });
+              if(!sessionEpoch.current.isCurrent(generation))return;
               acceptSession(result, true, result.email ?? normalizedEmail); setPassword('');setPasswordVisible298(false);
             })} />
             <AuthButton298 title="Forgot password?" tone="link" disabled={busy} onPress={() => void action(async () => {
@@ -1502,7 +1663,9 @@ export default function App() {
               if (email.trim().startsWith('@') || !email.includes('@')) {
                 throw new Error('For password recovery, enter your email address rather than username.');
               }
+              const generation=sessionEpoch.current.snapshot();
               await api('/auth/forgot-password', undefined, 'POST', { email: email.trim() });
+              if(!sessionEpoch.current.isCurrent(generation))return;
               Alert.alert('Check your email', 'If an account exists, you may receive a password reset link. Check spam too.');
             })} />
             <AuthButton298 title="Create account" tone="outline" disabled={busy} onPress={() => {
@@ -1514,9 +1677,11 @@ export default function App() {
               if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
                 throw new Error('Username must have 3–30 letters, numbers or underscores.');
               }
+              const generation=sessionEpoch.current.snapshot();
               await api('/auth/register', undefined, 'POST', {
                 display_name: name, email: email.trim(), password, username: requestedHandle,
               });
+              if(!sessionEpoch.current.isCurrent(generation))return;
               Alert.alert('Registration requested', 'Check your email if verification is enabled.');
               setAuthMode('signin'); setPassword('');setPasswordVisible298(false);
             })} />
@@ -1547,7 +1712,7 @@ export default function App() {
   );
 
   return (
-    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178]}>
+    <SafeAreaView style={[styles.container,screen==='chats'&&styles.chatsSafe178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreSafe334]}>
       {directPeer && token && userId
         ? <DirectChatPanel key={userId + ':' + directPeer.user_id}
             token={token} userId={userId} peer={directPeer}
@@ -1564,10 +1729,13 @@ export default function App() {
               setInviteIntent70(null);
               eventOpenRequest88.current++;
               setDirectPeer(null);
-              setScreen(returnToMyEvents?'joined':returnToDetails?'explore':'chats');
+              const profileBack=profileChatBack329(profileChatOrigin329.current,userId,directPeer.user_id);
+              profileChatOrigin329.current=null;
+              setScreen(returnToMyEvents?'joined':returnToDetails?'explore':profileBack);
               setDirectInboxRefreshTick(value => value + 1);
             }}
             onFindActivity72={title=>{
+              profileChatOrigin329.current=null;
               // Invitations contain only public search text, never a trusted event ID.
               // Explore still verifies its own visible active events and Join policy.
               if(typeof title!=='string'||!title.trim()||title.length>120)return;
@@ -1596,10 +1764,12 @@ export default function App() {
               const generation=sessionEpoch.current.snapshot();
               // A chat message is untrusted. Resolve a public UUID from a FRESH
               // discoverable list, not from a private endpoint or cached invite.
+              const exploreTicket312=exploreRead312.current.begin();
               void api<Activity[]>('/activities').then(rows=>{
                 if(!sessionEpoch.current.isCurrent(generation)||
                   eventOpenRequest88.current!==requestId88)return;
                 if(!Array.isArray(rows))throw Error('Activities list is unavailable.');
+                if(!exploreRead312.current.isCurrent(exploreTicket312))throw Error('Activities changed. Open the invitation again.');
                 const now=Date.now();
                 const publicEvents=filterDiscoverableActivities(rows,'','',now);
                 const found=findPublicInvitedActivity74(publicEvents,invitation.activityId,now);
@@ -1658,9 +1828,10 @@ export default function App() {
               setScreen('explore');
             }}
             onOpenDirectMessage={peer => {
+              profileChatOrigin329.current=null;
               setJoinedChatActivity(null); setDirectPeer(peer); setScreen('chats');
             }} />
-        : chatOpen && selected && verifiedChat229 && token
+        : chatOpen && selected && verifiedChat229 && token && groupWindowOpen309
         ? <ChatScreen title={selected.title} userId={userId} isForeground={isForeground} chat={verifiedChat229} messages={verifiedGroupRows277}
             historyReadSeq248={historyClock221.current.lastApplied}
             historyWriteBarrier248={()=>historyClock221.current.writeBarrier}
@@ -1682,6 +1853,7 @@ export default function App() {
             onForwardText={setForwardText}
             onSendMedia={sendChatMedia} onUploadMedia={uploadChatMedia}
             onOpenDirectMessage={peer => {
+              profileChatOrigin329.current=null;
               setChatOpen(false); setDirectPeer(peer); setScreen('chats');
             }}
             onBack={() => setChatOpen(false)}
@@ -1720,12 +1892,12 @@ export default function App() {
               const returning99=groupChatReturn99?.accountId===userId&&
                 groupChatReturn99?.activityId===selected.id?groupChatReturn99:null;
               setGroupChatReturn99(null);
-              if(returning99?.source==='details'&&token&&chat){
+              if(returning99?.source==='details'&&token&&chat&&isForeground&&chatWindowOpen119(selected,Date.now())){
                 setScreen(returning99.origin);
                 openExploreChat227();
                 return;
               }
-              if(returning99?.source==='standalone'&&token){
+              if(returning99?.source==='standalone'&&token&&isForeground&&chatWindowOpen119(returning99.activity,Date.now())){
                 setSelected(null);
                 setJoinedChatOrigin(returning99.origin);
                 setJoinedChatActivity(returning99.activity);
@@ -1737,12 +1909,10 @@ export default function App() {
               setDirectReturn88(null);
               setSelected(null);
               if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}
-              else setScreen(detailsOrigin);
+              else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}
             }}
-            onJoinLeave={joinLeaveSelectedActivity}
-            onLeaveConfirmed={eventId => {
-              if (selectedEventId.current === eventId) joinLeaveSelectedActivity();
-            }}
+            onJoinLeave={()=>joinLeaveSelectedActivity('join',selected.id,participationRevision310,renderedGeneration)}
+            onLeaveConfirmed={eventId => joinLeaveSelectedActivity('leave',eventId,participationRevision310,renderedGeneration)}
             isFavorite={favoriteReady&&favoriteIds.includes(selected.id)}
             favoriteBusy={favoriteBusy||!favoriteReady}
             onToggleFavorite={() => { if (selected) void toggleFavorite(selected.id); }}
@@ -1759,8 +1929,8 @@ export default function App() {
             onOpenMembers67={() => {
               // A People shortcut must never grant membership, discover a
               // private roster or bypass the authenticated chat-access guard.
-              if(!selected||!token||!userId||busy||!membershipReady||!chat)return;
-              const isMember=membership!==null&&membership.left_at===null;
+              if(!selected||!token||!userId||busy||!membershipReady||!chat||!isForeground||!chatWindowOpen119(selected,Date.now()))return;
+              const isMember=membership!==null&&membership.activity_id===selected.id&&membership.left_at===null;
               const isOrganizer=selected.organizer_id===userId;
               if(!isMember&&!isOrganizer)return;
               setChatMembersIntent67(true);
@@ -1775,25 +1945,27 @@ export default function App() {
               try{text=buildActivityInvitation(selected,Date.now());}
               catch{return;}
               if(!text||text.length>2000)return;
+              profileChatOrigin329.current=null;
               setInviteIntent70({accountId:userId,peerId:peer.user_id,
                 activityId:selected.id,text,origin:'details'});
               setDirectPeer(peer);
               setScreen('chats');
             }} />
         : <>
-        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178]}
-          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178]}
+        <ScrollView ref={mainScrollRef} style={[styles.scroll,screen==='chats'&&styles.chatsScroll178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreSafe334]}
+          contentContainerStyle={[styles.content,screen==='chats'&&styles.chatsContent178,(screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile')&&styles.exploreContent334]}
           refreshControl={screen==='chats'&&!!token&&!!userId
             ?<RefreshControl refreshing={manualRefreshing293}
                 onRefresh={refreshChats292} tintColor="#C9B5FA" colors={['#8D76DF']}/>
             :undefined}
           keyboardShouldPersistTaps="handled">
-        {screen!=='chats'&&screen!=='explore'&&<Text style={styles.heading}>ActivityMap</Text>}
-        {!token&&guestExplore298&&<Pressable accessibilityRole="button" accessibilityLabel="Sign in from guest Explore" style={styles.guestSignIn298} onPress={()=>{setSelected(null);setGuestExplore298(false);}}><Text style={styles.authLinkText298}>Sign in →</Text></Pressable>}
+        {screen!=='chats'&&screen!=='explore'&&screen!=='joined'&&screen!=='calendar'&&screen!=='organize'&&screen!=='profile'&&<Text style={styles.heading}>ActivityMap</Text>}
+        {!token&&guestExplore298&&<Pressable accessibilityRole="button" accessibilityLabel="Sign in from guest Explore" style={styles.guestSignIn298} onPress={()=>{setSelected(null);setGuestExplore298(false);}}><Text style={[styles.authLinkText298,{color:NIGHT334.accent}]}>Sign in →</Text></Pressable>}
         {token && userId && newDirectMessage && screen !== 'chats' &&
           <Pressable accessibilityRole="button"
             accessibilityLabel="View new private messages" style={styles.unreadBanner}
             onPress={() => {
+              profileChatOrigin329.current=null;
               setDirectPeer({user_id: newDirectMessage.user_id,
                 display_name: newDirectMessage.display_name});
               setScreen('chats');
@@ -1812,23 +1984,24 @@ export default function App() {
               mine.find(row => row.activity_id === id)?.activity ??
               items.find(row => row.id === id);
             const activity = known ?? await api<Activity>(`/activities/${id}`, token);
-            if (!sessionEpoch.current.isCurrent(generation)) return;
+            if (!sessionEpoch.current.isCurrent(generation) || !chatWindowOpen119(activity, Date.now())) return;
             setJoinedChatOrigin('chats');
             setScreen('chats');
             setJoinedChatActivity(activity);
           })}>
           <Text style={styles.unreadBannerText}>🔔 {bannerGroupUnread > 99 ? '99+' : bannerGroupUnread} new group messages · View</Text>
         </Pressable>}
-        {busy && <ActivityIndicator />}
+        {busy && <ActivityIndicator color={NIGHT334.accent} />}
 
         {(!token || screen === 'explore') && <View style={styles.exploreSection}
           onLayout={event => { exploreSectionY.current = event.nativeEvent.layout.y; }}>
           <View style={styles.exploreHeader}>
             <View style={styles.exploreIntro}>
+              <Text style={styles.exploreEyebrow305}>ACTIVITYMAP / DISCOVER</Text>
               <Text style={styles.exploreHeading}>Explore</Text>
               {/* Launcher compatibility markers belong in source, not on a small phone screen:
                   Explore v18.0 · Search v20.0 · Map v21.0 · Map v22.0 · Cards v23.0 · Filters v24.0 · Compact Filters v25.0 */}
-              <Text style={styles.exploreSubheading}>Find something to do near you.</Text>
+              <Text style={styles.exploreSubheading}>Find your next plan.</Text>
             </View>
             <Pressable accessibilityRole="button" accessibilityLabel="Refresh activities" disabled={busy}
               onPress={() => void action(async () => { await loadActivities(); await loadMine(); setConnection(''); })}
@@ -1839,7 +2012,7 @@ export default function App() {
 
           <View style={styles.exploreSearchRow}>
             <Text style={styles.searchGlyph}>⌕</Text>
-            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places" placeholderTextColor="#66758A"
+            <TextInput style={styles.exploreSearchInput} placeholder="Search activities or places" placeholderTextColor={NIGHT334.muted}
               accessibilityLabel="Search activities or places" value={search}
               onChangeText={value => { setSearch(value); setVisibleLimit(20); }}
               autoCapitalize="none" autoCorrect={false} returnKeyType="search" maxLength={120} />
@@ -2118,6 +2291,26 @@ export default function App() {
                 mainScrollRef.current?.scrollTo({ y, animated: true });
               }
             }}>
+            <View style={styles.mapHeader307}>
+              <View style={styles.mapHeaderCopy307}>
+                <Text style={styles.mapHeaderTitle307}>Explore the map</Text>
+                <Text style={styles.mapHeaderHint307}>Select a pin to view the activity.</Text>
+              </View>
+              <Text style={styles.mapPinCount307}>{quickMapPage91.total} pins</Text>
+            </View>
+            <MapView ref={exploreMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+              style={styles.exploreMap}
+              mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
+              onMapReady={() => setMapIsReady(true)}
+              initialRegion={focusedMapRegion}>
+              {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
+              {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
+                coordinate={{ latitude: a.latitude, longitude: a.longitude }}
+                pinColor={focusedMapActivity?.id === a.id ? AM108.primary : activityCategoryVisual108(a.category).accent}
+                title={a.title} description={a.location_name}
+                onPress={() => setMapFocusId(a.id)} />)}
+            </MapView>
+            {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
             {mapIsReady && quickMapPage91.total > 0 && <Pressable
               accessibilityRole="button"
               accessibilityLabel="Toggle map event strip"
@@ -2193,7 +2386,8 @@ export default function App() {
                   Pin {focusedPinPosition.index + 1} of {focusedPinPosition.total}
                   {' · '}{focusedMapFacts93?.statusLabel ?? 'Registration unavailable'}
                 </Text>
-                <Text style={styles.mapFocusTitle} numberOfLines={2}>📍 {focusedMapActivity.title}</Text>
+                <Text style={styles.mapFocusCategory307}>{focusedMapActivity.category}</Text>
+                <Text style={styles.mapFocusTitle} numberOfLines={2}>{focusedMapActivity.title}</Text>
                 <Text style={styles.mapFocusLocation} numberOfLines={1}>{focusedMapActivity.location_name}</Text>
                 <Text style={styles.mapFocusLocation} numberOfLines={1}>
                   📅 {displayEventTime(focusedMapActivity.start_at)}
@@ -2257,19 +2451,7 @@ export default function App() {
                 <Text style={styles.mapPinBrowseText}>Next ›</Text>
               </Pressable>
             </View>}
-            <MapView ref={exploreMapRef} provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
-              style={styles.exploreMap}
-              mapType={Platform.OS === 'android' && TILE_URL ? 'none' : 'standard'}
-              onMapReady={() => setMapIsReady(true)}
-              initialRegion={focusedMapRegion}>
-              {TILE_URL && <UrlTile urlTemplate={TILE_URL} tileSize={256} />}
-              {exploreResults.filter(hasValidActivityCoordinates).map(a => <Marker key={a.id}
-                coordinate={{ latitude: a.latitude, longitude: a.longitude }}
-                pinColor={focusedMapActivity?.id === a.id ? '#1769c2' : undefined}
-                title={a.title} description={a.location_name}
-                onPress={() => setMapFocusId(a.id)} />)}
-            </MapView>
-            {TILE_URL && <Text style={styles.mapAttribution}>© OpenStreetMap contributors · Map tiles by configured provider</Text>}
+
           </View>}
 
           {exploreMode === 'list' && focusedMapActivity && <View style={styles.mapListReturn93}
@@ -2313,7 +2495,7 @@ export default function App() {
 
           {!exploreResults.length ? <View style={styles.exploreEmpty}>
             <Text style={styles.emptyEmoji}>🧭</Text>
-            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
+            <Text style={styles.emptyTitle}>{favoritesOnly?'No available favorites':connection==='Unable to load activities. Tap Refresh.'?'Could not load activities':category&&!(categoryTotals109.get(category.trim().toLocaleLowerCase())||0)?`No ${category} activities yet`:liveDiscoverable.length===0?'No upcoming activities yet':'No activities match these filters'}</Text>
             <Text style={styles.emptyDescription}>{favoritesOnly
               ?'Tap ⭐ on an activity to save it. Only discoverable active activities appear here.'
               :connection==='Unable to load activities. Tap Refresh.'?'Check your connection and tap Refresh.':liveDiscoverable.length===0?'Check back later or refresh for new activities.':'Try a different category, date or search phrase.'}</Text>
@@ -2326,7 +2508,7 @@ export default function App() {
             {exploreMode === 'map' && <Text style={styles.previewLabel}>{search.trim() ? 'Best matches' : 'Coming up soon'}</Text>}
             {(exploreMode === 'map' ? exploreResults.slice(0, 3) : exploreResults.slice(0, visibleLimit))
               .map(activity => <ExploreActivityCard key={activity.id}
-                activity={activity} compact={exploreMode === 'map'} now={discoveryNow}
+                activity={activity} compact={exploreMode === 'map'} now={discoveryNow} night334
                 onOpen={() => openActivityDetails(activity, 'explore')}
                 onShowOnMap={exploreMode === 'list' && hasValidActivityCoordinates(activity)
                   ? () => showActivityOnMap(activity) : undefined} />)}
@@ -2407,6 +2589,7 @@ export default function App() {
           }}
           onOpenChat={p => {
             if (!userId || busy || p.left_at !== null) return;
+             if (!token || !isForeground || !chatWindowOpen119(p.activity, Date.now())) return;
             setJoinedChatOrigin('joined'); setJoinedChatActivity(p.activity);
           }}
           onOpenDetails={p => {
@@ -2423,6 +2606,7 @@ export default function App() {
               return;
             }
             // Only a local unsent composer preview. Sender still taps Send.
+            profileChatOrigin329.current=null;
             setInviteIntent70(prepared);
             setSelected(null);
             setDirectPeer(peer);
@@ -2522,12 +2706,12 @@ export default function App() {
           isForeground={isForeground}
           onRefresh={refreshChats292}
           onOpenGroup={openChatFromInbox}
-          onOpenPrivate={peer => setDirectPeer(peer)}
+          onOpenPrivate={peer => {profileChatOrigin329.current=null;setDirectPeer(peer);}}
           onOpenSaved={()=>setSavedOpen(true)}
           onScrollToTop170={()=>mainScrollRef.current?.scrollTo({y:0,animated:true})}
           mutedKeys={muteReady?mutedKeys:[]} mutedLoaded={muteReady}
           muteError={muteError} onToggleMute={toggleChatMute} />}
-        {token && screen === 'profile' && <ProfilePanel email={email} displayName={displayName} userId={userId}
+        {token && screen === 'profile' && <ProfilePanel key={userId??'unverified'} email={email} displayName={displayName} userId={userId}
           incomingRequests={incomingFriendRequests}
           onFriendsChanged={() => setFriendRequestsRefreshTick(current => current + 1)}
           onScrollToRequests={sectionY => mainScrollRef.current?.scrollTo({
@@ -2549,7 +2733,11 @@ export default function App() {
           onSaveName={saveProfileName} onSaveUsername={saveUsername} username={username}
           socialProfile={socialProfile} onSaveSocial={saveSocialProfile} authToken={token}
           onUploadAvatar={uploadProfilePhoto} onDeleteAvatar={deleteProfilePhoto}
-          onOpenDirectMessage={peer => {setDirectPeer(peer);setScreen('chats');}}
+          onOpenDirectMessage={peer => {
+            if(!userId||!token||!sessionEpoch.current.isCurrent(renderedGeneration))return;
+            profileChatOrigin329.current={accountId:userId,peerId:peer.user_id};
+            setInviteIntent70(null);setDirectPeer(peer);setScreen('chats');
+          }}
           onSignOut={logout}
           onSwitchAccount={() => { void switchAccount(); }} />}
         {token && userId && screen === 'organize' && <OrganizerPanel key={userId} token={token} accountId={userId}
@@ -2559,11 +2747,19 @@ export default function App() {
           onManagementOpen={() => mainScrollRef.current?.scrollTo({ y: 0, animated: true })}
           isForeground={isForeground} request={api} unreadByActivity={unreadCounts}
           onOpenMessages={activity => {
+             if (!isForeground || !chatWindowOpen119(activity, Date.now())) return;
             setJoinedChatOrigin('organize'); setJoinedChatActivity(activity);
           }}
           onSaved={async (activity, openAfterSave = true) => {
             if (!sessionEpoch.current.isCurrent(renderedGeneration)) return;
             const generation = renderedGeneration;
+            // Confirmed terminal state must hide the event even if refresh fails.
+            if(activity.status==='CANCELLED'||activity.status==='COMPLETED'){
+              exploreRead312.current.begin();
+              setItems(previous=>previous.filter(item=>item.id!==activity.id));
+              setOrganizedChats(previous=>previous.map(item=>item.id===activity.id?{...item,status:activity.status,registration_open:false}:item));
+              setMine(previous=>previous.map(row=>row.activity?.id===activity.id?{...row,activity:{...row.activity,status:activity.status,registration_open:false}}:row));
+            }
             const refreshes = await Promise.allSettled([loadActivities(), loadMine()]);
             if (!sessionEpoch.current.isCurrent(generation)) return;
             if (refreshes.some(result => result.status === 'rejected')) {
@@ -2575,17 +2771,17 @@ export default function App() {
               setSelected(previous => previous?.id === activity.id ? activity : previous);
             }
           }} />}
-        {!!connection && <Text style={styles.error}>{connection}</Text>}
+        {!!connection && <Text style={[styles.error,{color:NIGHT334.dangerText}]}>{connection}</Text>}
       </ScrollView>
-      {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}
-        dark178={screen==='chats'}
+      {token && <BottomTabs active={screen==='calendar'?'joined':screen} onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}
+        dark178={screen==='chats'||screen==='explore'||screen==='joined'||screen==='calendar'||screen==='organize'||screen==='profile'}
         joinedUnread={joinedUnread} organizerUnread={organizerUnread} totalUnread={combinedUnread}
         profileRequests={incomingFriendRequests} />}
       </>}
       {token&&userId&&savedOpen&&<SavedMessagesPanel
         key={userId} token={token} accountId={userId}
         onClose={()=>setSavedOpen(false)}/>}
-      {token&&userId&&forwardText!==null&&<ForwardMessagePicker
+      {token&&userId&&forwardText!==null&&(!chatOpen||groupWindowOpen309)&&(!joinedChatActivity||joinedWindowOpen309)&&<ForwardMessagePicker
         key={userId} text={forwardText} groups={inboxRows} directs={directInboxRows}
         onClose={()=>setForwardText(null)} onSend={sendForwardText}/>}
     </SafeAreaView>
@@ -2600,217 +2796,241 @@ function AuthButton298({title,onPress,disabled=false,tone='primary'}:{title:stri
 }
 
 const styles = StyleSheet.create({
-  authSafe298:{flex:1,backgroundColor:'#F2F5FC'},
-  authContent298:{flexGrow:1,justifyContent:'center',paddingHorizontal:24,paddingVertical:28,gap:26},
-  authBrand298:{alignItems:'center',gap:9,marginTop:12},
-  authLogo298:{width:74,height:74,borderRadius:24,backgroundColor:'#244FE8',alignItems:'center',justifyContent:'center'},
-  authLogoText298:{fontSize:44,fontWeight:'900',color:'#FFFFFF'},
-  authLogoDot298:{position:'absolute',right:10,bottom:11,width:13,height:13,borderRadius:7,backgroundColor:'#D5F962'},
-  authWordmark298:{fontSize:30,fontWeight:'900',letterSpacing:-1,color:'#141B32'},
-  authTagline298:{fontSize:14,color:'#52617A',textAlign:'center'},
-  authForm298:{gap:12},authLoading298:{alignItems:'center',gap:12,padding:20},
-  authTitle298:{fontSize:24,fontWeight:'800',color:'#141B32',marginBottom:2},
-  authInput298:{minHeight:56,borderWidth:1,borderColor:'#CBD5E4',backgroundColor:'#FFFFFF',borderRadius:13,paddingHorizontal:15,paddingVertical:12,fontSize:16,color:'#141B32'},
-  authPasswordRow298:{flexDirection:'row',alignItems:'center',backgroundColor:'#FFFFFF',borderRadius:13,borderWidth:1,borderColor:'#CBD5E4'},
+  authSafe298:{flex:1,backgroundColor:AM108.canvas},
+  authContent298:{flexGrow:1,justifyContent:'center',paddingHorizontal:AM108.spacing.lg,paddingVertical:AM108.spacing.xl,gap:AM108.spacing.lg},
+  authBrand298:{position:'relative',overflow:'hidden',alignItems:'flex-start',gap:10,
+    backgroundColor:AM108.ink,borderRadius:AM108.radius.card,padding:AM108.spacing.xl},
+  authOrbit305:{position:'absolute',width:210,height:210,borderRadius:105,
+    right:-105,top:-105,backgroundColor:AM108.primary,opacity:0.65},
+  authOrbitInner305:{position:'absolute',width:92,height:92,borderRadius:46,
+    right:-36,top:11,borderWidth:1,borderColor:AM108.lime,opacity:0.5},
+  authBrandRow305:{flexDirection:'row',alignItems:'center',gap:10,marginBottom:10},
+  authLogo298:{width:42,height:42,borderRadius:13,backgroundColor:AM108.primary,
+    alignItems:'center',justifyContent:'center'},
+  authLogoText298:{fontSize:25,fontWeight:'900',color:AM108.surface},
+  authLogoDot298:{position:'absolute',right:5,bottom:6,width:8,height:8,borderRadius:4,backgroundColor:AM108.lime},
+  authWordmark298:{fontSize:20,fontWeight:'800',letterSpacing:-0.6,color:AM108.surface,flexShrink:1},
+  authEyebrow305:{fontSize:10,fontWeight:'800',letterSpacing:1.5,color:AM108.lime},
+  authDisplay305:{fontSize:AM108.type.display,lineHeight:40,fontWeight:'800',letterSpacing:-1.2,color:AM108.surface},
+  authTagline298:{fontSize:AM108.type.body,lineHeight:22,color:'#D6E0F6',maxWidth:'95%'},
+  authForm298:{gap:12,backgroundColor:AM108.surface,borderRadius:AM108.radius.card,
+    borderWidth:1,borderColor:AM108.border,padding:AM108.spacing.lg},
+  authLoading298:{alignItems:'center',gap:12,padding:20},
+  authTitle298:{fontSize:25,fontWeight:'800',color:AM108.ink,letterSpacing:-0.7},
+  authIntro305:{fontSize:14,lineHeight:20,color:AM108.textSecondary,marginBottom:4},
+  authInput298:{minHeight:56,borderWidth:1,borderColor:AM108.line,backgroundColor:AM108.canvas,
+    borderRadius:AM108.radius.button,paddingHorizontal:15,paddingVertical:12,fontSize:16,color:AM108.ink},
+  authPasswordRow298:{flexDirection:'row',alignItems:'center',backgroundColor:AM108.canvas,
+    borderRadius:AM108.radius.button,borderWidth:1,borderColor:AM108.line},
   authPasswordInput298:{flex:1,borderWidth:0,backgroundColor:'transparent'},
   authPasswordToggle298:{minHeight:48,minWidth:64,justifyContent:'center',alignItems:'center'},
   authActions298:{gap:8,marginTop:4},
-  authPrimary298:{minHeight:52,borderRadius:26,alignItems:'center',justifyContent:'center',backgroundColor:'#244FE8',paddingHorizontal:18},
-  authOutline298:{minHeight:50,borderRadius:25,borderWidth:1,borderColor:'#244FE8',alignItems:'center',justifyContent:'center',paddingHorizontal:18},
+  authPrimary298:{minHeight:54,borderRadius:AM108.radius.button,alignItems:'center',justifyContent:'center',
+    backgroundColor:AM108.primary,paddingHorizontal:18},
+  authOutline298:{minHeight:50,borderRadius:AM108.radius.button,borderWidth:1,borderColor:AM108.primary,
+    alignItems:'center',justifyContent:'center',paddingHorizontal:18},
   authLink298:{minHeight:44,alignItems:'center',justifyContent:'center',paddingHorizontal:10},
-  authPrimaryText298:{color:'#FFFFFF',fontSize:16,fontWeight:'800'},
-  authLinkText298:{color:'#2447C7',fontSize:15,fontWeight:'700'},
+  authPrimaryText298:{color:AM108.surface,fontSize:16,fontWeight:'800',textAlign:'center'},
+  authLinkText298:{color:AM108.primaryDark,fontSize:15,fontWeight:'700',textAlign:'center'},
   authDisabled298:{opacity:0.45},
-  authHint298:{color:'#52617A',fontSize:13,lineHeight:19},
-  authFooter298:{color:'#718098',fontSize:12,textAlign:'center',marginTop:8},
+  authHint298:{color:AM108.textSecondary,fontSize:13,lineHeight:19},
+  authFooter298:{color:AM108.textSecondary,fontSize:12,textAlign:'center',marginTop:4},
   guestSignIn298:{alignSelf:'flex-end',minHeight:44,justifyContent:'center',paddingHorizontal:12},
   container: {flex:1,backgroundColor:AM108.canvas}, scroll:{flex:1},
   chatsSafe178:{backgroundColor:'#141518'},
   chatsScroll178:{backgroundColor:'#141518'},
   chatsContent178:{backgroundColor:'#141518',padding:0,gap:0,paddingBottom:14},
-  exploreSection: { gap:12,paddingHorizontal:2,paddingVertical:8 },
-  favoriteTabs:{flexDirection:'row',gap:7,marginVertical:3},
-  favoriteTab:{backgroundColor:'#EFF2F8',paddingVertical:11,
+  exploreSafe334:{backgroundColor:NIGHT334.canvas},
+  exploreContent334:{backgroundColor:NIGHT334.canvas,padding:14,gap:12,paddingBottom:24},
+  exploreSection: { gap:7,paddingHorizontal:2,paddingVertical:4 },
+  favoriteTabs:{flexDirection:'row',gap:7,marginVertical:0},
+  favoriteTab:{backgroundColor:NIGHT334.control,paddingVertical:11,
     paddingHorizontal:16,borderRadius:22,minHeight:44,justifyContent:'center'},
-  favoriteTabActive:{backgroundColor:AM108.primarySoft,borderColor:AM108.primary,borderWidth:1},
-  favoriteTabText:{color:'#526881',fontSize:12,fontWeight:'700'},
-  favoriteTabTextActive:{color:'#176cb7',fontWeight:'800'},
-  favoritesNotice:{flexDirection:'row',gap:9,padding:11,backgroundColor:'#fff6e8',borderRadius:10,alignItems:'center'},
-  favoritesNoticeText:{flex:1,color:'#694f28',fontSize:12},
-  favoriteNoticeAction:{color:'#1d6bb5',fontSize:12,fontWeight:'800'},
+  favoriteTabActive:{backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent,borderWidth:1},
+  favoriteTabText:{color:NIGHT334.muted,fontSize:12,fontWeight:'700'},
+  favoriteTabTextActive:{color:NIGHT334.onAccent,fontWeight:'800'},
+  favoritesNotice:{flexDirection:'row',gap:9,padding:11,backgroundColor:NIGHT334.notice,borderRadius:10,alignItems:'center'},
+  favoritesNoticeText:{flex:1,color:NIGHT334.noticeText,fontSize:12},
+  favoriteNoticeAction:{color:NIGHT334.accent,fontSize:12,fontWeight:'800'},
   exploreHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   exploreIntro: { flex: 1, gap: 3 },
-  exploreHeading: {fontSize:27,fontWeight:'900',color:AM108.ink,letterSpacing:-0.8},
-  exploreSubheading: {fontSize:12,color:AM108.muted,lineHeight:18},
-  refreshButton: { width: 39, height: 39, backgroundColor: '#edf5ff',
-    alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
+  exploreEyebrow305:{fontSize:9,fontWeight:'800',letterSpacing:1.2,color:NIGHT334.muted},
+  exploreHeading: {fontSize:AM108.type.display,fontWeight:'800',color:NIGHT334.text,letterSpacing:-1.2},
+  exploreSubheading: {fontSize:14,color:NIGHT334.muted,lineHeight:20},
+  refreshButton: { width: 44, height: 44, backgroundColor:NIGHT334.control,
+    alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
   refreshDisabled: { opacity: 0.45 },
-  refreshText: { fontSize: 27, color: '#1769c2', lineHeight: 30 },
+  refreshText: { fontSize: 27, color:NIGHT334.accent, lineHeight: 30 },
   mapPickerToggle94:{minHeight:44,flexDirection:'row',alignItems:'center',
     justifyContent:'space-between',paddingHorizontal:12,paddingVertical:7,
-    backgroundColor:'#f3f8ff',borderBottomWidth:1,borderColor:'#dfebfa',gap:8},
-  mapPickerToggleTitle94:{fontSize:12,fontWeight:'800',color:'#2b4f73',flex:1},
-  mapPickerToggleSummary94:{fontSize:11,color:'#587b9b',fontWeight:'700'},
-  mapPickerToggleArrow94:{fontSize:20,color:'#3b79b8',minWidth:18,textAlign:'center'},
-  mapQuickPicker91:{padding:10,borderRadius:13,borderColor:'#dce8f5',
-    borderWidth:1,backgroundColor:'#fff',gap:8},
+    backgroundColor:NIGHT334.control,borderBottomWidth:1,borderColor:NIGHT334.border,gap:8},
+  mapPickerToggleTitle94:{fontSize:12,fontWeight:'800',color:NIGHT334.text,flex:1},
+  mapPickerToggleSummary94:{fontSize:11,color:NIGHT334.accent,fontWeight:'700'},
+  mapPickerToggleArrow94:{fontSize:20,color:NIGHT334.accent,minWidth:18,textAlign:'center'},
+  mapQuickPicker91:{padding:10,borderRadius:13,borderColor:NIGHT334.border,
+    borderWidth:1,backgroundColor:NIGHT334.surface,gap:8},
   mapQuickPickerHeader91:{flexDirection:'row',alignItems:'center',
     justifyContent:'space-between',gap:8},
-  mapQuickPickerTitle91:{fontSize:12,fontWeight:'800',color:'#23446c',flexShrink:1},
-  mapQuickPickerCount91:{fontSize:11,fontWeight:'700',color:'#617d99'},
+  mapQuickPickerTitle91:{fontSize:12,fontWeight:'800',color:NIGHT334.text,flexShrink:1},
+  mapQuickPickerCount91:{fontSize:11,fontWeight:'700',color:NIGHT334.muted},
   mapQuickPickerRow91:{gap:8,paddingVertical:2,paddingRight:5},
   mapQuickPickerChip91:{minWidth:142,maxWidth:172,minHeight:58,
     paddingHorizontal:11,paddingVertical:9,borderRadius:11,justifyContent:'center',
-    backgroundColor:'#f4f8fd',borderWidth:1,borderColor:'#e1eaf4',gap:4},
-  mapQuickPickerSelected91:{backgroundColor:'#e1efff',borderColor:'#3488da'},
-  mapQuickPickerName91:{fontSize:12,color:'#34526e',fontWeight:'800'},
-  mapQuickPickerNameSelected91:{color:'#135fa9'},
-  mapQuickPickerPlace91:{fontSize:10,color:'#677e96'},
-  mapQuickPickerHint91:{fontSize:10,color:'#6d8196',textAlign:'center'},
-  mapFocusLocation93:{fontSize:11,color:'#587391',fontWeight:'700'},
+    backgroundColor:NIGHT334.control,borderWidth:1,borderColor:NIGHT334.border,gap:4},
+  mapQuickPickerSelected91:{backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  mapQuickPickerName91:{fontSize:12,color:NIGHT334.text,fontWeight:'800'},
+  mapQuickPickerNameSelected91:{color:NIGHT334.onAccent},
+  mapQuickPickerPlace91:{fontSize:10,color:NIGHT334.muted},
+  mapQuickPickerHint91:{fontSize:10,color:NIGHT334.muted,textAlign:'center'},
+  mapFocusLocation93:{fontSize:11,color:NIGHT334.muted,fontWeight:'700'},
   mapFocusShortcuts93:{flexDirection:'row',alignItems:'center',gap:8,
-    paddingHorizontal:10,paddingVertical:8,backgroundColor:'#f5f9ff'},
+    paddingHorizontal:10,paddingVertical:8,backgroundColor:NIGHT334.surface},
   mapFocusShortcutButton93:{flex:1,minHeight:44,alignItems:'center',
-    justifyContent:'center',backgroundColor:'#e4f0ff',borderRadius:10,
+    justifyContent:'center',backgroundColor:NIGHT334.control,borderRadius:10,
     paddingHorizontal:6},
-  mapFocusShortcutText93:{color:'#1769c2',fontWeight:'800',fontSize:12},
-  mapListReturn93:{backgroundColor:'#eef5ff',borderRadius:13,
-    padding:12,borderWidth:1,borderColor:'#cfe1f7',gap:8},
+  mapFocusShortcutText93:{color:NIGHT334.accent,fontWeight:'800',fontSize:12},
+  mapListReturn93:{backgroundColor:NIGHT334.surface,borderRadius:13,
+    padding:12,borderWidth:1,borderColor:NIGHT334.border,gap:8},
   mapListReturnCopy93:{gap:3},
-  mapListReturnOverline93:{fontSize:10,color:'#4d7ca8',fontWeight:'800'},
-  mapListReturnTitle93:{fontSize:14,color:'#163c66',fontWeight:'800'},
-  mapListReturnMeta93:{fontSize:11,color:'#536f8a'},
+  mapListReturnOverline93:{fontSize:10,color:NIGHT334.muted,fontWeight:'800'},
+  mapListReturnTitle93:{fontSize:14,color:NIGHT334.text,fontWeight:'800'},
+  mapListReturnMeta93:{fontSize:11,color:NIGHT334.muted},
   mapListReturnActions93:{flexDirection:'row',alignItems:'center',gap:8},
   mapListReturnButton93:{flex:1,minHeight:44,justifyContent:'center',
-    alignItems:'center',backgroundColor:'#dcecff',borderRadius:10},
+    alignItems:'center',backgroundColor:NIGHT334.control,borderRadius:10},
   mapListReturnDismiss93:{minWidth:44,minHeight:44,justifyContent:'center',
-    alignItems:'center',backgroundColor:'#e6effa',borderRadius:10},
-  mapListReturnButtonText93:{fontWeight:'800',fontSize:12,color:'#1769c2'},
+    alignItems:'center',backgroundColor:NIGHT334.control,borderRadius:10},
+  mapListReturnButtonText93:{fontWeight:'800',fontSize:12,color:NIGHT334.accent},
   mapQuickPageNav92:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:5},
   mapQuickPageButton92:{minHeight:44,justifyContent:'center',alignItems:'center',
-    paddingHorizontal:10,backgroundColor:'#eaf3ff',borderRadius:10},
+    paddingHorizontal:10,backgroundColor:NIGHT334.control,borderRadius:10},
   mapQuickPageDisabled92:{opacity:0.4},
-  mapQuickPageText92:{fontSize:11,fontWeight:'800',color:'#1769c2'},
+  mapQuickPageText92:{fontSize:11,fontWeight:'800',color:NIGHT334.accent},
   exploreSearchRow: { flexDirection:'row',alignItems:'center',
-    backgroundColor:'#fff',borderRadius:16,borderWidth:1,
-    borderColor:'#d9e6f4',minHeight:52,paddingHorizontal:13,gap:8,
-    shadowColor:'#24466e',shadowOpacity:0.04,shadowOffset:{width:0,height:3},
-    shadowRadius:6,elevation:1 },
-  searchGlyph: { fontSize: 25, color: '#6d84a0' },
-  exploreSearchInput: { flex: 1, fontSize: 16, color: '#1a2c45', paddingVertical: 12 },
-  clearSearch: { padding: 7 }, clearSearchText: { color: '#7890ad', fontSize: 13 },
-  quickDiscover90:{gap:7,paddingVertical:3},
+    backgroundColor:NIGHT334.search,borderRadius:19,borderWidth:1,
+    borderColor:NIGHT334.border,minHeight:50,paddingHorizontal:14,gap:8 },
+  searchGlyph: { fontSize: 25, color:NIGHT334.muted },
+  exploreSearchInput: { flex: 1, fontSize: 16, color:NIGHT334.text, paddingVertical: 12 },
+  clearSearch: { padding: 7 }, clearSearchText: { color:NIGHT334.accent, fontSize: 13 },
+  quickDiscover90:{gap:4,paddingVertical:0},
   quickDiscoverHeading90:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
-  quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:'#25496e'},
-  quickDiscoverCount90:{fontSize:11,color:'#607994',flexShrink:1},
+  quickDiscoverTitle90:{fontSize:12,fontWeight:'800',color:NIGHT334.text},
+  quickDiscoverCount90:{fontSize:11,color:NIGHT334.muted,flexShrink:1},
   quickDiscoverChips90:{gap:7,alignItems:'center',paddingVertical:2,paddingRight:4},
   quickDiscoverChip90:{minHeight:44,justifyContent:'center',paddingHorizontal:12,
-    borderRadius:22,borderWidth:1,borderColor:AM108.border,backgroundColor:'#F6F8FC'},
-  quickDiscoverChipActive90:{backgroundColor:AM108.primarySoft,borderColor:'#A5B7FF'},
-  quickDiscoverChipText90:{fontSize:12,color:'#53718d',fontWeight:'700'},
-  quickDiscoverChipTextActive90:{color:'#1668ae',fontWeight:'800'},
+    borderRadius:22,borderWidth:1,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control},
+  quickDiscoverChipActive90:{backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  quickDiscoverChipText90:{fontSize:12,color:NIGHT334.muted,fontWeight:'700'},
+  quickDiscoverChipTextActive90:{color:NIGHT334.onAccent,fontWeight:'800'},
   quickDiscoverList90:{minHeight:44,alignItems:'center',justifyContent:'center',
-    borderRadius:10,backgroundColor:'#eef5ff',paddingHorizontal:12},
-  quickDiscoverListText90:{fontSize:12,fontWeight:'800',color:'#1769c2'},
-  quickMatches: { backgroundColor: '#fff', borderRadius: 13, padding: 10,
-    borderWidth: 1, borderColor: '#dfebfa', gap: 5 },
-  quickMatchesLabel: { color: '#4a6d94', fontWeight: '700', fontSize: 12, padding: 3 },
+    borderRadius:10,backgroundColor:NIGHT334.control,paddingHorizontal:12},
+  quickDiscoverListText90:{fontSize:12,fontWeight:'800',color:NIGHT334.accent},
+  quickMatches: { backgroundColor:NIGHT334.surface, borderRadius: 13, padding: 10,
+    borderWidth: 1, borderColor:NIGHT334.border, gap: 5 },
+  quickMatchesLabel: { color:NIGHT334.text, fontWeight: '700', fontSize: 12, padding: 3 },
   quickMatchRow: { flexDirection: 'row', alignItems: 'center', gap: 9,
     minHeight: 49, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 9,
-    backgroundColor: '#f6f9fe' },
+    backgroundColor:NIGHT334.control },
   quickMatchCopy: { flex: 1, gap: 3 },
-  quickMatchTitle: { color: '#203850', fontWeight: '700', fontSize: 13 },
-  quickMatchLocation: { color: '#677e96', fontSize: 11 },
-  quickMatchArrow: { color: '#487cb2', fontSize: 22 },
+  quickMatchTitle: { color:NIGHT334.text, fontWeight: '700', fontSize: 13 },
+  quickMatchLocation: { color:NIGHT334.muted, fontSize: 11 },
+  quickMatchArrow: { color:NIGHT334.accent, fontSize: 22 },
   compactFiltersHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  compactFiltersToggle: { flex: 1, minHeight: 58, borderRadius: 13,
-    backgroundColor: '#f1f6fe', borderColor: '#dbe8f7', borderWidth: 1,
+  compactFiltersToggle: { flex: 1, minHeight: 48, borderRadius: 16,
+    backgroundColor:NIGHT334.control, borderColor:NIGHT334.border, borderWidth: 1,
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 },
   compactFiltersCopy: { flex: 1, gap: 2 },
-  compactFiltersTitle: { color: '#1e426c', fontSize: 13, fontWeight: '800' },
-  compactFiltersSummary: { color: '#607895', fontSize: 11 },
-  compactFiltersChevron: { color: '#427dbb', fontSize: 23, paddingLeft: 8 },
+  compactFiltersTitle: { color:NIGHT334.text, fontSize: 13, fontWeight: '800' },
+  compactFiltersSummary: { color:NIGHT334.muted, fontSize: 11 },
+  compactFiltersChevron: { color:NIGHT334.accent, fontSize: 23, paddingLeft: 8 },
   compactFiltersClear: { minHeight: 44, paddingHorizontal: 11,
-    borderRadius: 11, backgroundColor: '#eef3fa', justifyContent: 'center' },
-  compactFiltersClearText: { color: '#356da8', fontSize: 12, fontWeight: '800' },
-  compactFiltersPanel: { backgroundColor: '#f9fbff', borderColor: '#e2ebf7',
+    borderRadius: 11, backgroundColor:NIGHT334.control, justifyContent: 'center' },
+  compactFiltersClearText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  compactFiltersPanel: { backgroundColor:NIGHT334.surface, borderColor:NIGHT334.border,
     borderWidth: 1, borderRadius: 13, padding: 11, gap: 12 },
   timeFilterRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   timeFilter: { paddingHorizontal: 12, paddingVertical: 8,
-    backgroundColor: '#f3f6fb', borderRadius: 11, borderWidth: 1, borderColor: '#e7edf5' },
-  timeFilterActive: { backgroundColor: '#e9f2ff', borderColor: '#c0d8fa' },
-  timeFilterText: { color: '#637890', fontWeight: '600', fontSize: 12 },
-  timeFilterTextActive: { color: '#1769c2', fontWeight: '800' },
+    backgroundColor:NIGHT334.control, borderRadius: 11, borderWidth: 1, borderColor:NIGHT334.border },
+  timeFilterActive: { backgroundColor:NIGHT334.accent, borderColor:NIGHT334.accent },
+  timeFilterText: { color:NIGHT334.muted, fontWeight: '600', fontSize: 12 },
+  timeFilterTextActive: { color:NIGHT334.onAccent, fontWeight: '800' },
   refineControls: { gap: 4 },
   registrationToggle: { alignSelf: 'flex-start', minHeight: 43, justifyContent: 'center',
-    backgroundColor: '#f1f5fb', borderRadius: 12, borderWidth: 1,
-    borderColor: '#dce5f1', paddingVertical: 10, paddingHorizontal: 13 },
-  registrationToggleActive: { backgroundColor: '#e7f5ed', borderColor: '#a4dcc0' },
-  registrationToggleText: { color: '#526982', fontSize: 13, fontWeight: '700' },
-  registrationToggleTextActive: { color: '#17734b' },
-  registrationHint: { color: '#65768b', fontSize: 11 },
+    backgroundColor:NIGHT334.control, borderRadius: 12, borderWidth: 1,
+    borderColor:NIGHT334.border, paddingVertical: 10, paddingHorizontal: 13 },
+  registrationToggleActive: { backgroundColor:NIGHT334.greenSurface, borderColor:NIGHT334.greenText },
+  registrationToggleText: { color:NIGHT334.muted, fontSize: 13, fontWeight: '700' },
+  registrationToggleTextActive: { color:NIGHT334.greenText },
+  registrationHint: { color:NIGHT334.muted, fontSize: 11 },
   sortControls: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7 },
-  sortLabel: { fontSize: 12, color: '#657991', fontWeight: '700', marginRight: 3 },
-  sortChip: { backgroundColor: '#f1f5fb', borderRadius: 11,
-    paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor: '#e3eaf4' },
-  sortChipActive: { backgroundColor: '#e6f1ff', borderColor: '#a9cbf2' },
-  sortChipText: { fontSize: 12, color: '#5b7087', fontWeight: '700' },
-  sortChipTextActive: { color: '#1769c2', fontWeight: '800' },
+  sortLabel: { fontSize: 12, color:NIGHT334.muted, fontWeight: '700', marginRight: 3 },
+  sortChip: { backgroundColor:NIGHT334.control, borderRadius: 11,
+    paddingHorizontal: 11, paddingVertical: 9, borderWidth: 1, borderColor:NIGHT334.border },
+  sortChipActive: { backgroundColor:NIGHT334.accent, borderColor:NIGHT334.accent },
+  sortChipText: { fontSize: 12, color:NIGHT334.muted, fontWeight: '700' },
+  sortChipTextActive: { color:NIGHT334.onAccent, fontWeight: '800' },
   resultsHeader: { flexDirection: 'row', alignItems: 'center',
     justifyContent: 'space-between', gap: 10 },
-  resultsLabel:{color:AM108.ink,fontSize:14,fontWeight:'900',flex:1},
+  resultsLabel:{color:NIGHT334.text,fontSize:14,fontWeight:'900',flex:1},
   modeToggle:{flexDirection:'row',padding:4,gap:3,
-    backgroundColor:'#EDF0F6',borderRadius:18},
-  modeButton:{paddingHorizontal:13,paddingVertical:9,minHeight:40,
+    backgroundColor:NIGHT334.control,borderRadius:18},
+  modeButton:{paddingHorizontal:13,paddingVertical:8,minHeight:44,
     justifyContent:'center',borderRadius:14},
-  modeButtonActive:{backgroundColor:AM108.surface},
-  modeText: { color: '#677e99', fontSize: 12, fontWeight: '700' },
-  modeTextActive: { color: '#1769c2' },
+  modeButtonActive:{backgroundColor:NIGHT334.accent},
+  modeText: { color:NIGHT334.muted, fontSize: 12, fontWeight: '700' },
+  modeTextActive: { color:NIGHT334.onAccent },
   mapToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
     gap: 9, paddingHorizontal: 3 },
-  mapToolbarSummary: { color: '#617792', fontSize: 12, fontWeight: '700', flex: 1 },
-  mapBrowseStartButton: { backgroundColor: '#e7f5ed', borderRadius: 11,
+  mapToolbarSummary: { color:NIGHT334.muted, fontSize: 12, fontWeight: '700', flex: 1 },
+  mapBrowseStartButton: { backgroundColor:NIGHT334.control, borderRadius: 11,
     paddingHorizontal: 10, minHeight: 41, justifyContent: 'center' },
-  mapBrowseStartText: { color: '#20744d', fontSize: 12, fontWeight: '800' },
-  mapShowAllButton: { backgroundColor: '#e6f0ff', borderRadius: 11,
+  mapBrowseStartText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  mapShowAllButton: { backgroundColor:NIGHT334.control, borderRadius: 11,
     paddingHorizontal: 12, paddingVertical: 10, minHeight: 41, justifyContent: 'center' },
   mapShowAllDisabled: { opacity: 0.45 },
-  mapShowAllText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
-  mapContainer:{backgroundColor:AM108.surface,borderRadius:22,overflow:'hidden',
-    borderWidth:1,borderColor:AM108.border},
+  mapShowAllText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  mapContainer:{backgroundColor:NIGHT334.surface,borderRadius:18,overflow:'hidden',
+    borderWidth:1,borderColor:NIGHT334.border},
+  mapHeader307:{padding:AM108.spacing.md,flexDirection:'row',alignItems:'center',gap:8},
+  mapHeaderCopy307:{flex:1,gap:3},
+  mapHeaderTitle307:{fontSize:AM108.type.title,fontWeight:'800',color:NIGHT334.text},
+  mapHeaderHint307:{fontSize:12,lineHeight:18,color:NIGHT334.muted},
+  mapPinCount307:{color:NIGHT334.accent,fontSize:12,fontWeight:'700',backgroundColor:NIGHT334.control,
+    borderRadius:12,paddingHorizontal:10,paddingVertical:7,flexShrink:1},
   exploreMap: { height: 315, width: '100%' },
-  mapFocusBanner: { padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10,
-    backgroundColor: '#eef5ff', borderBottomWidth: 1, borderColor: '#d5e5f8' },
-  mapFocusCounter: { fontSize: 11, fontWeight: '700', color: '#28649a' },
+  mapFocusBanner: { padding: AM108.spacing.lg, flexDirection: 'row', flexWrap:'wrap',alignItems: 'center', gap: 12,
+    backgroundColor:NIGHT334.surface, borderTopWidth:1,borderBottomWidth: 1, borderColor:NIGHT334.border },
+  mapFocusCounter: { fontSize: 11, fontWeight: '700', color:NIGHT334.accent },
   mapPinBrowseRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#f8fbff', paddingHorizontal: 10, paddingVertical: 5, gap: 6 },
+    backgroundColor:NIGHT334.surface, paddingHorizontal: 10, paddingVertical: 5, gap: 6 },
   mapPinBrowseButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 10,
-    borderRadius: 9, backgroundColor: '#e6f0ff' },
-  mapPinBrowseText: { fontSize: 12, fontWeight: '800', color: '#1769c2' },
-  mapPinBrowseHint: { flex: 1, textAlign: 'center', fontSize: 10, color: '#6b8199' },
-  mapFocusCopy: { flex: 1, gap: 3 },
-  mapFocusTitle: { fontSize: 13, fontWeight: '800', color: '#193a62' },
-  mapFocusLocation: { fontSize: 11, color: '#5b7694' },
+    borderRadius: 9, backgroundColor:NIGHT334.control },
+  mapPinBrowseText: { fontSize: 12, fontWeight: '800', color:NIGHT334.accent },
+  mapPinBrowseHint: { flex: 1, textAlign: 'center', fontSize: 10, color:NIGHT334.muted },
+  mapFocusCopy: { flex: 1,minWidth:120,gap: 4 },
+  mapFocusCategory307:{fontSize:11,fontWeight:'700',color:NIGHT334.accent},
+  mapFocusTitle: { fontSize: 17,lineHeight:23,fontWeight: '800', color:NIGHT334.text },
+  mapFocusLocation: { fontSize: 11, color:NIGHT334.muted },
   mapFocusActions: { gap: 7, alignItems: 'stretch' },
-  mapFocusOpen: { backgroundColor: '#1769c2', borderRadius: 9,
-    paddingHorizontal: 12, paddingVertical: 10, alignItems: 'center' },
-  mapFocusSave: { backgroundColor: '#fff', borderRadius: 9,
-    borderWidth: 1, borderColor: '#b5cdec', minHeight: 41,
+  mapFocusOpen: { backgroundColor:NIGHT334.accent, borderRadius: 12,minHeight:44,
+    paddingHorizontal: 14, paddingVertical: 10, alignItems: 'center',justifyContent:'center' },
+  mapFocusSave: { backgroundColor:NIGHT334.control, borderRadius: 9,
+    borderWidth: 1, borderColor:NIGHT334.border, minHeight: 44,
     paddingHorizontal: 9, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
-  mapFocusSaveText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
-  mapFocusOpenText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  mapAttribution: { fontSize: 10, padding: 6, color: '#6a7c90' },
-  previewLabel: { fontSize: 16, fontWeight: '800', color: '#1a2c45', marginTop: 2 },
-  exploreEmpty: { backgroundColor: '#fff', alignItems: 'center', gap: 9,
+  mapFocusSaveText: { color:NIGHT334.accent, fontSize: 12, fontWeight: '800' },
+  mapFocusOpenText: { color:NIGHT334.onAccent, fontSize: 12, fontWeight: '700' },
+  mapAttribution: { fontSize: 10, padding: 6, color:NIGHT334.muted },
+  previewLabel: { fontSize: 16, fontWeight: '800', color:NIGHT334.text, marginTop: 2 },
+  exploreEmpty: { backgroundColor:NIGHT334.canvas, alignItems: 'center', gap: 9,
     padding: 25, borderRadius: 16 },
   emptyEmoji: { fontSize: 34 },
-  emptyTitle: { color: '#253a54', fontSize: 16, fontWeight: '700', textAlign: 'center' },
-  emptyDescription: { color: '#637890', textAlign: 'center', fontSize: 13 },
-  resetFilters: { marginTop: 7, backgroundColor: '#eaf3ff', borderRadius: 12,
+  emptyTitle: { color:NIGHT334.text, fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  emptyDescription: { color:NIGHT334.muted, textAlign: 'center', fontSize: 13 },
+  resetFilters: { marginTop: 7, backgroundColor:NIGHT334.control, borderRadius: 12,
     paddingVertical: 11, paddingHorizontal: 17 },
-  resetFiltersText: { color: '#1769c2', fontWeight: '700' },
-  moreButton: { backgroundColor: '#edf5ff', padding: 14, borderRadius: 13, alignItems: 'center' },
-  moreButtonText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
+  resetFiltersText: { color:NIGHT334.accent, fontWeight: '700' },
+  moreButton: { backgroundColor:NIGHT334.control, padding: 14, borderRadius: 13, alignItems: 'center' },
+  moreButtonText: { color:NIGHT334.accent, fontSize: 13, fontWeight: '800' },
   content: { padding: 16, gap: 16, paddingBottom: 28 },
   quickAccounts: { gap: 9, backgroundColor: '#eef5ff', padding: 13,
     borderRadius: 12, borderWidth: 1, borderColor: '#d0e1f5' },
@@ -2827,34 +3047,34 @@ const styles = StyleSheet.create({
   unreadInline: { color: '#fff', backgroundColor: '#c63b57',
     overflow: 'hidden', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12,
     fontSize: 11, fontWeight: '700' },
-  categoryShowcase109:{gap:12,paddingTop:5},
+  categoryShowcase109:{gap:5,paddingTop:0},
   categoryHeadingRow109:{flexDirection:'row',alignItems:'center',gap:9},
   categoryHeadingCopy109:{flex:1,gap:3},
-  categoryHeading109:{fontSize:21,fontWeight:'900',color:AM108.ink,letterSpacing:-0.4},
-  categorySubheading109:{fontSize:12,color:AM108.muted,fontWeight:'600'},
+  categoryHeading109:{fontSize:15,fontWeight:'800',color:NIGHT334.text,letterSpacing:-0.4},
+  categorySubheading109:{fontSize:11,color:NIGHT334.muted,fontWeight:'500'},
   categoryClear109:{minHeight:44,minWidth:64,borderRadius:16,
-    paddingHorizontal:11,backgroundColor:AM108.primarySoft,
+    paddingHorizontal:11,backgroundColor:NIGHT334.control,
     justifyContent:'center',alignItems:'center'},
-  categoryClearText109:{color:AM108.primaryDark,fontSize:12,fontWeight:'800'},
+  categoryClearText109:{color:NIGHT334.accent,fontSize:12,fontWeight:'800'},
   chips:{flexGrow:0},
-  chipContent:{gap:10,paddingRight:12,paddingVertical:4},
-  chip:{backgroundColor:AM108.surface,paddingHorizontal:13,paddingVertical:11,
-    borderRadius:20,borderWidth:1,borderColor:AM108.border},
-  categoryTile109:{width:139,minHeight:130,justifyContent:'space-between',gap:7,
+  chipContent:{gap:7,paddingRight:8,paddingVertical:2},
+  chip:{backgroundColor:NIGHT334.surface,paddingHorizontal:9,paddingVertical:7,
+    borderRadius:20,borderWidth:1,borderColor:NIGHT334.border},
+  categoryTile109:{width:116,minHeight:84,justifyContent:'center',gap:3,
     shadowColor:'#1A3155',shadowOpacity:0.045,shadowRadius:7,
     shadowOffset:{width:0,height:3},elevation:1},
-  activeChip:{backgroundColor:AM108.ink,borderRadius:20,borderColor:AM108.ink},
-  categoryIcon109:{width:43,height:43,borderRadius:15,
-    backgroundColor:AM108.primarySoft,justifyContent:'center',alignItems:'center'},
-  categoryIconSelected109:{backgroundColor:AM108.lime},
-  categoryEmoji109:{fontSize:23},
-  chipLabel:{fontSize:13,fontWeight:'900',color:AM108.ink,minHeight:17},
-  activeChipLabel:{color:'#FFFFFF'},
-  categoryCount109:{color:AM108.muted,fontSize:10,fontWeight:'800'},
-  categoryCountSelected109:{color:'#D7E2F6'},
-  categorySelectedNote109:{backgroundColor:AM108.primarySoft,
+  activeChip:{backgroundColor:NIGHT334.accent,borderRadius:20,borderColor:NIGHT334.accent},
+  categoryIcon109:{width:28,height:28,borderRadius:9,
+    backgroundColor:NIGHT334.control,justifyContent:'center',alignItems:'center'},
+  categoryIconSelected109:{backgroundColor:NIGHT334.accent},
+  categoryEmoji109:{fontSize:17},
+  chipLabel:{fontSize:13,fontWeight:'900',color:NIGHT334.text,minHeight:17},
+  activeChipLabel:{color:NIGHT334.onAccent},
+  categoryCount109:{color:NIGHT334.muted,fontSize:10,fontWeight:'800'},
+  categoryCountSelected109:{color:NIGHT334.onAccent},
+  categorySelectedNote109:{backgroundColor:NIGHT334.control,
     borderRadius:12,paddingVertical:10,paddingHorizontal:13},
-  categorySelectedText109:{fontSize:12,fontWeight:'800',color:AM108.primaryDark},
+  categorySelectedText109:{fontSize:12,fontWeight:'800',color:NIGHT334.accent},
   heading: { fontWeight: '700', fontSize: 28 }, subtitle: { fontWeight: '600', fontSize: 18 },
   section: { gap:10,padding:14,borderWidth:1,borderColor:'#e0e9f3',borderRadius:18,
     backgroundColor:'#fff' },

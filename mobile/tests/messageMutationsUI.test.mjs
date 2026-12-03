@@ -39,7 +39,7 @@ test('DM long-press edit and delete provide confirmations and preserve history o
  // A long press reveals actions; releasing it must not trigger the tap-to-edit handler.
  assert.ok(dm.includes('onLongPress={event=>{'));
  assert.ok(dm.includes('dmLongPressHandled.current=true;'));
- assert.ok(dm.includes('if(!message.deleted_at){'));
+ assert.ok(dm.includes('if(!message.deleted_at&&isForeground&&'));
  assert.ok(dm.includes('selectedMessage.sender_id===userId&&<Pressable'));
  assert.ok(dm.includes('accessibilityLabel="Forward private message"'));
  assert.ok(dm.includes('accessibilityLabel="Copy private message"'));
@@ -50,7 +50,7 @@ test('DM long-press edit and delete provide confirmations and preserve history o
  assert.ok(dm.includes('accessibilityLabel="Edit own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Delete own private message"'));
  assert.ok(dm.includes('accessibilityLabel="Save private message edit"'));
- assert.ok(dm.includes("setMessages(before=>mergeDirectMessages(before,[saved]))"));
+ assert.ok(dm.includes("?mergeDirectMessages(before,[saved]):before"));
  assert.ok(dm.includes("token,'PATCH',{content:editingText.trim()}"));
  assert.ok(dm.includes("token,'DELETE'"));
  assert.ok(types.includes('edited_at?: string | null'));
@@ -116,7 +116,7 @@ test('v180 group Edit uses the same composer and never hijacks a text tap',()=>{
 test('v180 private Edit remains authorized but requires held-message context menu',()=>{
  assert.ok(dm.includes('function beginDirectEdit(message:DirectMessage):boolean'));
  assert.ok(!dm.includes('!action.edit(message)'));
- assert.ok(dm.includes('setEditingMessage(message);setEditingText(message.content)'));
+ assert.ok(dm.includes('setEditingMessage(original286);setEditingText(original286.content)'));
  assert.ok(dm.includes('onPress={()=>beginDirectEdit(selectedMessage)}'));
  assert.ok(dm.includes('multiline autoFocus editable={!mutating} maxLength={CHAT_TEXT_LIMIT130}'));
  assert.ok(dm.includes('{privateChatSubtitle85(messages.length,loading)}'));

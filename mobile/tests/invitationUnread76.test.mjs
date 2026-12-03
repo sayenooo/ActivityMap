@@ -91,7 +91,9 @@ test('v76 unified Chats shows exact unread count, not inferred from text preview
   assert.ok(panel.includes('sum+row.unreadInvitations'));
   assert.ok(panel.includes('row.unreadInvitations>0'));
   assert.ok(panel.includes('new invitation'));
-  assert.ok(panel.includes('New counts require the v76 database update'));
+  assert.ok(panel.includes("row.kind==='private'&&row.unreadInvitations>0"));
+  assert.ok(panel.includes('${row.unreadInvitations} new invitation'));
+  assert.ok(panel.includes('unreadInvitationCount76>0?`${unreadInvitationCount76} new · `'));
   assert.ok(panel.includes('Invitations shows')===false);
 });
 

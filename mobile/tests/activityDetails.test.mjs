@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { activityAvailability, canJoinActivity, canShowChat, isJoinedToActivity } from '../activityDetails.ts';
+import { activityAvailability, canJoinActivity, canLeaveActivity, canShowChat, isJoinedToActivity } from '../activityDetails.ts';
 
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 const details = readFileSync(new URL('../ActivityDetailsPanel.tsx', import.meta.url), 'utf8');
@@ -14,7 +14,7 @@ const event = (overrides = {}) => ({
   registration_open: true, attendance_enabled: false, ...overrides,
 });
 
-test('registration is allowed only for an active open event before its end', () => {
+test('registration is allowed only for an active open event before its start', () => {
   assert.equal(canJoinActivity(event(), now), true);
   assert.equal(canJoinActivity(event({ status: 'CANCELLED' }), now), false);
   assert.equal(canJoinActivity(event({ status: 'COMPLETED' }), now), false);
@@ -67,11 +67,11 @@ test('Back respects origin, and switching events resets old chat and participati
   assert.ok(app.includes('onBack={() => {'));
   assert.ok(app.includes('canReturnToPrivateChat88(directReturn88,userId,selected.id)'));
   assert.ok(app.includes("if(returning88){setDirectPeer(returning88.peer);setScreen('chats');}"));
-  assert.ok(app.includes('else setScreen(detailsOrigin);'));
+  assert.ok(app.includes('else {profileChatOrigin329.current=null;setScreen(detailsOrigin);}'));
   assert.ok(app.includes('setDirectReturn88(null);'));
   assert.ok(app.includes("detailsOrigin === 'joined' ? 'Back to My Events'"));
   assert.ok(app.includes("detailsOrigin === 'organize' ? 'Back to Organize'"));
-  const opening = app.slice(app.indexOf('function openActivityDetails('), app.indexOf('function joinLeaveSelectedActivity()'));
+  const opening = app.slice(app.indexOf('function openActivityDetails('), app.indexOf('function joinLeaveSelectedActivity('));
   assert.ok(opening.includes('setMembership(null)'));
   assert.ok(opening.includes('setMembershipReady(false)'));
   assert.ok(opening.includes('setChat(null)'));
@@ -85,14 +85,14 @@ test('Back respects origin, and switching events resets old chat and participati
 });
 
 test('Join/Leave use the existing authenticated endpoint, and unread chat remains a direct action', () => {
-  assert.ok(app.includes("await api(`/activities/${eventId}/join`, token, wasJoined ? 'DELETE' : 'POST')"));
-  assert.ok(app.includes("if (!token || !selected || !userId || !membershipReady || actionInFlight.current) return;"));
-  assert.ok(app.includes("onJoinLeave={joinLeaveSelectedActivity}"));
+  assert.ok(app.includes("await api(`/activities/${eventId}/join`, requestToken, method)"));
+  assert.ok(app.includes("current.selected?.id!==eventId||!current.membershipReady)return;"));
+  assert.ok(app.includes("onJoinLeave={()=>joinLeaveSelectedActivity('join',selected.id,participationRevision310,renderedGeneration)}"));
   assert.ok(app.includes("onOpenChat={openExploreChat227}"));
   assert.ok(details.includes("onJoinLeave: () => void"));
   assert.ok(details.includes("onOpenChat: () => void"));
   assert.ok(details.includes("!userId || !membershipReady"));
-  assert.ok(details.includes("chatAvailable = canShowChat(joined, organizer, chat !== null)"));
+  assert.ok(details.includes("chatAvailable = canShowChat(joined, organizer, chat?.status==='ACTIVE') && chatWindowOpen300"));
   assert.ok(details.includes("Open group chat"));
   assert.ok(details.includes("unreadCount > 0"));
 });
@@ -104,7 +104,7 @@ test('details include start/end, location pin, arrival status and a guest-safe v
   assert.ok(details.includes('<Marker coordinate='));
   assert.ok(details.includes("membership?.attendance_status === 'CHECKED_IN'"));
   assert.ok(details.includes("Sign in to join this activity."));
-  assert.ok(details.includes('disabled={busy || (!joined && !canJoin)}'));
+  assert.ok(details.includes('disabled={busy || (joined ? !canLeave : !canJoin)}'));
 });
 
 test('v96 malformed open flags and invalid clocks never enable Join', () => {
@@ -124,4 +124,18 @@ test('v96 active exact boolean flag remains compatible with open and closed UI',
   assert.equal(canJoinActivity(event({ registration_open: false }), now), false);
   assert.equal(activityAvailability(event({ registration_open: false }), now), 'Registration closed');
   assert.equal(activityAvailability(event({ status: 'UNKNOWN' }), now), 'Registration unavailable');
+});
+
+test('v301 Join and voluntary Leave close at start, including exact boundary',()=>{
+ const start=Date.parse(event().start_at);
+ for(const action of [canJoinActivity,canLeaveActivity]){
+  assert.equal(action(event(),start-1),true);
+  assert.equal(action(event(),start),false);
+  assert.equal(action(event(),start+1),false);
+  assert.equal(action(event({start_at:'bad'}),now),false);
+  assert.equal(action(event({status:'CANCELLED'}),now),false);
+ }
+ assert.equal(canLeaveActivity(event({registration_open:false}),now),true);
+ assert.equal(canJoinActivity(event({registration_open:false}),now),false);
+ assert.equal(activityAvailability(event(),start),'Registration closed');
 });

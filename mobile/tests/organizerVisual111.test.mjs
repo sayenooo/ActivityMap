@@ -47,11 +47,11 @@ test('v111 stepper is visually clear but its steps remain non-navigational',()=>
  assert.ok(!part.includes('setWizardStep('));
 });
 
-test('v111 five categories are interactive with real selection state and no categories invented',()=>{
- assert.ok(organizer.includes("['Sports', 'Study', 'Social', 'Arts', 'Outdoors'].map(option"));
+test('v111 shared categories are interactive with real selection state',()=>{
+ assert.ok(organizer.includes("ACTIVITY_CATEGORIES340.map(option"));
  assert.ok(organizer.includes('accessibilityLabel={\`Choose \${option} category\`}'));
- assert.ok(organizer.includes('accessibilityState={{ selected: draft.category === option }}'));
- assert.ok(organizer.includes("onPress={() => change('category', option)}"));
+ assert.ok(organizer.includes('accessibilityState={{selected:!customCategoryOpen&&draft.category.trim().toLowerCase()===option.toLowerCase()}}'));
+ assert.ok(organizer.includes("onPress={()=>{change('category',option);setCustomCategoryOpen(false);setCategoryPickerOpen(false);}}"));
  assert.ok(organizer.includes("onChangeText={value => change('category', value)}"));
 });
 
@@ -65,9 +65,9 @@ test('v111 category symbols use common Explore category palette',()=>{
 });
 
 test('v111 category tiles remain accessible and flow on small iPhones',()=>{
- assert.ok(organizer.includes("categoryOptions:{flexDirection:'row',gap:9,flexWrap:'wrap'}"));
- assert.ok(organizer.includes("categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:126,minHeight:73"));
- assert.ok(organizer.includes('categoryIcon111:{width:35,height:35'));
+ assert.ok(organizer.includes("categoryOptions:{flexDirection:'row',gap:7,flexWrap:'wrap'}"));
+ assert.ok(organizer.includes("categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:112,minHeight:48"));
+ assert.ok(organizer.includes('categoryIcon111:{width:28,height:28'));
  assert.ok(organizer.includes("categoryText:{flex:1,color:AM108.ink"));
  assert.ok(organizer.includes('categoryOptionSelected'));
 });
@@ -98,8 +98,8 @@ test('v111 local calendar date and time selection continue to be separate contro
 
 test('v111 map pin requires user interaction; no automatic GPS or fake place names',()=>{
  assert.ok(organizer.includes("onPress={event => {"));
- assert.ok(organizer.includes("change('latitude', String(latitude))"));
- assert.ok(organizer.includes("change('longitude', String(longitude))"));
+ assert.ok(organizer.includes('if(!validCoordinatePair313(latitude,longitude))return;'));
+ assert.ok(organizer.includes('setDraft(previous=>previous?{...previous,latitude:String(latitude),longitude:String(longitude)}:previous)'));
  assert.ok(organizer.includes('accessibilityLabel="Activity location name"'));
  assert.ok(!organizer.includes('requestForegroundPermissionsAsync'));
  assert.ok(!organizer.includes('getCurrentPositionAsync'));

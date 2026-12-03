@@ -74,7 +74,7 @@ test('Social 37 UI has local search, requested-only lists and an opt-in blocked 
   assert.ok(friendsPanel.includes('renderGroup(\'Sent requests\', groups.outgoing)'));
   assert.ok(friendsPanel.includes('accessibilityLabel="Toggle blocked users"'));
   assert.ok(friendsPanel.includes('accessibilityState={{ expanded: showBlocked }}'));
-  assert.ok(friendsPanel.includes('showBlocked && blockedLoaded'));
+  assert.ok(friendsPanel.includes('showBlocked && currentList317&&blockedLoaded'));
   assert.ok(friendsPanel.includes('Unblock ${member.display_name}'));
 });
 

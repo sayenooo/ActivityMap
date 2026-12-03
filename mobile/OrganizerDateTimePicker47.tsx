@@ -1,3 +1,4 @@
+import {NIGHT334} from './activityMapTheme108';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import MonthCalendarGrid46 from './MonthCalendarGrid46';
@@ -71,7 +72,7 @@ export default function OrganizerDateTimePicker47({
     </Pressable>
   </View>;
 }
-const styles=StyleSheet.create({
+const baseStyles336=StyleSheet.create({
   panel:{gap:12,padding:12,borderRadius:16,backgroundColor:'#f5f9ff',
     borderWidth:1,borderColor:'#d6e6f8'},
   heading:{fontWeight:'800',fontSize:14,color:'#233d5a'},
@@ -92,3 +93,20 @@ const styles=StyleSheet.create({
   doneText:{color:'#fff',fontWeight:'800',fontSize:13},
   help:{fontSize:11,color:'#637c98',lineHeight:17},
 });
+
+// v336: presentation-only night palette, existing organizer actions unchanged.
+const styles={...baseStyles336,...StyleSheet.create({
+  panel:{...baseStyles336.panel,backgroundColor:NIGHT334.surface,borderColor:NIGHT334.border,borderRadius:18},
+  heading:{...baseStyles336.heading,color:NIGHT334.text},
+  selectedTime:{...baseStyles336.selectedTime,color:NIGHT334.accent},
+  groupLabel:{...baseStyles336.groupLabel,color:NIGHT334.muted},
+  hourButton:{...baseStyles336.hourButton,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control,minHeight:44},
+  hourText:{...baseStyles336.hourText,color:NIGHT334.text},
+  minuteButton:{...baseStyles336.minuteButton,borderColor:NIGHT334.border,backgroundColor:NIGHT334.control,minHeight:44},
+  minuteText:{...baseStyles336.minuteText,color:NIGHT334.text},
+  selectedButton:{...baseStyles336.selectedButton,backgroundColor:NIGHT334.accent,borderColor:NIGHT334.accent},
+  selectedText:{...baseStyles336.selectedText,color:NIGHT334.onAccent},
+  doneButton:{...baseStyles336.doneButton,backgroundColor:NIGHT334.accent},
+  doneText:{...baseStyles336.doneText,color:NIGHT334.onAccent},
+  help:{...baseStyles336.help,color:NIGHT334.muted},
+})};

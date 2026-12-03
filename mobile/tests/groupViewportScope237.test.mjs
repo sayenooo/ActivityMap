@@ -69,8 +69,15 @@ test('v237 unread and Latest are render-masked for both number and boolean',()=>
  assert.ok(screen.includes('if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;'));
 });
 test('v237 stale native scroll, layout and size events cannot mutate new group viewport',()=>{
- const block=screen.slice(screen.indexOf('<FlatList<ChatViewMessage>'),
-   screen.indexOf('onScrollToIndexFailed=',screen.indexOf('<FlatList<ChatViewMessage>')));
+ const start=screen.indexOf('</ScrollView> : <FlatList<ChatViewMessage>');
+ const end=screen.indexOf('onScrollToIndexFailed=',start);
+ assert.ok(start>=0&&end>start);
+ const block=screen.slice(start,end);
+ for(const handler of ['onScroll={event => {','onContentSizeChange={(_width,height) => {','onLayout={() => {']){
+  const at=block.indexOf(handler);
+  assert.ok(at>=0,handler);
+  assert.ok(block.slice(at+handler.length).trimStart().startsWith('if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;'),handler);
+ }
  assert.equal(block.split('if(!currentGroupSend202(viewportRevision237,viewportOwner237.current))return;').length-1,3);
  for(const mark of [
   'if(shouldUpdateLatestIndicator135(nearBottom.current,atBottom)){',

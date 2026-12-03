@@ -44,16 +44,16 @@ test('v67 Details button is an independent accessible 44-point People shortcut',
   assert.ok(detail.includes('styles.peopleShortcut67'));
 });
 test('v67 Details uses verified chat access rather than capacity or registration flag',()=>{
-  assert.ok(detail.includes('chatAvailable = canShowChat(joined, organizer, chat !== null)'));
+  assert.ok(detail.includes('chatAvailable = canShowChat(joined, organizer, chat?.status===\'ACTIVE\') && chatWindowOpen300'));
   assert.ok(detail.includes('!!token && !!userId && membershipReady && chatAvailable &&'));
   assert.ok(!detail.includes('activity.capacity > 0 &&'));
   assert.ok(!detail.includes("activity.registration_open && onOpenMembers67"));
 });
 test('v67 direct People tap double-checks account and current selected activity',()=>{
   const flow=app.slice(app.indexOf('onOpenMembers67={() => {'),
-    app.indexOf('setChatOpen(true);',app.indexOf('onOpenMembers67={() => {'))+30);
-  assert.ok(flow.includes('if(!selected||!token||!userId||busy||!membershipReady||!chat)return'));
-  assert.ok(flow.includes('membership!==null&&membership.left_at===null'));
+    app.indexOf('onInviteFriend70={peer=>',app.indexOf('onOpenMembers67={() => {')));
+  assert.ok(flow.includes('if(!selected||!token||!userId||busy||!membershipReady||!chat||!isForeground||!chatWindowOpen119(selected,Date.now()))return'));
+  assert.ok(flow.includes('membership!==null&&membership.activity_id===selected.id&&membership.left_at===null'));
   assert.ok(flow.includes('selected.organizer_id===userId'));
   assert.ok(flow.includes('if(!isMember&&!isOrganizer)return'));
   assert.ok(flow.includes('setChatMembersIntent67(true)'));
@@ -92,8 +92,8 @@ test('v67 People opens real verified profile and retains opt-in friend actions',
 });
 test('v67 Chat and Members remain independently reachable',()=>{
   assert.ok(detail.includes('onOpenChat: () => void'));
-  assert.ok(detail.includes('onPress={onOpenChat}'));
-  assert.ok(app.includes('onOpenChat={() => setChatOpen(true)}'));
+  assert.ok(detail.includes('onPress={openCurrentChat307}'));
+  assert.ok(app.includes('onOpenChat={openExploreChat227}'));
   assert.ok(screen.includes("accessibilityLabel={membersOpen ? 'Back to messages' : 'View group members'}"));
   assert.ok(screen.includes("{membersOpen?'Back to chat':'Members'}"));
 });

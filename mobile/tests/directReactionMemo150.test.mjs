@@ -60,18 +60,23 @@ test('v150 buttons keep disabled state during any reaction request',()=>{
 test('v150 each chip still uses original authenticated reaction endpoint',()=>{
  assert.ok(badges.includes('onPress={()=>void reactToDirectMessage(message,reaction.emoji)}'));
  assert.ok(component.includes('/me/direct-messages/${encodeURIComponent(peerId)}/reactions'));
- assert.ok(component.includes("token,'POST',{message_id:message.id,emoji}"));
+ assert.ok(component.includes("token,'POST',{message_id:target282.id,emoji}"));
 });
 test('v150 response ID and payload are still confirmed before display',()=>{
- assert.ok(reaction.includes('saved?.message_id!==message.id||!Array.isArray(saved.reactions)'));
+ assert.ok(reaction.includes('saved?.message_id!==target282.id||!Array.isArray(saved.reactions)'));
  assert.ok(reaction.includes('safeDirectReactions(saved.reactions)'));
 });
 test('v150 changing one badge does not rebuild unrelated message objects',()=>{
- assert.ok(reaction.includes('setMessages(rows=>rows.map(row=>row.id===message.id'));
+ assert.match(reaction,/setMessages\(rows=>rows\.map\(row=>\s*row\.id===target282\.id&&row\.sender_id===target282\.sender_id&&\s*row\.sent_at===target282\.sent_at&&!row\.deleted_at\s*\?\{\.\.\.row,reactions:verified\}:row\)\);/);
  assert.ok(poll.includes('return old&&sameDirectRow133(old,row)?old:row;'));
 });
 test('v150 reaction sending still gates foreground, deletion and request lock',()=>{
- assert.ok(reaction.includes('!isForeground||message.deleted_at||reactionLock.current'));
+ assert.match(reaction,/const target282=currentDirectReaction282\(\s*message,committedReaction282\.current\.rows,directScope156,\s*committedReaction282\.current\.scope,isForeground\);/);
+ assert.ok(reaction.includes('if(!target282||reactionLock.current||'));
+ assert.ok(reaction.includes('latestDirectScope167.current!==directScope156||'));
+ const guard=read('../currentDirectReaction282.ts');
+ assert.ok(guard.includes('foreground!==true'));
+ assert.ok(guard.includes('!!current.deleted_at)return null;'));
  assert.ok(reaction.includes('REACTION_EMOJIS.some(value=>value===emoji)'));
  assert.ok(reaction.includes('reactionLock.current=true;'));
 });

@@ -176,7 +176,7 @@ test('v83 does not change DM navigation, Explore verification or manual Send',()
 
 test('v83 account switching and Clear filters reset date groups',()=>{
   assert.ok(chat.includes("setInvitationGroup83('all');"));
-  assert.ok(chat.includes('},[peerId,userId]);'));
+  assert.ok(chat.includes('},[peerId,userId,token]);'));
   assert.ok(chat.includes('accessibilityLabel="Clear invitation filters"'));
   assert.ok(chat.includes('Browse by event date · week starts Monday'));
   assert.ok(chat.includes('Past / unclear') || helper.includes('Past / unclear'));

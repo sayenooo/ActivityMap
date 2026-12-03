@@ -13,7 +13,7 @@ test('five accessible bottom tabs include a dedicated Chats inbox', () => {
   assert.ok(tabs.includes('accessibilityRole="tab"'));
   assert.ok(tabs.includes('accessibilityState={{ selected: active === tab.key }}'));
   // The Calendar subroute keeps the five real tabs and highlights My Events.
-  assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen} onSelect={setScreen}"));
+  assert.ok(app.includes("<BottomTabs active={screen==='calendar'?'joined':screen} onSelect={next=>{profileChatOrigin329.current=null;setScreen(next);}}"));
   assert.ok(!tabs.includes("key: 'calendar'"));
   assert.ok(app.includes('joinedUnread={joinedUnread} organizerUnread={organizerUnread}'));
   assert.ok(tabs.includes('unreadBadge'));
@@ -29,14 +29,14 @@ test('the chat stays full-screen and tabs remain outside the event scroll view',
   const chatIndex = app.indexOf('? <ChatScreen');
   // The main ScrollView may gain a ref for wizard navigation.
   // Match its scroll style independently of prop order/optional refs.
-  const scrollMatch = /<ScrollView\b[^>]*\bstyle=\{styles\.scroll\}/.exec(app);
+  const scrollMatch = /<ScrollView\b[^>]*\bref=\{mainScrollRef\}\s+style=\{\[styles\.scroll,/.exec(app);
   const scrollIndex = scrollMatch?.index ?? -1;
   const tabsIndex = app.indexOf('<BottomTabs active={');
   assert.ok(chatIndex !== -1 && scrollIndex !== -1 && tabsIndex > scrollIndex);
   const lastScrollClose = app.lastIndexOf('</ScrollView>');
   assert.ok(lastScrollClose > scrollIndex && tabsIndex > lastScrollClose,
     'bottom tabs must appear after the closing ScrollView, regardless of line endings');
-  assert.ok(app.includes("screen !== 'explore' || !isForeground"), 'stop polling when activity is hidden');
+  assert.ok(app.includes("if (!token || !selected || (screen !== 'explore' && !chatOpen) || !isForeground) return;"), 'poll only the authenticated foreground Explore detail or open full-screen chat');
   assert.ok(app.includes("selected && (!token || screen === 'explore')"), 'hide old event detail on Profile tab');
 });
 
@@ -56,7 +56,8 @@ test('profile displays only real account and membership values, with sign out', 
 
 test('discoverable categories are selectable without removing free-text filtering', () => {
   assert.ok(app.includes('filterDiscoverableActivities(items, category, search, discoveryNow)'));
-  assert.ok(app.includes("filterDiscoverableActivities(items, '', '', discoveryNow)"));
+  assert.match(app,/const\s+liveDiscoverable\s*=\s*filterDiscoverableActivities\(items,\s*'',\s*'',\s*discoveryNow\)/);
+  assert.ok(app.includes('availableCategories340(liveDiscoverable)'));
   assert.ok(app.includes("onPress={() => setCategory('')}"));
   assert.ok(app.includes('onPress={() => setCategory(option)}'));
   assert.ok(app.includes('accessibilityLabel={`Filter by ${option}`}'),
