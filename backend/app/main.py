@@ -1317,6 +1317,12 @@ def assign_station(station_id: UUID, payload: StationAssignment, user: Identity 
     return rpc('assign_station', {'p_station_id': str(station_id), 'p_activity_id': str(payload.activity_id)}, user.token)
 
 
+@app.delete('/api/v1/stations/{station_id}/assignment/{activity_id}')
+def unassign_station(station_id: UUID, activity_id: UUID, user: Identity = Depends(authenticated_user)):
+    # The database allows the event organizer or the station manager only.
+    return rpc('unassign_station', {'p_station_id': str(station_id), 'p_activity_id': str(activity_id)}, user.token)
+
+
 @app.get('/api/v1/admin/stations')
 def admin_stations(response: Response, user: Identity = Depends(authenticated_user)):
     # Contains card UIDs of recent scans: never cache.

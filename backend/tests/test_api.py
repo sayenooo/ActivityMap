@@ -348,9 +348,10 @@ def test_leave_uses_history_preserving_rpc(monkeypatch):
     {'start_at':'2026-10-15T10:00:00'},
     {'end_at':'2026-10-15T08:00:00Z'},
     {'attendance_enabled':True},
-    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T09:00:00Z', 'check_in_closes_at':'2026-10-16T10:00:00Z'},
-    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T08:44:59Z', 'check_in_closes_at':'2026-10-15T09:30:00Z'},
-    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T08:45:00Z', 'check_in_closes_at':'2026-10-15T09:30:01Z'},
+    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T09:00:00Z'},
+    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T09:00:00Z', 'check_in_closes_at':'2026-10-15T09:00:00Z'},
+    {'attendance_enabled':True, 'check_in_opens_at':'2026-10-15T09:30:00Z', 'check_in_closes_at':'2026-10-15T09:00:00Z'},
+    {'check_in_opens_at':'2026-10-15T08:45:00Z', 'check_in_closes_at':'2026-10-15T09:30:00Z'},
 ])
 def test_invalid_event_times_are_rejected(fields):
     with pytest.raises(ValueError):
@@ -560,15 +561,70 @@ def test_profile_update_handles_supabase_failure_without_leaking_details(monkeyp
     assert 'sensitive auth internals' not in response.text
 
 
-def test_valid_checkin_boundary_accepts_exact_fifteen_before_and_thirty_after():
+def test_two_day_checkin_window_outlasting_a_one_hour_event_is_accepted():
     event = ActivityInput.model_validate({
         'title': 'Workshop', 'category': 'Campus', 'latitude': 37, 'longitude': 127,
         'location_name': 'Campus', 'start_at': '2026-10-15T09:00:00Z',
-        'end_at': '2026-10-15T11:00:00Z', 'attendance_enabled': True,
-        'check_in_opens_at': '2026-10-15T08:45:00Z',
-        'check_in_closes_at': '2026-10-15T09:30:00Z',
+        'end_at': '2026-10-15T10:00:00Z', 'attendance_enabled': True,
+        'check_in_opens_at': '2026-10-14T09:00:00Z',
+        'check_in_closes_at': '2026-10-16T09:00:00Z',
     })
-    assert event.attendance_enabled is True
+    assert event.check_in_closes_at > event.end_at
+    assert (event.check_in_closes_at - event.check_in_opens_at).days == 2
+
+
+BASE_EVENT = {'title': 'Workshop', 'category': 'Campus', 'latitude': 37, 'longitude': 127,
+              'location_name': 'Campus', 'start_at': '2026-10-15T09:00:00Z', 'end_at': '2026-10-15T11:00:00Z'}
+
+
+def test_test_mode_with_attendance_and_no_window_is_valid():
+    event = ActivityInput.model_validate(BASE_EVENT | {'attendance_enabled': True, 'check_in_mode': 'TEST'})
+    assert event.check_in_mode == 'TEST'
+    assert event.check_in_opens_at is None and event.check_in_closes_at is None
+    assert event.model_dump(mode='json')['check_in_mode'] == 'TEST'
+
+
+@pytest.mark.parametrize('fields,message', [
+    ({'attendance_enabled': True, 'check_in_mode': 'TEST',
+      'check_in_opens_at': '2026-10-15T08:45:00Z', 'check_in_closes_at': '2026-10-15T09:30:00Z'},
+     'Test mode takes no check-in window'),
+    ({'attendance_enabled': True, 'check_in_mode': 'TEST', 'check_in_opens_at': '2026-10-15T08:45:00Z'},
+     'Test mode takes no check-in window'),
+    ({'check_in_mode': 'TEST'}, 'Enable attendance for test mode'),
+    ({'attendance_enabled': False, 'check_in_mode': 'TEST'}, 'Enable attendance for test mode'),
+])
+def test_test_mode_rules_are_enforced(fields, message):
+    with pytest.raises(ValueError, match=message):
+        ActivityInput.model_validate(BASE_EVENT | fields)
+
+
+def test_unknown_check_in_mode_is_rejected():
+    with pytest.raises(ValueError):
+        ActivityInput.model_validate(BASE_EVENT | {'attendance_enabled': True, 'check_in_mode': 'test',
+            'check_in_opens_at': '2026-10-15T08:45:00Z', 'check_in_closes_at': '2026-10-15T09:30:00Z'})
+
+
+def test_absent_check_in_mode_is_none_and_standard_rules_are_unchanged():
+    event = ActivityInput.model_validate(BASE_EVENT | {'attendance_enabled': True,
+        'check_in_opens_at': '2026-10-15T08:45:00Z', 'check_in_closes_at': '2026-10-15T09:30:00Z'})
+    assert event.check_in_mode is None
+    # Sent as null: save_activity then keeps the stored mode.
+    assert event.model_dump(mode='json')['check_in_mode'] is None
+    for mode in (None, 'STANDARD'):
+        with pytest.raises(ValueError, match='Set a check-in window'):
+            ActivityInput.model_validate(BASE_EVENT | {'attendance_enabled': True, 'check_in_mode': mode})
+        with pytest.raises(ValueError, match='Enable attendance before'):
+            ActivityInput.model_validate(BASE_EVENT | {'check_in_mode': mode,
+                'check_in_opens_at': '2026-10-15T08:45:00Z', 'check_in_closes_at': '2026-10-15T09:30:00Z'})
+
+
+def test_http_rejects_test_mode_with_window_with_422(monkeypatch):
+    app.dependency_overrides[db.authenticated_user] = lambda: Identity(id=USER, token='test')
+    calls = fake_rpc(monkeypatch, data={})
+    response = client.post('/api/v1/activities', json=BASE_EVENT | {'attendance_enabled': True, 'check_in_mode': 'TEST',
+        'check_in_opens_at': '2026-10-15T08:45:00Z', 'check_in_closes_at': '2026-10-15T09:30:00Z'})
+    assert response.status_code == 422
+    assert calls == []
 
 
 def test_openapi_scopes_public_user_and_station_auth():

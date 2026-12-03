@@ -125,7 +125,7 @@ test('v111 draft autosave and discard confirmation remain unchanged',()=>{
 test('v111 cannot skip server-side validation when navigating or publishing',()=>{
  for(const phrase of [
   'organizerStepError(0, draft)',
-  'organizerStepError(1, draft, start, end, editing)',
+  'organizerStepError(1, draft, start, end)',
   'if (problem) { setWizardError(problem); return; }',
   'payload = validateActivityDraft(normalized, editing)',
   "editing ? 'PUT' : 'POST'",

@@ -1,5 +1,5 @@
 /** UI-only organizer wizard guidance. Backend validation stays authoritative. */
-import type { Draft, ManagedActivity } from './organizerValidation.ts';
+import type { Draft } from './organizerValidation.ts';
 
 export type OrganizerStep = 0 | 1 | 2;
 export const ORGANIZER_STEPS = [
@@ -11,8 +11,6 @@ export function organizerStepError(
   draft: Draft,
   startAt?: string,
   endAt?: string,
-  editing: ManagedActivity | null = null,
-  now = Date.now(),
 ): string | null {
   if (step === 0) {
     if (!draft.title.trim() || draft.title.trim().length > 120)
@@ -38,9 +36,6 @@ export function organizerStepError(
     return 'Enter a valid local start and end date/time.';
   if (end <= start)
     return 'End time must be later than start time.';
-  if ((!editing || start !== Date.parse(editing.start_at)) &&
-    (start <= now || start > now + 14 * 24 * 60 * 60 * 1000))
-    return 'Start must be in the future and within the next 14 days.';
   return null;
 }
 

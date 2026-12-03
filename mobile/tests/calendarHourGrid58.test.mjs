@@ -117,11 +117,10 @@ test('v58 an overnight event blocks next morning half-hour cells',()=>{
   assert.equal(at(model,630).status,'available');
 });
 
-test('v58 today disables past start and the strict ten-minute buffer',()=>{
+test('v58 elapsed starts of today stay selectable',()=>{
   const model=build([],[],[],18,now(18,16,56));
-  for(const min of [960,990,1020])assert.equal(at(model,min).status,'past');
-  assert.equal(at(model,1050).status,'available');
-  assert.ok(model.choices.every(item=>item.startMinutes>=1050));
+  for(const min of [480,960,1020,1050])assert.equal(at(model,min).status,'available');
+  assert.equal(model.choices.length,25);
 });
 
 test('v58 invalid local days and invalid now produce no misleading grid',()=>{
@@ -133,13 +132,13 @@ test('v58 invalid local days and invalid now produce no misleading grid',()=>{
     {rows:[],choices:[]});
 });
 
-test('v58 past dates and far future have no clickable starts',()=>{
+test('v58 past dates and far future keep clickable starts',()=>{
   const past=build([],[],[],17,now(18));
   assert.equal(past.rows.length,14);
-  assert.equal(past.choices.length,0);
-  const far=buildCalendarHourGrid58([], '2026-12-04',now(18));
+  assert.equal(past.choices.length,25);
+  const far=buildCalendarHourGrid58([], '2027-02-04',now(18));
   assert.equal(far.rows.length,14);
-  assert.equal(far.choices.length,0);
+  assert.equal(far.choices.length,25);
 });
 
 test('v58 every enabled start matches the existing secure two-hour draft builder',()=>{

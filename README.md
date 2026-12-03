@@ -88,7 +88,7 @@ Commit the **npm-generated** lockfile and never manually change its version numb
 
 ## Core rules
 
-- Future event start within **14 days** for publication.
+- Event end follows start; there is no limit on the chosen dates.
 - Join/leave honors registration, capacity and organizer ownership.
 - Chats honor server-authorized membership and the event-specific 20-hour cutoff.
 - Check-in uses the configured window; an RFID tap does not prove ongoing attendance.

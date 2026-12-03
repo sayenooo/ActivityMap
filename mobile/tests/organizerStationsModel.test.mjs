@@ -7,6 +7,8 @@ import {
   formatCountdown,
   shouldPollStations,
   enrollErrorMessage,
+  stationEventsLabel,
+  unassignErrorMessage,
 } from '../organizerStationsModel.ts';
 
 const serverNow = '2026-12-03T12:00:00Z';
@@ -18,6 +20,7 @@ const station = (changes = {}) => ({
   enrollment_until: '2026-12-03T12:05:00Z',
   activity_id: null,
   activity_title: null,
+  activities: [],
   last_scan: null,
   ...changes,
 });
@@ -76,6 +79,20 @@ test('shouldPollStations polls only when a station is in enrollment and the app 
   assert.equal(shouldPollStations(enrolling, false), false, 'background app does not poll');
   assert.equal(shouldPollStations(eventOnly, true), false);
   assert.equal(shouldPollStations([], true), false);
+});
+
+test('stationEventsLabel summarizes zero, one and several events', () => {
+  const entry = title => ({ id: title, title, check_in_mode: 'STANDARD' });
+  assert.equal(stationEventsLabel([]), 'No event assigned');
+  assert.equal(stationEventsLabel([entry('Hike')]), 'Event: Hike');
+  assert.equal(stationEventsLabel([entry('Hike'), entry('Lab')]), '2 events: Hike, Lab');
+});
+
+test('unassignErrorMessage maps HTTP statuses to user-facing text', () => {
+  assert.equal(unassignErrorMessage(403), 'Only the event organizer or the station manager can remove it.');
+  assert.equal(unassignErrorMessage(404), 'This event is no longer on the station.');
+  assert.equal(unassignErrorMessage(500), 'Could not remove the event. Try again.');
+  assert.equal(unassignErrorMessage(0), 'Could not remove the event. Try again.');
 });
 
 test('enrollErrorMessage maps HTTP statuses to user-facing text', () => {

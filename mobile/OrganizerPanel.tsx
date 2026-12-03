@@ -29,6 +29,7 @@ import {OrganizerDraftStore54} from './organizerDraftStore54';
 import type {OrganizerDraftSnapshot54} from './organizerDraftStore54';
 import type { JoinedSchedule52 } from './organizerScheduleReview52';
 import OrganizerStations from './OrganizerStations';
+import { stationEventsLabel } from './organizerStationsModel';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -55,6 +56,7 @@ type Station = {
   id: string;
   label: string;
   activity_id: string | null;
+  activities: { id: string; title: string; check_in_mode: 'STANDARD' | 'TEST'; mine: boolean }[];
   available: boolean;
 };
 
@@ -323,7 +325,7 @@ export default function OrganizerPanel({
           calendarCreateDraft55(selectedDay,Date.now(),chosenStart);
       if(!result){
         Alert.alert('Date no longer available',
-          'Choose another upcoming calendar day within the next 14 days.');
+          'Choose another calendar day.');
         onCalendarCreateHandled?.();
         return;
       }
@@ -472,7 +474,7 @@ export default function OrganizerPanel({
         if (!timeInputs) throw new Error('Date/time fields are unavailable.');
         const start = resolveLocalTime(timeInputs.startAt, draft.startAt, 'Start');
         const end = resolveLocalTime(timeInputs.endAt, draft.endAt, 'End');
-        problem = organizerStepError(1, draft, start, end, editing);
+        problem = organizerStepError(1, draft, start, end);
       } catch (reason) {
         problem = reason instanceof Error ? reason.message : 'Check the date and time.';
       }
@@ -495,9 +497,9 @@ export default function OrganizerPanel({
     setTimeInputs(previous => {
       if (!previous) return previous;
       const next = { ...previous, [key]: { ...previous[key], [part]: value } };
-      // Check-in defaults follow a changed start, respecting the existing
-      // -15/+30 minute backend policy. User may still adjust them afterward.
-      if (key === 'startAt' && draft?.attendanceEnabled) {
+      // Check-in defaults (-15/+30 min) follow a changed start. They are only
+      // suggestions: the user may then pick any opening and closing times.
+      if (key === 'startAt' && draft?.attendanceEnabled && draft.checkInMode !== 'TEST') {
         try {
           const iso = resolveLocalTime(next.startAt, draft.startAt, 'Start');
           const start = Date.parse(iso);
@@ -511,21 +513,42 @@ export default function OrganizerPanel({
     });
   }
 
-  function toggleAttendance(enabled: boolean) {
-    if (enabled && !draft?.attendanceEnabled && timeInputs) {
+  function applyDefaultCheckInWindow() {
+    if (timeInputs) {
       try {
         const start = Date.parse(resolveLocalTime(timeInputs.startAt, draft!.startAt, 'Start'));
-        const end = Date.parse(resolveLocalTime(timeInputs.endAt, draft!.endAt, 'End'));
-        if (Number.isFinite(start) && Number.isFinite(end)) {
+        if (Number.isFinite(start)) {
           setTimeInputs(previous => previous ? {
             ...previous,
             checkInOpensAt: dateTimeParts(new Date(start - 15 * 60000).toISOString()),
-            checkInClosesAt: dateTimeParts(new Date(Math.min(start + 30 * 60000, end)).toISOString()),
+            checkInClosesAt: dateTimeParts(new Date(start + 30 * 60000).toISOString()),
           } : previous);
         }
       } catch { /* incomplete input will produce a clear error on Save */ }
     }
+  }
+
+  function toggleAttendance(enabled: boolean) {
+    if (enabled && !draft?.attendanceEnabled) applyDefaultCheckInWindow();
+    // Test mode only exists with attendance: switching it off returns to a real check-in.
+    if (!enabled) change('checkInMode', 'STANDARD');
     change('attendanceEnabled', enabled);
+  }
+
+  function chooseCheckInMode(mode: Draft['checkInMode']) {
+    if (!draft || mode === draft.checkInMode) return;
+    if (mode === 'TEST') {
+      // A test event has no window: empty the fields so nothing stale remains.
+      setOpenSchedulePicker(null);
+      setTimeInputs(previous => previous ? {
+        ...previous,
+        checkInOpensAt: { date: '', time: '' },
+        checkInClosesAt: { date: '', time: '' },
+      } : previous);
+      change('checkInOpensAt', '');
+      change('checkInClosesAt', '');
+    } else applyDefaultCheckInWindow();
+    change('checkInMode', mode);
   }
 
   function renderTimeInput(key: TimeKey, label: string) {
@@ -555,7 +578,6 @@ export default function OrganizerPanel({
       </View>
       {active && <OrganizerDateTimePicker47 key={key+'-'+active}
         mode={active} label={label} value={timeInputs[key]}
-        isNewStart={!editing && key==='startAt'}
         onChange={(kind,value)=>changeTime(key,kind,value)}
         onDone={()=>setOpenSchedulePicker(null)} />}
       <Pressable accessibilityRole="button"
@@ -658,7 +680,8 @@ export default function OrganizerPanel({
       const stationsOk = stationResult.status === 'fulfilled' && Array.isArray(stationResult.value);
       setAttendance(attendanceOk ? attendeeResult.value : []);
       setAttendanceLoaded(attendanceOk);
-      setStations(stationsOk ? stationResult.value : []);
+      setStations(stationsOk ?
+        stationResult.value.map(station => ({ ...station, activities: station.activities ?? [] })) : []);
       setStationsLoaded(stationsOk);
       if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
@@ -690,7 +713,7 @@ export default function OrganizerPanel({
         ...draft,
         startAt: resolveLocalTime(timeInputs.startAt, draft.startAt, 'Start'),
         endAt: resolveLocalTime(timeInputs.endAt, draft.endAt, 'End'),
-        ...(draft.attendanceEnabled ? {
+        ...(draft.attendanceEnabled && draft.checkInMode !== 'TEST' ? {
           checkInOpensAt: resolveLocalTime(timeInputs.checkInOpensAt, draft.checkInOpensAt, 'Check-in opens'),
           checkInClosesAt: resolveLocalTime(timeInputs.checkInClosesAt, draft.checkInClosesAt, 'Check-in closes'),
         } : {}),
@@ -796,6 +819,14 @@ export default function OrganizerPanel({
       await request('/stations/' + station.id + '/assignment', token, 'PUT', { activity_id: selected.id });
       await showDetails(selected);
       Alert.alert('Station assigned', 'Check the station screen confirms the correct event before scans.');
+    });
+  }
+
+  async function unassignStation(station: Station) {
+    if (!selected) return;
+    await run(async () => {
+      await request('/stations/' + station.id + '/assignment/' + selected.id, token, 'DELETE');
+      await showDetails(selected);
     });
   }
 
@@ -1007,14 +1038,21 @@ export default function OrganizerPanel({
           <Text style={styles.hint}>Station status unavailable. Refresh to retry.</Text>}
         {stationsLoaded && stations.length === 0 &&
           <Text style={styles.hint}>No enabled stations are configured.</Text>}
-        {stations.map(station => <View key={station.id} style={styles.item}>
-          <Text>{station.label}</Text>
-          <Text style={styles.hint}>{station.activity_id === selected.id ? 'Assigned to this event' :
-            station.available ? 'Available' : 'In use by another activity'}</Text>
-          {selected.status === 'ACTIVE' && (station.available || station.activity_id === selected.id) &&
-            <Button title={station.activity_id === selected.id ? 'Reconfirm assignment' : 'Assign station'}
-              disabled={busy} onPress={() => void assignStation(station)} />}
-        </View>)}
+        {stations.map(station => {
+          const linked = station.activities.some(e => e.id === selected.id);
+          const others = station.activities.filter(e => e.id !== selected.id).map(e => e.title);
+          return <View key={station.id} style={styles.item}>
+            <Text>{station.label}</Text>
+            <Text style={styles.hint}>{linked ?
+              'Assigned to this event' + (others.length ? ' · also: ' + others.join(', ') : '') :
+              stationEventsLabel(station.activities)}</Text>
+            {selected.status === 'ACTIVE' && !linked && station.available &&
+              <Button title="Assign station" disabled={busy}
+                onPress={() => void assignStation(station)} />}
+            {linked && <Button title="Remove from station" disabled={busy}
+              onPress={() => void unassignStation(station)} />}
+          </View>;
+        })}
         {canManageStations && <Pressable accessibilityRole="button"
           accessibilityLabel="Manage stations" onPress={()=>setOrganizerTab('stations')}
           style={styles.linkButton}>
@@ -1155,7 +1193,7 @@ export default function OrganizerPanel({
           onPress={() => openEditor(withDemoSchedule(draft), false)}>
           <Text style={styles.demoButtonText}>⚡ Quick test: event starts in 10 min</Text>
         </Pressable>}
-        <Text style={styles.hint}>Use your local time (DD.MM.YYYY and HH:mm). Events must start within the next 14 days.</Text>
+        <Text style={styles.hint}>Use your local time (DD.MM.YYYY and HH:mm).</Text>
         {renderTimeInput('startAt', 'Starts')}
         {renderTimeInput('endAt', 'Ends')}
       </View>}
@@ -1182,8 +1220,19 @@ export default function OrganizerPanel({
           <Switch accessibilityLabel="Enable attendance check-in" value={draft.attendanceEnabled}
             onValueChange={toggleAttendance} />
         </View>
-        {draft.attendanceEnabled && <>
-          <Text style={styles.hint}>Check-in can run from 15 minutes before until 30 minutes after the start, ending no later than the event.</Text>
+        {draft.attendanceEnabled && canManageStations && <View accessibilityRole="radiogroup"
+          style={styles.organizerNav}>
+          {([['STANDARD', 'Real check-in'], ['TEST', 'User check (test)']] as const).map(([mode, label]) =>
+            <Pressable key={mode} accessibilityRole="radio" accessibilityLabel={label}
+              accessibilityState={{ checked: draft.checkInMode === mode }}
+              disabled={busy} onPress={() => chooseCheckInMode(mode)}
+              style={[styles.organizerNavItem, draft.checkInMode === mode && styles.organizerNavItemActive]}>
+              <Text style={[styles.organizerNavText,
+                draft.checkInMode === mode && styles.organizerNavTextActive]}>{label}</Text>
+            </Pressable>)}
+        </View>}
+        {draft.attendanceEnabled && draft.checkInMode !== 'TEST' && <>
+          <Text style={styles.hint}>Choose any check-in window, even beyond the event end. It only has to open before it closes.</Text>
           {renderTimeInput('checkInOpensAt', 'Check-in opens')}
           {renderTimeInput('checkInClosesAt', 'Check-in closes')}
         </>}

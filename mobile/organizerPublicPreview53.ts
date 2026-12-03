@@ -55,6 +55,7 @@ export function organizerPublicPreview53(
       capacity,
       registration_open:draft.registrationOpen && (!editing || editing.status==='ACTIVE'),
       attendance_enabled:draft.attendanceEnabled,
+      check_in_mode:draft.checkInMode,
     } : null,
     issues,duration,visibilityNote,
   };

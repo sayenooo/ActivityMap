@@ -122,18 +122,18 @@ test('Organizer uses new touch controls for all four schedule fields',()=>{
   assert.ok(form.includes('date from calendar'));
   assert.ok(form.includes('time from slots'));
   assert.ok(form.includes('OrganizerDateTimePicker47'));
-  assert.ok(form.includes("isNewStart={!editing && key==='startAt'}"));
+  assert.ok(!form.includes('isNewStart'));
   assert.ok(form.includes("onDone={()=>setOpenSchedulePicker(null)}"));
   assert.ok(form.includes('next.checkInOpensAt = dateTimeParts('));
   assert.ok(form.includes('payload = validateActivityDraft(normalized, editing)'));
 });
 
-test('Picker restricts new event date but allows manual edit',()=>{
+test('Picker allows any date and manual edit',()=>{
   assert.ok(picker.includes('BOOKING_HOURS.map'));
   assert.ok(picker.includes('BOOKING_MINUTES.map'));
   assert.ok(picker.includes('snapToInterval'));
-  assert.ok(picker.includes('maxKey={isNewStart?limitKey:undefined}'));
-  assert.ok(picker.includes('minKey={isNewStart?todayKey:undefined}'));
+  assert.ok(!picker.includes('maxKey='));
+  assert.ok(!picker.includes('minKey='));
   assert.ok(picker.includes('accessibilityLabel="Done choosing time"'));
   assert.ok(form.includes('Prefer typing? Enter date/time manually'));
   assert.ok(form.includes('manualScheduleEntry && <View'));

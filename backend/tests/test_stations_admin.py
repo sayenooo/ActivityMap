@@ -113,6 +113,39 @@ def test_enroll_rejects_invalid_payload_without_rpc(admin, calls, body):
     assert calls == []
 
 
+def test_unassign_requires_session(calls):
+    assert client.delete(f'/api/v1/stations/{STATION}/assignment/{EVENT}').status_code == 401
+    assert calls == []
+
+
+def test_unassign_calls_rpc_with_caller_jwt(admin, calls):
+    response = client.delete(f'/api/v1/stations/{STATION}/assignment/{EVENT}')
+    assert response.status_code == 200
+    assert calls == [('unassign_station', {'p_station_id': STATION, 'p_activity_id': EVENT}, 'caller-jwt')]
+
+
+@pytest.mark.parametrize('path', [
+    f'/api/v1/stations/not-a-uuid/assignment/{EVENT}',
+    f'/api/v1/stations/{STATION}/assignment/not-a-uuid',
+])
+def test_unassign_rejects_bad_ids_without_rpc(admin, calls, path):
+    assert client.delete(path).status_code == 422
+    assert calls == []
+
+
+def test_assign_still_calls_rpc_with_caller_jwt(admin, calls):
+    response = client.put(f'/api/v1/stations/{STATION}/assignment', json={'activity_id': EVENT})
+    assert response.status_code == 200
+    assert calls == [('assign_station', {'p_station_id': STATION, 'p_activity_id': EVENT}, 'caller-jwt')]
+
+
+def test_openapi_secures_unassign_with_bearer():
+    app.openapi_schema = None
+    schema = app.openapi()
+    operation = schema['paths']['/api/v1/stations/{station_id}/assignment/{activity_id}']['delete']
+    assert operation['security'] == [{'BearerAuth': []}]
+
+
 def test_enrollment_scan_requires_device_key(calls):
     response = client.post('/api/v1/hardware/enrollment-scan', json={'card_uid': '04A1B2C3'})
     assert response.status_code == 401

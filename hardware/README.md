@@ -76,12 +76,15 @@ Manual enrollment (card ID typed in the app) accepts any valid hex ID, but a pho
 
 ## Event check-in (EVENT mode)
 
-1. Organizer creates an attendance-enabled event with a check-in window (opens at any time before the start, closes at any time after it opens, with no limit tied to the start or end), then lists `/api/v1/stations` and assigns the available station using `PUT /api/v1/stations/{id}/assignment`.
+1. Organizer creates an attendance-enabled event with a check-in window (any opening and closing times, opening first; no limit tied to the start or end, so it may outlast the event), then lists `/api/v1/stations` and assigns the available station using `PUT /api/v1/stations/{id}/assignment`.
 2. Station retrieves the assignment over HTTPS. Organizer verifies its title/ID in Serial Monitor and types `y` to confirm.
 3. Participant has already joined in the app, then taps their linked card during the window.
 4. Firmware refreshes the assignment and sends `activity_id` and `card_uid` to `/api/v1/hardware/check-in`, with `X-Device-Key`.
 5. Success is printed only after the server confirms it. The app polls the selected event's own participation. Measure the complete tap-to-screen delay.
-6. After the first event ends/completes/cancels, assign the same station to the second and confirm the new event again.
+6. A station can now carry several live events at once. Assigning a second event does not remove the first: the title then reads `N events` (e.g. `2 events`) and the station's `activity_id` stays the first assigned event, so the `y` confirmation is kept. Removing an event is done in the app (Organisation → Stations → Remove). Removing the first event changes that `activity_id`, so the `y` must be typed again.
+7. One scan counts for every live event of the station: a participant registered to two open STANDARD events is recorded present for both at once. A TEST event accepts any card (see below). The station shows "Arrival confirmed" if at least one event accepts; otherwise the most precise refusal.
+
+**Test mode ("User check (test)")**: only an administrator can set it on an event. Every card is accepted while the event is live, with no check-in window; presence is recorded only for the event's active participants. Forgetting a TEST event on a shared station is risky: the station then confirms arrivals even when the real event is closed. Set it back to COMPLETED (or unassign it) after the tests.
 
 An unknown card or a card not registered for the event gets its own message (see Modes); neither counts as a success. A lost connection or rejected scan is not a success. No scans are queued offline. After connectivity is restored, the organizer can confirm a registered participant manually through the API while the window is open. A card tap records arrival, not identity or time spent at the event.
 

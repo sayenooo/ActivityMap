@@ -58,13 +58,20 @@ Review new functions against their explicit authorization before deployment.
 | `participations` | Unique user/event membership, soft Leave and arrival history | Own record or event organizer |
 | `chats` | One chat per activity | Current participants/organizer until expiry |
 | `messages` | Participant text messages | Same chat access; writes via checked RPC |
-| `stations` | Reusable device, hashed secret, one current event | No direct client reads; safe metadata RPC only |
+| `stations` | Reusable device, hashed secret, enable flag | No direct client reads; safe metadata RPC only |
+| `station_activities` | Station ↔ event links: one station can carry several live events at once | No direct client access; RPCs `assign_station` / `unassign_station` only |
 | `card_links` | Hashed UID → account; supervised enrollment | No direct client reads/writes |
 | `private.admins` | Explicit pilot admin allowlist | Database owner only |
 
 Table writes are revoked from ordinary clients. Approved RPCs check `auth.uid()`, ownership or a station-specific secret. Participation/attendance transactions lock the event; station operations also lock the station. Row-level policies protect reads independently of FastAPI. Do not grant broad client writes or replace the backend's anon key with a service-role key.
 
-**Attendance policy:** an event can accept check-in only from **15 minutes before** its scheduled start until **30 minutes after** its scheduled start (or earlier if the event ends). Organizers may choose a narrower interval, but neither manual nor RFID confirmation can exceed those boundaries. The fresh schema enforces configured windows with a table CHECK and enforces effective time bounds again when a device scans.\n\nLeaving changes `left_at`; it does not delete a participation. Rejoining reactivates the same user/event row and retains any arrival already recorded. Physical check-in and manual check-in share the same active-membership/window checks. First confirmation wins; duplicates preserve the first timestamp and method.
+**Attendance policy:** an event with attendance enabled accepts check-in only from `check_in_opens_at` until `check_in_closes_at`. The only rules are that both are set and opening precedes closing (a table CHECK); the window may outlast the event end, and the station stays reserved until the later of the two.
+
+**Test mode (`check_in_mode = 'TEST'`, "User check"):** an admin-only mode, offered only to `private.is_admin()`. It has no check-in window (both bounds must be null) and requires attendance enabled. At a scan, every card is accepted while the event is live (`ACTIVE`, not hidden, and not `COMPLETED`/`CANCELLED`, even after `end_at`). A presence is written only when the card belongs to an active participant of that event; no registration and no account is created. Manual check-in on a test event has no window either, but the active registration is still required. Pass a test event to `COMPLETED` or unassign it when the tests are over, otherwise it keeps accepting any card on its station.
+
+**Multiple events per station:** a station can carry several live events. At a scan the server evaluates every live event of the station: a STANDARD event records arrival when the card's holder is registered and the window is open; a TEST event accepts any card. The station reports "accepted" if at least one event accepts; otherwise it returns the most precise refusal. Hardware-side this shows as `N events` in the title and one scan counts for all events. The legacy `stations.activity_id` column is kept but always null since `20261203_station_multi_events`.
+
+Leaving changes `left_at`; it does not delete a participation. Rejoining reactivates the same user/event row and retains any arrival already recorded. Physical check-in and manual check-in share the same active-membership/window checks. First confirmation wins; duplicates preserve the first timestamp and method.
 
 ## Fresh test-project setup
 
@@ -88,7 +95,17 @@ To revoke a station, disable its row or rotate its hash and update the physical 
 
 ## Existing installations
 
-**Important for existing installations:** the new -15/+30-minute rule changes both a table constraint and device/attendance functions. The full `schema.sql` is only for an empty project; **do not apply it to an existing database**. Existing attendance schedules must be audited for out-of-range windows and a separate reviewed, backed-up migration prepared before enforcing the new constraint. No live migration was run.\n\nFor an installation already using this canonical schema, review and apply the narrow, non-destructive [20-hour chat-window migration](migrations/20261116_chat_window_20h.sql) using the Supabase SQL editor after taking a backup. It replaces only two existing chat functions; it does not reset any tables. This migration has not been run against a live project.
+**Important for existing installations:** the full `schema.sql` is only for an empty project; **do not apply it to an existing database**. After taking a backup, review and apply these 3 December migrations in the Supabase SQL editor, in this order:
+
+1. [20261203_station_modes.sql](migrations/20261203_station_modes.sql)
+2. [20261203_checkin_no_limits.sql](migrations/20261203_checkin_no_limits.sql) (removes the former time limits)
+3. [20261203_station_multi_events.sql](migrations/20261203_station_multi_events.sql) (several events per station, `check_in_mode`, `station_activities`)
+
+**Re-apply step 3 whenever an older migration (1 or 2) is replayed:** those files recreate the single-event functions and step 2 fails if a TEST event exists. The 3rd migration is re-runnable.
+
+Deployment order: (1) SQL migrations above; (2) backend on Render (accepts `check_in_mode`, adds the `unassign_station` route); (3) mobile app; (4) station: nothing to flash. The new backend must not be deployed before step 1, because `unassign_station` does not exist before it. The old app and old backend keep working after step 1 (same signatures, messages and inherited fields).
+
+For an installation already using this canonical schema, review and apply the narrow, non-destructive [20-hour chat-window migration](migrations/20261116_chat_window_20h.sql) using the Supabase SQL editor after taking a backup. It replaces only two existing chat functions; it does not reset any tables. This migration has not been run against a live project.
 
 Do not run this baseline against an existing prototype as an upgrade. Export/back up its data and design a reviewed migration for the changed table/field/function names. The old schema remains in [Git history](../docs/CHANGELOG.md).
 
@@ -99,7 +116,7 @@ npm ci
 npm test
 ```
 
-Tests use PGlite's PostgreSQL engine with `auth.users`, `auth.uid()` and roles supplied as fixtures. Event timestamps are derived from a common clock instant to avoid flaky boundary cases at exactly +30 minutes. Negative tests also exercise manual scans before and after the allowed time window. They exercise actual SQL/RLS, not a mock rule implementation. Real Supabase Auth/PostgREST and concurrent-client checks are still required before deployment.
+Tests use PGlite's PostgreSQL engine with `auth.users`, `auth.uid()` and roles supplied as fixtures. Event timestamps are derived from a common clock instant to avoid flaky boundary cases. Negative tests also exercise manual scans before and after the allowed time window. They exercise actual SQL/RLS, not a mock rule implementation. Real Supabase Auth/PostgREST and concurrent-client checks are still required before deployment.
 
 References: [Supabase database functions](https://supabase.com/docs/guides/database/functions), [Row Level Security](https://supabase.com/docs/guides/database/postgres/row-level-security).
 

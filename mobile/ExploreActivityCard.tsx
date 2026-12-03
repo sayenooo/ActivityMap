@@ -12,6 +12,7 @@ export type ExploreCardEvent = {
   capacity: number | null; registration_open: boolean;
   status?: 'ACTIVE' | 'COMPLETED' | 'CANCELLED';
   attendance_enabled: boolean;
+  check_in_mode?: 'STANDARD' | 'TEST';
 };
 
 type Props = {

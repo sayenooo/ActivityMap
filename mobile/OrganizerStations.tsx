@@ -8,8 +8,10 @@ import {
   normalizeCardUid,
   normalizeUsername,
   shouldPollStations,
+  stationEventsLabel,
+  unassignErrorMessage,
 } from './organizerStationsModel';
-import type { AdminStation, AdminStationsPayload } from './organizerStationsModel';
+import type { AdminStation, AdminStationsPayload, StationEvent } from './organizerStationsModel';
 
 // Same shape as the `request` prop of OrganizerPanel (copied, not imported).
 type RequestFn = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -67,7 +69,9 @@ export default function OrganizerStations({ token, request, isForeground }: Prop
       const payload = await request<AdminStationsPayload>('/admin/stations', token);
       // A newer load, or an unmounted screen, owns the state.
       if (!mounted.current || sequence !== loadSequence.current) return;
-      setStations(Array.isArray(payload?.stations) ? payload.stations : []);
+      setStations(Array.isArray(payload?.stations)
+        ? payload.stations.map(station => ({ ...station, activities: station.activities ?? [] }))
+        : []);
       setServerNow(typeof payload?.server_now === 'string' ? payload.server_now : '');
       const received = Date.now();
       setFetchedAt(received);
@@ -121,7 +125,7 @@ export default function OrganizerStations({ token, request, isForeground }: Prop
 
   function askStartEnrollment(station: AdminStation) {
     if (busy) return;
-    if (station.mode !== 'ENROLLMENT' && station.activity_title) {
+    if (station.mode !== 'ENROLLMENT' && station.activities.length > 0) {
       Alert.alert(
         'Start enrollment?',
         'Check-ins on this station pause for up to 15 min.',
@@ -133,6 +137,39 @@ export default function OrganizerStations({ token, request, isForeground }: Prop
       return;
     }
     void changeMode(station);
+  }
+
+  async function removeEvent(station: AdminStation, event: StationEvent) {
+    if (busy) return;
+    setBusy(station.id);
+    setNotes(current => { const { [station.id]: _gone, ...rest } = current; return rest; });
+    try {
+      await request(
+        `/stations/${encodeURIComponent(station.id)}/assignment/${encodeURIComponent(event.id)}`,
+        token, 'DELETE',
+      );
+      await load();
+    } catch (error) {
+      if (mounted.current) {
+        const text = unassignErrorMessage(httpStatusOf(error));
+        setNotes(current => ({ ...current, [station.id]: { kind: 'error', text } }));
+        await load();
+      }
+    } finally {
+      if (mounted.current) setBusy(null);
+    }
+  }
+
+  function askRemoveEvent(station: AdminStation, event: StationEvent) {
+    if (busy) return;
+    Alert.alert(
+      'Remove event?',
+      `"${event.title}" will no longer accept scans on ${station.label}.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Remove', style: 'destructive', onPress: () => { void removeEvent(station, event); } },
+      ],
+    );
   }
 
   function editUsername(station: AdminStation, raw: string) {
@@ -246,9 +283,24 @@ export default function OrganizerStations({ token, request, isForeground }: Prop
                 </Text>
               </View>
             </View>
-            <Text style={styles.muted}>
-              {station.activity_title ? `Event: ${station.activity_title}` : 'No event assigned'}
-            </Text>
+            <Text style={styles.muted}>{stationEventsLabel(station.activities)}</Text>
+            {station.activities.map(event => (
+              <View key={event.id} style={styles.cardTop}>
+                <Text style={styles.eventTitle} numberOfLines={2}>
+                  {event.check_in_mode === 'TEST' ? `${event.title} · User check (test)` : event.title}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${event.title} from ${station.label}`}
+                  accessibilityState={{ disabled: busy !== null }}
+                  disabled={busy !== null}
+                  onPress={() => { askRemoveEvent(station, event); }}
+                  style={[styles.ghostButton, busy !== null && styles.disabled]}
+                >
+                  <Text style={styles.ghostText}>Remove</Text>
+                </Pressable>
+              </View>
+            ))}
 
             <Pressable
               accessibilityRole="button"
@@ -409,6 +461,7 @@ const styles = StyleSheet.create({
   badgeTextEvent: { color: AM108.primary },
   badgeTextEnroll: { color: AM108.teal },
   muted: { color: AM108.muted, fontSize: 13, lineHeight: 18 },
+  eventTitle: { flex: 1, color: AM108.inkSoft, fontSize: 13, fontWeight: '700' },
   primaryButton: { backgroundColor: AM108.primary, borderRadius: 15, paddingVertical: 13, alignItems: 'center' },
   primaryText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
   secondaryButton: {

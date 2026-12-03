@@ -389,13 +389,15 @@ Ne garde pas les UID dans un fichier partagé ou un commit.
 ### 11.1 Créer un événement avec fenêtre de check-in
 
 Règles (imposées par l'API et par la table) :
-- `now < start_at <= now + 14 jours`, fuseau horaire obligatoire ;
-- aucune limite sur l'ouverture : `check_in_opens_at` peut être à n'importe quel moment avant le début ;
-- `check_in_opens_at < check_in_closes_at` (aucune autre limite : ni START + 30 min, ni END).
+- `end_at > start_at`, fuseau horaire obligatoire ; aucune limite sur le choix des dates (passées ou lointaines) ;
+- si le check-in est activé, les deux bornes sont requises (sinon elles sont nulles) ;
+- `check_in_opens_at < check_in_closes_at` : aucune autre limite, la fenêtre peut commencer n'importe quand et dépasser `end_at`.
 
-(En modification d'un événement, la date de début peut être dans le passé ; la limite de 14 jours reste.)
+(Un événement fermé, terminé, annulé ou masqué, n'est plus modifiable.)
 
-Le badge est donc accepté **de `check_in_opens_at` jusqu'à `check_in_closes_at`**. Passé `check_in_closes_at`, la station affiche `Check-in closed / See organizer`, même si l'événement n'est pas fini.
+Le badge est donc accepté **de `check_in_opens_at` jusqu'à `check_in_closes_at`**. Passé `check_in_closes_at`, la station affiche `Check-in closed / See organizer`, même si l'événement n'est pas fini. La station reste réservée à l'événement jusqu'au plus tard de `end_at` et `check_in_closes_at`. Sur une base existante, appliquer dans l'ordre `database/migrations/20261203_station_modes.sql`, `20261203_checkin_no_limits.sql`, puis `20261203_station_multi_events.sql` (voir [database/README.md](../../database/README.md)).
+
+Une station peut porter plusieurs événements à la fois : le titre affiché devient `N events` (ex. `2 events`), et un scan vaut pour tous les événements de la station (la présence est écrite pour chacun où le porteur est inscrit et la fenêtre ouverte). Un événement en mode « User check (test) » accepte toute carte tant qu'il est actif : à repasser en `COMPLETED` après les essais.
 
 ```bash
 # Un seul instant de référence, pour que START, OPEN et CLOSE restent cohérents.
@@ -482,7 +484,7 @@ Aucun de ces cas ne doit afficher `Arrival confirmed`.
 
 Chronomètre de téléphone : départ au contact carte, arrêt quand l'app affiche l'arrivée. Une arrivée ne s'efface pas (quitter/rejoindre la conserve, BR-03 et BR-09). Chaque essai demande donc un couple (événement, carte) pas encore enregistré : 3 cartes × 4 événements suffisent pour 10 essais.
 
-**Attention à la fenêtre** : la station n'accepte des badges que jusqu'à START + 30 min (environ 40 min avec la commande du 11.1). Tous les essais d'un événement doivent tenir dans ce créneau. Pour 10 essais, prévois **4 événements espacés** (3 + 3 + 3 + 1 essais) : crée chaque événement juste avant ses essais (11.1) (`Demo 1` à `Demo 4`), **clôture l'événement précédent** (§11.6 étape 1, état `COMPLETED`) car `assign_station` refuse une station encore liée à un événement actif, puis assigne le nouveau (11.2), fais-le rejoindre par les 3 comptes (11.3), tape `y` à nouveau. Ne les crée pas tous d'avance : le premier fermerait avant la fin des suivants.
+**Attention à la fenêtre** : la station n'accepte des badges que jusqu'à START + 30 min (environ 40 min avec la commande du 11.1). Tous les essais d'un événement doivent tenir dans ce créneau. Pour 10 essais, prévois **4 événements espacés** (3 + 3 + 3 + 1 essais) : crée chaque événement juste avant ses essais (11.1) (`Demo 1` à `Demo 4`), **clôture l'événement précédent** (§11.6 étape 1, état `COMPLETED`) pour que la station ne porte plus que le nouvel événement (sinon le titre affiché serait `2 events` et chaque scan vaudrait pour les deux), puis assigne le nouveau (11.2), fais-le rejoindre par les 3 comptes (11.3), tape `y` à nouveau. Ne les crée pas tous d'avance : le premier fermerait avant la fin des suivants.
 
 | Essai | Carte | Délai (s) | < 5 s ? | Remarque |
 |---|---|---|---|---|

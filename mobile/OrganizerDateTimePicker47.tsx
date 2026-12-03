@@ -10,28 +10,23 @@ type Props={
   mode:'date'|'time';
   value:LocalTimeParts;
   label:string;
-  isNewStart?:boolean;
   onChange:(kind:'date'|'time',value:string)=>void;
   onDone:()=>void;
 };
 
 /** Organizer Booking Picker v47.0: touch-first days and wheel time selection (any minute). */
 export default function OrganizerDateTimePicker47({
-  mode,value,label,isNewStart=false,onChange,onDone,
+  mode,value,label,onChange,onDone,
 }:Props){
   const dayKey=dayKeyFromParts(value.date) || localDayKey(Date.now());
   const time=bookingTimeParts(value.time);
-  const todayKey=localDayKey(Date.now());
-  const limitKey=localDayKey(Date.now()+14*24*3600*1000);
   if(mode==='date')return <View style={styles.panel}>
     <MonthCalendarGrid46 title={label+' · choose a date'} selectedKey={dayKey}
-      minKey={isNewStart?todayKey:undefined}
-      maxKey={isNewStart?limitKey:undefined}
       onSelect={key=>{
         const selected=dateInputFromKey(key);
         if(selected){onChange('date',selected);onDone();}
       }}/>
-    <Text style={styles.help}>Tap a date to select. Start dates must be within 14 days.</Text>
+    <Text style={styles.help}>Tap a date to select.</Text>
   </View>;
   return <View style={styles.panel}>
     <Text style={styles.heading}>{label} · select time</Text>

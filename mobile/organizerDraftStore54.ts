@@ -21,7 +21,7 @@ const MAX_CHUNKS=12;
 const fields:Record<keyof Draft,number>={
   title:120,description:3000,category:60,latitude:90,longitude:90,
   locationName:200,startAt:100,endAt:100,capacity:40,
-  registrationOpen:0,attendanceEnabled:0,
+  registrationOpen:0,attendanceEnabled:0,checkInMode:8,
   checkInOpensAt:100,checkInClosesAt:100,
 };
 const timeKeys=['startAt','endAt','checkInOpensAt','checkInClosesAt'] as const;
@@ -36,13 +36,17 @@ function validateSnapshot(value:unknown):OrganizerDraftSnapshot54|null{
       (typeof record.editingId!=='string'||!UUID.test(record.editingId))))return null;
   if(!record.draft||typeof record.draft!=='object'||
     !record.timeInputs||typeof record.timeInputs!=='object')return null;
-  const draft=record.draft as Record<string,unknown>;
+  const stored=record.draft as Record<string,unknown>;
+  // Drafts saved before the check-in mode existed are real check-ins.
+  const draft:Record<string,unknown>=stored.checkInMode===undefined?
+    {...stored,checkInMode:'STANDARD'}:stored;
   const inputs=record.timeInputs as Record<string,unknown>;
   for(const [key,max] of Object.entries(fields)){
     const value=draft[key];
     if(max===0){if(typeof value!=='boolean')return null;}
     else if(typeof value!=='string'||value.length>max)return null;
   }
+  if(draft.checkInMode!=='STANDARD'&&draft.checkInMode!=='TEST')return null;
   for(const key of timeKeys){
     const pair=inputs[key];
     if(!pair||typeof pair!=='object')return null;
@@ -50,7 +54,7 @@ function validateSnapshot(value:unknown):OrganizerDraftSnapshot54|null{
     if(typeof date!=='string'||date.length>10||
       typeof time!=='string'||time.length>5)return null;
   }
-  return record as unknown as OrganizerDraftSnapshot54;
+  return {...record,draft} as unknown as OrganizerDraftSnapshot54;
 }
 function utf8Size(c:string):number{
   const cp=c.codePointAt(0)??0;

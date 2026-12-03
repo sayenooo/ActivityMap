@@ -26,10 +26,11 @@ test('arrival roster is expanded only during the real configured check-in window
   assert.equal(organizerCheckInOpen(event(), NaN), false);
 });
 
-test('configured window is constrained by start minus 15 and plus 30 and by event end', () => {
-  assert.equal(organizerCheckInOpen(event({check_in_opens_at:'2026-11-20T09:00:00Z'}), at('09:30')), false);
-  assert.equal(organizerCheckInOpen(event({check_in_closes_at:'2026-11-20T10:55:00Z'}), at('10:31')), false);
-  assert.equal(organizerCheckInOpen(event({end_at:'2026-11-20T10:12:00Z'}), at('10:12')), false);
+test('only the configured window limits check-in, even beyond the event end', () => {
+  assert.equal(organizerCheckInOpen(event({check_in_opens_at:'2026-11-20T09:00:00Z'}), at('09:30')), true);
+  assert.equal(organizerCheckInOpen(event({check_in_closes_at:'2026-11-20T10:55:00Z'}), at('10:31')), true);
+  assert.equal(organizerCheckInOpen(event({end_at:'2026-11-20T10:12:00Z'}), at('10:12')), true);
+  assert.equal(organizerCheckInOpen(event({check_in_closes_at:'2026-11-22T10:00:00Z'}), Date.parse('2026-11-21T12:00:00Z')), true);
   assert.equal(organizerCheckInOpen(event({check_in_opens_at:'2026-11-20T09:50:00Z'}), at('09:49')), false);
   assert.equal(organizerCheckInOpen(event({check_in_closes_at:'2026-11-20T10:15:00Z'}), at('10:15')), false);
 });
@@ -46,6 +47,24 @@ test('cancelled, completed, disabled, invalid or incomplete schedules cannot imp
   ]) {
     assert.equal(organizerCheckInOpen(event(modified),at('10:00')),false);
   }
+});
+
+test('test-mode events have no window and stay open while ACTIVE, even after the end', () => {
+  const testEvent = changes => event({
+    check_in_mode: 'TEST', check_in_opens_at: null, check_in_closes_at: null, ...changes,
+  });
+  assert.equal(organizerCheckInOpen(testEvent(), at('08:00')), true);
+  assert.equal(organizerCheckInOpen(testEvent(), Date.parse('2026-11-25T12:00:00Z')), true);
+  assert.equal(organizerCheckInOpen(testEvent({status:'COMPLETED'}), at('10:00')), false);
+  assert.equal(organizerCheckInOpen(testEvent({status:'CANCELLED'}), at('10:00')), false);
+  assert.equal(organizerCheckInOpen(testEvent({attendance_enabled:false}), at('10:00')), false);
+});
+
+test('standard mode keeps the configured window', () => {
+  assert.equal(organizerCheckInOpen(event({check_in_mode:'STANDARD'}), at('10:00')), true);
+  assert.equal(organizerCheckInOpen(event({check_in_mode:'STANDARD'}), at('10:30')), false);
+  assert.equal(organizerCheckInOpen(event({check_in_mode:'STANDARD',
+    check_in_opens_at:null, check_in_closes_at:null}), at('10:00')), false);
 });
 
 test('Manage shows summary immediately, hides long participant list until requested', () => {

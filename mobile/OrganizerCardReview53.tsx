@@ -47,6 +47,9 @@ export default function OrganizerPublicPreview53({draft,startAt,endAt,editing,no
       {draft.attendanceEnabled&&<Text style={styles.note}>
         ✓ Attendance check-in enabled · Participants see this in activity details
       </Text>}
+      {draft.attendanceEnabled&&draft.checkInMode==='TEST'&&<Text style={styles.note}>
+        User check (test): every card is accepted, no check-in window.
+      </Text>}
       <Text style={styles.disclaimer}>
         This preview does not publish, register anyone, or reserve a place.
         Actual availability and visibility are determined by the server.

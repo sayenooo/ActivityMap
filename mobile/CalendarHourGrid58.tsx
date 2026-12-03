@@ -113,8 +113,7 @@ export default function CalendarHourGrid58({
                   inBlock?'Selected block':
                   cell.status==='busy'?'Booked':
                   cell.status==='available'?cell.saved?'Free · ★':'Free start':
-                  cell.status==='end-only'?'End only':
-                  cell.status==='past'?'Past':'No room';
+                  cell.status==='end-only'?'End only':'No room';
                 return <Pressable key={cell.minutes} accessibilityRole="button"
                   accessibilityLabel={`${cell.label}: ${statusLabel}`}
                   accessibilityHint={canTap?

@@ -15,6 +15,7 @@ export type ManagedActivity = {
   attendance_enabled: boolean;
   check_in_opens_at?: string | null;
   check_in_closes_at?: string | null;
+  check_in_mode?: 'STANDARD' | 'TEST';
 };
 
 
@@ -30,6 +31,7 @@ export type Draft = {
   capacity: string;
   registrationOpen: boolean;
   attendanceEnabled: boolean;
+  checkInMode: 'STANDARD' | 'TEST';
   checkInOpensAt: string;
   checkInClosesAt: string;
 };
@@ -49,7 +51,7 @@ export function blankDraft(): Draft {
     title: '', description: '', category: 'Campus', locationName: '',
     latitude: '37.5503', longitude: '127.0731',
     startAt: localTimestamp(start), endAt: localTimestamp(end), capacity: '',
-    registrationOpen: true, attendanceEnabled: false,
+    registrationOpen: true, attendanceEnabled: false, checkInMode: 'STANDARD',
     checkInOpensAt: localTimestamp(new Date(start.getTime() - 15 * 60 * 1000)),
     checkInClosesAt: localTimestamp(new Date(start.getTime() + 30 * 60 * 1000)),
   };
@@ -57,8 +59,8 @@ export function blankDraft(): Draft {
 
 /**
  * A one-tap staging schedule for testing the complete join -> attendance flow.
- * The event starts in 10 minutes, making the -15/+30 minute check-in window
- * available immediately. This does NOT bypass API or database validations.
+ * The event starts in 10 minutes and its check-in window (start -15/+30 min)
+ * is open immediately. This does NOT bypass API or database validations.
  */
 export function withDemoSchedule(draft: Draft, now = new Date()): Draft {
   const start = new Date(now.getTime() + 10 * 60_000);
@@ -80,6 +82,7 @@ export function draftFromActivity(activity: ManagedActivity): Draft {
     longitude: String(activity.longitude), startAt: activity.start_at, endAt: activity.end_at,
     capacity: activity.capacity === null ? '' : String(activity.capacity),
     registrationOpen: activity.registration_open, attendanceEnabled: activity.attendance_enabled,
+    checkInMode: activity.check_in_mode ?? 'STANDARD',
     checkInOpensAt: activity.check_in_opens_at ?? '',
     checkInClosesAt: activity.check_in_closes_at ?? '',
   };
@@ -113,13 +116,13 @@ function timestamp(value: string, field: string): number {
  * Supabase returns PostgreSQL timestamps with up to six fractional digits.
  * Date.parse() only retains milliseconds. When editing an unrelated field,
  * preserve an unchanged timestamp exactly so PostgreSQL does not mistake it
- * for a rescheduled activity and incorrectly reject an in-progress edit.
+ * for a rescheduled activity.
  */
 function serializedTimestamp(input: string, original: string | null | undefined, parsed: number): string {
   return original && input.trim() === original ? original : new Date(parsed).toISOString();
 }
 
-export function validateActivityDraft(draft: Draft, editing: ManagedActivity | null, now = Date.now()) {
+export function validateActivityDraft(draft: Draft, editing: ManagedActivity | null) {
   const title = draft.title.trim();
   const category = draft.category.trim();
   const locationName = draft.locationName.trim();
@@ -136,12 +139,6 @@ export function validateActivityDraft(draft: Draft, editing: ManagedActivity | n
   const start = timestamp(draft.startAt, 'Start');
   const end = timestamp(draft.endAt, 'End');
   if (end <= start) throw new Error('End must be later than start.');
-  // Existing events can be edited without rescheduling an already-started event.
-  if (!editing || start !== Date.parse(editing.start_at)) {
-    if (start <= now || start > now + 14 * 24 * 60 * 60 * 1000) {
-      throw new Error('Start must be in the future and no more than 14 days away.');
-    }
-  }
   let capacity: number | null = null;
   if (draft.capacity.trim()) {
     capacity = Number(draft.capacity);
@@ -151,14 +148,12 @@ export function validateActivityDraft(draft: Draft, editing: ManagedActivity | n
   }
   let opens: string | null = null;
   let closes: string | null = null;
-  if (draft.attendanceEnabled) {
+  const testMode = draft.checkInMode === 'TEST';
+  if (draft.attendanceEnabled && !testMode) {
     const openTime = timestamp(draft.checkInOpensAt, 'Check-in opens');
     const closeTime = timestamp(draft.checkInClosesAt, 'Check-in closes');
-    if (openTime >= closeTime || closeTime > end) {
-      throw new Error('Check-in must open before it closes and end no later than the activity.');
-    }
-    if (openTime < start - 15 * 60 * 1000 || closeTime > start + 30 * 60 * 1000) {
-      throw new Error('Check-in must stay within 15 minutes before to 30 minutes after the event starts.');
+    if (openTime >= closeTime) {
+      throw new Error('Check-in must open before it closes.');
     }
     opens = serializedTimestamp(draft.checkInOpensAt, editing?.check_in_opens_at, openTime);
     closes = serializedTimestamp(draft.checkInClosesAt, editing?.check_in_closes_at, closeTime);
@@ -167,8 +162,10 @@ export function validateActivityDraft(draft: Draft, editing: ManagedActivity | n
     title, description: draft.description.trim(), category, latitude, longitude,
     location_name: locationName, start_at: serializedTimestamp(draft.startAt, editing?.start_at, start),
     end_at: serializedTimestamp(draft.endAt, editing?.end_at, end), capacity,
-    registration_open: draft.registrationOpen, attendance_enabled: draft.attendanceEnabled,
+    registration_open: draft.registrationOpen,
+    attendance_enabled: testMode || draft.attendanceEnabled,
     check_in_opens_at: opens, check_in_closes_at: closes,
+    check_in_mode: testMode ? 'TEST' as const : 'STANDARD' as const,
   };
 }
 

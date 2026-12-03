@@ -39,8 +39,8 @@ export function timelineGapChoices57(
     if(localDayKey(start)!==dayKey||start.getHours()!==hour||
       start.getMinutes()!==minute||instant<gap.startMs||
       instant+TWO_HOURS>gap.endMs)continue;
-    // Single source of truth for the 10-minute buffer, valid-day and 14-day
-    // publication limits. Exact v56 slots may not fall back to 17:00.
+    // Single source of truth for valid local days and times.
+    // Exact v56 slots may not fall back to 17:00.
     const prepared=calendarCreateDraft55(dayKey,now,minutes);
     if(!prepared||Date.parse(prepared.startAt)!==instant)continue;
     const end=new Date(instant+TWO_HOURS);

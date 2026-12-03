@@ -84,11 +84,12 @@ test('v56 today never suggests a slot starting within the ten-minute buffer',()=
   assert.ok(slots.every(item=>item.startMinutes>=1050));
 });
 
-test('v56 invalid, past or outside-14-day dates never claim availability',()=>{
+test('v56 invalid or past dates get no suggestion; distant dates do',()=>{
   const today=now(18,12);
-  for(const input of ['not-a-day','2026-02-30','2026-11-17','2026-12-25']){
+  for(const input of ['not-a-day','2026-02-30','2026-11-17']){
     assert.deepEqual(calendarFreeSlots56([],input,today),[],input);
   }
+  assert.equal(calendarFreeSlots56([],'2026-12-25',today).length,3);
   assert.deepEqual(calendarFreeSlots56([],dayKey(20),NaN),[]);
 });
 
@@ -116,7 +117,7 @@ test('v56 rejects invalid explicit slots and does not silently substitute 17:00'
   for(const minutes of [NaN,Infinity,-30,0,479,481,601,1201,10000]){
     assert.equal(calendarCreateDraft55(key,current,minutes),null,String(minutes));
   }
-  assert.equal(calendarCreateDraft55(dayKey(18),now(18,16),9*60),null);
+  assert.equal(new Date(calendarCreateDraft55(dayKey(18),now(18,16),9*60).startAt).getHours(),9);
 });
 
 test('v56 keeps original v55 default shortcut when no time chosen',()=>{

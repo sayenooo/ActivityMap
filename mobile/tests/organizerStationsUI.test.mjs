@@ -14,7 +14,7 @@ test('calls the station, mode and card routes', () => {
 
 test('uses the pure helpers', () => {
   for (const name of ['normalizeCardUid', 'normalizeUsername', 'shouldPollStations', 'enrollErrorMessage',
-    'enrollmentSecondsLeft', 'formatCountdown']) {
+    'enrollmentSecondsLeft', 'formatCountdown', 'stationEventsLabel', 'unassignErrorMessage']) {
     assert.match(source, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from './organizerStationsModel'`));
   }
 });
@@ -28,7 +28,7 @@ test('polling interval is cleaned up and gated by shouldPollStations', () => {
 test('shows the expected labels', () => {
   for (const label of ['Start enrollment', 'Back to event mode', 'Link a card manually', 'Link card',
     'Event mode', 'No station assigned to you yet.', 'Already linked to an account', 'Waiting for a badge',
-    'Card scanned at', 'No event assigned', '↻ Refresh', 'A new card was scanned', 'Use new card',
+    'Card scanned at', 'Remove event?', '↻ Refresh', 'A new card was scanned', 'Use new card',
     'Check-ins on this station pause for up to 15 min.']) {
     assert.ok(source.includes(label), label);
   }
@@ -37,8 +37,17 @@ test('shows the expected labels', () => {
 test('freezes the scanned card while typing and confirms before pausing an event station', () => {
   assert.match(source, /frozenUids/);
   assert.match(source, /Alert\.alert\(/);
-  assert.match(source, /station\.activity_title/);
+  assert.match(source, /station\.activities\.length > 0/);
   assert.match(source, /setNow\(received\)/);
+});
+
+test('lists every event of a station, each with a confirmed Remove button', () => {
+  assert.match(source, /stationEventsLabel\(station\.activities\)/);
+  assert.match(source, /station\.activities\.map\(/);
+  assert.match(source, /accessibilityLabel=\{`Remove \$\{event\.title\} from \$\{station\.label\}`\}/);
+  assert.match(source, /onPress=\{\(\) => \{ askRemoveEvent\(station, event\); \}\}/);
+  assert.match(source, /\/assignment\/\$\{encodeURIComponent\(event\.id\)\}`/);
+  assert.match(source, /'DELETE'/);
 });
 
 test('username inputs are not auto-corrected and capped at 30', () => {

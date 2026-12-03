@@ -26,7 +26,7 @@ const timeLabel=(date:Date)=>pad(date.getHours())+':'+pad(date.getMinutes());
  * v59: exact candidate starts for 30 / 60 / 90 / 120 / 180 / 240
  * minutes, entirely in one unbooked ActivityMap gap between 08–22.
  * The explicit v55 duration argument remains the source of truth for
- * the 10-minute buffer and backend's strict 14-day publishing horizon.
+ * valid local days and times; past and distant days are allowed.
  * Saved ★ does not count as a confirmed commitment.
  */
 export function calendarDurationChoices59<T extends TimelineEventActivity51>(

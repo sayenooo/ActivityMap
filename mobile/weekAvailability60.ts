@@ -42,8 +42,8 @@ const PERIODS60=[
  * starting times for the chosen duration, NOT unbooked half-hours.
  *
  * The existing v59 helper checks each full activity duration against
- * ACTIVE joined/organized bookings, the 10-minute safety buffer, local
- * calendar instants, and the strict 14-day publication horizon.
+ * ACTIVE joined/organized bookings and local calendar instants. Past and
+ * distant days can be chosen.
  * Saved ★ plans never block these starts. Empty/invalid days are not
  * presented as verified availability.
  */

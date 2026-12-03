@@ -65,24 +65,21 @@ test('v60 duration changes the entire week to 30-minute and 4-hour starts',()=>{
   assert.equal(long.days[0].periods[2].first.timeLabel,'17:00–21:00');
 });
 
-test('v60 older days remain listed but no invalid starts are exposed',()=>{
+test('v60 older days are flagged past but keep their starts',()=>{
   const model=week([],18,now(18,12),60);
   assert.equal(model.days[0].past,true);
   assert.equal(model.days[1].past,true);
-  assert.equal(model.days[0].total,0);
-  assert.equal(model.days[1].total,0);
+  assert.equal(model.days[0].total,27);
+  assert.equal(model.days[1].total,27);
   assert.equal(model.days[2].past,false);
-  assert.ok(model.days[2].total>0);
-  assert.ok(model.days[6].total>0);
+  assert.equal(model.days[6].total,27);
 });
 
-test('v60 today respects 10-minute buffer separately from tomorrow',()=>{
+test('v60 elapsed starts of today stay selectable',()=>{
   const model=week([],18,now(18,16,56),60);
   const today=model.days[2];
-  assert.equal(period(today,'morning').count,0);
-  assert.equal(period(today,'afternoon').count,0);
-  assert.equal(period(today,'evening').first.startMinutes,1050);
-  assert.ok(model.days[3].total>today.total);
+  assert.equal(period(today,'morning').first.startMinutes,480);
+  assert.equal(model.days[3].total,today.total);
 });
 
 test('v60 joined booking removes starts only on its actual calendar day',()=>{
@@ -156,26 +153,19 @@ test('v60 shortened slots work inside a gap too short for two hours',()=>{
     .some(slot=>slot.startMinutes===660));
 });
 
-test('v60 week near the strict 14-day horizon disables far-out days',()=>{
-  const model=week([],30,now(18,12),120);
+test('v60 weeks beyond two weeks ahead offer every day',()=>{
+  const model=week([],30,now(1,12),120);
   assert.equal(model.days[0].dayKey,'2026-11-30');
-  assert.equal(model.days[1].dayKey,'2026-12-01');
-  assert.equal(model.days[2].dayKey,'2026-12-02');
-  assert.ok(model.days[0].total>0);
-  assert.ok(model.days[1].total>0);
-  assert.ok(model.days[2].total>0);
-  assert.ok(model.days.slice(3).every(d=>d.total===0));
+  assert.ok(model.days.every(d=>d.total===25));
 });
 
-test('v60 past and far-future weeks stay navigable but never claim availability',()=>{
+test('v60 past and far-future weeks stay selectable',()=>{
   const old=calendarWeekAvailability60([], '2026-11-01',now(18),120);
   assert.equal(old.days.length,7);
-  assert.equal(old.totalStarts,0);
-  assert.equal(old.daysWithStarts,0);
+  assert.equal(old.totalStarts,7*25);
   const future=calendarWeekAvailability60([], '2026-12-20',now(18),60);
   assert.equal(future.days.length,7);
-  assert.equal(future.totalStarts,0);
-  assert.equal(future.daysWithStarts,0);
+  assert.equal(future.totalStarts,7*27);
 });
 
 test('v60 week navigation remains local and Monday-first across year boundary',()=>{
@@ -184,7 +174,7 @@ test('v60 week navigation remains local and Monday-first across year boundary',(
   assert.deepEqual(model.days.map(d=>d.dayKey),days.map(d=>d.key));
   assert.equal(model.days[0].dayKey,'2026-12-28');
   assert.equal(model.days[6].dayKey,'2027-01-03');
-  assert.equal(model.totalStarts,0);
+  assert.equal(model.totalStarts,7*28);
 });
 
 test('v60 invalid date, clock and duration fail closed without fake days',()=>{

@@ -14,7 +14,6 @@ export type CalendarFreeSlot56={
 const DURATION_MS=2*60*60_000;
 const START_HOUR=8;
 const LAST_START_HOUR=20;
-const MAX_WINDOW_MS=14*24*60*60_000;
 
 type ActivityTimes={id:string;start_at:string;end_at:string;status:string};
 
@@ -63,7 +62,8 @@ export function calendarFreeSlots56<T extends ActivityTimes>(
     if(localDayKey(start)!==dayKey||
       start.getHours()!==hour||start.getMinutes()!==minute)continue;
     const startMs=start.getTime(),endMs=startMs+DURATION_MS;
-    if(startMs<=now+10*60_000||startMs>now+MAX_WINDOW_MS||
+    // Suggestions stay ahead of now; any other time can be typed manually.
+    if(startMs<=now+10*60_000||
       slotHasConflict56(startMs,endMs,bookings))continue;
     const end=new Date(endMs);
     const period=minutes<12*60?'Morning':minutes<16*60?'Afternoon':'Evening';

@@ -15,7 +15,7 @@ const make=(changes={})=>({
   title:'Lacrosse meetup',description:'Bring your stick',
   category:'Sports',locationName:'Sejong sports field',
   latitude:'37.5503',longitude:'127.0731',startAt:start,endAt:end,
-  capacity:'12',registrationOpen:true,attendanceEnabled:false,
+  capacity:'12',registrationOpen:true,attendanceEnabled:false,checkInMode:'STANDARD',
   checkInOpensAt:'',checkInClosesAt:'',...changes,
 });
 const preview=(draft=make(),startAt=start,endAt=end,editing=null)=>
@@ -28,7 +28,7 @@ test('v53 builds real Explore-card fields from the current organizer draft',()=>
     id:'draft-preview',status:'ACTIVE',title:'Lacrosse meetup',description:'Bring your stick',
     category:'Sports',location_name:'Sejong sports field',
     start_at:start,end_at:end,capacity:12,registration_open:true,
-    attendance_enabled:false,
+    attendance_enabled:false,check_in_mode:'STANDARD',
   });
   assert.equal(result.duration,'2h');
 });
@@ -102,6 +102,12 @@ test('Changing attendance and registration updates the same card without saved s
   assert.equal(result.activity.attendance_enabled,true);
   assert.equal(result.activity.registration_open,false);
   assert.match(result.visibilityNote,/server confirmation/);
+});
+
+test('A test-mode draft is carried to the preview with an explicit note',()=>{
+  const result=preview(make({attendanceEnabled:true,checkInMode:'TEST'}));
+  assert.equal(result.activity.check_in_mode,'TEST');
+  assert.ok(visual.includes('User check (test): every card is accepted, no check-in window.'));
 });
 
 test('Preview never mutates the original draft and does not submit anything',()=>{

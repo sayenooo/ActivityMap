@@ -33,14 +33,14 @@ Map and chat are application features. FastAPI and Supabase are internal compone
 
 | ID | Rule |
 |---|---|
-| BR-01 | New publication or changed start time must satisfy `now < start_at <= now + 14 days`; end follows start. Other edits do not republish an ongoing activity. |
+| BR-01 | End must follow start; there is no limit on the chosen dates, at creation or edit. A closed event (ended, completed, cancelled or removed) cannot be edited. |
 | BR-02 | Join is allowed before or during an event if registration is open, capacity remains, status is ACTIVE and scheduled end has not passed. |
 | BR-03 | Duplicate active joins fail. Leaving sets `left_at`; it does not delete attendance. A rejoin reactivates that event membership without erasing its recorded arrival. |
 | BR-04 | Normal completion ends registration/check-in. Chat remains accessible until scheduled end + 20 hours, even after early completion. |
 | BR-05 | Cancellation ends registration/check-in immediately, displays a notice and allows read-only chat until cancellation + 20 hours. |
 | BR-06 | Only active participants and the organizer have chat access. Expiration is checked on every request and database read; a scheduler is not required for access enforcement. |
-| BR-07 | Attendance is optional per event. RFID and manual confirmation require active membership and an enabled check-in window ending no later than event end. |
-| BR-08 | One station has one current assignment. Assignment to another event is allowed after the former event ends, completes, is cancelled or is removed. A stale event ID is rejected. |
+| BR-07 | Attendance is optional per event. When enabled, both window bounds are required and opening precedes closing, with no other limit (the window may outlast event end). RFID and manual confirmation require active membership and a time inside the window. |
+| BR-08 | One station has one current assignment. Assignment to another event is allowed after both the former event's end and its check-in close have passed, or once it is completed, cancelled or removed. A stale event ID is rejected. |
 | BR-09 | The first successful confirmation records timestamp/method. Repeated confirmation preserves the first record. |
 | BR-10 | JOINED means registered; CHECKED_IN means recorded arrival. Missing check-in is unconfirmed attendance, with no automatic penalty or public score. |
 

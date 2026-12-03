@@ -2355,7 +2355,7 @@ export default function App() {
               calendarCreateDraft55(dayKey,Date.now(),startMinutes);
             if(!userId || !prepared){
               Alert.alert('Cannot create on this day',
-                'Choose an upcoming day within the next 14 days.');
+                'Choose another calendar day or time.');
               return;
             }
             setCalendarCreateIntent55({
@@ -2372,7 +2372,7 @@ export default function App() {
               dayKey,Date.now(),startMinutes,durationMinutes);
             if(!userId||calendarOrganizedFor!==userId||!prepared){
               Alert.alert('Cannot create in this time window',
-                'Choose a valid free time within the next 14 days.');
+                'Choose a valid free time once your calendar is ready.');
               return;
             }
             setCalendarCreateIntent55({
@@ -2491,7 +2491,7 @@ export default function App() {
               calendarCreateDraft55(dayKey,Date.now(),startMinutes);
             if(calendarOrganizedFor!==userId||!prepared){
               Alert.alert('Cannot create on this day',
-                'Choose a future time within 14 days once your calendar is ready.');
+                'Choose a valid time once your calendar is ready.');
               return;
             }
             setCalendarCreateIntent55({
@@ -2505,7 +2505,7 @@ export default function App() {
             const prepared=calendarCreateDraft55(dayKey,Date.now(),startMinutes,durationMinutes);
             if(calendarOrganizedFor!==userId||!prepared){
               Alert.alert('Cannot create in this time window',
-                'Choose a valid free time within the next 14 days.');
+                'Choose a valid free time once your calendar is ready.');
               return;
             }
             setCalendarCreateIntent55({

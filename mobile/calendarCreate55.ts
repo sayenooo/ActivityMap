@@ -15,10 +15,10 @@ export type CalendarCreateAvailability55={
 };
 
 /**
- * The backend allows publishing with start strictly in the future and no
- * more than 14x24h away. Match that policy at click time, not just render.
- * Device local 17:00 defaults to two hours; for today after 17:00 snap the
- * start to the next 30-minute slot. Never silently move to another day.
+ * The backend puts no limit on the chosen day: past and distant days are
+ * allowed. Device local 17:00 defaults to two hours; for today after 17:00
+ * snap the start to the next 30-minute slot when it still falls today.
+ * Never silently move to another day.
  */
 export function calendarCreateDraft55(
   dayKey:string,now=Date.now(),startMinutes?:number,durationMinutes?:number,
@@ -40,16 +40,14 @@ export function calendarCreateDraft55(
   const minutes=startMinutes??17*60;
   const start=new Date(day.getFullYear(),day.getMonth(),day.getDate(),
     Math.floor(minutes/60),minutes%60,0,0);
-  if(startMinutes===undefined&&start.getTime()<now+10*60_000){
+  if(startMinutes===undefined&&dayKey===localDayKey(now)&&
+    start.getTime()<now+10*60_000){
     const soon=new Date(Math.ceil((now+10*60_000)/1_800_000)*1_800_000);
-    if(localDayKey(soon)!==dayKey)return null;
-    start.setTime(soon.getTime());
+    if(localDayKey(soon)===dayKey)start.setTime(soon.getTime());
   }
   if(startMinutes!==undefined&&
-    (start.getHours()!==Math.floor(minutes/60)||start.getMinutes()!==minutes%60||
-      start.getTime()<=now+10*60_000))return null;
-  if(localDayKey(start)!==dayKey||start.getTime()<=now||
-    start.getTime()>now+14*24*60*60*1000)return null;
+    (start.getHours()!==Math.floor(minutes/60)||start.getMinutes()!==minutes%60))return null;
+  if(localDayKey(start)!==dayKey)return null;
   const end=new Date(start.getTime()+chosenDuration*60*1000);
   const draft=blankDraft();
   return {selectedDay:dayKey,startAt:localTimestamp(start),endAt:localTimestamp(end),
@@ -58,12 +56,6 @@ export function calendarCreateDraft55(
       checkInClosesAt:localTimestamp(new Date(start.getTime()+30*60_000))}};
 }
 export function calendarCreateAvailability55(dayKey:string,now=Date.now()):CalendarCreateAvailability55{
-  if(!localDayFromKey(dayKey))return {enabled:false,reason:'Choose a valid date.'};
-  if(calendarCreateDraft55(dayKey,now))
-    return {enabled:true,reason:'Starts at 17:00 local time, or the next available half-hour today. You can change it.'};
-  const day=localDayFromKey(dayKey)!;
-  const today=localDayKey(now);
-  if(dayKey<today)return {enabled:false,reason:'Choose today or a future date.'};
-  if(dayKey===today)return {enabled:false,reason:'No starting time remains today. Choose another day.'};
-  return {enabled:false,reason:'Events must start within the next 14 days.'};
+  if(!calendarCreateDraft55(dayKey,now))return {enabled:false,reason:'Choose a valid date.'};
+  return {enabled:true,reason:'Starts at 17:00 local time, or the next available half-hour today. You can change it.'};
 }

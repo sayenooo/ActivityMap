@@ -1,5 +1,5 @@
 """Validated request models for the campus pilot."""
-from datetime import datetime, timedelta
+from datetime import datetime
 import unicodedata
 import re
 from typing import Literal
@@ -178,6 +178,9 @@ class ActivityInput(Request):
     attendance_enabled: bool = False
     check_in_opens_at: datetime | None = None
     check_in_closes_at: datetime | None = None
+    # None = field absent: the database keeps the stored mode (STANDARD for a new event).
+    # TEST ("user check") is admin-only; the database enforces it.
+    check_in_mode: Literal['STANDARD', 'TEST'] | None = None
 
     @field_validator('start_at', 'end_at', 'check_in_opens_at', 'check_in_closes_at')
     @classmethod
@@ -190,14 +193,16 @@ class ActivityInput(Request):
     def valid_times(self):
         if self.end_at <= self.start_at:
             raise ValueError('End must follow start')
-        if self.attendance_enabled:
+        if self.check_in_mode == 'TEST':
+            if not self.attendance_enabled:
+                raise ValueError('Enable attendance for test mode')
+            if self.check_in_opens_at or self.check_in_closes_at:
+                raise ValueError('Test mode takes no check-in window')
+        elif self.attendance_enabled:
             if not self.check_in_opens_at or not self.check_in_closes_at:
                 raise ValueError('Set a check-in window for attendance-enabled events')
-            if not self.check_in_opens_at < self.check_in_closes_at <= self.end_at:
-                raise ValueError('Check-in window must close no later than the event end')
-            if (self.check_in_opens_at < self.start_at - timedelta(minutes=15) or
-                    self.check_in_closes_at > self.start_at + timedelta(minutes=30)):
-                raise ValueError('Check-in must be within 15 minutes before to 30 minutes after the event starts')
+            if not self.check_in_opens_at < self.check_in_closes_at:
+                raise ValueError('Check-in must open before it closes')
         elif self.check_in_opens_at or self.check_in_closes_at:
             raise ValueError('Enable attendance before setting a check-in window')
         return self

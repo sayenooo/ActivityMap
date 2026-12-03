@@ -1,6 +1,15 @@
 /** ActivityMap stations: pure helpers for the organizer Stations tab (no React). */
 export type StationMode = 'EVENT' | 'ENROLLMENT';
 
+/** A live event linked to a station. A station can carry several at once. */
+export type StationEvent = {
+  id: string;
+  title: string;
+  check_in_mode: 'STANDARD' | 'TEST';
+  organizer_is_me?: boolean;
+  mine?: boolean;
+};
+
 export type AdminStation = {
   id: string;
   label: string;
@@ -8,6 +17,7 @@ export type AdminStation = {
   enrollment_until: string | null;
   activity_id: string | null;
   activity_title: string | null;
+  activities: StationEvent[];
   last_scan: { card_uid: string; scanned_at: string; already_linked: boolean } | null;
 };
 
@@ -63,6 +73,25 @@ export function formatCountdown(seconds: number): string {
 /** Poll the station list every few seconds only while an enrollment is running and the app is visible. */
 export function shouldPollStations(stations: AdminStation[], isForeground: boolean): boolean {
   return isForeground && stations.some(station => station.mode === 'ENROLLMENT');
+}
+
+/** One-line summary of the events a station carries. */
+export function stationEventsLabel(events: StationEvent[]): string {
+  if (events.length === 0) return 'No event assigned';
+  if (events.length === 1) return `Event: ${events[0].title}`;
+  return `${events.length} events: ${events.map(event => event.title).join(', ')}`;
+}
+
+/** User-facing text for a failed DELETE /stations/{id}/assignment/{activity}. */
+export function unassignErrorMessage(status: number): string {
+  switch (status) {
+    case 403:
+      return 'Only the event organizer or the station manager can remove it.';
+    case 404:
+      return 'This event is no longer on the station.';
+    default:
+      return 'Could not remove the event. Try again.';
+  }
 }
 
 /** User-facing text for a failed POST /admin/cards. */

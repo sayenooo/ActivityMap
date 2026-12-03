@@ -105,22 +105,24 @@ create table public.activities (
   attendance_enabled boolean not null default false,
   check_in_opens_at timestamptz,
   check_in_closes_at timestamptz,
+  -- STANDARD: check-in window + registration. TEST ("user check", admin only): every card, no window.
+  check_in_mode text not null default 'STANDARD' check (check_in_mode in ('STANDARD','TEST')),
   status text not null default 'ACTIVE' check (status in ('ACTIVE','COMPLETED','CANCELLED')),
   cancelled_at timestamptz,
   hidden_at timestamptz,
   created_at timestamptz not null default now(),
   check (end_at > start_at),
-  check ((attendance_enabled and check_in_opens_at is not null and check_in_closes_at is not null
-          and check_in_opens_at < check_in_closes_at and check_in_closes_at <= end_at
-          and check_in_opens_at >= start_at - interval '15 minutes'
-          and check_in_closes_at <= start_at + interval '30 minutes')
-      or (not attendance_enabled and check_in_opens_at is null and check_in_closes_at is null)),
+  check ((check_in_mode = 'TEST' and attendance_enabled and check_in_opens_at is null and check_in_closes_at is null)
+      or (check_in_mode = 'STANDARD' and (
+            (attendance_enabled and check_in_opens_at is not null and check_in_closes_at is not null and check_in_opens_at < check_in_closes_at)
+         or (not attendance_enabled and check_in_opens_at is null and check_in_closes_at is null)))),
   check ((status = 'CANCELLED') = (cancelled_at is not null))
 );
 create table public.stations (
   id uuid primary key default gen_random_uuid(),
   label text not null,
   device_secret_hash text not null unique,
+  -- Legacy: always null since 20261203_station_multi_events; links live in public.station_activities.
   activity_id uuid references public.activities(id),
   enabled boolean not null default true,
   -- Admin who manages this station; null = any admin.
@@ -141,6 +143,15 @@ create table private.station_scans (
   card_uid text not null check (card_uid ~ '^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$'),
   scanned_at timestamptz not null default now()
 );
+-- Events carried by a station (several at once). Read and written only through functions.
+create table public.station_activities (
+  station_id uuid not null references public.stations(id) on delete cascade,
+  activity_id uuid not null references public.activities(id),
+  assigned_by uuid not null references auth.users(id),
+  assigned_at timestamptz not null default now(),
+  primary key (station_id, activity_id)
+);
+create index if not exists station_activities_by_activity on public.station_activities(activity_id);
 create table public.participations (
   user_id uuid not null references auth.users(id),
   activity_id uuid not null references public.activities(id),
@@ -188,9 +199,18 @@ as $$ select private.is_admin() and exists (
   select 1 from public.stations s where s.id = p_station_id and s.enabled
   and (s.managed_by is null or s.managed_by = auth.uid())
 ) $$;
+-- An event that a station may carry: ACTIVE, visible, with attendance, and (STANDARD)
+-- until the later of its end and its check-in close, or (TEST) as long as it stays ACTIVE.
+create function private.station_event_live(p_activity_id uuid) returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (
+  select 1 from public.activities a where a.id = p_activity_id
+  and a.status = 'ACTIVE' and a.hidden_at is null and a.attendance_enabled
+  and (a.check_in_mode = 'TEST' or greatest(a.end_at, a.check_in_closes_at) > now())
+) $$;
 
 alter table private.admins enable row level security;
 alter table private.station_scans enable row level security;
+alter table public.station_activities enable row level security;
 alter table public.activities enable row level security;
 alter table public.stations enable row level security;
 alter table public.card_links enable row level security;
@@ -201,6 +221,7 @@ revoke all on public.activities, public.stations, public.card_links, public.part
   public.chats, public.messages from public, anon, authenticated;
 revoke all on private.admins from public, anon, authenticated;
 revoke all on private.station_scans from public, anon, authenticated;
+revoke all on public.station_activities from public, anon, authenticated;
 grant select on public.activities to anon, authenticated;
 grant select on public.participations, public.chats, public.messages to authenticated;
 create policy discover_activity on public.activities for select to anon, authenticated using (
@@ -221,6 +242,7 @@ declare
   v_old public.activities%rowtype;
   v_new public.activities%rowtype;
   v_id uuid := coalesce(p_activity_id, gen_random_uuid());
+  v_mode text;
 begin
   if auth.uid() is null then raise exception 'authentication required' using errcode = '42501'; end if;
   if p_activity_id is not null then
@@ -229,27 +251,27 @@ begin
     if v_old.status <> 'ACTIVE' or v_old.end_at <= now() or v_old.hidden_at is not null then raise exception 'event is closed'; end if;
   end if;
   v_new := jsonb_populate_record(null::public.activities, p_details);
-  if p_activity_id is null or v_new.start_at is distinct from v_old.start_at then
-    if v_new.start_at is null or v_new.start_at <= now() or v_new.start_at > now() + interval '14 days' then
-      raise exception 'start must be in the next 14 days' using errcode = '22023';
-    end if;
-  end if;
+  -- An absent mode keeps the stored one: older clients do not send it.
+  v_mode := coalesce(v_new.check_in_mode, v_old.check_in_mode, 'STANDARD');
+  -- "User check" accepts every card: administrators only, checked on every save.
+  if v_mode = 'TEST' and not private.is_admin() then raise exception 'administrator required' using errcode = '42501'; end if;
   if v_new.capacity is not null and v_new.capacity < (
     select count(*) from public.participations where activity_id = v_id and left_at is null
   ) then raise exception 'capacity is below current membership' using errcode = '22023'; end if;
   if p_activity_id is null then
     insert into public.activities(id, organizer_id, title, description, category, latitude, longitude,
-      location_name, start_at, end_at, capacity, registration_open, attendance_enabled, check_in_opens_at, check_in_closes_at)
+      location_name, start_at, end_at, capacity, registration_open, attendance_enabled, check_in_opens_at, check_in_closes_at,
+      check_in_mode)
     values(v_id, auth.uid(), v_new.title, coalesce(v_new.description,''), v_new.category, v_new.latitude, v_new.longitude,
       v_new.location_name, v_new.start_at, v_new.end_at, v_new.capacity, coalesce(v_new.registration_open,true),
-      coalesce(v_new.attendance_enabled,false), v_new.check_in_opens_at, v_new.check_in_closes_at);
+      coalesce(v_new.attendance_enabled,false), v_new.check_in_opens_at, v_new.check_in_closes_at, v_mode);
     insert into public.chats(activity_id) values(v_id);
   else
     update public.activities set title=v_new.title, description=coalesce(v_new.description,''), category=v_new.category,
       latitude=v_new.latitude, longitude=v_new.longitude, location_name=v_new.location_name,
       start_at=v_new.start_at, end_at=v_new.end_at, capacity=v_new.capacity,
       registration_open=coalesce(v_new.registration_open,true), attendance_enabled=coalesce(v_new.attendance_enabled,false),
-      check_in_opens_at=v_new.check_in_opens_at, check_in_closes_at=v_new.check_in_closes_at where id=v_id;
+      check_in_opens_at=v_new.check_in_opens_at, check_in_closes_at=v_new.check_in_closes_at, check_in_mode=v_mode where id=v_id;
   end if;
   select * into v_new from public.activities where id=v_id;
   return to_jsonb(v_new);
@@ -372,10 +394,8 @@ declare v_act public.activities%rowtype; v_p public.participations%rowtype; v_du
 begin
   select * into v_act from public.activities where id=p_activity_id;
   if not found or v_act.hidden_at is not null or v_act.status <> 'ACTIVE' or not v_act.attendance_enabled
-     or now() < v_act.check_in_opens_at or now() >= v_act.check_in_closes_at or now() >= v_act.end_at
-     -- Enforce the campus pilot window even for pre-existing legacy rows.
-     or now() < v_act.start_at - interval '15 minutes'
-     or now() >= v_act.start_at + interval '30 minutes' then
+     -- The organizer's window is the only time limit; it may outlast end_at. A TEST event has no window.
+     or (v_act.check_in_mode <> 'TEST' and (now() < v_act.check_in_opens_at or now() >= v_act.check_in_closes_at)) then
     raise exception 'check-in window is closed';
   end if;
   select * into v_p from public.participations where activity_id=p_activity_id and user_id=p_user_id for update;
@@ -432,14 +452,23 @@ begin
       'id',s.id,'label',s.label,
       'mode',case when s.enrollment_until > now() then 'ENROLLMENT' else 'EVENT' end,
       'enrollment_until',case when s.enrollment_until > now() then s.enrollment_until end,
-      'activity_id',s.activity_id,'activity_title',a.title,
+      -- Legacy fields: the first live event, oldest link first.
+      'activity_id',ev.first_id,'activity_title',ev.first_title,
+      'activities',coalesce(ev.events,'[]'::jsonb),
       'last_scan',case when sc.station_id is null then null else jsonb_build_object(
         'card_uid',sc.card_uid,'scanned_at',sc.scanned_at,
         'already_linked',exists(select 1 from public.card_links l
           where l.card_hash=encode(extensions.digest(sc.card_uid,'sha256'),'hex'))) end
     ) order by s.label, s.id)
     from public.stations s
-    left join public.activities a on a.id=s.activity_id
+    cross join lateral (
+      select jsonb_agg(jsonb_build_object('id',a.id,'title',a.title,'check_in_mode',a.check_in_mode,
+          'organizer_is_me',a.organizer_id=auth.uid()) order by sa.assigned_at, sa.activity_id) as events,
+        (array_agg(a.id order by sa.assigned_at, sa.activity_id))[1] as first_id,
+        (array_agg(a.title order by sa.assigned_at, sa.activity_id))[1] as first_title
+      from public.station_activities sa join public.activities a on a.id=sa.activity_id
+      where sa.station_id=s.id and private.station_event_live(sa.activity_id)
+    ) ev
     left join private.station_scans sc on sc.station_id=s.id
     where s.enabled and (s.managed_by is null or s.managed_by=auth.uid())),'[]'::jsonb));
 end $$;
@@ -462,9 +491,20 @@ create function public.available_stations() returns jsonb
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'authentication required' using errcode='42501'; end if;
-  return coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'label',s.label,'activity_id',s.activity_id,
-    'available',a.id is null or a.status <> 'ACTIVE' or a.end_at <= now() or a.hidden_at is not null))
-    from public.stations s left join public.activities a on a.id=s.activity_id where s.enabled),'[]'::jsonb);
+  -- available: the caller may add an event (no live event of another organizer, or the caller manages the station).
+  return coalesce((select jsonb_agg(jsonb_build_object('id',s.id,'label',s.label,
+    'activities',coalesce(ev.events,'[]'::jsonb),'activity_id',ev.first_id,
+    'available',not coalesce(ev.foreign_live,false) or private.manages_station(s.id)) order by s.label, s.id)
+    from public.stations s
+    cross join lateral (
+      select jsonb_agg(jsonb_build_object('id',a.id,'title',a.title,'check_in_mode',a.check_in_mode,
+          'mine',a.organizer_id=auth.uid()) order by sa.assigned_at, sa.activity_id) as events,
+        (array_agg(a.id order by sa.assigned_at, sa.activity_id))[1] as first_id,
+        bool_or(a.organizer_id <> auth.uid()) as foreign_live
+      from public.station_activities sa join public.activities a on a.id=sa.activity_id
+      where sa.station_id=s.id and private.station_event_live(sa.activity_id)
+    ) ev
+    where s.enabled),'[]'::jsonb);
 end $$;
 
 create function public.assign_station(p_station_id uuid, p_activity_id uuid) returns jsonb
@@ -475,12 +515,33 @@ begin
   if not found then raise exception 'station unavailable' using errcode='P0002'; end if;
   select * into v_act from public.activities where id=p_activity_id for update;
   if not found or auth.uid() is null or v_act.organizer_id <> auth.uid() then raise exception 'owner required' using errcode='42501'; end if;
-  if not v_act.attendance_enabled or v_act.status <> 'ACTIVE' or v_act.end_at <= now() or v_act.hidden_at is not null then raise exception 'event not eligible'; end if;
-  if v_station.activity_id is distinct from p_activity_id and exists (
-    select 1 from public.activities where id=v_station.activity_id and status='ACTIVE' and end_at > now() and hidden_at is null
-  ) then raise exception 'station is assigned to another active event'; end if;
-  update public.stations set activity_id=p_activity_id where id=p_station_id;
-  return jsonb_build_object('assigned',true,'station_id',p_station_id,'activity_id',p_activity_id);
+  -- STANDARD: live until the later of its end and its check-in close; TEST: while ACTIVE.
+  if not private.station_event_live(p_activity_id) then raise exception 'event not eligible'; end if;
+  -- Finished events leave the station by themselves.
+  delete from public.station_activities where station_id=p_station_id and not private.station_event_live(activity_id);
+  if exists (
+    select 1 from public.station_activities sa join public.activities a on a.id=sa.activity_id
+    where sa.station_id=p_station_id and a.organizer_id <> auth.uid()
+  ) and not private.manages_station(p_station_id) then raise exception 'station is assigned to another active event'; end if;
+  -- Assigning again is idempotent and keeps the original order.
+  insert into public.station_activities(station_id,activity_id,assigned_by) values(p_station_id,p_activity_id,auth.uid())
+    on conflict do nothing;
+  return jsonb_build_object('assigned',true,'station_id',p_station_id,'activity_id',p_activity_id,
+    'activity_ids',(select jsonb_agg(activity_id order by assigned_at, activity_id)
+      from public.station_activities where station_id=p_station_id));
+end $$;
+
+create function public.unassign_station(p_station_id uuid, p_activity_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.stations where id=p_station_id and enabled for update;
+  if not found then raise exception 'station unavailable' using errcode='P0002'; end if;
+  if not (private.is_organizer(p_activity_id) or private.manages_station(p_station_id)) then
+    raise exception 'owner required' using errcode='42501';
+  end if;
+  delete from public.station_activities where station_id=p_station_id and activity_id=p_activity_id;
+  if not found then raise exception 'assignment not found' using errcode='P0002'; end if;
+  return jsonb_build_object('unassigned',true,'station_id',p_station_id,'activity_id',p_activity_id);
 end $$;
 
 create function private.station_for_key(p_key text) returns public.stations
@@ -495,18 +556,27 @@ end $$;
 
 create function public.hardware_assignment(p_device_key text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_station public.stations%rowtype; v_act public.activities%rowtype; v_enrollment boolean;
+declare v_station public.stations%rowtype; v_enrollment boolean; v_events jsonb; v_count integer;
 begin
   v_station := private.station_for_key(p_device_key);
   delete from private.station_scans where scanned_at < now() - interval '2 minutes';
   v_enrollment := coalesce(v_station.enrollment_until > now(),false);
-  select * into v_act from public.activities where id=v_station.activity_id;
-  return jsonb_build_object('station_id',v_station.id,'label',v_station.label,'activity_id',v_act.id,'title',v_act.title,
+  -- Live events, oldest link first. A TEST event is always open.
+  select coalesce(jsonb_agg(jsonb_build_object('id',a.id,'title',a.title,'check_in_mode',a.check_in_mode,
+      'check_in_open',a.check_in_mode='TEST' or coalesce(now() >= a.check_in_opens_at and now() < a.check_in_closes_at,false))
+      order by sa.assigned_at, sa.activity_id),'[]'::jsonb)
+    into v_events
+    from public.station_activities sa join public.activities a on a.id=sa.activity_id
+    where sa.station_id=v_station.id and private.station_event_live(sa.activity_id);
+  v_count := jsonb_array_length(v_events);
+  -- The device keeps one activity_id: the first event, stable when another one is added.
+  return jsonb_build_object('station_id',v_station.id,'label',v_station.label,
+    'activity_id',v_events->0->'id',
+    'title',case when v_count = 0 then null when v_count = 1 then v_events->0->'title' else to_jsonb(v_count || ' events') end,
     'mode',case when v_enrollment then 'ENROLLMENT' else 'EVENT' end,
-    'check_in_open',not v_enrollment and coalesce(v_act.hidden_at is null and v_act.status='ACTIVE' and v_act.attendance_enabled
-       and now() >= v_act.check_in_opens_at and now() < v_act.check_in_closes_at and now() < v_act.end_at
-       and now() >= v_act.start_at - interval '15 minutes'
-       and now() < v_act.start_at + interval '30 minutes',false));
+    'check_in_open',not v_enrollment and exists(select 1 from jsonb_array_elements(v_events) e
+       where (e.value->>'check_in_open')::boolean),
+    'events',v_events);
 end $$;
 
 create function public.hardware_enrollment_scan(p_device_key text, p_card_uid text) returns jsonb
@@ -527,24 +597,60 @@ end $$;
 
 create function public.hardware_check_in(p_activity_id uuid, p_device_key text, p_card_uid text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare v_station public.stations%rowtype; v_user_id uuid;
+declare
+  v_station public.stations%rowtype; v_user_id uuid; v_event record; v_member boolean;
+  v_arrival jsonb; v_first jsonb; v_first_accepted uuid; v_accepted jsonb := '[]'::jsonb;
+  v_closed boolean := false; v_written integer := 0; v_duplicates integer := 0;
 begin
   v_station := private.station_for_key(p_device_key);
   -- Lock and recheck the current assignment after waiting for any concurrent reassignment.
   select * into v_station from public.stations where id=v_station.id for update;
-  if not v_station.enabled or v_station.activity_id is distinct from p_activity_id then raise exception 'stale assignment'; end if;
+  -- The device sends one live event of the station (the first one); the scan counts for all of them.
+  if not v_station.enabled or not exists(select 1 from public.station_activities
+      where station_id=v_station.id and activity_id=p_activity_id and private.station_event_live(activity_id)) then
+    raise exception 'stale assignment';
+  end if;
   if v_station.device_secret_hash <> encode(extensions.digest(p_device_key,'sha256'),'hex') then raise exception 'device denied' using errcode='42501'; end if;
   if p_card_uid is null or upper(p_card_uid) !~ '^([0-9A-F]{8}|[0-9A-F]{14}|[0-9A-F]{20})$' then raise exception 'invalid UID' using errcode='22023'; end if;
   if v_station.enrollment_until > now() then raise exception 'station in enrollment mode' using errcode='P0001'; end if;
-  perform 1 from public.activities where id=p_activity_id for update;
+  -- Fixed lock order (by id): no deadlock with another station or an organizer action.
+  perform 1 from public.activities where id in (select sa.activity_id from public.station_activities sa
+    where sa.station_id=v_station.id and private.station_event_live(sa.activity_id)) order by id for update;
   -- Refusals are answers (HTTP 200) for the device, without any personal data.
   select user_id into v_user_id from public.card_links where card_hash=encode(extensions.digest(upper(p_card_uid),'sha256'),'hex');
-  if not found then return jsonb_build_object('checked_in',false,'reason','UNKNOWN_CARD'); end if;
-  if not exists(select 1 from public.participations
-      where activity_id=p_activity_id and user_id=v_user_id and left_at is null) then
-    return jsonb_build_object('checked_in',false,'reason','NOT_REGISTERED');
+  for v_event in
+    select a.id, a.check_in_mode,
+      coalesce(now() >= a.check_in_opens_at and now() < a.check_in_closes_at,false) as window_open
+    from public.station_activities sa join public.activities a on a.id=sa.activity_id
+    where sa.station_id=v_station.id and private.station_event_live(sa.activity_id)
+    order by sa.assigned_at, sa.activity_id
+  loop
+    v_member := v_user_id is not null and exists(select 1 from public.participations
+      where activity_id=v_event.id and user_id=v_user_id and left_at is null);
+    -- TEST accepts every card and records only an active participant; nothing is created.
+    if v_event.check_in_mode='TEST' or (v_member and v_event.window_open) then
+      v_arrival := null;
+      if v_member then
+        v_arrival := private.record_arrival(v_event.id,v_user_id,'RFID',v_station.id);
+        v_first := coalesce(v_first,v_arrival);
+        v_written := v_written + 1;
+        if (v_arrival->>'duplicate')::boolean then v_duplicates := v_duplicates + 1; end if;
+      end if;
+      v_first_accepted := coalesce(v_first_accepted,v_event.id);
+      v_accepted := v_accepted || jsonb_build_array(jsonb_build_object('activity_id',v_event.id,
+        'recorded',v_arrival is not null,'duplicate',coalesce((v_arrival->>'duplicate')::boolean,false)));
+    elsif v_member then
+      v_closed := true;
+    end if;
+  end loop;
+  if v_first_accepted is not null then
+    return coalesce(v_first,jsonb_build_object('checked_in',true,'activity_id',v_first_accepted))
+      || jsonb_build_object('duplicate',v_written > 0 and v_duplicates = v_written,'accepted',v_accepted);
   end if;
-  return private.record_arrival(p_activity_id,v_user_id,'RFID',v_station.id);
+  -- No event accepted: the most precise refusal.
+  if v_user_id is null then return jsonb_build_object('checked_in',false,'reason','UNKNOWN_CARD'); end if;
+  if v_closed then raise exception 'check-in window is closed'; end if;
+  return jsonb_build_object('checked_in',false,'reason','NOT_REGISTERED');
 end $$;
 
 create function public.hide_activity(p_activity_id uuid) returns jsonb
@@ -563,14 +669,14 @@ grant execute on function private.is_member(uuid), private.is_organizer(uuid), p
 revoke all on function public.save_activity(uuid,jsonb), public.set_activity_state(uuid,text),
   public.join_activity(uuid), public.leave_activity(uuid), public.chat_access(uuid), public.send_message(uuid,text),
   public.activity_members(uuid), public.activity_attendance(uuid), public.manual_check_in(uuid,uuid), public.enroll_card(uuid,text),
-  public.available_stations(), public.assign_station(uuid,uuid), public.hardware_assignment(text),
+  public.available_stations(), public.assign_station(uuid,uuid), public.unassign_station(uuid,uuid), public.hardware_assignment(text),
   public.hardware_check_in(uuid,text,text), public.hide_activity(uuid),
   public.admin_stations(), public.set_station_mode(uuid,text), public.enroll_card_for_username(text,text),
   public.hardware_enrollment_scan(text,text) from public, anon, authenticated;
 grant execute on function public.save_activity(uuid,jsonb), public.set_activity_state(uuid,text),
   public.join_activity(uuid), public.leave_activity(uuid), public.chat_access(uuid), public.send_message(uuid,text),
   public.activity_members(uuid), public.activity_attendance(uuid), public.manual_check_in(uuid,uuid), public.enroll_card(uuid,text),
-  public.available_stations(), public.assign_station(uuid,uuid), public.hide_activity(uuid),
+  public.available_stations(), public.assign_station(uuid,uuid), public.unassign_station(uuid,uuid), public.hide_activity(uuid),
   public.admin_stations(), public.set_station_mode(uuid,text), public.enroll_card_for_username(text,text) to authenticated;
 grant execute on function public.hardware_assignment(text), public.hardware_check_in(uuid,text,text),
   public.hardware_enrollment_scan(text,text) to anon;

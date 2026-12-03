@@ -143,19 +143,17 @@ test('v59 next-day overnight booking blocks the first part of the grid',()=>{
   assert.equal(starts(all).includes(600),false);
 });
 
-test('v59 past and outside strict 14-day publishing horizon cannot create',()=>{
-  assert.deepEqual(choices(30,[],17,now(18)),[]);
-  assert.deepEqual(choices(240,[],17,now(18)),[]);
-  assert.deepEqual(choices(60,[],30,now(15,12)),[]);
+test('v59 past and distant days can create; invalid input cannot',()=>{
+  assert.equal(choices(30,[],17,now(18)).length,28);
+  assert.equal(choices(240,[],17,now(18)).length,21);
+  assert.equal(choices(60,[],30,now(1,12)).length,27);
   assert.deepEqual(choices(90,[],20,NaN),[]);
   assert.deepEqual(calendarDurationChoices59([], '2026-02-30',now(18),60),[]);
 });
 
-test('v59 today obeys ten-minute buffer even for shortest duration',()=>{
-  const short=choices(30,[],18,now(18,20,6));
-  assert.equal(short[0].startMinutes,1230);
-  assert.ok(short.every(item=>Date.parse(item.startAt)>now(18,20,16)));
-  assert.ok(choices(240,[],18,now(18,20,6)).length===0);
+test('v59 elapsed starts of today stay selectable for any duration',()=>{
+  assert.equal(choices(30,[],18,now(18,20,6)).length,28);
+  assert.equal(choices(240,[],18,now(18,20,6)).length,21);
 });
 
 test('v59 grid displays 08-22 and 30-minute starts through the last evening half-hour',()=>{

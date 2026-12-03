@@ -21,7 +21,7 @@ test('create and edit use the same three-step wizard with accessible progress an
 
 test('wizard cannot advance with invalid required fields and never circumvents final publication validation', () => {
   assert.ok(organize.includes('organizerStepError(0, draft)'));
-  assert.ok(organize.includes('organizerStepError(1, draft, start, end, editing)'));
+  assert.ok(organize.includes('organizerStepError(1, draft, start, end)'));
   assert.ok(organize.includes('if (problem) { setWizardError(problem); return; }'));
   assert.ok(organize.includes('payload = validateActivityDraft(normalized, editing)'));
   assert.ok(organize.includes('setWizardError(reason instanceof Error ? reason.message'));
@@ -41,6 +41,21 @@ test('map picker, local date/time, and optional attendance settings remain wired
   assert.ok(organize.includes("renderTimeInput('checkInClosesAt', 'Check-in closes')"));
   assert.ok(organize.includes('onValueChange={toggleAttendance}'));
   assert.ok(organize.includes('Quick test: event starts in 10 min'));
+});
+
+test('only a confirmed station admin can choose the test check-in mode', () => {
+  assert.ok(organize.includes('{draft.attendanceEnabled && canManageStations && <View accessibilityRole="radiogroup"'));
+  assert.ok(organize.includes("[['STANDARD', 'Real check-in'], ['TEST', 'User check (test)']]"));
+  assert.ok(organize.includes("{draft.attendanceEnabled && draft.checkInMode !== 'TEST' && <>"));
+  assert.ok(organize.includes("...(draft.attendanceEnabled && draft.checkInMode !== 'TEST' ? {"));
+  assert.ok(organize.includes("if (!enabled) change('checkInMode', 'STANDARD');"));
+});
+
+test('a linked station can be removed from the event', () => {
+  assert.ok(organize.includes('station.activities.some(e => e.id === selected.id)'));
+  assert.ok(organize.includes('title="Remove from station"'));
+  assert.ok(organize.includes("request('/stations/' + station.id + '/assignment/' + selected.id, token, 'DELETE')"));
+  assert.ok(!organize.includes('Reconfirm assignment'));
 });
 
 test('draft cannot be discarded by an accidental tap, and preview is before publish', () => {

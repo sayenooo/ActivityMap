@@ -126,7 +126,7 @@ export default function WeekPlannerPanel60({
                   {selected?' · Selected':''}
                 </Text>
                 <Text style={styles.daySub60}>
-                  {day.past?'Past day':day.total>0?
+                  {day.past?'Past day · ':''}{day.total>0?
                     `${day.total} possible starts`:'No eligible start'}
                   {' · '}{day.bookedCount} booked
                   {day.savedCount>0?` · ${day.savedCount} saved ★`:''}

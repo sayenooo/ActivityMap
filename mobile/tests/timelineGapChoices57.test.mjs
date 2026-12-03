@@ -96,20 +96,18 @@ test('v57 previous-day overnight active event blocks next-morning choices',()=>{
   assert.equal(starts(rows[0])[0],600);
 });
 
-test('v57 same-day ten-minute buffer removes elapsed and near-future starts',()=>{
+test('v57 elapsed starts of the same day stay selectable',()=>{
   const rows=gaps([],[],[],18);
   const choices=timelineGapChoices57(rows[0],key(18),now(18,16,56));
-  assert.ok(choices.length>0);
-  assert.equal(choices[0].startMinutes,1050);
-  assert.ok(choices.every(item=>Date.parse(item.startAt)>now(18,17,6)));
+  assert.equal(choices.length,25);
+  assert.equal(choices[0].startMinutes,480);
 });
 
-test('v57 day past deadline and day beyond 14 days have no choices',()=>{
+test('v57 past days and distant days offer the full set of choices',()=>{
   const oldDay=gaps([],[],[],17);
-  assert.deepEqual(timelineGapChoices57(oldDay[0],key(17),now(18,12)),[]);
+  assert.equal(timelineGapChoices57(oldDay[0],key(17),now(18,12)).length,25);
   const farDay=gaps([],[],[],30);
-  assert.deepEqual(timelineGapChoices57(farDay[0],key(30),now(15,7)),[]);
-  assert.deepEqual(timelineGapChoices57(farDay[0],key(30),now(18,12)).length>0,true);
+  assert.equal(timelineGapChoices57(farDay[0],key(30),now(1,7)).length,25);
 });
 
 test('v57 malformed gap and invalid selected date are safely rejected',()=>{

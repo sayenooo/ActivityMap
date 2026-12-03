@@ -9,7 +9,7 @@ import type {TimelineGapChoice57} from './timelineGapChoices57.ts';
 export type HourGridCell58={
   minutes:number;
   label:string;
-  status:'available'|'busy'|'short'|'past'|'end-only';
+  status:'available'|'busy'|'short'|'end-only';
   saved:boolean;
   choice:TimelineGapChoice57|null;
 };
@@ -22,7 +22,7 @@ const HALF_HOUR_MS=30*60_000;
 /**
  * Renders the entire 08:00–22:00 day in local half-hour blocks, but only
  * offers a start if the v57 two-hour gap selection validates it. Booked,
- * Saved ★, past and end-only segments remain visible and non-selectable.
+ * too-short and end-only segments remain visible and non-selectable.
  * This is ActivityMap membership, not device/external calendar availability.
  */
 export function buildCalendarHourGrid58<T extends TimelineEventActivity51>(
@@ -55,8 +55,7 @@ export function buildCalendarHourGrid58<T extends TimelineEventActivity51>(
         row.startMs<timestamp+HALF_HOUR_MS&&row.endMs>timestamp);
       const choice=byStart.get(minutes)??null;
       const status:HourGridCell58['status']=booked?'busy':
-        choice?'available':minutes>1320-durationMinutes?'end-only':
-        timestamp<=now+10*60_000?'past':'short';
+        choice?'available':minutes>1320-durationMinutes?'end-only':'short';
       cells.push({minutes,label:pad(hour)+':'+pad(minute),status,saved,choice});
     }
     rows.push({hourLabel:pad(hour)+':00',

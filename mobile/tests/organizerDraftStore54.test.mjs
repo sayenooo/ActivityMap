@@ -11,7 +11,7 @@ const make=(changes={})=>({
     title:'Campus hiking',description:'Bring water',category:'Outdoors',
     latitude:'37.55',longitude:'127.07',locationName:'Campus gate',
     startAt:'2026-11-20T09:00:00+09:00',endAt:'2026-11-20T11:00:00+09:00',
-    capacity:'12',registrationOpen:true,attendanceEnabled:false,
+    capacity:'12',registrationOpen:true,attendanceEnabled:false,checkInMode:'STANDARD',
     checkInOpensAt:'',checkInClosesAt:'',
   },
   timeInputs:{
@@ -41,6 +41,21 @@ test('v54 persists all wizard inputs including unfinished manual dates and curre
     startAt:{date:'23.11.',time:'1'}}});
   await store.save(accountA,snapshot);
   assert.deepEqual(await store.load(accountA),snapshot);
+});
+
+test('Check-in mode round trips; an older draft without it reads as STANDARD',async()=>{
+  const secure=storage(),store=new OrganizerDraftStore54(secure);
+  const testDraft=make({draft:{...make().draft,attendanceEnabled:true,checkInMode:'TEST'}});
+  await store.save(accountA,testDraft);
+  assert.equal((await store.load(accountA)).draft.checkInMode,'TEST');
+  const {checkInMode,...oldDraft}=make().draft;
+  const raw=JSON.stringify(make({draft:oldDraft}));
+  const scope=[...secure.values.keys()].find(k=>k.endsWith('.meta')).slice(0,-'.meta'.length);
+  secure.values.set(scope+'.0',raw);
+  secure.values.set(scope+'.meta',JSON.stringify({version:1,count:1}));
+  assert.equal((await store.load(accountA)).draft.checkInMode,'STANDARD');
+  await assert.rejects(store.save(accountA,
+    make({draft:{...make().draft,checkInMode:'OTHER'}})),/draft/);
 });
 
 test('Drafts are private per user account and never return another account draft',async()=>{

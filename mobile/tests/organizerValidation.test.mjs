@@ -8,7 +8,7 @@ function form(changes = {}) {
     title: ' Campus workshop ', description: 'Study session', category: 'Education',
     latitude: '37.5503', longitude: '127.0731', locationName: 'Sejong University',
     startAt: '2026-11-20T15:00:00+09:00', endAt: '2026-11-20T17:00:00+09:00',
-    capacity: '12', registrationOpen: true, attendanceEnabled: false,
+    capacity: '12', registrationOpen: true, attendanceEnabled: false, checkInMode: 'STANDARD',
     checkInOpensAt: '', checkInClosesAt: '', ...changes,
   };
 }
@@ -35,14 +35,14 @@ test('activity publication validates required text and map coordinates', () => {
   assert.throws(() => payload({ latitude: 'bogus' }), /map location/);
 });
 
-test('dates require a timezone, an increasing interval, and a 14-day publication window', () => {
+test('dates require a timezone and an increasing interval, with no limit on the chosen day', () => {
   assert.throws(() => payload({ startAt: '2026-11-20T15:00:00' }), /timezone/);
   assert.throws(() => payload({ endAt: '2026-11-20T14:00:00+09:00' }), /End must/);
-  assert.throws(() => payload({ startAt: '2026-11-15T15:00:00+09:00' }), /14 days/);
-  assert.throws(() => payload({
+  assert.equal(payload({ startAt: '2026-11-15T15:00:00+09:00' }).start_at, '2026-11-15T06:00:00.000Z');
+  assert.equal(payload({
     startAt: '2026-12-05T15:00:00+09:00',
     endAt: '2026-12-05T17:00:00+09:00',
-  }), /14 days/);
+  }).start_at, '2026-12-05T06:00:00.000Z');
 });
 
 test('PostgreSQL microsecond timestamps remain editable', () => {
@@ -71,8 +71,8 @@ test('optional attendance requires an eligible check-in window', () => {
   assert.throws(() => payload({ attendanceEnabled: true }), /timezone/);
   assert.throws(() => payload({
     attendanceEnabled: true,
-    checkInOpensAt: '2026-11-20T16:00:00+09:00',
-    checkInClosesAt: '2026-11-20T18:00:00+09:00',
+    checkInOpensAt: '2026-11-20T18:00:00+09:00',
+    checkInClosesAt: '2026-11-20T16:00:00+09:00',
   }), /Check-in/);
   const event = payload({
     attendanceEnabled: true,
@@ -83,20 +83,44 @@ test('optional attendance requires an eligible check-in window', () => {
   assert.equal(event.check_in_closes_at, '2026-11-20T06:30:00.000Z');
 });
 
-test('attendance never opens earlier than start minus 15 minutes', () => {
-  assert.throws(() => payload({
-    attendanceEnabled: true,
-    checkInOpensAt: '2026-11-20T14:44:59+09:00',
-    checkInClosesAt: '2026-11-20T15:30:00+09:00',
-  }), /15 minutes/);
+test('test mode sends no window and needs no window input', () => {
+  const result = payload({
+    attendanceEnabled: true, checkInMode: 'TEST',
+    checkInOpensAt: '2026-11-20T14:45:00+09:00', checkInClosesAt: '',
+  });
+  assert.equal(result.attendance_enabled, true);
+  assert.equal(result.check_in_opens_at, null);
+  assert.equal(result.check_in_closes_at, null);
+  assert.equal(result.check_in_mode, 'TEST');
 });
 
-test('attendance never stays open past start plus 30 minutes', () => {
-  assert.throws(() => payload({
+test('a draft built from an activity keeps its check-in mode', () => {
+  const activity = {
+    id: 'test-mode', title: 'Workshop', description: '', category: 'Campus',
+    latitude: 37.55, longitude: 127.07, location_name: 'Sejong',
+    start_at: '2026-11-20T15:00:00+09:00', end_at: '2026-11-20T17:00:00+09:00',
+    capacity: null, status: 'ACTIVE', attendance_enabled: true, registration_open: true,
+    check_in_opens_at: null, check_in_closes_at: null, check_in_mode: 'TEST',
+  };
+  const draft = draftFromActivity(activity);
+  assert.equal(draft.checkInMode, 'TEST');
+  assert.equal(validateActivityDraft(draft, activity, now).check_in_mode, 'TEST');
+  assert.equal(draftFromActivity({ ...activity, check_in_mode: undefined }).checkInMode, 'STANDARD');
+});
+
+test('a real check-in is sent as STANDARD', () => {
+  assert.equal(payload().check_in_mode, 'STANDARD');
+});
+
+test('a two-day attendance window outlasting a short event is accepted', () => {
+  const result = payload({
+    endAt: '2026-11-20T16:00:00+09:00',
     attendanceEnabled: true,
-    checkInOpensAt: '2026-11-20T14:45:00+09:00',
-    checkInClosesAt: '2026-11-20T15:30:01+09:00',
-  }), /30 minutes/);
+    checkInOpensAt: '2026-11-19T15:00:00+09:00',
+    checkInClosesAt: '2026-11-21T15:00:00+09:00',
+  });
+  assert.equal(result.check_in_opens_at, '2026-11-19T06:00:00.000Z');
+  assert.equal(result.check_in_closes_at, '2026-11-21T06:00:00.000Z');
 });
 
 test('editing attendance does not truncate PostgreSQL microseconds', () => {
@@ -141,7 +165,7 @@ test('invalid calendar dates are rejected instead of rolling into another month'
   assert.throws(() => payload({ endAt: '2026-11-31T17:00:00+09:00' }), /End: invalid date or time/);
 });
 
-test('quick demo schedule opens check-in immediately without bypassing the 14-day rule', () => {
+test('quick demo schedule opens check-in immediately and stays a valid payload', () => {
   const clock = Date.parse('2026-11-16T09:00:00Z');
   const original = form({ title: ' Demo event ', capacity: '8', category: 'Campus' });
   const scheduled = withDemoSchedule(original, new Date(clock));

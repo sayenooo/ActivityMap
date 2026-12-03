@@ -49,28 +49,29 @@ test('v55 later today uses the next 30-minute slot, not a past default',()=>{
 test('v55 near midnight never moves a request silently to tomorrow',()=>{
   const instant=now(18,23,56);
   const day=key(instant);
-  assert.equal(calendarCreateDraft55(day,instant),null);
-  const available=calendarCreateAvailability55(day,instant);
-  assert.equal(available.enabled,false);
-  assert.match(available.reason,/another day/);
+  const result=calendarCreateDraft55(day,instant);
+  assert.equal(result.selectedDay,day);
+  assert.equal(localDayKey(new Date(result.startAt)),day);
+  assert.equal(new Date(result.startAt).getHours(),17);
+  assert.equal(calendarCreateAvailability55(day,instant).enabled,true);
 });
 
-test('v55 rejects past date, malformed day and impossible February 30',()=>{
+test('v55 rejects malformed day and impossible February 30',()=>{
   const at=now(18,12);
-  for(const day of ['2026-11-17','2026-02-30','nonsense','2026-13-01','2026-11-99']){
+  for(const day of ['2026-02-30','nonsense','2026-13-01','2026-11-99']){
     assert.equal(calendarCreateDraft55(day,at),null,day);
     assert.equal(calendarCreateAvailability55(day,at).enabled,false,day);
   }
 });
 
-test('v55 restricts start instant to the backend 14-day publication window',()=>{
+test('v55 past and distant days open a draft at 17:00',()=>{
   const at=now(18,12);
-  const valid=calendarCreateDraft55(key(now(30,17)),at);
-  assert.ok(valid);
-  const beyond=new Date(at);
-  beyond.setDate(beyond.getDate()+15);
-  assert.equal(calendarCreateDraft55(key(beyond),at),null);
-  assert.match(calendarCreateAvailability55(key(beyond),at).reason,/14 days/);
+  for(const day of [key(now(17,12)),key(now(30,17)),key(now(90,12))]){
+    const result=calendarCreateDraft55(day,at);
+    assert.equal(result.selectedDay,day);
+    assert.equal(new Date(result.startAt).getHours(),17);
+    assert.equal(calendarCreateAvailability55(day,at).enabled,true);
+  }
 });
 
 test('v55 local picker values and check-in defaults follow prepared schedule',()=>{
