@@ -1673,13 +1673,21 @@ export default function App() {
             }} />
           </View> : <View style={styles.authActions298}>
             <AuthButton298 title="Register" disabled={busy||!name.trim()||!registrationUsername.trim()||!email.trim()||!password} onPress={() => void action(async () => {
+              const displayName = name.trim();
+              if (Array.from(displayName).length > 80) {
+                throw new Error('Display name must be at most 80 characters.');
+              }
+              const passwordLength = Array.from(password).length;
+              if (passwordLength < 8 || passwordLength > 128) {
+                throw new Error('Password must contain 8–128 characters.');
+              }
               const requestedHandle = registrationUsername.trim().toLowerCase().replace(/^@/, '');
               if (!/^[a-z][a-z0-9_]{2,29}$/.test(requestedHandle)) {
                 throw new Error('Username must have 3–30 letters, numbers or underscores.');
               }
               const generation=sessionEpoch.current.snapshot();
               await api('/auth/register', undefined, 'POST', {
-                display_name: name, email: email.trim(), password, username: requestedHandle,
+                display_name: displayName, email: email.trim(), password, username: requestedHandle,
               });
               if(!sessionEpoch.current.isCurrent(generation))return;
               Alert.alert('Registration requested', 'Check your email if verification is enabled.');
