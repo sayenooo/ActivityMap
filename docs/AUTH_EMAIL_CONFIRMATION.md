@@ -13,7 +13,7 @@ succeeded before the browser fails to open the redirect.
 1. Open the [ActivityMap staging URL Configuration](https://supabase.com/dashboard/project/czledzfecigynsfnufny/auth/url-configuration).
    The project ref is `czledzfecigynsfnufny`.
 2. In **Authentication → URL Configuration**, set **Site URL** to:
-   `https://activitymap-api-staging.onrender.com/auth/confirmed`
+   `https://activitymap.onrender.com/auth/confirmed`
    (do not use `localhost`, `172.16.109.2`, or `exp://`).
 3. Save changes. Optionally add the exact same HTTPS address in
    **Redirect URLs** for future explicit email redirects.
@@ -41,7 +41,7 @@ contain single-use verification credentials.
 
 ## Verification checklist
 
-- `GET https://activitymap-api-staging.onrender.com/auth/confirmed` returns
+- `GET https://activitymap.onrender.com/auth/confirmed` returns
   HTTP 200 with a generic return-to-app message, no secrets.
 - The response has `Cache-Control: no-store` and
   `Referrer-Policy: no-referrer`.

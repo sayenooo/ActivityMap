@@ -12,7 +12,7 @@ import json
 import os
 from urllib import error, parse, request
 
-DEFAULT_BASE = 'https://activitymap-api-staging.onrender.com'
+DEFAULT_BASE = 'https://activitymap.onrender.com'
 V107_ROUTES = {
     '/api/v1/activities/{activity_id}/members/{member_id}/admin': 'put',
     '/api/v1/activities/{activity_id}/members/{member_id}': 'delete',

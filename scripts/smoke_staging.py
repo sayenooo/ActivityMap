@@ -72,7 +72,7 @@ def validated_base_url(value: str) -> str:
 
 # This public shared staging service can hold real users and must never be
 # used as the writable smoke-test target.
-_SHARED_STAGING_ORIGIN = "https://activitymap-api-staging.onrender.com"
+_SHARED_STAGING_ORIGIN = "https://activitymap.onrender.com"
 
 
 def require_isolated_target(base: str, *, isolated: str, allowed_origin: str) -> None:

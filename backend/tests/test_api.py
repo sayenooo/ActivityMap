@@ -168,7 +168,7 @@ def test_forgot_password_uses_fixed_redirect_and_generic_reply(monkeypatch):
     assert result.headers['cache-control'] == 'no-store'
     assert 'account exists' not in result.text.lower() or 'if this email' in result.text.lower()
     assert captured == [('user@example.org', {
-        'redirect_to': 'https://activitymap-api-staging.onrender.com/auth/reset'
+        'redirect_to': 'https://activitymap.onrender.com/auth/reset'
     })]
 
 

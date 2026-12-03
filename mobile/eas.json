@@ -6,7 +6,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL": "https://activitymap-api-staging.onrender.com"
+        "EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL": "https://activitymap.onrender.com"
       },
       "environment": "preview"
     }

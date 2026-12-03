@@ -53,7 +53,7 @@ class SmokeRoutingTest(unittest.TestCase):
         require_isolated_target(base, isolated="YES", allowed_origin=base)
 
     def test_shared_activitymap_staging_cannot_receive_test_writes(self):
-        base = "https://activitymap-api-staging.onrender.com"
+        base = "https://activitymap.onrender.com"
         with self.assertRaisesRegex(RuntimeError, "shared ActivityMap staging"):
             require_isolated_target(base, isolated="YES", allowed_origin=base)
 

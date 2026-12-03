@@ -91,7 +91,7 @@ and choose <strong>Sign in</strong> using your email and password.</p>
 
 _RESET_PAGE = Path(__file__).with_name('password_reset.html')
 _RESET_SCRIPT = Path(__file__).with_name('password_reset.js')
-_RESET_REDIRECT = 'https://activitymap-api-staging.onrender.com/auth/reset'
+_RESET_REDIRECT = 'https://activitymap.onrender.com/auth/reset'
 
 
 @app.get('/auth/reset', response_class=HTMLResponse, include_in_schema=False)

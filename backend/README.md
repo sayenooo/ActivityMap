@@ -76,7 +76,7 @@ membership, chat and organizer privileges.
 An unauthenticated user can call `POST /api/v1/auth/forgot-password` with an
 email address to request a Supabase Auth recovery link. Its response is always
 generic and uses HTTP 202 to prevent email enumeration. The fixed redirect
-origin is `https://activitymap-api-staging.onrender.com/auth/reset`; configure
+origin is `https://activitymap.onrender.com/auth/reset`; configure
 that exact HTTPS URL in **Supabase → Authentication → URL Configuration →
 Redirect URLs** before device testing.
 

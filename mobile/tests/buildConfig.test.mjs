@@ -18,7 +18,7 @@ test('EAS preview produces an installable APK using the staged HTTPS API', () =>
   assert.equal(eas.build.preview.environment, 'preview');
   assert.equal(eas.build.preview.android.buildType, 'apk');
   assert.equal(eas.build.preview.env.EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL,
-    'https://activitymap-api-staging.onrender.com');
+    'https://activitymap.onrender.com');
   assert.equal(eas.build.production, undefined, 'Do not ship staging to the app store');
 });
 

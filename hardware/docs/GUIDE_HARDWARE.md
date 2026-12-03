@@ -181,7 +181,7 @@ Il affiche une URL du type `https://xxxx-yyyy.trycloudflare.com`. Vérifie dans 
 
 ⚠️ L'URL change à chaque redémarrage du tunnel → mettre à jour `config.h` et re-flasher, **et** la ligne de l'app mobile (ci-dessous).
 
-**App mobile sur le même backend.** L'app lit son URL dans `EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL` (`mobile/api.ts`). Sans cette variable elle utilise `http://10.0.2.2:8000` (émulateur Android) ; `mobile/.env.example` et `mobile/eas.json` pointent vers le staging Render (`https://activitymap-api-staging.onrender.com`). Pour le test, copie `mobile/.env.example` en `mobile/.env` et mets la **même URL HTTPS que `API_BASE_URL` de `config.h`** :
+**App mobile sur le même backend.** L'app lit son URL dans `EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL` (`mobile/api.ts`). Sans cette variable elle utilise `http://10.0.2.2:8000` (émulateur Android) ; `mobile/.env.example` et `mobile/eas.json` pointent vers le staging Render (`https://activitymap.onrender.com`). Pour le test, copie `mobile/.env.example` en `mobile/.env` et mets la **même URL HTTPS que `API_BASE_URL` de `config.h`** :
 
 ```
 EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL=https://xxxx-yyyy.trycloudflare.com
