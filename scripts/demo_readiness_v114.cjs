@@ -11,7 +11,7 @@ const path=require('node:path');
 const REQUIRED_SCREENS=Object.freeze({
   'App.tsx': ['Find your vibe','categoryTotals109=categoryCounts109(liveDiscoverable)'],
   'ActivityDetailsPanel.tsx': ['styles.heroFeature110','registrationLabel110'],
-  'OrganizerPanel.tsx': ['styles.wizardBanner111','accessibilityRole="progressbar"'],
+  'OrganizerPanel.tsx': ['styles.organizerNav','accessibilityRole="progressbar"'],
   'CalendarScreen63.tsx': ['styles.headerOrbit112','ACTIVITYMAP  /  YOUR PLANS'],
   'MyCalendarPanel46.tsx': ['styles.planLabel112','changeCalendarPreference61'],
   'MonthCalendarGrid46.tsx': ['styles.monthKicker112','monthCalendarDays(month)'],

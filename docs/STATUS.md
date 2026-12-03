@@ -1,5 +1,30 @@
 # Implementation status
 
+## Hardware bring-over, firmware OLED and schema repair — 28 November 2026
+
+- Hardware brought over from the previous version: `rc522_test` and
+  `connection_test` sketches, `hardware/schemas/` (5 SVG/PNG diagrams and
+  `gen_schemas.py`) and `hardware/docs/GUIDE_HARDWARE.md` (French guide).
+- `connection_test` now synchronizes the clock over NTP and checks the
+  station key (`GET /api/v1/hardware/assignment`).
+- Firmware: OLED integrated (`#define USE_OLED 1` in `config.h`, `0` = no
+  screen); `show()` writes to Serial and OLED; Serial help text depends on the
+  HTTP status code.
+- New `backend/tests/test_hardware_contract.py` (6 tests: routes,
+  `X-Device-Key`, payload, response keys read from SQL, no `setInsecure`,
+  example config without secrets). Backend: 213 tests pass.
+- `database/schema.sql` repaired. Commit 9451339 (16 November) had corrupted
+  it: the end of the file was pasted five times by a `String.replace` using
+  `$'` (and `$$` collapsed to `$`). Rebuilt from b636926 plus the
+  `username_login` block, in a single transaction; `activity_members` `$` →
+  `$$`; username trigger uses `to_jsonb(new)`. Fixture
+  `database/tests/schema.test.mjs` fixed (`$` → `$$` in `auth.uid`/`auth.jwt`,
+  broken by 5ed2437) and the chat test corrected (bob was a member; the
+  non-member is the admin). Database: 16/16 tests pass.
+- Still to do: Arduino compilation (`arduino-cli` absent on this machine; the
+  sketches remain **not compiled**) and the physical test on the board
+  (guide section 14 checklist).
+
 ## Social 7.0 — user blocking and safety controls (17 November 2026)
 
 - Working, iPhone-confirmed Social 6.0 backed up as
@@ -1074,7 +1099,7 @@ GitHub Actions remains blocked before runner allocation. These code fixes are co
 | First integration | Confirm kit/loan, wiring and compatibility of three test cards | Anna |
 | First integration | Fresh Supabase setup, RLS/PostgREST/Auth validation and reachable HTTPS backend | Anna + Zhansaya |
 | First integration | Run Android map, Join and chat against that backend | Paul |
-| Hardware | Compile on selected ESP32 toolchain, provision secret/CA, verify assignment and tap-to-app | Anna + Zhansaya |
+| Hardware | Compile on selected ESP32 toolchain (arduino-cli unavailable so far; sketches not compiled), provision secret/CA, run the physical checklist of `hardware/docs/GUIDE_HARDWARE.md` section 14 (reader, connection_test, enrollment, two events, ten timed trials); guide, test sketches, OLED and contract test are in place (28 November) | Anna + Zhansaya |
 | UI | Validate newly added organizer forms, station picker, attendance list and manual confirmation on Android/Supabase | Shared |
 | UI | Profile editing, display names and session refresh | Paul + Zhansaya |
 | Validation | Concurrent join/reassignment checks against live PostgreSQL; ten timed trials; two events/three accounts/three cards | Shared |

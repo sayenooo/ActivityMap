@@ -1360,8 +1360,8 @@ the available discovery feed; these are not offline snapshots.
 The organizer **When and where?** wizard now uses prominent tappable
 **📅 Date** and **◷ Time** fields for Start and End, as well as
 optional check-in open/close fields. Date opens a reusable month
-calendar. Time offers **24-hour choices** and **5-minute interval
-chips** for quick booking-style selection. On new events the start
+calendar. Time offers two **scroll wheels** (hours 00-23, minutes
+00-59, any minute) with snap-to-row selection and a Done button. On new events the start
 date selection respects the existing 14-day publication window.
 **Prefer typing? Enter date/time manually** remains as an opt-in
 fallback for exact timestamps. All choices feed into the original

@@ -167,6 +167,8 @@ must explicitly confirm each assigned activity. A valid tap records arrival;
 duplicate, stale-assignment, unknown and nonmember scans must fail safely.
 Measure ten physical tap-to-visible-app trials, with a target of at least
 9/10 within five seconds. Do not claim this target without physical results.
+Step-by-step procedure (French, section 11 for the events and timed trials):
+[hardware/docs/GUIDE_HARDWARE.md](../hardware/docs/GUIDE_HARDWARE.md).
 
 ## G. Blockers to record honestly
 

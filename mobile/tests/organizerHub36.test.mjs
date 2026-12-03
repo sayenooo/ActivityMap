@@ -86,22 +86,23 @@ test('organizer hub is shown only after /me/organized resolves; no fake pending 
   assert.ok(panel.includes('setOrganizedLoaded(true)'));
   assert.ok(panel.includes('summarizeOrganizerHub(organized, clock)'));
   assert.ok(panel.includes('const primaryOrganized = hubSummary.nextEvent'));
-  assert.ok(panel.includes('{organizedLoaded && organized.length > 0 && <View style={styles.hubContainer}>'));
+  // T6 (03/12): the hub card became one summary line under the list heading.
+  assert.ok(panel.includes('{organizedLoaded && organized.length > 0 && <Text style={styles.hubNote}>'));
   assert.ok(panel.includes('hubSummary.ongoing'));
   assert.ok(panel.includes('hubSummary.upcoming'));
   assert.ok(panel.includes('hubSummary.history'));
-  assert.ok(panel.includes('No active events to manage.'));
-  assert.ok(panel.includes('Only your organized events are counted.'));
+  assert.ok(!panel.includes('HAPPENING NOW'), 'no separate hero card duplicating the first event');
   assert.ok(panel.includes("request<ManagedActivity[]>('/me/organized', token)"));
 });
 
-test('next event and Manage open existing event-specific actions', () => {
-  const hub = panel.slice(panel.indexOf('    {organizedLoaded && organized.length > 0'),
-    panel.indexOf('    <Text style={styles.heading}>My organized events</Text>'));
-  assert.ok(hub.includes('accessibilityLabel={`Manage next event:'));
-  assert.ok(hub.includes('onManagementOpen?.(); void showDetails(primaryOrganized);'));
-  assert.ok(hub.includes('onOpenMessages && canOpenOrganizerChat(primaryOrganized, clock)'));
-  assert.ok(hub.includes('onPress={() => onOpenMessages(primaryOrganized)}'));
+test('next event is flagged on its own card, whose Manage and chat open event-specific actions', () => {
+  const cards = panel.slice(panel.indexOf('    {displayedOrganized.map(activity =>'),
+    panel.indexOf('    {displayedOrganized.length < matchingOrganized.length'));
+  assert.ok(cards.includes('primaryOrganized?.id === activity.id'));
+  assert.ok(cards.includes("(cardStatus.kind === 'ongoing' ? 'Now' : 'Next')"));
+  assert.ok(cards.includes('onManagementOpen?.(); void showDetails(activity);'));
+  assert.ok(cards.includes('onOpenMessages && canOpenOrganizerChat(activity, clock)'));
+  assert.ok(cards.includes('onPress={() => onOpenMessages(activity)}'));
   assert.ok(panel.includes('accessibilityLabel={`Open group chat for ${selected.title}`}'));
   assert.ok(panel.includes('onPress={() => onOpenMessages(selected)}'));
   assert.ok(app.includes('setJoinedChatOrigin(\'organize\'); setJoinedChatActivity(activity);'));

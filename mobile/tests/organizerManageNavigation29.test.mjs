@@ -24,14 +24,14 @@ test('Manage click scrolls the app to the beginning of Organize, not to roster b
   assert.ok(organizer.includes('onEditorStepChange?.()'));
 });
 
-test('Close management is prominent at the top and cancels stale attendance fetches', () => {
+test('Back to events is prominent at the top and cancels stale attendance fetches', () => {
   const blockStart = organizer.indexOf('    {selected && <View style={styles.editor}>');
   const blockEnd = organizer.indexOf('    {draft && <View style={styles.editor}>');
   const management = organizer.slice(blockStart, blockEnd);
   const header = management.indexOf('style={styles.managementHeader}');
   const attendance = management.indexOf('Attendance');
   assert.ok(header > 0 && header < attendance);
-  assert.ok(management.includes('accessibilityLabel="Close management"'));
+  assert.ok(management.includes('accessibilityLabel="Back to events"'));
   assert.ok(management.includes('onPress={closeManagement}'));
   assert.ok(management.includes('accessibilityRole="header"'));
   const close = organizer.slice(organizer.indexOf('function closeManagement()'),
@@ -42,17 +42,18 @@ test('Close management is prominent at the top and cancels stale attendance fetc
   assert.ok(close.includes('setAttendanceLoaded(false); setStationsLoaded(false)'));
   assert.ok(close.includes("setAttendanceView('active')"));
   assert.ok(!management.includes('title="Close management"'));
+  assert.ok(!management.includes('title="Back to events"'));
 });
 
 test('Manage retains attendance, RFID, check-in, event actions and safe access', () => {
-  assert.ok(organizer.includes('Manage: {selected.title}'));
+  assert.match(organizer, /accessibilityRole="header" style=\{\[styles\.heading, styles\.managementTitle\]\} numberOfLines=\{2\}>\s*\{selected\.title\}/);
   assert.ok(organizer.includes("changeState('COMPLETED')"));
   assert.ok(organizer.includes("changeState('CANCELLED')"));
   assert.ok(organizer.includes('attendanceSummary.checkedIn'));
   assert.ok(organizer.includes('visibleAttendance.map(person =>'));
   assert.ok(organizer.includes('Manually confirm arrival'));
   assert.ok(organizer.includes('canCheckIn &&'));
-  assert.ok(organizer.includes('RFID stations'));
+  assert.ok(organizer.includes('Check-in station'));
   assert.ok(organizer.includes('Refresh attendance / stations'));
   assert.ok(organizer.includes("request<Attendee[]>('/activities/' + activity.id + '/attendance', token)"));
   assert.ok(organizer.includes('detailsRequestId.current !== requestId'));

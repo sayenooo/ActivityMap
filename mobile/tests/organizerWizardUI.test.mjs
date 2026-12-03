@@ -7,7 +7,7 @@ const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 
 test('create and edit use the same three-step wizard with accessible progress and navigation', () => {
   assert.ok(organize.includes('const [wizardStep, setWizardStep] = useState<OrganizerStep>(0)'));
-  assert.ok(organize.includes('Step {wizardStep + 1} of 3'));
+  assert.ok(organize.includes('accessibilityValue={{min:1,max:3,now:wizardStep+1}}'));
   assert.ok(organize.includes('ORGANIZER_STEPS.map('));
   assert.ok(organize.includes('wizardStep === 0 && <View'));
   assert.ok(organize.includes('wizardStep === 1 && <View'));

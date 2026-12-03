@@ -12,4 +12,4 @@ export function bookingTimeParts(value:string):{hour:number;minute:number} {
   return formatBookingTime(hour,minute)?{hour,minute}:{hour:12,minute:0};
 }
 export const BOOKING_HOURS=Array.from({length:24},(_,i)=>i);
-export const BOOKING_MINUTES=Array.from({length:12},(_,i)=>i*5);
+export const BOOKING_MINUTES=Array.from({length:60},(_,i)=>i);

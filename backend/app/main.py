@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn,
+from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn, HardwareEnrollmentScan, StationModeUpdate,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, QuickHeartInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -1317,8 +1317,27 @@ def assign_station(station_id: UUID, payload: StationAssignment, user: Identity 
     return rpc('assign_station', {'p_station_id': str(station_id), 'p_activity_id': str(payload.activity_id)}, user.token)
 
 
+@app.get('/api/v1/admin/stations')
+def admin_stations(response: Response, user: Identity = Depends(authenticated_user)):
+    # Contains card UIDs of recent scans: never cache.
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('admin_stations', {}, user.token)
+
+
+@app.put('/api/v1/admin/stations/{station_id}/mode')
+def set_station_mode(station_id: UUID, payload: StationModeUpdate, response: Response,
+                     user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('set_station_mode', {'p_station_id': str(station_id), 'p_mode': payload.mode}, user.token)
+
+
 @app.post('/api/v1/admin/cards', status_code=201)
-def enroll_card(payload: CardEnrollment, user: Identity = Depends(authenticated_user)):
+def enroll_card(payload: CardEnrollment, response: Response,
+                user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    if payload.username is not None:
+        return rpc('enroll_card_for_username',
+                   {'p_username': payload.username, 'p_card_uid': payload.card_uid}, user.token)
     return rpc('enroll_card', {'p_user_id': str(payload.user_id), 'p_card_uid': payload.card_uid}, user.token)
 
 
@@ -1336,6 +1355,11 @@ def hardware_assignment(key: str = Depends(device_key)):
 def hardware_check_in(payload: HardwareCheckIn, key: str = Depends(device_key)):
     return rpc('hardware_check_in', {'p_activity_id': str(payload.activity_id),
                                    'p_device_key': key, 'p_card_uid': payload.card_uid})
+
+
+@app.post('/api/v1/hardware/enrollment-scan')
+def hardware_enrollment_scan(payload: HardwareEnrollmentScan, key: str = Depends(device_key)):
+    return rpc('hardware_enrollment_scan', {'p_device_key': key, 'p_card_uid': payload.card_uid})
 
 # Keep the teammate's Swagger Bearer authorization support, but annotate the
 # actual operation security instead of locking public discovery/registration.

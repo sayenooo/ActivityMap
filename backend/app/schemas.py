@@ -264,7 +264,33 @@ class HardwareCheckIn(CardInput):
 
 
 class CardEnrollment(CardInput):
-    user_id: UUID
+    # Exactly one of user_id / username identifies the account to link.
+    user_id: UUID | None = None
+    username: str | None = None
+
+    @field_validator('username')
+    @classmethod
+    def valid_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        name = value.lower().strip().removeprefix('@')
+        if not re.fullmatch(r'[a-z][a-z0-9_]{2,29}', name):
+            raise ValueError('Username must start with a letter and contain 3–30 letters, numbers or underscores')
+        return name
+
+    @model_validator(mode='after')
+    def exactly_one_target(self):
+        if (self.user_id is None) == (self.username is None):
+            raise ValueError('Provide either user_id or username')
+        return self
+
+
+class HardwareEnrollmentScan(CardInput):
+    pass
+
+
+class StationModeUpdate(Request):
+    mode: Literal['EVENT', 'ENROLLMENT']
 
 
 class StationAssignment(Request):

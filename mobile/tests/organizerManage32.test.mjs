@@ -79,7 +79,7 @@ test('Event actions and stations are independent collapsed disclosures', () => {
   assert.ok(panel.includes('{showEventActions && <View style={styles.managementActions}>'));
   assert.ok(panel.includes("changeState('COMPLETED')"));
   assert.ok(panel.includes("changeState('CANCELLED')"));
-  assert.ok(panel.includes('accessibilityLabel="Toggle RFID stations"'));
+  assert.ok(panel.includes('accessibilityLabel="Toggle check-in station"'));
   assert.ok(panel.includes('accessibilityState={{ expanded: showStations }}'));
   assert.ok(panel.includes('{showStations && <>'));
   assert.ok(panel.includes("request('/stations/' + station.id + '/assignment'"));
@@ -96,7 +96,7 @@ test('Manage navigation/refresh preserve selections and do not leak previous ros
   assert.ok(panel.includes('setAttendanceLoaded(attendanceOk)'));
   assert.ok(panel.includes('accessibilityLabel="Refresh attendance / stations"'));
   assert.ok(panel.includes('Attendance unavailable. Refresh attendance / stations to retry.'));
-  assert.ok(panel.includes('accessibilityLabel="Close management"'));
+  assert.ok(panel.includes('accessibilityLabel="Back to events"'));
   assert.ok(panel.includes('onManagementOpen?.(); void showDetails(activity);'));
   assert.ok(launcher.includes("$expectedManageCompactMarker = 'Compact Manage v32.0'"));
   assert.ok(launcher.includes('STALE ACTIVITYMAP COMPACT MANAGE'));

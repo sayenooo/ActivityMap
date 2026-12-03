@@ -62,10 +62,11 @@ test('Overnight events display on both local days and back-to-back ends cleanly'
   assert.deepEqual(eventsOnCalendarDay(rows,'2026-02-30'),[]);
 });
 
-test('Booking Picker v47 has all hours and 5-minute slots',()=>{
+test('Booking Picker v47 has all hours and every minute',()=>{
   assert.equal(BOOKING_HOURS.length,24);
   assert.deepEqual([BOOKING_HOURS[0],BOOKING_HOURS.at(-1)],[0,23]);
-  assert.deepEqual(BOOKING_MINUTES,[0,5,10,15,20,25,30,35,40,45,50,55]);
+  assert.equal(BOOKING_MINUTES.length,60);
+  assert.deepEqual([BOOKING_MINUTES[0],BOOKING_MINUTES.at(-1)],[0,59]);
   assert.equal(formatBookingTime(7,5),'07:05');
   assert.equal(formatBookingTime(23,55),'23:55');
   assert.equal(formatBookingTime(24,0),null);
@@ -130,6 +131,7 @@ test('Organizer uses new touch controls for all four schedule fields',()=>{
 test('Picker restricts new event date but allows manual edit',()=>{
   assert.ok(picker.includes('BOOKING_HOURS.map'));
   assert.ok(picker.includes('BOOKING_MINUTES.map'));
+  assert.ok(picker.includes('snapToInterval'));
   assert.ok(picker.includes('maxKey={isNewStart?limitKey:undefined}'));
   assert.ok(picker.includes('minKey={isNewStart?todayKey:undefined}'));
   assert.ok(picker.includes('accessibilityLabel="Done choosing time"'));

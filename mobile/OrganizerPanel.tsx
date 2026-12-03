@@ -28,6 +28,7 @@ import * as SecureStore from 'expo-secure-store';
 import {OrganizerDraftStore54} from './organizerDraftStore54';
 import type {OrganizerDraftSnapshot54} from './organizerDraftStore54';
 import type { JoinedSchedule52 } from './organizerScheduleReview52';
+import OrganizerStations from './OrganizerStations';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -77,6 +78,10 @@ export default function OrganizerPanel({
   isForeground, request, onSaved, unreadByActivity = {}, onOpenMessages, onEditorStepChange,
   onManagementOpen,
 }: Props) {
+  // Organisation nav: Events | Stations. The Stations tab exists only once the
+  // server confirms station-admin access (GET /admin/stations answers 200).
+  const [organizerTab,setOrganizerTab]=useState<'events'|'stations'>('events');
+  const [canManageStations,setCanManageStations]=useState(false);
   const [organized, setOrganized] = useState<ManagedActivity[]>([]);
   const [organizedLoaded, setOrganizedLoaded] = useState(false);
   const [organizedLoadFailed, setOrganizedLoadFailed] = useState(false);
@@ -257,9 +262,35 @@ export default function OrganizerPanel({
     return ()=>{active=false;};
   },[token,request]);
   useEffect(() => () => { detailsRequestId.current += 1; }, []);
+  useEffect(()=>{
+    let active=true;
+    void request<{stations?:unknown}>('/admin/stations',token)
+      .then(payload=>{
+        if(!active)return;
+        const allowed=!!payload&&Array.isArray(payload.stations);
+        setCanManageStations(allowed);
+        if(!allowed)setOrganizerTab('events');
+      })
+      .catch(reason=>{
+        if(!active)return;
+        // An HTTP refusal (403 for non-admins) hides the nav: Events only.
+        // A network failure keeps the last answer instead of closing the tab.
+        if(typeof (reason as {status?:unknown}|null)?.status==='number'){
+          setCanManageStations(false);
+          setOrganizerTab('events');
+        }
+      });
+    return ()=>{active=false;};
+  },[token,request]);
 
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
+    // Master / detail: the editor replaces management and the Stations tab.
+    // Unconditional: callbacks (Alert, calendar intent) may hold a stale selectedId.
+    if(next){
+      closeManagement();
+      setOrganizerTab('events');
+    }
     setDraft(next);
     setDraftSaveStatus('pending');
     setTimeInputs(next ? toTimeInputs(next) : null);
@@ -771,35 +802,39 @@ export default function OrganizerPanel({
   const canCheckIn = organizerCheckInOpen(selected, clock);
 
   return <View style={styles.section}>
-    <Text style={styles.heading}>Organize activities</Text>
-    <Text style={styles.hint}>Create campus events and manage attendance from your phone.</Text>
-    <View style={styles.organizerActions}>
-      <Pressable accessibilityRole="button"
-        accessibilityLabel={draft ? 'Close activity editor' : 'Create activity'}
-        disabled={busy} style={styles.createButton} onPress={startNewActivity}>
-        <Text style={styles.createButtonText}>{draft ? '✕ Close editor' : '+ Create activity'}</Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Refresh my events"
-        disabled={busy} style={styles.refreshButton} onPress={() => void run(refreshOrganized)}>
-        <Text style={styles.refreshButtonText}>↻ Refresh</Text>
-      </Pressable>
+    <View style={styles.organizerHeader}>
+      <Text accessibilityRole="header" style={styles.organizerTitle}>Organisation</Text>
+      {canManageStations && <View accessibilityRole="tablist" style={styles.organizerNav}>
+        {([['events', 'Events'], ['stations', 'Stations']] as const).map(([tab, label]) =>
+          <Pressable key={tab} accessibilityRole="tab" accessibilityLabel={`${label} tab`}
+            accessibilityState={{ selected: organizerTab === tab }}
+            onPress={() => setOrganizerTab(tab)}
+            style={[styles.organizerNavItem, organizerTab === tab && styles.organizerNavItemActive]}>
+            <Text style={[styles.organizerNavText,
+              organizerTab === tab && styles.organizerNavTextActive]}>{label}</Text>
+          </Pressable>)}
+      </View>}
     </View>
+    {organizerTab==='stations'&&canManageStations ?
+      <OrganizerStations token={token} request={request} isForeground={isForeground} /> : <>
     {!!error && <Text style={styles.error}>{error}</Text>}
     {busy && <ActivityIndicator />}
     {selected && <View style={styles.editor}>
       <View style={styles.managementHeader}>
-        <Text accessibilityRole="header" style={[styles.heading, styles.managementTitle]}>
-          Manage: {selected.title}
-        </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close management"
-          onPress={closeManagement} style={styles.managementClose}>
-          <Text style={styles.managementCloseText}>✕ Close</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to events"
+          onPress={closeManagement} style={styles.backButton}>
+          <Text style={styles.backButtonText}>‹ Back to events</Text>
         </Pressable>
       </View>
+      <Text accessibilityRole="header" style={[styles.heading, styles.managementTitle]} numberOfLines={2}>
+        {selected.title}
+      </Text>
       <View style={styles.managementMeta}>
-        <Text style={styles.managementStatus}>Status: {selected.status}</Text>
-        <Text style={styles.managementMetaText} numberOfLines={1}>📍 {selected.location_name}</Text>
-        <Text style={styles.managementMetaText} numberOfLines={1}>🗓 {displayEventTime(selected.start_at)}</Text>
+        <Text style={styles.managementMetaText} numberOfLines={1}>
+          <Text style={styles.managementStatus}>{organizerCardState(selected, clock).label}</Text>
+          {' · '}🗓 {displayEventTime(selected.start_at)}
+        </Text>
+        <Text style={styles.managementMetaText} numberOfLines={1}>📍 {selected.location_name || 'Location not set'}</Text>
       </View>
       {onOpenMessages && canOpenOrganizerChat(selected, clock) &&
         <Pressable accessibilityRole="button" accessibilityLabel={`Open group chat for ${selected.title}`}
@@ -960,11 +995,11 @@ export default function OrganizerPanel({
         <Text style={styles.managementRefreshText}>↻ Refresh attendance / stations</Text>
       </Pressable>
       {selected.attendance_enabled && <View style={styles.managementStations}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Toggle RFID stations"
+        <Pressable accessibilityRole="button" accessibilityLabel="Toggle check-in station"
           accessibilityState={{ expanded: showStations }}
           onPress={() => setShowStations(previous => !previous)}
           style={styles.managementDisclosure}>
-          <Text style={styles.managementDisclosureText}>RFID stations</Text>
+          <Text style={styles.managementDisclosureText}>Check-in station</Text>
           <Text style={styles.managementChevron}>{showStations ? '⌃' : '⌄'}</Text>
         </Pressable>
         {showStations && <>
@@ -980,76 +1015,48 @@ export default function OrganizerPanel({
             <Button title={station.activity_id === selected.id ? 'Reconfirm assignment' : 'Assign station'}
               disabled={busy} onPress={() => void assignStation(station)} />}
         </View>)}
+        {canManageStations && <Pressable accessibilityRole="button"
+          accessibilityLabel="Manage stations" onPress={()=>setOrganizerTab('stations')}
+          style={styles.linkButton}>
+          <Text style={styles.linkText}>Manage stations ›</Text>
+        </Pressable>}
         </>}
       </View>}
     </View>}
     {!!draftStorageNotice&&<Text style={styles.draftStorageWarning}>{draftStorageNotice}</Text>}
-    {!draft&&recoverableDraft&&<View style={styles.draftRecovery}>
-      <Text style={styles.draftRecoveryTitle}>📝 Unfinished event saved on this device</Text>
-      <Text style={styles.draftRecoveryInfo} numberOfLines={2}>
-        {recoverableDraft.draft.title.trim()||'Untitled activity'} ·
-        {' '}Step {recoverableDraft.step+1} of 3
-        {recoverableDraft.editingId?' · Edit draft':' · New event'}
-      </Text>
-      <Text style={styles.draftRecoveryInfo}>
-        Private to this account and this device. Nothing is published.
-      </Text>
-      <View style={styles.draftActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Resume saved event draft"
-          onPress={resumeOrganizerDraft54} style={styles.draftPrimaryButton}>
-          <Text style={styles.draftPrimaryText}>Resume draft</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Discard saved event draft"
-          onPress={confirmDiscardOrganizerDraft54} style={styles.draftSecondaryButton}>
-          <Text style={styles.draftSecondaryText}>Discard</Text>
-        </Pressable>
-      </View>
-    </View>}
     {draft && <View style={styles.editor}>
-      <View style={styles.wizardBanner111}>
-        <View pointerEvents="none" style={styles.wizardOrbit111}/>
-        <View pointerEvents="none" style={styles.wizardOrbitInner111}/>
-        <View style={styles.wizardBannerEyebrow111}>
-          <Text style={styles.wizardBannerEyebrowText111}>ACTIVITYMAP  /  ORGANIZE</Text>
-          <Text style={styles.wizardBannerSpark111}>✦</Text>
-        </View>
-        <Text style={styles.wizardBannerTitle111}>
-          {editing?'Make it even better.':'Bring people together.'}
-        </Text>
-        <Text style={styles.wizardBannerCaption111}>
-          {editing?'Update your activity in three easy steps.':
-            'Plan your next experience in three easy steps.'}
-        </Text>
-        <View accessible accessibilityRole="progressbar"
-          accessibilityLabel="Activity creation progress"
-          accessibilityValue={{min:1,max:3,now:wizardStep+1}}
-          style={styles.wizardProgressTrack111}>
-          <View style={[styles.wizardProgressFill111,
-            {width:wizardStep===0?'33%':wizardStep===1?'66%':'100%'}]}/>
-        </View>
-      </View>
       <View style={styles.editorTop}>
-        <Text style={styles.heading}>{editing ? 'Edit activity' : 'Create new activity'}</Text>
-        <Text style={styles.hint}>Step {wizardStep + 1} of 3 · {ORGANIZER_STEPS[wizardStep]}</Text>
-        <Text style={draftSaveStatus==='error'?styles.draftStorageWarning:styles.draftSaveHint}>
-          {draftSaveStatus==='saved'?'✓ Draft saved privately on this device':
-            draftSaveStatus==='error'?'⚠ Autosave failed; try Save & close':
-            '◷ Autosaving draft on this device…'}
+        {/* Back keeps the work: same path as Save & close, never a silent discard. */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to events and keep this draft"
+          disabled={busy} onPress={()=>{void saveAndCloseOrganizerDraft54();}}
+          style={styles.backButton}>
+          <Text style={styles.backButtonText}>‹ Back to events</Text>
+        </Pressable>
+        <Text accessibilityRole="header" style={styles.heading}>
+          {editing ? 'Edit activity' : 'Create new activity'}
         </Text>
-        <View style={styles.draftActions}>
+        <View style={styles.draftStatusRow}>
+          <Text numberOfLines={1}
+            style={[draftSaveStatus==='error'?styles.draftSaveError:styles.draftSaveHint,styles.draftStatusText]}>
+            {draftSaveStatus==='saved'?'✓ Draft saved privately on this device':
+              draftSaveStatus==='error'?'⚠ Autosave failed; try Save & close':
+              '◷ Autosaving draft on this device…'}
+          </Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Save event draft and close editor"
             disabled={busy} onPress={()=>{void saveAndCloseOrganizerDraft54();}}
-            style={styles.draftSecondaryButton}>
+            style={styles.draftInlineButton}>
             <Text style={styles.draftSecondaryText}>Save & close</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Discard current event draft"
             disabled={busy} onPress={confirmDiscardOrganizerDraft54}
-            style={styles.draftSecondaryButton}>
+            style={styles.draftInlineButton}>
             <Text style={styles.draftSecondaryText}>Discard</Text>
           </Pressable>
         </View>
       </View>
-      <View style={styles.stepTrack}>
+      <View style={styles.stepTrack} accessible accessibilityRole="progressbar"
+        accessibilityLabel="Activity creation progress"
+        accessibilityValue={{min:1,max:3,now:wizardStep+1}}>
         {ORGANIZER_STEPS.map((name, index) => <View key={name}
           accessibilityLabel={`Step ${index+1}: ${name}`}
           style={[styles.stepItem, index <= wizardStep && styles.stepItemActive,
@@ -1059,13 +1066,12 @@ export default function OrganizerPanel({
               {index<wizardStep?'✓':String(index+1)}
             </Text>
           </View>
-          <Text style={[styles.stepText, index <= wizardStep && styles.stepTextActive]}
-            numberOfLines={2}>{name}</Text>
+          {index===wizardStep && <Text style={[styles.stepText, styles.stepTextActive]}
+            numberOfLines={1}>{name}</Text>}
         </View>)}
       </View>
 
       {wizardStep === 0 && <View style={styles.editorSection}>
-        <Text style={styles.formSectionEyebrow111}>01 / THE IDEA</Text>
         <Text style={styles.formSectionTitle}>Tell people what you are planning</Text>
         <Text style={styles.hint}>Make the title clear, so students know what they are joining.</Text>
         <Text style={styles.label}>Activity title *</Text>
@@ -1093,10 +1099,6 @@ export default function OrganizerPanel({
                 draft.category === option && styles.categoryTextSelected]}>
                 {option}
               </Text>
-              <Text style={[styles.categoryArrow111,
-                draft.category === option && styles.categoryArrowActive111]}>
-                {draft.category === option?'✓':'›'}
-              </Text>
             </Pressable>)}
         </View>
         <TextInput accessibilityLabel="Activity category" style={styles.input}
@@ -1112,7 +1114,6 @@ export default function OrganizerPanel({
       </View>}
 
       {wizardStep === 1 && <View style={styles.editorSection}>
-        <Text style={styles.formSectionEyebrow111}>02 / THE PLAN</Text>
         <Text style={styles.formSectionTitle}>When and where?</Text>
         <Text style={styles.label}>Location name *</Text>
         <TextInput accessibilityLabel="Activity location name" style={styles.input}
@@ -1160,7 +1161,6 @@ export default function OrganizerPanel({
       </View>}
 
       {wizardStep === 2 && <View style={styles.editorSection}>
-        <Text style={styles.formSectionEyebrow111}>03 / READY TO GO</Text>
         <Text style={styles.formSectionTitle}>Final settings and review</Text>
         <Text style={styles.label}>Capacity</Text>
         <TextInput accessibilityLabel="Event capacity" style={styles.input}
@@ -1188,7 +1188,6 @@ export default function OrganizerPanel({
           {renderTimeInput('checkInClosesAt', 'Check-in closes')}
         </>}
         <View style={styles.reviewCard}>
-          <Text style={styles.reviewEyebrow111}>HOW OTHERS WILL SEE IT</Text>
           <Text style={styles.reviewHeading}>Preview before publishing</Text>
           <OrganizerPublicPreview53 draft={draft}
             startAt={reviewSchedule?.start??null}
@@ -1257,48 +1256,44 @@ export default function OrganizerPanel({
               <Text style={styles.primaryActionText}>{editing ? 'Save changes' : 'Publish activity'}</Text>
             </Pressable>}
       </View>
-      <Text style={styles.hint}>Draft changes stay on this screen until saved or discarded.</Text>
     </View>}
-    {organizedLoaded && organized.length > 0 && <View style={styles.hubContainer}>
-      <Text style={styles.hubHeading}>Organizer Hub</Text>
-      <View style={styles.hubMetrics}>
-        <View style={styles.hubMetric}>
-          <Text style={styles.hubMetricValue}>{hubSummary.ongoing}</Text>
-          <Text style={styles.hubMetricLabel}>Happening now</Text>
-        </View>
-        <View style={styles.hubMetric}>
-          <Text style={styles.hubMetricValue}>{hubSummary.upcoming}</Text>
-          <Text style={styles.hubMetricLabel}>Upcoming</Text>
-        </View>
-        <View style={styles.hubMetric}>
-          <Text style={styles.hubMetricValue}>{hubSummary.history}</Text>
-          <Text style={styles.hubMetricLabel}>Past / closed</Text>
-        </View>
+    {/* Master / detail: the list shows only when no event is managed or edited. */}
+    {!selected && !draft && <>
+    <View style={styles.organizerActions}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Create a new event"
+        disabled={busy} style={styles.createButton} onPress={startNewActivity}>
+        <Text style={styles.createButtonText}>+ New event</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Refresh my events"
+        disabled={busy} style={styles.refreshButton} onPress={() => void run(refreshOrganized)}>
+        <Text style={styles.refreshButtonText}>↻</Text>
+      </Pressable>
+    </View>
+    {!draft&&recoverableDraft&&<View style={styles.draftRecovery}>
+      <Text style={styles.draftRecoveryTitle}>📝 Unfinished event saved on this device</Text>
+      <Text style={styles.draftRecoveryInfo} numberOfLines={2}>
+        {recoverableDraft.draft.title.trim()||'Untitled activity'} ·
+        {' '}Step {recoverableDraft.step+1} of 3
+        {recoverableDraft.editingId?' · Edit draft':' · New event'}
+      </Text>
+      <Text style={styles.draftRecoveryInfo}>
+        Private to this account and this device. Nothing is published.
+      </Text>
+      <View style={styles.draftActions}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Resume saved event draft"
+          onPress={resumeOrganizerDraft54} style={styles.draftPrimaryButton}>
+          <Text style={styles.draftPrimaryText}>Resume draft</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Discard saved event draft"
+          onPress={confirmDiscardOrganizerDraft54} style={styles.draftSecondaryButton}>
+          <Text style={styles.draftSecondaryText}>Discard</Text>
+        </Pressable>
       </View>
-      {primaryOrganized ? <View style={styles.hubSpotlight}>
-        <Text style={styles.hubEyebrow}>
-          {organizerCardState(primaryOrganized, clock).kind === 'ongoing' ? 'HAPPENING NOW' : 'NEXT EVENT'}
-        </Text>
-        <Text numberOfLines={2} style={styles.hubEventTitle}>{primaryOrganized.title}</Text>
-        <Text numberOfLines={1} style={styles.organizedCardMeta}>📍 {primaryOrganized.location_name || 'Location not set'}</Text>
-        <Text numberOfLines={1} style={styles.organizedCardMeta}>🗓 {displayEventTime(primaryOrganized.start_at)}</Text>
-        <View style={styles.hubActions}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Manage next event: ${primaryOrganized.title}`}
-            disabled={busy} style={[styles.organizedManageButton, busy && styles.organizedActionDisabled]}
-            onPress={() => { onManagementOpen?.(); void showDetails(primaryOrganized); }}>
-            <Text style={styles.organizedManageText}>Manage event</Text>
-          </Pressable>
-          {onOpenMessages && canOpenOrganizerChat(primaryOrganized, clock) &&
-            <Pressable accessibilityRole="button" accessibilityLabel={`Open chat for next event: ${primaryOrganized.title}`}
-              disabled={busy} style={[styles.organizedSecondaryButton, busy && styles.organizedActionDisabled]}
-              onPress={() => onOpenMessages(primaryOrganized)}>
-              <Text style={styles.organizedSecondaryText}>💬 Chat</Text>
-            </Pressable>}
-        </View>
-      </View> : <Text style={styles.hint}>No active events to manage. Create an activity or review your history below.</Text>}
-      <Text style={styles.hubNote}>Only your organized events are counted. Chat access is verified by the server.</Text>
     </View>}
     <Text style={styles.heading}>My organized events</Text>
+    {organizedLoaded && organized.length > 0 && <Text style={styles.hubNote}>
+      {hubSummary.ongoing} happening now · {hubSummary.upcoming} upcoming · {hubSummary.history} past / closed
+    </Text>}
     {!organizedLoaded ? <Text style={styles.hint}>
       {organizedLoadFailed ? 'Organized events unavailable. Tap Refresh to retry.' :
         'Loading your organized events…'}
@@ -1348,17 +1343,22 @@ export default function OrganizerPanel({
       // Organizer Cards v31.0: consistent compact cards across all list filters.
       const cardStatus = organizerCardState(activity, clock);
       const unreadLabel = organizerUnreadLabel(unreadByActivity[activity.id]);
-      return <View key={activity.id} style={styles.organizedCard}>
+      // The former "Next event" hero card is now a badge on that same event.
+      const highlight = primaryOrganized?.id === activity.id ?
+        (cardStatus.kind === 'ongoing' ? 'Now' : 'Next') : null;
+      return <View key={activity.id} style={[styles.organizedCard, !!highlight && styles.organizedCardHighlight]}>
         <View style={styles.organizedCardTop}>
           <Text style={styles.organizedCardTitle} numberOfLines={2}>{activity.title}</Text>
+          {highlight ? <Text style={styles.highlightBadge}>{highlight}</Text> :
           <Text style={[styles.organizedStatus,
             (cardStatus.kind === 'upcoming' || cardStatus.kind === 'ongoing') && styles.organizedStatusActive,
             cardStatus.kind === 'cancelled' && styles.organizedStatusCancelled]}>
             {cardStatus.label}
-          </Text>
+          </Text>}
         </View>
-        <Text numberOfLines={1} style={styles.organizedCardMeta}>📍 {activity.location_name || 'Location not set'}</Text>
-        <Text numberOfLines={1} style={styles.organizedCardMeta}>🗓 {displayEventTime(activity.start_at)}</Text>
+        <Text numberOfLines={1} style={styles.organizedCardMeta}>
+          🗓 {displayEventTime(activity.start_at)} · 📍 {activity.location_name || 'Location not set'}
+        </Text>
         {!!unreadLabel && <Text style={styles.unreadNote}>{unreadLabel} group messages</Text>}
         <View style={styles.organizedCardActions}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Manage ${activity.title}`}
@@ -1387,6 +1387,8 @@ export default function OrganizerPanel({
         style={styles.organizedLoadMore}>
         <Text style={styles.organizedLoadMoreText}>Show more events</Text>
       </Pressable>}
+    </>}
+    </>}
   </View>;
 }
 
@@ -1407,30 +1409,31 @@ const styles = StyleSheet.create({
     paddingHorizontal:12,alignItems:'center',justifyContent:'center'},
   draftSecondaryText:{fontSize:12,fontWeight:'800',color:'#2e618f'},
   draftSaveHint:{fontSize:11,color:'#347855'},
+  draftSaveError:{fontSize:11,color:'#9a472a',fontWeight:'700'},
   draftStorageWarning:{fontSize:12,color:'#9a472a',backgroundColor:'#fff3e7',
     borderRadius:10,padding:10},
-  hubContainer:{borderRadius:23,padding:17,borderWidth:1,
-    borderColor:'#D8E2FF',backgroundColor:'#EFF3FF',gap:13},
-  hubHeading:{fontSize:20,fontWeight:'900',color:AM108.ink},
-  hubMetrics: { flexDirection: 'row', gap: 7 },
-  hubMetric:{flex:1,minWidth:0,paddingVertical:13,paddingHorizontal:6,
-    borderRadius:16,backgroundColor:AM108.surface,alignItems:'center',gap:6},
-  hubMetricValue:{color:AM108.primary,fontSize:24,fontWeight:'900'},
-  hubMetricLabel: { color: '#546e8a', fontSize: 10, textAlign: 'center', fontWeight: '700' },
-  hubSpotlight: { padding: 12, borderRadius: 13, backgroundColor: '#fff',
-    borderWidth: 1, borderColor: '#e1eaf5', gap: 6 },
-  hubEyebrow: { color: '#14714d', fontSize: 10, fontWeight: '800' },
-  hubEventTitle: { color: '#193c60', fontSize: 16, lineHeight: 22, fontWeight: '800' },
-  hubActions: { flexDirection: 'row', gap: 9, flexWrap: 'wrap', paddingTop: 5 },
+  draftStatusRow:{flexDirection:'row',alignItems:'center',gap:6},
+  draftStatusText:{flex:1,minWidth:0},
+  draftInlineButton:{minHeight:36,borderRadius:9,backgroundColor:'#e7f0fa',
+    paddingHorizontal:10,alignItems:'center',justifyContent:'center'},
+  organizerHeader:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',
+    flexWrap:'wrap',gap:10},
+  organizerTitle:{fontSize:22,fontWeight:'900',color:AM108.ink,letterSpacing:-0.3},
+  organizerNav:{flexDirection:'row',padding:3,borderRadius:12,backgroundColor:'#EEF2F8'},
+  organizerNavItem:{minHeight:36,paddingHorizontal:14,borderRadius:10,
+    alignItems:'center',justifyContent:'center'},
+  organizerNavItemActive:{backgroundColor:AM108.surface,borderWidth:1,borderColor:AM108.border},
+  organizerNavText:{fontSize:13,fontWeight:'700',color:AM108.muted},
+  organizerNavTextActive:{color:AM108.primaryDark,fontWeight:'900'},
+  backButton:{alignSelf:'flex-start',minHeight:40,justifyContent:'center',
+    paddingHorizontal:12,borderRadius:11,backgroundColor:'#eef3fa'},
+  backButtonText:{color:'#1769c2',fontSize:13,fontWeight:'800'},
   hubNote: { color: '#647b95', fontSize: 11 },
   hubChatShortcut: { minHeight: 44, borderRadius: 10, backgroundColor: '#e8f2ff',
     alignItems: 'center', justifyContent: 'center' },
   hubChatShortcutText: { color: '#1769c2', fontSize: 13, fontWeight: '800' },
   managementHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  managementTitle: { flex: 1, color: '#1d3b5f' },
-  managementClose: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 13,
-    borderRadius: 11, backgroundColor: '#eef3fa' },
-  managementCloseText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
+  managementTitle: { color: '#1d3b5f' },
   managementMeta: { gap: 4, paddingBottom: 4 },
   managementStatus: { color: '#1769c2', fontWeight: '800', fontSize: 12 },
   managementMetaText: { color: '#61758a', fontSize: 12 },
@@ -1446,8 +1449,11 @@ const styles = StyleSheet.create({
   managementRefreshText: { color: '#2e658f', fontSize: 12, fontWeight: '800' },
   managementStations: { gap: 9 },
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
-  organizedCard:{backgroundColor:AM108.surface,borderRadius:20,borderWidth:1,
-    borderColor:AM108.border,paddingHorizontal:16,paddingVertical:15,gap:9},
+  organizedCard:{backgroundColor:AM108.surface,borderRadius:16,borderWidth:1,
+    borderColor:AM108.border,paddingHorizontal:14,paddingVertical:12,gap:6},
+  organizedCardHighlight:{borderColor:AM108.primary,borderWidth:1.5},
+  highlightBadge:{flexShrink:0,overflow:'hidden',borderRadius:8,backgroundColor:AM108.primary,
+    color:'#FFFFFF',paddingHorizontal:9,paddingVertical:5,fontSize:10,fontWeight:'900'},
   organizedCardTop: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
   organizedCardTitle: { flex: 1, minWidth: 0, fontSize: 15, lineHeight: 21,
     color: '#1a3658', fontWeight: '800' },
@@ -1458,11 +1464,11 @@ const styles = StyleSheet.create({
   organizedStatusCancelled: { backgroundColor: '#fff0f0', color: '#a33942' },
   organizedCardMeta: { color: '#5c7087', fontSize: 12, lineHeight: 17 },
   organizedCardActions: { flexDirection: 'row', alignItems: 'center',
-    flexWrap: 'wrap', gap: 7, paddingTop: 5 },
-  organizedManageButton:{minHeight:47,paddingHorizontal:17,borderRadius:14,
+    flexWrap: 'wrap', gap: 7, paddingTop: 3 },
+  organizedManageButton:{minHeight:42,paddingHorizontal:16,borderRadius:12,
     backgroundColor:AM108.primary,justifyContent:'center',alignItems:'center'},
   organizedManageText: { color: '#fff', fontSize: 13, fontWeight: '800' },
-  organizedSecondaryButton: { minHeight: 43, paddingHorizontal: 12,
+  organizedSecondaryButton: { minHeight: 42, paddingHorizontal: 12,
     borderRadius: 11, backgroundColor: '#eef5ff', justifyContent: 'center',
     alignItems: 'center' },
   organizedSecondaryText: { color: '#1769c2', fontSize: 12, fontWeight: '800' },
@@ -1555,66 +1561,43 @@ const styles = StyleSheet.create({
     borderRadius:18,borderWidth:1,borderColor:AM108.border},
   map:{height:220,width:'100%',borderRadius:18,overflow:'hidden'},
   organizerActions: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  createButton:{flexGrow:2,minHeight:48,paddingHorizontal:16,borderRadius:15,
+  createButton:{flexGrow:1,minHeight:46,paddingHorizontal:16,borderRadius:14,
     backgroundColor:AM108.primary,alignItems:'center',justifyContent:'center'},
   createButtonText: { color: '#fff', fontSize: 14, fontWeight: '800' },
-  refreshButton: { flexGrow: 1, minHeight: 44, borderRadius: 12, paddingHorizontal: 12,
+  refreshButton: { width: 46, minHeight: 46, borderRadius: 14,
     backgroundColor: '#ebf3fd', alignItems: 'center', justifyContent: 'center' },
-  refreshButtonText: { color: '#1769c2', fontWeight: '700', fontSize: 13 },
-  wizardBanner111:{borderRadius:22,backgroundColor:AM108.ink,
-    minHeight:174,padding:19,gap:10,position:'relative',overflow:'hidden'},
-  wizardOrbit111:{position:'absolute',width:194,height:194,borderRadius:97,
-    top:-114,right:-74,backgroundColor:AM108.primary,opacity:0.88},
-  wizardOrbitInner111:{position:'absolute',width:74,height:74,borderRadius:37,
-    top:28,right:11,backgroundColor:'#7166F0',opacity:0.85},
-  wizardBannerEyebrow111:{flexDirection:'row',alignItems:'center',
-    justifyContent:'space-between',gap:8},
-  wizardBannerEyebrowText111:{color:'#DCE5FF',fontWeight:'900',
-    fontSize:9,letterSpacing:1.3},
-  wizardBannerSpark111:{color:AM108.lime,fontSize:17,fontWeight:'900'},
-  wizardBannerTitle111:{fontSize:25,lineHeight:30,fontWeight:'900',
-    color:'#FFFFFF',letterSpacing:-0.5,maxWidth:'90%'},
-  wizardBannerCaption111:{fontSize:12,color:'#D0DCF5',
-    lineHeight:17,fontWeight:'600',maxWidth:'90%'},
-  wizardProgressTrack111:{height:6,borderRadius:99,
-    backgroundColor:'#34425F',overflow:'hidden',marginTop:5},
-  wizardProgressFill111:{height:6,borderRadius:99,backgroundColor:AM108.lime},
+  refreshButtonText: { color: '#1769c2', fontWeight: '800', fontSize: 18 },
   editorTop:{gap:8,paddingHorizontal:2},
-  stepTrack:{flexDirection:'row',gap:7},
-  stepItem:{flex:1,minWidth:0,borderRadius:15,paddingVertical:11,
-    paddingHorizontal:5,backgroundColor:'#F2F4F8',alignItems:'center',gap:6,
-    borderWidth:1,borderColor:AM108.border},
+  // One compact step track: numbered dots, the current step also shows its name.
+  stepTrack:{flexDirection:'row',alignItems:'center',gap:6},
+  stepItem:{flexDirection:'row',alignItems:'center',gap:6,borderRadius:99,padding:3,
+    backgroundColor:'#F2F4F8',borderWidth:1,borderColor:AM108.border},
   stepItemActive:{backgroundColor:AM108.primarySoft,borderColor:'#D1DAFF'},
-  stepItemCurrent111:{backgroundColor:AM108.primarySoft,
-    borderColor:AM108.primary},
-  stepNumber111:{width:26,height:26,borderRadius:13,justifyContent:'center',
+  stepItemCurrent111:{flex:1,minWidth:0,paddingRight:12,
+    backgroundColor:AM108.primarySoft,borderColor:AM108.primary},
+  stepNumber111:{width:24,height:24,borderRadius:12,justifyContent:'center',
     alignItems:'center',backgroundColor:'#E0E5ED'},
   stepNumberActive111:{backgroundColor:AM108.primary},
   stepNumberText111:{fontSize:12,fontWeight:'900',color:AM108.muted},
   stepNumberTextActive111:{color:'#FFFFFF'},
-  stepText:{color:AM108.muted,fontWeight:'800',fontSize:10,
-    lineHeight:13,textAlign:'center'},
+  stepText:{flexShrink:1,color:AM108.muted,fontWeight:'800',fontSize:12},
   stepTextActive:{color:AM108.primaryDark},
-  editorSection:{gap:12,paddingTop:10},
-  formSectionEyebrow111:{fontSize:10,fontWeight:'900',letterSpacing:1.4,
-    color:AM108.primary},
-  formSectionTitle:{fontSize:19,fontWeight:'900',color:AM108.ink,
+  editorSection:{gap:10,paddingTop:4},
+  formSectionTitle:{fontSize:17,fontWeight:'900',color:AM108.ink,
     letterSpacing:-0.3},
   counter: { fontSize: 10, color: '#788ba1', textAlign: 'right', marginTop: -5 },
   descriptionInput: { minHeight: 100 },
-  categoryOptions:{flexDirection:'row',gap:9,flexWrap:'wrap'},
-  categoryOption:{flexGrow:1,flexBasis:'46%',minWidth:126,minHeight:73,
-    flexDirection:'row',alignItems:'center',gap:8,paddingHorizontal:10,
-    paddingVertical:10,borderRadius:16,backgroundColor:AM108.surface,
+  // Category pills wrap onto several lines instead of one row per category.
+  categoryOptions:{flexDirection:'row',gap:8,flexWrap:'wrap'},
+  categoryOption:{flexDirection:'row',alignItems:'center',gap:6,minHeight:42,
+    paddingLeft:5,paddingRight:12,borderRadius:99,backgroundColor:AM108.surface,
     borderWidth:1,borderColor:AM108.border},
   categoryOptionSelected:{backgroundColor:AM108.primarySoft,
     borderColor:AM108.primary},
-  categoryIcon111:{width:35,height:35,borderRadius:12,
+  categoryIcon111:{width:30,height:30,borderRadius:15,
     alignItems:'center',justifyContent:'center'},
-  categoryEmoji111:{fontSize:19},
-  categoryArrow111:{fontSize:18,fontWeight:'900',color:'#9BA7B6'},
-  categoryArrowActive111:{color:AM108.primary},
-  categoryText:{flex:1,color:AM108.ink,fontSize:12,fontWeight:'900'},
+  categoryEmoji111:{fontSize:15},
+  categoryText:{color:AM108.ink,fontSize:13,fontWeight:'800'},
   categoryTextSelected:{color:AM108.primaryDark},
   linkButton: { paddingVertical: 6 },
   linkText: { color: '#1769c2', fontWeight: '700', fontSize: 12 },
@@ -1625,8 +1608,6 @@ const styles = StyleSheet.create({
   settingText: { flex: 1, gap: 4 },
   reviewCard:{gap:9,padding:12,borderRadius:18,
     backgroundColor:'#F6F8FE',borderWidth:1,borderColor:AM108.border},
-  reviewEyebrow111:{color:AM108.primary,fontSize:9,fontWeight:'900',
-    letterSpacing:1.1},
   reviewHeading:{color:AM108.ink,fontWeight:'900',fontSize:15},
   reviewNote: { color: '#576e88', fontSize: 12, marginTop: 3 },
   scheduleReview:{backgroundColor:'#eef7f1',borderWidth:1,borderColor:'#d2e6d9',
