@@ -7,6 +7,7 @@
    with USE_OLED 0 no Adafruit library is needed. Serial always gets every message.
    Never show a card UID or a participant name on the OLED. */
 #include <WiFi.h>
+#include <WiFiMulti.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <SPI.h>
@@ -104,9 +105,15 @@ bool secureClockReady(bool screen) {
 bool connectWiFi(bool screen) {
   if (WiFi.status() != WL_CONNECTED) {
     WiFi.mode(WIFI_STA);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-    const unsigned long started = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - started < 10000) delay(100);
+    // WiFiMulti scans once and joins whichever known network is in range (strongest first).
+    static WiFiMulti wifiMulti;
+    static bool apsAdded = false;
+    if (!apsAdded) {
+      wifiMulti.addAP(WIFI_SSID, WIFI_PASSWORD);
+      if (String(WIFI_SSID_2).length()) wifiMulti.addAP(WIFI_SSID_2, WIFI_PASSWORD_2);
+      apsAdded = true;
+    }
+    wifiMulti.run(10000);
     if (WiFi.status() != WL_CONNECTED) {
       if (screen) show("Network unavailable", "Arrival NOT confirmed");
       return false;
