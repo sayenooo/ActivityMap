@@ -368,7 +368,7 @@ Même chose pour l'admin (`TOKEN_ADMIN`) et chaque participant (`TOKEN_P1`…).
 Le mode se change depuis l'app, sans re-flasher : le firmware est le même, il lit son mode auprès de l'API (relecture toutes les 5 s). Il n'y a plus de `ENROLLMENT_MODE` dans `config.h` (supprime la ligne si elle existe encore), et l'UID n'est plus jamais affiché sur le moniteur série ni sur l'OLED.
 
 1. Connecte-toi dans l'app avec un compte présent dans `private.admins` : **Organisation → Stations**.
-2. Sur la station, touche **Start enrollment**. Si un événement est assigné, l'app demande confirmation : les check-in de la station sont en pause pendant 15 min au plus. Compte jusqu'à 5 s (plus le démarrage à froid du backend) avant que l'écran passe à `Enrollment mode / Scan your card`.
+2. Sur la station, touche **Start enrollment**. (Un organisateur peut aussi lier une carte inconnue depuis l'onglet Participants, §11.8 ; l'enrôlement par l'onglet Stations reste réservé aux admins.) Si un événement est assigné, l'app demande confirmation : les check-in de la station sont en pause pendant 15 min au plus. Compte jusqu'à 5 s (plus le démarrage à froid du backend) avant que l'écran passe à `Enrollment mode / Scan your card`.
 3. Le participant est **présent**. Il passe sa carte sur la station → l'OLED affiche `Card captured / See admin app` (jamais l'UID).
 4. L'app affiche l'ID de la carte (visible 2 min). Saisis le **username** exact du participant (sans `@`, 3 à 30 caractères), puis touche **Link card**. Une fois que tu as commencé à saisir, l'ID reste figé ; si une autre carte est scannée entre-temps, l'app affiche « A new card was scanned » et bloque **Link card** jusqu'à ce que tu touches **Use new card**.
 5. Attendu : `✓ Card linked to @username`. Une carte déjà liée est signalée (« Already linked to an account ») ; une erreur 409 veut dire carte ou compte déjà lié, 403 que le compte n'est pas admin.
@@ -395,9 +395,9 @@ Règles (imposées par l'API et par la table) :
 
 (Un événement fermé, terminé, annulé ou masqué, n'est plus modifiable.)
 
-Le badge est donc accepté **de `check_in_opens_at` jusqu'à `check_in_closes_at`**. Passé `check_in_closes_at`, la station affiche `Check-in closed / See organizer`, même si l'événement n'est pas fini. La station reste réservée à l'événement jusqu'au plus tard de `end_at` et `check_in_closes_at`. Sur une base existante, appliquer dans l'ordre `database/migrations/20261203_station_modes.sql`, `20261203_checkin_no_limits.sql`, puis `20261203_station_multi_events.sql` (voir [database/README.md](../../database/README.md)).
+Le badge est donc accepté **de `check_in_opens_at` jusqu'à `check_in_closes_at`**. Passé `check_in_closes_at`, la station affiche `Check-in closed / See organizer`, même si l'événement n'est pas fini. La station reste réservée à l'événement jusqu'au plus tard de `end_at` et `check_in_closes_at`. Sur une base existante, appliquer dans l'ordre `database/migrations/20261203_station_modes.sql`, `20261203_checkin_no_limits.sql`, `20261203_station_multi_events.sql`, puis `20261207_station_single_event_participants.sql` (voir [database/README.md](../../database/README.md)).
 
-Une station peut porter plusieurs événements à la fois : le titre affiché devient `N events` (ex. `2 events`), et un scan vaut pour tous les événements de la station (la présence est écrite pour chacun où le porteur est inscrit et la fenêtre ouverte). Un événement en mode « User check (test) » accepte toute carte tant qu'il est actif : à repasser en `COMPLETED` après les essais.
+Une station porte **un seul** événement à la fois. Assigner un autre événement la déplace : elle quitte l'ancien, et le titre affiché est celui du nouvel événement. Un événement en mode « User check (test) » accepte toute carte tant qu'il est actif : à repasser en `COMPLETED` après les essais (ses scans ne vont jamais dans la file des participants, §11.8).
 
 ```bash
 # Un seul instant de référence, pour que START, OPEN et CLOSE restent cohérents.
@@ -423,9 +423,11 @@ Noter l'`id` renvoyé → `ACT1`.
 
 Depuis l'écran organisateur de l'app (la station apparaît dans la liste), ou :
 
+Seules les stations **dont tu es propriétaire** (`managed_by`, voir [database/README.md](../../database/README.md)) sont proposées, et seulement à un événement dont tu es l'organisateur. Si la station porte déjà un autre événement, l'app demande « Move station? » avant de la déplacer.
+
 ```bash
 curl -s $API/api/v1/stations -H "Authorization: Bearer $TOKEN_ORGA"
-# → [{"id":"STATION_ID","label":"Station 01","available":true,...}]
+# → [{"id":"STATION_ID","label":"Station 01","activity":null,...}]
 
 curl -s -X PUT $API/api/v1/stations/STATION_ID/assignment -H "Authorization: Bearer $TOKEN_ORGA" \
   -H "Content-Type: application/json" -d '{"activity_id":"ACT1"}'
@@ -476,15 +478,15 @@ Aucun de ces cas ne doit afficher `Arrival confirmed`.
 
 ### 11.6 Deuxième événement (réutilisation de la station)
 
-1. Terminer le premier : `curl -s -X PATCH $API/api/v1/activities/ACT1/state -H "Authorization: Bearer $TOKEN_ORGA" -H "Content-Type: application/json" -d '{"status":"COMPLETED"}'`
-2. Créer `Demo 2` (11.1), l'assigner à la même station (11.2).
-3. La station affiche le nouvel événement et **redemande `y`**. Confirmer, refaire les check-ins.
+1. Créer `Demo 2` (11.1) et l'assigner à la même station (11.2) : la station quitte `Demo 1` sans qu'il soit terminé. Terminer `Demo 1` reste recommandé pour qu'il ne serve plus : `curl -s -X PATCH $API/api/v1/activities/ACT1/state -H "Authorization: Bearer $TOKEN_ORGA" -H "Content-Type: application/json" -d '{"status":"COMPLETED"}'`
+2. La station affiche le nouvel événement et **redemande `y`**. Confirmer, refaire les check-ins. Après une réassignation, la station demande encore une confirmation « y » au moniteur série quand l'event change (firmware : `confirmed = false` à chaque changement d'`activity_id`).
+3. À vérifier sur le boîtier : pendant la réassignation, une station allumée qui envoie encore l'ancien `activity_id` reçoit `409` (`stale assignment`). On ne sait pas encore si le firmware recharge seul son assignation après ce 409 : si la station reste bloquée, le noter dans `docs/STATUS.md`.
 
 ### 11.7 Mesure du délai (exigence : ≥ 9/10 essais en moins de 5 s)
 
 Chronomètre de téléphone : départ au contact carte, arrêt quand l'app affiche l'arrivée. Une arrivée ne s'efface pas (quitter/rejoindre la conserve, BR-03 et BR-09). Chaque essai demande donc un couple (événement, carte) pas encore enregistré : 3 cartes × 4 événements suffisent pour 10 essais.
 
-**Attention à la fenêtre** : la station n'accepte des badges que jusqu'à START + 30 min (environ 40 min avec la commande du 11.1). Tous les essais d'un événement doivent tenir dans ce créneau. Pour 10 essais, prévois **4 événements espacés** (3 + 3 + 3 + 1 essais) : crée chaque événement juste avant ses essais (11.1) (`Demo 1` à `Demo 4`), **clôture l'événement précédent** (§11.6 étape 1, état `COMPLETED`) pour que la station ne porte plus que le nouvel événement (sinon le titre affiché serait `2 events` et chaque scan vaudrait pour les deux), puis assigne le nouveau (11.2), fais-le rejoindre par les 3 comptes (11.3), tape `y` à nouveau. Ne les crée pas tous d'avance : le premier fermerait avant la fin des suivants.
+**Attention à la fenêtre** : la station n'accepte des badges que jusqu'à START + 30 min (environ 40 min avec la commande du 11.1). Tous les essais d'un événement doivent tenir dans ce créneau. Pour 10 essais, prévois **4 événements espacés** (3 + 3 + 3 + 1 essais) : crée chaque événement juste avant ses essais (11.1) (`Demo 1` à `Demo 4`), **clôture l'événement précédent** (§11.6 étape 1, état `COMPLETED`), puis assigne le nouveau (11.2) : la station ne porte alors que ce nouvel événement, fais-le rejoindre par les 3 comptes (11.3), tape `y` à nouveau. Ne les crée pas tous d'avance : le premier fermerait avant la fin des suivants.
 
 | Essai | Carte | Délai (s) | < 5 s ? | Remarque |
 |---|---|---|---|---|
@@ -493,6 +495,26 @@ Chronomètre de téléphone : départ au contact carte, arrêt quand l'app affic
 | 10 | | | | |
 
 Reporter le tableau réel dans `docs/STATUS.md`.
+
+### 11.8 Scans à traiter (onglet Participants)
+
+Un scan qui n'est pas une arrivée (carte liée à un compte non inscrit, carte inconnue) est mis dans l'onglet **Participants** de l'événement, dans l'app organisateur. Ces scans n'arrivent dans l'onglet Participants que pendant la fenêtre de check-in ouverte : avant, le boîtier n'envoie rien. Il n'y a pas de notification système : un bandeau « New scan at … » et le badge « Participants (N) » apparaissent quand l'écran Organisation est ouvert (rafraîchissement de la file toutes les 5 s).
+
+Trois cas :
+
+1. **Inscrit** : pas de file. L'arrivée est écrite à l'instant (`RFID`). L'onglet Participants montre la liste arrivé / pas arrivé.
+2. **Carte liée à un compte non inscrit** : la station affiche `Not registered` / `for this event`. La ligne `@username` « Not registered » a le bouton **Add to event** : l'organisateur inscrit le participant (la capacité est respectée). L'arrivée n'est pas écrite à ce moment : le participant repasse sa carte, la station affiche `Arrival confirmed`, et l'app « Arrival confirmed · RFID ».
+3. **Carte inconnue** : la station affiche `Unknown card` / `See organizer`. La ligne « Participant without account » montre l'UID. Un tap ouvre un champ username ; l'organisateur choisit **Link and register** (lie la carte et inscrit le compte) ou **Link only** (lie seulement ; au scan suivant, la station affiche le cas 2).
+
+Règles :
+- l'organisateur ne lie que les cartes captées par **une de ses stations**, pendant que l'événement est **en cours** ;
+- le username doit être exact (pas de recherche approchante) et le compte ne doit avoir encore aucune carte ;
+- **une carte liée le reste** : il n'y a pas de déliaison dans l'app (seul un admin peut intervenir, en SQL). Vérifie le username avant de toucher le bouton : une faute lie la carte au mauvais compte ;
+- **Link and register** sur un événement complet n'enregistre rien et ne lie pas la carte : elle reste dans la file ;
+- les événements en mode TEST n'alimentent pas la file, et la file d'un événement terminé ou annulé est vidée ;
+- l'UID n'apparaît que dans l'app organisateur, jamais sur l'OLED, et il est effacé de la file dès que la carte est liée.
+
+Le firmware ne change pas pour ce parcours.
 
 ---
 
@@ -565,14 +587,14 @@ Voir le tableau des messages du §8. L'écran n'affiche **jamais** l'UID d'une c
 2. **Backend en HTTPS** (tunnel ou déploiement) : `/health` → `{"status":"ok"}`, `/ready` → `{"status":"ready"}`.
 3. **Supabase de test** : `database/schema.sql` appliqué, *Confirm email* désactivé ; `backend/.env` rempli.
 4. **App mobile** : `mobile/.env` avec `EXPO_PUBLIC_ACTIVITYMAP_API_BASE_URL=<même URL HTTPS que dans config.h>`, app relancée (§5.2) ; le téléphone et la station doivent passer par le même backend, donc le même projet Supabase.
-5. **Comptes** test1, test2, test3, orga et admin créés (§9.1) ; l'app organisateur est connectée avec `orga`, propriétaire de l'événement (`assign_station` l'exige).
+5. **Comptes** test1, test2, test3, orga et admin créés (§9.1) ; l'app organisateur est connectée avec `orga`, propriétaire de l'événement et de la station (`managed_by`, voir database/README.md) : `assign_station` l'exige.
 6. **Station provisionnée** : hash SHA-256 en base, secret uniquement dans `config.h` ; compte admin dans `private.admins`.
 7. **`connection_test`** : `Wi-Fi OK`, `Time sync OK`, `GET /health status = 200`, `Station key OK`.
 8. **Enrôlement des 3 cartes** depuis l'app (Organisation → Stations → Start enrollment, puis Link card) ; retour en mode event automatique ou via le bouton, sans re-flash.
 9. **Événement 1** créé avec la fenêtre du §11.1 (ouverture maintenant, fermeture START + 30 min), station assignée depuis l'app organisateur ; l'écran affiche le titre (`Event: ...` / `Organizer: type y`) ; `y` tapé → `Event confirmed`.
 10. **3 participants** rejoignent dans l'app ; chaque badge → `Arrival confirmed` (OLED et Serial) ; l'app participant affiche « Arrival confirmed · RFID » en moins de 5 s ; second passage → `Already checked in`.
 11. **Cas négatifs** du §11.5 (carte inconnue, non inscrit, pas de `y`, Wi-Fi coupé, NTP bloqué, backend arrêté, mauvaise clé, fenêtre fermée) : jamais `Arrival confirmed`.
-12. **Événement 2** : clôture du premier, réassignation de la station, nouveau `y`, check-ins OK.
+12. **Événement 2** : réassignation de la station (clôturer le premier est recommandé), nouveau `y`, check-ins OK.
 13. **10 essais chronométrés**, au moins 9 sous 5 s, avec les événements espacés du §11.7 ; tableau réel dans `docs/STATUS.md`.
 
 Références : [NXP MFRC522 datasheet](https://www.nxp.com/docs/en/data-sheet/MFRC522.pdf), [Arduino-ESP32](https://docs.espressif.com/projects/arduino-esp32/en/latest/).

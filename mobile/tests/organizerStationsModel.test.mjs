@@ -7,7 +7,8 @@ import {
   formatCountdown,
   shouldPollStations,
   enrollErrorMessage,
-  stationEventsLabel,
+  stationEventLabel,
+  moveStationPrompt,
   unassignErrorMessage,
 } from '../organizerStationsModel.ts';
 
@@ -20,7 +21,7 @@ const station = (changes = {}) => ({
   enrollment_until: '2026-12-03T12:05:00Z',
   activity_id: null,
   activity_title: null,
-  activities: [],
+  activity: null,
   last_scan: null,
   ...changes,
 });
@@ -81,11 +82,20 @@ test('shouldPollStations polls only when a station is in enrollment and the app 
   assert.equal(shouldPollStations([], true), false);
 });
 
-test('stationEventsLabel summarizes zero, one and several events', () => {
-  const entry = title => ({ id: title, title, check_in_mode: 'STANDARD' });
-  assert.equal(stationEventsLabel([]), 'No event assigned');
-  assert.equal(stationEventsLabel([entry('Hike')]), 'Event: Hike');
-  assert.equal(stationEventsLabel([entry('Hike'), entry('Lab')]), '2 events: Hike, Lab');
+const entry = (title, id = title) => ({ id, title, check_in_mode: 'STANDARD' });
+
+test('stationEventLabel shows the event title or that none is assigned', () => {
+  assert.equal(stationEventLabel(null), 'No event assigned');
+  assert.equal(stationEventLabel(entry('Hike')), 'Event: Hike');
+});
+
+test('moveStationPrompt asks only when the station carries another event', () => {
+  assert.equal(moveStationPrompt('Door A', null, 'e2', 'Lab'), null, 'free station');
+  assert.equal(moveStationPrompt('Door A', entry('Hike', 'e2'), 'e2', 'Hike'), null, 'same event');
+  assert.equal(
+    moveStationPrompt('Door A', entry('Hike', 'e1'), 'e2', 'Lab'),
+    'Door A is used by "Hike". Move it to "Lab"?',
+  );
 });
 
 test('unassignErrorMessage maps HTTP statuses to user-facing text', () => {

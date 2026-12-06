@@ -29,7 +29,10 @@ import {OrganizerDraftStore54} from './organizerDraftStore54';
 import type {OrganizerDraftSnapshot54} from './organizerDraftStore54';
 import type { JoinedSchedule52 } from './organizerScheduleReview52';
 import OrganizerStations from './OrganizerStations';
-import { stationEventsLabel } from './organizerStationsModel';
+import { moveStationPrompt, stationEventLabel } from './organizerStationsModel';
+import { newScanAlerts, pendingCount } from './organizerParticipantsModel';
+import type { ScanAlert } from './organizerParticipantsModel';
+import OrganizerScanQueue from './OrganizerScanQueue';
 
 type TimeKey = 'startAt' | 'endAt' | 'checkInOpensAt' | 'checkInClosesAt';
 type TimeInputs = Record<TimeKey, LocalTimeParts>;
@@ -56,8 +59,7 @@ type Station = {
   id: string;
   label: string;
   activity_id: string | null;
-  activities: { id: string; title: string; check_in_mode: 'STANDARD' | 'TEST'; mine: boolean }[];
-  available: boolean;
+  activity: { id: string; title: string; check_in_mode: 'STANDARD' | 'TEST'; mine: boolean } | null;
 };
 
 type Request = <T>(path: string, token?: string, method?: string, body?: unknown) => Promise<T>;
@@ -108,6 +110,13 @@ export default function OrganizerPanel({
   const [showRoster, setShowRoster] = useState(false);
   const [showStations, setShowStations] = useState(false);
   const [showEventActions, setShowEventActions] = useState(false);
+  // Manage sub-tabs: the event itself, or its participants and scans to review.
+  const [managementTab, setManagementTab] = useState<'event' | 'participants'>('event');
+  const [scanAlerts, setScanAlerts] = useState<ScanAlert[]>([]);
+  // Events whose banner is showing; cleared per event by "Review" or when nothing is pending.
+  const [bannerIds, setBannerIds] = useState<string[]>([]);
+  const previousScanAlerts = useRef<ScanAlert[]>([]);
+  const refreshScanAlertsRef = useRef<() => void>(() => {});
   const [stations, setStations] = useState<Station[]>([]);
   const [stationsLoaded, setStationsLoaded] = useState(false);
   const [editing, setEditing] = useState<ManagedActivity | null>(null);
@@ -284,6 +293,31 @@ export default function OrganizerPanel({
       });
     return ()=>{active=false;};
   },[token,request]);
+  // Scans to review (D10): no push, only a poll every 15 s in the foreground.
+  // A network failure keeps the last answer and never raises an Alert.
+  useEffect(() => {
+    if (!isForeground) return undefined;
+    let active = true;
+    const poll = () => {
+      void request<ScanAlert[]>('/me/scan-alerts', token)
+        .then(rows => {
+          if (!active || !Array.isArray(rows)) return;
+          const fresh = newScanAlerts(previousScanAlerts.current, rows);
+          previousScanAlerts.current = rows;
+          setScanAlerts(rows);
+          setBannerIds(current => {
+            const kept = current.filter(id => rows.some(alert => alert.activity_id === id && alert.pending > 0));
+            const added = fresh.filter(alert => alert.pending > 0).map(alert => alert.activity_id);
+            return Array.from(new Set([...kept, ...added]));
+          });
+        })
+        .catch(() => { /* keep the last alerts */ });
+    };
+    refreshScanAlertsRef.current = poll;
+    poll();
+    const timer = setInterval(poll, 15000);
+    return () => { active = false; clearInterval(timer); };
+  }, [token, request, isForeground]);
 
   function openEditor(next: Draft | null, resetStep = true) {
     if(next)draftWriteSuppressedRef.current=false;
@@ -648,6 +682,7 @@ export default function OrganizerPanel({
       setShowRoster(checkInOpen);
       setShowStations(false);
       setShowEventActions(false);
+      setManagementTab('event');
     }
     setSelectedId(activity.id);
     setAttendance([]); setStations([]); setAttendanceLoaded(false); setStationsLoaded(false);
@@ -680,8 +715,7 @@ export default function OrganizerPanel({
       const stationsOk = stationResult.status === 'fulfilled' && Array.isArray(stationResult.value);
       setAttendance(attendanceOk ? attendeeResult.value : []);
       setAttendanceLoaded(attendanceOk);
-      setStations(stationsOk ?
-        stationResult.value.map(station => ({ ...station, activities: station.activities ?? [] })) : []);
+      setStations(stationsOk ? stationResult.value : []);
       setStationsLoaded(stationsOk);
       if (!attendanceOk || !stationsOk) {
         setError('Some event details could not load. Refresh attendance / stations to retry.');
@@ -701,6 +735,43 @@ export default function OrganizerPanel({
     setLoadingDetails(false); setAttendanceView('active');
     setRosterQuery(''); setRosterLimit(12);
     setShowRoster(false); setShowStations(false); setShowEventActions(false);
+    setManagementTab('event');
+  }
+
+  // Lighter than showDetails: only the attendance list, after a scan was handled.
+  async function refreshAttendance() {
+    if (!selected) return;
+    const requestId = detailsRequestId.current;
+    try {
+      const rows = await request<Attendee[]>('/activities/' + selected.id + '/attendance', token);
+      if (detailsRequestId.current !== requestId || !Array.isArray(rows)) return;
+      setAttendance(rows);
+      setAttendanceLoaded(true);
+    } catch { /* the queue reload and the next refresh will retry */ }
+  }
+
+  function scanQueueChanged() {
+    void refreshAttendance();
+    refreshScanAlertsRef.current();
+  }
+
+  // The roster lives in the Participants tab and is always open there.
+  function chooseManagementTab(tab: 'event' | 'participants') {
+    setManagementTab(tab);
+    if (tab === 'participants') setShowRoster(true);
+  }
+
+  function reviewScans(alert: ScanAlert) {
+    const activity = organized.find(item => item.id === alert.activity_id);
+    if (!activity) return;
+    if (draft) { setError('Save or discard the open draft before reviewing scans.'); return; }
+    setOrganizerTab('events');
+    setBannerIds(current => current.filter(id => id !== alert.activity_id));
+    onManagementOpen?.();
+    void showDetails(activity);
+    // Runs after showDetails reset the tab for a newly opened event.
+    setManagementTab('participants');
+    setShowRoster(true);
   }
 
   async function save() {
@@ -822,6 +893,17 @@ export default function OrganizerPanel({
     });
   }
 
+  // A station carries one event: ask before taking it away from another one.
+  function askAssignStation(station: Station) {
+    if (!selected) return;
+    const prompt = moveStationPrompt(station.label, station.activity, selected.id, selected.title);
+    if (prompt === null) { void assignStation(station); return; }
+    Alert.alert('Move station?', prompt, [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Move', onPress: () => { void assignStation(station); } },
+    ]);
+  }
+
   async function unassignStation(station: Station) {
     if (!selected) return;
     await run(async () => {
@@ -846,6 +928,17 @@ export default function OrganizerPanel({
           </Pressable>)}
       </View>}
     </View>
+    {scanAlerts.filter(alert => bannerIds.includes(alert.activity_id) &&
+        !(selectedId === alert.activity_id && managementTab === 'participants')).map(alert =>
+      <View key={alert.activity_id} accessibilityLiveRegion="polite" style={styles.scanBanner}>
+        <Text style={styles.scanBannerText}>
+          {`New scan at ${alert.title}: ${alert.pending} to review`}
+        </Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Review scans for ${alert.title}`}
+          onPress={() => reviewScans(alert)} style={styles.scanBannerButton}>
+          <Text style={styles.scanBannerButtonText}>Review</Text>
+        </Pressable>
+      </View>)}
     {organizerTab==='stations'&&canManageStations ?
       <OrganizerStations token={token} request={request} isForeground={isForeground} /> : <>
     {!!error && <Text style={styles.error}>{error}</Text>}
@@ -872,7 +965,21 @@ export default function OrganizerPanel({
           style={styles.hubChatShortcut} onPress={() => onOpenMessages(selected)}>
           <Text style={styles.hubChatShortcutText}>💬 Open group chat</Text>
         </Pressable>}
-      {selected.status === 'ACTIVE' && <>
+      <View accessibilityRole="tablist" style={styles.organizerNav}>
+        {([['event', 'Event'], ['participants', 'Participants']] as const).map(([tab, label]) => {
+          const pending = tab === 'participants' ? pendingCount(scanAlerts, selected.id) : 0;
+          const text = pending > 0 ? `${label} (${pending})` : label;
+          return <Pressable key={tab} accessibilityRole="tab" accessibilityLabel={`${text} tab`}
+            accessibilityState={{ selected: managementTab === tab }}
+            onPress={() => chooseManagementTab(tab)}
+            style={[styles.organizerNavItem, styles.managementTabItem,
+              managementTab === tab && styles.organizerNavItemActive]}>
+            <Text style={[styles.organizerNavText,
+              managementTab === tab && styles.organizerNavTextActive]}>{text}</Text>
+          </Pressable>;
+        })}
+      </View>
+      {managementTab === 'event' && selected.status === 'ACTIVE' && <>
         <Pressable accessibilityRole="button" accessibilityLabel="Toggle event actions"
           accessibilityState={{ expanded: showEventActions }}
           onPress={() => setShowEventActions(previous => !previous)} style={styles.managementDisclosure}>
@@ -888,8 +995,8 @@ export default function OrganizerPanel({
         </View>}
       </>}
       {loadingDetails && <ActivityIndicator />}
-      <Text style={styles.label}>Attendance</Text>
-      {attendanceLoaded && <>
+      {managementTab === 'event' && <Text style={styles.label}>Attendance</Text>}
+      {managementTab === 'event' && attendanceLoaded && <>
         <View style={styles.attendanceSummary}>
           <View style={styles.attendanceMetric}>
             <Text style={styles.attendanceMetricValue}>{attendanceSummary.active}</Text>
@@ -920,7 +1027,8 @@ export default function OrganizerPanel({
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Review waiting arrivals"
             style={styles.quickWaitingButton}
-            onPress={() => { setShowRoster(true); setAttendanceView('awaiting'); setRosterLimit(12); setRosterQuery(''); }}>
+            onPress={() => { setShowRoster(true); setAttendanceView('awaiting'); setRosterLimit(12); setRosterQuery('');
+              setManagementTab('participants'); }}>
             <Text style={styles.quickWaitingButtonText}>
               Review waiting arrivals · {arrivalProgress.awaiting}
             </Text>
@@ -931,6 +1039,9 @@ export default function OrganizerPanel({
         ✓ {checkInNotice}
       </Text>}
       {!!error && attendanceLoaded && <Text style={styles.error}>{error}</Text>}
+      {managementTab === 'participants' && <>
+      <OrganizerScanQueue token={token} request={request} activity={selected}
+        isForeground={isForeground} onChanged={scanQueueChanged} />
       <Pressable accessibilityRole="button" accessibilityLabel="Toggle participant list"
         accessibilityState={{ expanded: showRoster }}
         onPress={() => setShowRoster(previous => !previous)} style={styles.managementDisclosure}>
@@ -1018,6 +1129,7 @@ export default function OrganizerPanel({
             <Text style={styles.rosterLoadMoreText}>Show more participants</Text>
           </Pressable>}
       </>}
+      </>}
       {!loadingDetails && !attendanceLoaded &&
         <Text style={styles.hint}>Attendance unavailable. Refresh attendance / stations to retry.</Text>}
       <Pressable accessibilityRole="button" accessibilityLabel="Refresh attendance / stations"
@@ -1025,7 +1137,7 @@ export default function OrganizerPanel({
         onPress={() => { void showDetails(selected); }}>
         <Text style={styles.managementRefreshText}>↻ Refresh attendance / stations</Text>
       </Pressable>
-      {selected.attendance_enabled && <View style={styles.managementStations}>
+      {managementTab === 'event' && selected.attendance_enabled && <View style={styles.managementStations}>
         <Pressable accessibilityRole="button" accessibilityLabel="Toggle check-in station"
           accessibilityState={{ expanded: showStations }}
           onPress={() => setShowStations(previous => !previous)}
@@ -1037,18 +1149,17 @@ export default function OrganizerPanel({
         {!loadingDetails && !stationsLoaded &&
           <Text style={styles.hint}>Station status unavailable. Refresh to retry.</Text>}
         {stationsLoaded && stations.length === 0 &&
-          <Text style={styles.hint}>No enabled stations are configured.</Text>}
+          <Text style={styles.hint}>You have no check-in station yet. Ask an admin to assign one to your account.</Text>}
         {stations.map(station => {
-          const linked = station.activities.some(e => e.id === selected.id);
-          const others = station.activities.filter(e => e.id !== selected.id).map(e => e.title);
+          const linked = station.activity?.id === selected.id;
           return <View key={station.id} style={styles.item}>
             <Text>{station.label}</Text>
             <Text style={styles.hint}>{linked ?
-              'Assigned to this event' + (others.length ? ' · also: ' + others.join(', ') : '') :
-              stationEventsLabel(station.activities)}</Text>
-            {selected.status === 'ACTIVE' && !linked && station.available &&
-              <Button title="Assign station" disabled={busy}
-                onPress={() => void assignStation(station)} />}
+              'Assigned to this event' :
+              stationEventLabel(station.activity)}</Text>
+            {selected.status === 'ACTIVE' && !linked &&
+              <Button title="Use for this event" disabled={busy}
+                onPress={() => askAssignStation(station)} />}
             {linked && <Button title="Remove from station" disabled={busy}
               onPress={() => void unassignStation(station)} />}
           </View>;
@@ -1497,6 +1608,13 @@ const styles = StyleSheet.create({
     alignItems: 'center' },
   managementRefreshText: { color: '#2e658f', fontSize: 12, fontWeight: '800' },
   managementStations: { gap: 9 },
+  managementTabItem: { flex: 1 },
+  scanBanner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10,
+    padding: 10, borderRadius: 12, backgroundColor: '#fff4d9', borderWidth: 1, borderColor: '#f0dcae' },
+  scanBannerText: { flex: 1, color: '#7a5513', fontSize: 13, fontWeight: '800' },
+  scanBannerButton: { minHeight: 40, paddingHorizontal: 14, borderRadius: 10,
+    backgroundColor: '#1769c2', alignItems: 'center', justifyContent: 'center' },
+  scanBannerButtonText: { color: '#fff', fontSize: 13, fontWeight: '800' },
   item: { padding: 10, backgroundColor: '#f5f8fc', borderRadius: 8, gap: 6 },
   organizedCard:{backgroundColor:AM108.surface,borderRadius:16,borderWidth:1,
     borderColor:AM108.border,paddingHorizontal:14,paddingVertical:12,gap:6},

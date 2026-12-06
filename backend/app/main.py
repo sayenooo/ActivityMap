@@ -19,7 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, Response, UploadFile, File,
 from fastapi.responses import HTMLResponse, FileResponse
 
 from .db import authenticated_user, device_key, new_client, rpc
-from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, HardwareCheckIn, HardwareEnrollmentScan, StationModeUpdate,
+from .schemas import (ChatPinUpdate, GroupSettingsUpdate, GroupMemberAdminUpdate, MemberReport, BlockAction, SavedGroupInput, SavedDirectInput, DirectMessageInput, FriendAction, AvatarUpload, ActivityInput, ActivityState, CardEnrollment, ScanCardLink, HardwareCheckIn, HardwareEnrollmentScan, StationModeUpdate,
                       CompletePasswordReset, ForgotPassword, Identity, Login, MessageInput, MessageEditInput, ReactionInput, QuickHeartInput, ProfileUpdate, SocialProfileUpdate, Refresh, Register, StationAssignment, UsernameUpdate)
 
 logger = logging.getLogger('uvicorn.error')  # Uses Uvicorn's configured Render console handler
@@ -1345,6 +1345,33 @@ def enroll_card(payload: CardEnrollment, response: Response,
         return rpc('enroll_card_for_username',
                    {'p_username': payload.username, 'p_card_uid': payload.card_uid}, user.token)
     return rpc('enroll_card', {'p_user_id': str(payload.user_id), 'p_card_uid': payload.card_uid}, user.token)
+
+
+@app.get('/api/v1/activities/{activity_id}/scan-queue')
+def activity_scan_queue(activity_id: UUID, response: Response, user: Identity = Depends(authenticated_user)):
+    # Contains card UIDs of unknown cards: never cache. The database allows the organizer only.
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('activity_scan_queue', {'p_activity_id': str(activity_id)}, user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/scan-queue/{scan_id}/participant', status_code=201)
+def add_scanned_participant(activity_id: UUID, scan_id: UUID, user: Identity = Depends(authenticated_user)):
+    return rpc('add_scanned_participant',
+               {'p_activity_id': str(activity_id), 'p_scan_id': str(scan_id)}, user.token)
+
+
+@app.post('/api/v1/activities/{activity_id}/scan-queue/{scan_id}/card-link', status_code=201)
+def link_scanned_card(activity_id: UUID, scan_id: UUID, payload: ScanCardLink, response: Response,
+                      user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('link_scanned_card', {'p_activity_id': str(activity_id), 'p_scan_id': str(scan_id),
+                                     'p_username': payload.username, 'p_register': payload.register_event}, user.token)
+
+
+@app.get('/api/v1/me/scan-alerts')
+def scan_alerts(response: Response, user: Identity = Depends(authenticated_user)):
+    response.headers['Cache-Control'] = 'no-store'
+    return rpc('organizer_scan_alerts', {}, user.token)
 
 
 @app.delete('/api/v1/admin/activities/{activity_id}')

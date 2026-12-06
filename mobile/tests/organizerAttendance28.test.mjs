@@ -68,7 +68,7 @@ test('Organizer Dashboard 28.0 keeps manage/confirm-arrival flows and readable f
   assert.ok(organizer.includes('Manually confirm arrival'));
   assert.ok(organizer.includes("'/attendance/' + person.user_id, token, 'POST'"));
   assert.ok(organizer.includes('Refresh attendance / stations'));
-  assert.ok(organizer.includes('No enabled stations are configured.'));
+  assert.ok(organizer.includes('You have no check-in station yet. Ask an admin to assign one to your account.'));
   assert.ok(organizer.includes('Station status unavailable. Refresh to retry.'));
   assert.ok(launcher.includes("$expectedOrganizerMarker = 'Organizer Dashboard v28.0'"));
   assert.ok(launcher.includes('STALE ACTIVITYMAP ORGANIZER DASHBOARD'));

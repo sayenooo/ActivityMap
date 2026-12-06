@@ -99,6 +99,9 @@ def test_firmware_reads_existing_response_keys(firmware, schema):
     for key in ('activity_id', 'title', 'check_in_open', 'mode'):
         assert f"'{key}'" in assignment, f'{key} absent de hardware_assignment'
         assert f'"{key}"' in firmware, f'{key} non lu par le firmware'
+    # Mono-event stations: the firmware must not depend on a multi-event `events` list.
+    assert '"events"' not in firmware
+    assert '"accepted"' not in firmware
     arrival = function_body(schema, 'private.record_arrival')
     for key in ('checked_in', 'duplicate'):
         assert f"'{key}'" in arrival, f'{key} absent de record_arrival'

@@ -290,6 +290,22 @@ class CardEnrollment(CardInput):
         return self
 
 
+class ScanCardLink(Request):
+    # Organizer links a scanned unknown card to an account (exact username).
+    # Python name avoids shadowing BaseModel.register; the JSON key stays "register".
+    model_config = ConfigDict(extra='forbid', populate_by_name=True)
+    username: str
+    register_event: bool = Field(alias='register')
+
+    @field_validator('username')
+    @classmethod
+    def valid_username(cls, value: str) -> str:
+        name = value.lower().strip().removeprefix('@')
+        if not re.fullmatch(r'[a-z][a-z0-9_]{2,29}', name):
+            raise ValueError('Username must start with a letter and contain 3–30 letters, numbers or underscores')
+        return name
+
+
 class HardwareEnrollmentScan(CardInput):
     pass
 

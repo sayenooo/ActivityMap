@@ -81,8 +81,8 @@ Manual enrollment (card ID typed in the app) accepts any valid hex ID, but a pho
 3. Participant has already joined in the app, then taps their linked card during the window.
 4. Firmware refreshes the assignment and sends `activity_id` and `card_uid` to `/api/v1/hardware/check-in`, with `X-Device-Key`.
 5. Success is printed only after the server confirms it. The app polls the selected event's own participation. Measure the complete tap-to-screen delay.
-6. A station can now carry several live events at once. Assigning a second event does not remove the first: the title then reads `N events` (e.g. `2 events`) and the station's `activity_id` stays the first assigned event, so the `y` confirmation is kept. Removing an event is done in the app (Organisation → Stations → Remove). Removing the first event changes that `activity_id`, so the `y` must be typed again.
-7. One scan counts for every live event of the station: a participant registered to two open STANDARD events is recorded present for both at once. A TEST event accepts any card (see below). The station shows "Arrival confirmed" if at least one event accepts; otherwise the most precise refusal.
+6. A station serves one event at a time: one station = one event. Reassigning it from Manage gives it the new event and the previous event loses it. Removing the event is also done in the app (Organisation → Stations → Remove). When the event changes, the station asks for the `y` confirmation again in Serial Monitor.
+7. A scan counts for the station's event only. A TEST event accepts any card (see below). The station shows "Arrival confirmed" if the event accepts; otherwise the most precise refusal.
 
 **Test mode ("User check (test)")**: only an administrator can set it on an event. Every card is accepted while the event is live, with no check-in window; presence is recorded only for the event's active participants. Forgetting a TEST event on a shared station is risky: the station then confirms arrivals even when the real event is closed. Set it back to COMPLETED (or unassign it) after the tests.
 

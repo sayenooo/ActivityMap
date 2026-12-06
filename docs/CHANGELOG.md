@@ -1,3 +1,4 @@
+- 2026-12-07 — ActivityMap stations: one event per station (a new assignment moves the station), station owner via `stations.managed_by`, organizer Participants tab for scans to review (not registered and unknown cards, link and register), reviewed migration `20261207_station_single_event_participants.sql` to apply after the 3 December migrations; documentation updated, firmware unchanged.
 - 2026-11-17 — Explore 18.0: account-synced Favorite Activities with ⭐ save/unsave in Activity Details, Explore Favorites filter in Map/List, strict active-visibility checks, stale cleanup, account isolation and regression tests.
 - 2026-11-17 — DM 17.0: persistent emoji reactions with safe own selection and counts, account-authorized SQL toggle, no direct table grants, client action and regression tests.
 - 2026-11-17 — DM 16.0: true same-thread message replies with swipe, quote preview, cancel and preserved draft; authenticated friend-scoped RPC and source UUID verification.

@@ -72,7 +72,7 @@ test('proposal rules and database access', async t => {
     await db.exec(await readFile(schemaUrl,'utf8'));
     await db.exec(`insert into auth.users values ('${owner}'),('${alice}'),('${bob}'),('${admin}');
       insert into private.admins values ('${admin}');
-      insert into public.stations(id,label,device_secret_hash) values ('${station}','Station 01',encode(extensions.digest('${key}','sha256'),'hex'));`);
+      insert into public.stations(id,label,device_secret_hash,managed_by) values ('${station}','Station 01',encode(extensions.digest('${key}','sha256'),'hex'),'${owner}');`);
     await as(owner);
     const event = await call('save_activity',[null,details()]);
     const second = await call('save_activity',[null,details({title:'Second activity'})]);
@@ -153,18 +153,35 @@ test('proposal rules and database access', async t => {
       assert.equal(changed.start_at, exact.start_at);
       assert.equal(changed.end_at, exact.end_at);
     });
-    await t.test('only owner assigns a station; several own events share it; another organizer cannot join', async () => {
-      await as(bob); await assert.rejects(call('assign_station',[station,event.id]), /owner required/);
-      await as(owner); await call('assign_station',[station,event.id]);
-      assert.deepEqual((await call('assign_station',[station,second.id])).activity_ids,[event.id,second.id]);
-      // Assigning again is idempotent and keeps the order.
-      assert.deepEqual((await call('assign_station',[station,event.id])).activity_ids,[event.id,second.id]);
-      await as(bob); await assert.rejects(call('assign_station',[station,bobEvent.id]), /another active event/);
-      // The station manager (any admin while managed_by is null) may add its own event next to another organizer's.
+    await t.test('only owner assigns a station; assigning another own event moves the station; a non-owner organizer gets station unavailable', async () => {
+      const links = async () => (await rowsOf('select activity_id from public.station_activities where station_id=$1',[station]))
+        .map(r => r.activity_id);
+      // Not the station owner: same answer as a missing station.
+      await as(bob);
+      await assert.rejects(call('assign_station',[station,bobEvent.id]), /station unavailable/);
+      await assert.rejects(call('assign_station',[station,event.id]), /station unavailable/);
+      assert.equal((await call('available_stations')).length,0, 'bob owns no station');
+      await as(owner);
+      await assert.rejects(call('assign_station',['00000000-0000-0000-0000-0000000000ff',event.id]), /station unavailable/);
+      // Owner of the station but not of the event.
+      await assert.rejects(call('assign_station',[station,bobEvent.id]), /owner required/);
+      assert.deepEqual(await call('assign_station',[station,event.id]),
+        {assigned:true,station_id:station,activity_id:event.id,previous_activity_id:null});
+      // Another own event: the station leaves the first one.
+      assert.equal((await call('assign_station',[station,second.id])).previous_activity_id,event.id);
+      assert.deepEqual(await links(),[second.id]);
+      // Assigning again is idempotent.
+      await as(owner);
+      assert.equal((await call('assign_station',[station,second.id])).previous_activity_id,null);
+      assert.deepEqual(await links(),[second.id]);
+      // An admin does not manage a station owned by an organizer.
       await as(admin);
       const adminEvent = await call('save_activity',[null,details({title:'Admin event'})]);
-      assert.deepEqual((await call('assign_station',[station,adminEvent.id])).activity_ids,[event.id,second.id,adminEvent.id]);
-      await call('unassign_station',[station,adminEvent.id]);
+      await assert.rejects(call('assign_station',[station,adminEvent.id]), /station unavailable/);
+      // Back to the first event for the next tests.
+      await as(owner);
+      assert.equal((await call('assign_station',[station,event.id])).previous_activity_id,second.id);
+      assert.deepEqual(await links(),[event.id]);
     });
     await t.test('card links and device secrets are private; admin enrolls a card', async () => {
       await as(alice); await assert.rejects(call('enroll_card',[alice,card]));
@@ -194,6 +211,8 @@ test('proposal rules and database access', async t => {
         return (await db.query('select count(*)::int as n from private.station_scans')).rows[0].n;
       };
       await sudo(`insert into public.account_usernames(user_id,username) values ('${bob}','bob_9')`);
+      // Shared admin pool for this test (restored to the organizer at the end).
+      await sudo(`update public.stations set managed_by=null where id='${station}'`);
 
       // Non-admins: no station list, no mode switch, no username enrollment, no device call, no scan table.
       await as(alice);
@@ -215,6 +234,7 @@ test('proposal rules and database access', async t => {
       assert.equal(row.id,station); assert.equal(row.label,'Station 01'); assert.equal(row.mode,'EVENT');
       assert.equal(row.enrollment_until,null); assert.equal(row.activity_id,event.id);
       assert.equal(typeof row.activity_title,'string'); assert.equal(row.last_scan,null);
+      assert.equal(row.activity.id,event.id); assert.equal('activities' in row,false);
       await assert.rejects(call('set_station_mode',[station,'FOO']), /invalid station mode/);
       await as(null,'anon');
       await assert.rejects(call('hardware_enrollment_scan',[key,newCard]), /not in enrollment mode/);
@@ -307,7 +327,7 @@ test('proposal rules and database access', async t => {
         /station manager required/);
       await sudo(`update public.stations set managed_by='${admin}' where id='${station}'`);
       await as(admin); assert.equal((await call('admin_stations')).stations.length,1);
-      await sudo(`update public.stations set managed_by=null where id='${station}'`);
+      await sudo(`update public.stations set managed_by='${owner}' where id='${station}'`);
     });
     await t.test('leaving removes chat access while preserving recorded attendance', async () => {
       await as(alice);
@@ -348,8 +368,9 @@ test('proposal rules and database access', async t => {
       await as(alice); await assert.rejects(call('chat_access',[event.id]));
       assert.equal((await db.query('select * from public.messages')).rows.length,0);
     });
-    await t.test('station reuse: a removed event is refused, the remaining one is accepted', async () => {
+    await t.test('station reuse: a removed event is refused, the newly assigned one is accepted', async () => {
       await as(owner); await call('unassign_station',[station,event.id]);
+      await call('assign_station',[station,second.id]);
       await as(alice); await call('join_activity',[second.id]);
       await as(null,'anon'); await assert.rejects(call('hardware_check_in',[event.id,key,card]), /stale assignment/);
       assert.equal((await call('hardware_check_in',[second.id,key,card])).checked_in,true);
@@ -374,7 +395,7 @@ test('proposal rules and database access', async t => {
     await t.test('a check-in window outlasting end_at keeps scans, manual arrival and the station usable', async () => {
       const lateStation = '00000000-0000-0000-0000-000000000006';
       const lateKey = 'late-device-key-with-more-than-32-characters';
-      await sudo(`insert into public.stations(id,label,device_secret_hash) values ('${lateStation}','Station 02',encode(extensions.digest('${lateKey}','sha256'),'hex'))`);
+      await sudo(`insert into public.stations(id,label,device_secret_hash,managed_by) values ('${lateStation}','Station 02',encode(extensions.digest('${lateKey}','sha256'),'hex'),'${owner}')`);
       await as(owner);
       const long = await call('save_activity',[null,details({title:'Long window',check_in_closes_at:iso(48*60)})]);
       const other = await call('save_activity',[null,details({title:'Other event'})]);
@@ -384,32 +405,32 @@ test('proposal rules and database access', async t => {
       const listed = async () => (await call('available_stations')).find(s=>s.id===lateStation);
       await as(owner);
       await call('assign_station',[lateStation,long.id]);
-      assert.equal((await listed()).available,true, 'the organizer may add another own event');
+      assert.equal((await listed()).activity.id,long.id, 'the event stays on the station after end_at');
       await as(bob);
-      assert.equal((await listed()).available,false);
-      await assert.rejects(call('assign_station',[lateStation,bobEvent.id]), /another active event/);
+      assert.equal(await listed(),undefined, 'another organizer does not see the station');
+      await assert.rejects(call('assign_station',[lateStation,bobEvent.id]), /station unavailable/);
       await as(owner);
       assert.equal((await call('manual_check_in',[long.id,bob])).method,'MANUAL');
       await as(null,'anon');
       assert.equal((await call('hardware_assignment',[lateKey])).check_in_open,true);
       assert.equal((await call('hardware_check_in',[long.id,lateKey,card])).checked_in,true);
       await sudo(`update public.activities set check_in_opens_at=now()-interval '2 hours',check_in_closes_at=now()-interval '1 hour' where id='${long.id}'`);
-      await as(bob);
-      assert.equal((await listed()).available,true, 'a finished event no longer holds the station');
       await as(owner);
+      assert.equal((await listed()).activity,null, 'a finished event no longer holds the station');
       await assert.rejects(call('assign_station',[lateStation,long.id]), /event not eligible/);
-      await call('assign_station',[lateStation,other.id]);
+      // The finished event is not reported as moved.
+      assert.equal((await call('assign_station',[lateStation,other.id])).previous_activity_id,null);
     });
 
     const multiStation = '00000000-0000-0000-0000-000000000007';
     const multiKey = 'multi-device-key-with-more-than-32-characters';
     let morning, evening;
-    await t.test('one scan checks in every live event of the station where the holder is registered', async () => {
-      await sudo(`insert into public.stations(id,label,device_secret_hash) values ('${multiStation}','Station 03',encode(extensions.digest('${multiKey}','sha256'),'hex'))`);
+    await t.test('a station carries one event: its title on the device, a reassignment makes the old event stale', async () => {
+      await sudo(`insert into public.stations(id,label,device_secret_hash,managed_by) values ('${multiStation}','Station 03',encode(extensions.digest('${multiKey}','sha256'),'hex'),'${owner}')`);
       await as(null,'anon');
       let assignment = await call('hardware_assignment',[multiKey]);
       assert.equal(assignment.activity_id,null); assert.equal(assignment.title,null);
-      assert.equal(assignment.check_in_open,false); assert.deepEqual(assignment.events,[]);
+      assert.equal(assignment.check_in_open,false); assert.equal('events' in assignment,false);
 
       await as(owner);
       morning = await call('save_activity',[null,details({title:'Morning'})]);
@@ -419,83 +440,92 @@ test('proposal rules and database access', async t => {
       await as(null,'anon');
       assignment = await call('hardware_assignment',[multiKey]);
       assert.equal(assignment.activity_id,morning.id); assert.equal(assignment.title,'Morning');
-      await as(owner); await call('assign_station',[multiStation,evening.id]);
+      assert.equal(assignment.check_in_open,true);
+      await as(alice); await call('join_activity',[morning.id]); await call('join_activity',[evening.id]);
+
+      // Reassignment: the station moves to the evening; the device's morning activity_id is stale.
+      await as(owner);
+      assert.equal((await call('assign_station',[multiStation,evening.id])).previous_activity_id,morning.id);
+      assert.equal((await rowsOf('select count(*)::int as n from public.station_activities where station_id=$1',
+        [multiStation]))[0].n,1);
       await as(null,'anon');
       assignment = await call('hardware_assignment',[multiKey]);
-      assert.equal(assignment.title,'2 events');
-      assert.equal(assignment.activity_id,morning.id, 'the first event stays the device activity');
-      assert.equal(assignment.check_in_open,true);
-      assert.deepEqual(assignment.events.map(e => [e.id,e.check_in_mode,e.check_in_open]),
-        [[morning.id,'STANDARD',true],[evening.id,'STANDARD',true]]);
+      assert.equal(assignment.activity_id,evening.id); assert.equal(assignment.title,'Evening');
+      assert.equal(assignment.check_in_open,true); assert.equal('events' in assignment,false);
+      await assert.rejects(call('hardware_check_in',[morning.id,multiKey,card]), /stale assignment/);
 
-      // Registered to both, both windows open: one scan, two arrivals.
-      await as(alice); await call('join_activity',[morning.id]); await call('join_activity',[evening.id]);
-      await as(null,'anon');
-      const first = await call('hardware_check_in',[morning.id,multiKey,card]);
-      assert.equal(first.checked_in,true); assert.equal(first.duplicate,false); assert.equal(first.activity_id,morning.id);
-      assert.deepEqual(first.accepted,[{activity_id:morning.id,recorded:true,duplicate:false},
-        {activity_id:evening.id,recorded:true,duplicate:false}]);
-      const rows = await rowsOf(`select attendance_status, station_id from public.participations
+      // One scan, one arrival: only the station's event.
+      const first = await call('hardware_check_in',[evening.id,multiKey,card]);
+      assert.equal(first.checked_in,true); assert.equal(first.duplicate,false); assert.equal(first.activity_id,evening.id);
+      assert.equal(first.method,'RFID'); assert.equal('accepted' in first,false);
+      const rows = await rowsOf(`select activity_id, attendance_status, station_id from public.participations
         where user_id=$1 and activity_id in ($2,$3)`,[alice,morning.id,evening.id]);
-      assert.equal(rows.length,2);
-      for (const row of rows) { assert.equal(row.attendance_status,'CHECKED_IN'); assert.equal(row.station_id,multiStation); }
-      // Any live event of the station is accepted as the device activity_id.
+      assert.equal(rows.find(r => r.activity_id === evening.id).attendance_status,'CHECKED_IN');
+      assert.equal(rows.find(r => r.activity_id === evening.id).station_id,multiStation);
+      assert.equal(rows.find(r => r.activity_id === morning.id).attendance_status,'JOINED');
       await as(null,'anon');
       const repeat = await call('hardware_check_in',[evening.id,multiKey,card]);
       assert.equal(repeat.checked_in,true); assert.equal(repeat.duplicate,true);
 
-      // Registered only where the window is closed: the precise refusal.
+      // Window closed: a member gets the exception, others their refusal.
       await as(bob); await call('join_activity',[evening.id]);
       await sudo(`update public.activities set check_in_opens_at=now()-interval '2 hours',
         check_in_closes_at=now()-interval '1 hour' where id='${evening.id}'`);
       await as(null,'anon');
-      assert.deepEqual((await call('hardware_assignment',[multiKey])).events.map(e => e.check_in_open),[true,false]);
-      await assert.rejects(call('hardware_check_in',[morning.id,multiKey,newCard]), /check-in window is closed/);
-      assert.deepEqual(await call('hardware_check_in',[morning.id,multiKey,ownerCard]),
+      assert.equal((await call('hardware_assignment',[multiKey])).check_in_open,false);
+      await assert.rejects(call('hardware_check_in',[evening.id,multiKey,newCard]), /check-in window is closed/);
+      assert.deepEqual(await call('hardware_check_in',[evening.id,multiKey,ownerCard]),
         {checked_in:false,reason:'NOT_REGISTERED'});
-      assert.deepEqual(await call('hardware_check_in',[morning.id,multiKey,'DEADBEEF']),
+      assert.deepEqual(await call('hardware_check_in',[evening.id,multiKey,'DEADBEEF']),
         {checked_in:false,reason:'UNKNOWN_CARD'});
 
-      // Enrollment mode still wins over every event.
-      await as(admin); await call('set_station_mode',[multiStation,'ENROLLMENT']);
+      // Enrollment mode still wins over the event.
+      await sudo(`update public.stations set enrollment_until=now()+interval '15 minutes' where id='${multiStation}'`);
       await as(null,'anon');
       assignment = await call('hardware_assignment',[multiKey]);
       assert.equal(assignment.mode,'ENROLLMENT'); assert.equal(assignment.check_in_open,false);
-      await assert.rejects(call('hardware_check_in',[morning.id,multiKey,card]), /station in enrollment mode/);
-      await as(admin); await call('set_station_mode',[multiStation,'EVENT']);
+      await assert.rejects(call('hardware_check_in',[evening.id,multiKey,card]), /station in enrollment mode/);
+      await sudo(`update public.stations set enrollment_until=null where id='${multiStation}'`);
     });
     await t.test('available stations, admin view and event removal', async () => {
       const find = async () => (await call('available_stations')).find(s => s.id === multiStation);
       await as(owner);
       let row = await find();
-      assert.equal(row.available,true); assert.equal(row.activity_id,morning.id);
-      assert.deepEqual(row.activities.map(e => [e.id,e.title,e.check_in_mode,e.mine]),
-        [[morning.id,'Morning','STANDARD',true],[evening.id,'Evening','STANDARD',true]]);
+      assert.equal(row.activity_id,evening.id);
+      assert.deepEqual(row.activity,{id:evening.id,title:'Evening',check_in_mode:'STANDARD',mine:true});
+      assert.equal('activities' in row,false); assert.equal('available' in row,false);
       await as(bob);
-      row = await find();
-      assert.equal(row.available,false); assert.deepEqual(row.activities.map(e => e.mine),[false,false]);
-      await as(admin);
-      assert.equal((await find()).available,true, 'the station manager may always add an event');
-      const adminRow = (await call('admin_stations')).stations.find(s => s.id === multiStation);
-      assert.equal(adminRow.activity_id,morning.id); assert.equal(adminRow.activity_title,'Morning');
-      assert.deepEqual(adminRow.activities.map(e => [e.id,e.check_in_mode,e.organizer_is_me]),
-        [[morning.id,'STANDARD',false],[evening.id,'STANDARD',false]]);
+      assert.equal(await find(),undefined, 'only the owner lists the station');
 
-      // Only the event organizer or the station manager removes an event.
-      await as(bob);
-      await assert.rejects(call('unassign_station',[multiStation,morning.id]), /owner required/);
-      await assert.rejects(call('unassign_station',['00000000-0000-0000-0000-0000000000ff',morning.id]), /station unavailable/);
+      // Shared admin pool: the admin sees it and may move it to his own event.
+      await sudo(`update public.stations set managed_by=null where id='${multiStation}'`);
       await as(admin);
-      assert.deepEqual(await call('unassign_station',[multiStation,morning.id]),
-        {unassigned:true,station_id:multiStation,activity_id:morning.id});
-      await as(null,'anon');
-      await assert.rejects(call('hardware_check_in',[morning.id,multiKey,card]), /stale assignment/);
-      const assignment = await call('hardware_assignment',[multiKey]);
-      assert.equal(assignment.activity_id,evening.id); assert.equal(assignment.title,'Evening');
+      assert.deepEqual((await find()).activity,{id:evening.id,title:'Evening',check_in_mode:'STANDARD',mine:false});
+      const adminRow = (await call('admin_stations')).stations.find(s => s.id === multiStation);
+      assert.equal(adminRow.activity_id,evening.id); assert.equal(adminRow.activity_title,'Evening');
+      assert.deepEqual(adminRow.activity,{id:evening.id,title:'Evening',check_in_mode:'STANDARD',organizer_is_me:false});
+      assert.equal('activities' in adminRow,false);
+      const poolEvent = await call('save_activity',[null,details({title:'Pool event'})]);
+      assert.equal((await call('assign_station',[multiStation,poolEvent.id])).previous_activity_id,evening.id);
+      await call('unassign_station',[multiStation,poolEvent.id]);
+      assert.equal((await call('admin_stations')).stations.find(s => s.id === multiStation).activity,null);
+      await sudo(`update public.stations set managed_by='${owner}' where id='${multiStation}'`);
+      await as(owner); await call('assign_station',[multiStation,evening.id]);
+
+      // Only the event organizer or the station owner removes an event.
+      await as(bob);
+      await assert.rejects(call('unassign_station',[multiStation,evening.id]), /owner required/);
+      await assert.rejects(call('unassign_station',['00000000-0000-0000-0000-0000000000ff',evening.id]), /station unavailable/);
       await as(owner);
-      await assert.rejects(call('unassign_station',[multiStation,morning.id]), /assignment not found/);
-      await call('unassign_station',[multiStation,evening.id]);
-      assert.deepEqual((await find()).activities,[]);
+      assert.deepEqual(await call('unassign_station',[multiStation,evening.id]),
+        {unassigned:true,station_id:multiStation,activity_id:evening.id});
+      await as(null,'anon');
+      await assert.rejects(call('hardware_check_in',[evening.id,multiKey,card]), /stale assignment/);
+      const assignment = await call('hardware_assignment',[multiKey]);
+      assert.equal(assignment.activity_id,null); assert.equal(assignment.title,null);
+      await as(owner);
+      await assert.rejects(call('unassign_station',[multiStation,evening.id]), /assignment not found/);
+      assert.equal((await find()).activity,null);
     });
     await t.test('user check (TEST): admin only, any card, no window, while ACTIVE and visible', async () => {
       const testStation = '00000000-0000-0000-0000-000000000008';
@@ -525,41 +555,52 @@ test('proposal rules and database access', async t => {
       await as(null,'anon');
       let assignment = await call('hardware_assignment',[testKey]);
       assert.equal(assignment.check_in_open,true); assert.equal(assignment.title,'User check v2');
-      assert.equal(assignment.events[0].check_in_mode,'TEST');
+      assert.equal(assignment.activity_id,trial.id); assert.equal('events' in assignment,false);
 
       // Unknown card: accepted, nothing written, no participation or card link created.
       const unknown = await call('hardware_check_in',[trial.id,testKey,'0BADCAFE']);
-      assert.equal(unknown.checked_in,true); assert.equal(unknown.duplicate,false); assert.equal(unknown.activity_id,trial.id);
-      assert.deepEqual(unknown.accepted,[{activity_id:trial.id,recorded:false,duplicate:false}]);
+      assert.deepEqual(unknown,{checked_in:true,duplicate:false,activity_id:trial.id});
       assert.deepEqual(await counts(),before);
       // Linked card of a non-participant: accepted without writing.
       await as(null,'anon');
       const stranger = await call('hardware_check_in',[trial.id,testKey,ownerCard]);
-      assert.equal(stranger.checked_in,true); assert.equal(stranger.accepted[0].recorded,false);
+      assert.equal(stranger.checked_in,true); assert.equal(stranger.attendance_status,undefined);
       assert.deepEqual(await counts(),before);
       // A participant gets an attendance record.
       await as(alice); await call('join_activity',[trial.id]);
       await as(null,'anon');
       const arrival = await call('hardware_check_in',[trial.id,testKey,card]);
       assert.equal(arrival.checked_in,true); assert.equal(arrival.attendance_status,'CHECKED_IN');
-      assert.equal(arrival.method,'RFID'); assert.equal(arrival.accepted[0].recorded,true);
+      assert.equal(arrival.method,'RFID'); assert.equal('accepted' in arrival,false);
       // Manual arrival has no window either.
       await as(bob); await call('join_activity',[trial.id]);
       await as(admin); assert.equal((await call('manual_check_in',[trial.id,bob])).method,'MANUAL');
 
       // Still accepted after end_at while ACTIVE.
-      const trial2 = await call('save_activity',[null,userCheck({title:'User check 2'})]);
-      await call('assign_station',[testStation,trial2.id]);
       await sudo(`update public.activities set start_at=now()-interval '3 hours',end_at=now()-interval '2 hours' where id='${trial.id}'`);
       await as(null,'anon');
       assert.equal((await call('hardware_check_in',[trial.id,testKey,'0BADCAFE'])).checked_in,true);
       assignment = await call('hardware_assignment',[testKey]);
-      assert.equal(assignment.check_in_open,true); assert.equal(assignment.title,'2 events');
+      assert.equal(assignment.check_in_open,true); assert.equal(assignment.title,'User check v2');
+
+      // Another event takes the station: the first one becomes stale.
+      await as(admin);
+      const trial2 = await call('save_activity',[null,userCheck({title:'User check 2'})]);
+      assert.equal((await call('assign_station',[testStation,trial2.id])).previous_activity_id,trial.id);
+      await as(null,'anon');
+      await assert.rejects(call('hardware_check_in',[trial.id,testKey,'0BADCAFE']), /stale assignment/);
+      assert.equal((await call('hardware_assignment',[testKey])).title,'User check 2');
 
       // COMPLETED or hidden: the event leaves the station.
       await as(admin); await call('set_activity_state',[trial2.id,'COMPLETED']);
       await as(null,'anon');
       await assert.rejects(call('hardware_check_in',[trial2.id,testKey,card]), /stale assignment/);
+      assert.equal((await call('hardware_assignment',[testKey])).activity_id,null);
+      await as(admin);
+      assert.equal((await call('assign_station',[testStation,trial.id])).previous_activity_id,null,
+        'a finished event is not reported as moved');
+      await as(null,'anon');
+      assert.equal((await call('hardware_assignment',[testKey])).activity_id,trial.id);
       await as(admin); await call('hide_activity',[trial.id]);
       await as(null,'anon');
       await assert.rejects(call('hardware_check_in',[trial.id,testKey,card]), /stale assignment/);
@@ -642,9 +683,11 @@ test('station modes: schema.sql and migration define the same guarded surface', 
   }
 
   // No drift: every function body of the migration is the one of the baseline, except the
-  // ones redefined later by 20261203_checkin_no_limits.sql or 20261203_station_multi_events.sql.
+  // ones redefined later by 20261203_checkin_no_limits.sql, 20261203_station_multi_events.sql
+  // or 20261207_station_single_event_participants.sql.
   const normalize = source => source.replace(/^create\s+(?:or\s+replace\s+)?function/i, 'create function').replace(/\s+/g, ' ');
-  const redefinedLater = ['public.hardware_assignment', 'public.hardware_check_in', 'public.admin_stations'];
+  const redefinedLater = ['public.hardware_assignment', 'public.hardware_check_in', 'public.admin_stations',
+    'private.manages_station', 'public.set_station_mode', 'public.enroll_card'];
   for (const name of [...STATION_NEW, ...STATION_CHANGED].filter(n => !redefinedLater.includes(n))) {
     assert.equal(normalize(fnSource(sources.migration, name)), normalize(fnSource(sources['schema.sql'], name)),
       `${name} differs between schema.sql and the migration`);
@@ -697,18 +740,31 @@ const multiMigrationUrl = new URL('../migrations/20261203_station_multi_events.s
 const MULTI_CHANGED = ['public.save_activity', 'private.record_arrival', 'public.available_stations', 'public.assign_station',
   'public.unassign_station', 'public.hardware_assignment', 'public.hardware_check_in', 'public.admin_stations',
   'private.station_event_live'];
+const singleMigrationUrl = new URL('../migrations/20261207_station_single_event_participants.sql', import.meta.url);
+// Redefined again by 20261207_station_single_event_participants.sql.
+const SINGLE_CHANGED = ['private.manages_station', 'public.set_station_mode', 'public.available_stations',
+  'public.admin_stations', 'public.assign_station', 'public.unassign_station', 'public.hardware_assignment',
+  'public.hardware_check_in', 'public.enroll_card'];
+// Added by 20261207_station_single_event_participants.sql (scan queue for the organizer).
+const SCAN_NEW = ['private.organizer_add_member', 'public.activity_scan_queue', 'public.organizer_scan_alerts',
+  'public.add_scanned_participant', 'public.link_scanned_card'];
+const SCAN_PUBLIC = ['public.activity_scan_queue(uuid)', 'public.organizer_scan_alerts()',
+  'public.add_scanned_participant(uuid,uuid)', 'public.link_scanned_card(uuid,uuid,text,boolean)'];
 
 test('station multi-events: migration matches schema.sql, replays after the 03/12 migrations and moves assignments', async () => {
   const schema = await readFile(schemaUrl,'utf8');
   const migration = await readFile(multiMigrationUrl,'utf8');
+  const singleMigration = await readFile(singleMigrationUrl,'utf8');
   for (const name of MULTI_CHANGED) {
     for (const [file, sql] of [['schema.sql', schema], ['migration', migration]]) {
       const source = fnSource(sql, name);
       assert.match(source.slice(0, source.indexOf('$$')), /security\s+definer\s+set\s+search_path\s*=\s*''/,
         `${file}: ${name} must be security definer with an empty search_path`);
     }
-    assert.equal(normalizeFn(fnSource(migration, name)), normalizeFn(fnSource(schema, name)),
-      `${name} differs between schema.sql and the migration`);
+    // A function redefined by the 07/12 migration is compared with that migration instead.
+    const latest = SINGLE_CHANGED.includes(name) ? singleMigration : migration;
+    assert.equal(normalizeFn(fnSource(latest, name)), normalizeFn(fnSource(schema, name)),
+      `${name} differs between schema.sql and its latest migration`);
   }
   assert.ok(migration.startsWith('-- Apply manually to an EXISTING ActivityMap Supabase pilot database after backup/review.'),
     'migration header');
@@ -795,5 +851,380 @@ test('station multi-events: schema.sql grants unassign_station to authenticated 
   assert.ok(!grantedTo(schema,'anon').includes('unassign_station'));
   assert.match(schema, /alter table public\.station_activities enable row level security;/);
   assert.match(schema, /revoke all on public\.station_activities from public, anon, authenticated;/);
-  assert.match(schema, /-- Legacy: always null since 20261203_station_multi_events; links live in public\.station_activities\./);
+  assert.match(schema, /-- Legacy: always null since 20261203_station_multi_events; the link lives in public\.station_activities\./);
+  assert.match(schema, /create unique index if not exists station_activities_one_per_station on public\.station_activities\(station_id\);/);
+});
+
+// Minimal session helpers for the standalone database tests below.
+const call = async (db, name, args=[]) =>
+  (await db.query(`select public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) as value`,args)).rows[0].value;
+const sessionOf = db => ({
+  sudo: async sql => { await db.exec('reset role'); return db.exec(sql); },
+  as: async (id, role='authenticated') => {
+    await db.exec(`reset role; set role ${role};`);
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id ?? '']);
+    await db.query("select set_config('request.jwt.claims',$1,false)",['{}']);
+  },
+});
+
+test('station single event: migration matches schema.sql, replays twice, keeps one assignment per station', async () => {
+  const schema = await readFile(schemaUrl,'utf8');
+  const migration = await readFile(singleMigrationUrl,'utf8');
+  for (const name of [...SINGLE_CHANGED, ...SCAN_NEW]) {
+    for (const [file, sql] of [['schema.sql', schema], ['migration', migration]]) {
+      const source = fnSource(sql, name);
+      assert.match(source.slice(0, source.indexOf('$$')), /security\s+definer\s+set\s+search_path\s*=\s*''/,
+        `${file}: ${name} must be security definer with an empty search_path`);
+    }
+    assert.equal(normalizeFn(fnSource(migration, name)), normalizeFn(fnSource(schema, name)),
+      `${name} differs between schema.sql and the migration`);
+  }
+  // Concurrent links to one account are serialized before the "already has a card" check.
+  for (const [file, sql] of [['schema.sql', schema], ['migration', migration]]) {
+    const link = fnSource(sql, 'public.link_scanned_card');
+    assert.match(link, /pg_advisory_xact_lock/, `${file}: link_scanned_card takes an advisory lock`);
+    assert.ok(link.indexOf('pg_advisory_xact_lock') < link.indexOf('user already has a card'),
+      `${file}: the lock comes before the card check`);
+  }
+  assert.ok(migration.startsWith('-- Apply manually to an EXISTING ActivityMap Supabase pilot database after backup/review.'),
+    'migration header');
+  assert.match(migration, /^begin;$/m);
+  assert.ok(migration.trimEnd().endsWith('commit;'));
+  assert.doesNotMatch(migration, /^\s*drop\s/im, 'migration drops nothing');
+  assert.doesNotMatch(migration, /create function/i, 'migration only uses create or replace');
+  assert.match(migration, /create unique index if not exists station_activities_one_per_station on public\.station_activities\(station_id\);/);
+  // Deduplication runs before the index is created.
+  assert.ok(migration.indexOf('delete from public.station_activities sa using') < migration.indexOf('create unique index'));
+  for (const message of ['owner required', 'event not eligible', 'station unavailable', 'stale assignment',
+    'device denied', 'invalid UID', 'station in enrollment mode', 'check-in window is closed', 'station manager required',
+    "'UNKNOWN_CARD'", "'NOT_REGISTERED'"]) {
+    assert.ok(migration.includes(message.startsWith("'") ? message : `'${message}'`), `migration keeps ${message}`);
+  }
+  // No multi-event leftovers in the device and station answers.
+  for (const sql of [schema, migration]) {
+    assert.ok(!fnSource(sql,'public.hardware_assignment').includes(' events'), 'no "N events" title');
+    assert.ok(!fnSource(sql,'public.hardware_check_in').includes("'accepted'"), 'no accepted[] in check-in answers');
+    assert.ok(!fnSource(sql,'public.available_stations').includes("'activities'"), 'available_stations: activity, not activities');
+    assert.ok(!fnSource(sql,'public.admin_stations').includes("'activities'"), 'admin_stations: activity, not activities');
+  }
+
+  const db = new PGlite({extensions:{pgcrypto}});
+  const { as } = sessionOf(db);
+  try {
+    await installAuthStubs(db);
+    await db.exec(schema);
+    // Back to the 03/12 baseline: the 03/12 schema had no unique index, so multi-event links can exist,
+    // and no scan queue (the migration creates it).
+    await db.exec('drop index public.station_activities_one_per_station; drop table private.event_scan_queue;');
+    await db.exec(await readFile(migrationUrl,'utf8'));
+    await db.exec(await readFile(checkInMigrationUrl,'utf8'));
+    await db.exec(await readFile(multiMigrationUrl,'utf8'));
+
+    const shared = '00000000-0000-0000-0000-0000000000b1';
+    const finishedOnly = '00000000-0000-0000-0000-0000000000b2';
+    const liveOld = '00000000-0000-0000-0000-0000000000c1';
+    const liveNew = '00000000-0000-0000-0000-0000000000c2';
+    const finished = '00000000-0000-0000-0000-0000000000c3';
+    const insertEvent = (id, title, status) => `insert into public.activities(id,organizer_id,title,category,latitude,longitude,
+        location_name,start_at,end_at,attendance_enabled,check_in_opens_at,check_in_closes_at,status)
+      values ('${id}','${owner}','${title}','Workshop',37.55,127.07,'Campus',now()-interval '10 minutes',now()+interval '2 hours',
+        true,now()-interval '15 minutes',now()+interval '30 minutes','${status}');`;
+    await db.exec(`insert into auth.users values ('${owner}');
+      ${insertEvent(liveOld,'Live old','ACTIVE')}
+      ${insertEvent(liveNew,'Live new','ACTIVE')}
+      ${insertEvent(finished,'Finished','COMPLETED')}
+      insert into public.stations(id,label,device_secret_hash) values
+        ('${shared}','Shared',encode(extensions.digest('${key}','sha256'),'hex')),
+        ('${finishedOnly}','Finished only',encode(extensions.digest('other-${key}','sha256'),'hex'));
+      -- The finished event was assigned last: a live event still wins.
+      insert into public.station_activities(station_id,activity_id,assigned_by,assigned_at) values
+        ('${shared}','${liveOld}','${owner}',now()-interval '2 hours'),
+        ('${shared}','${liveNew}','${owner}',now()-interval '1 hour'),
+        ('${shared}','${finished}','${owner}',now()),
+        ('${finishedOnly}','${finished}','${owner}',now());`);
+
+    await db.exec(migration);
+    await db.exec(migration);
+
+    const links = (await db.query('select station_id, activity_id from public.station_activities order by station_id')).rows;
+    assert.deepEqual(links.map(l => [l.station_id,l.activity_id]),[[shared,liveNew],[finishedOnly,finished]]);
+    const index = (await db.query(`select indexdef from pg_indexes
+      where schemaname='public' and indexname='station_activities_one_per_station'`)).rows;
+    assert.equal(index.length,1);
+    assert.match(index[0].indexdef,/CREATE UNIQUE INDEX .* \(station_id\)/);
+    await assert.rejects(db.exec(`insert into public.station_activities(station_id,activity_id,assigned_by)
+      values ('${shared}','${liveOld}','${owner}')`), /duplicate key value violates unique constraint "station_activities_one_per_station"/);
+
+    // The device now shows the event title.
+    await as(null,'anon');
+    const assignment = await call(db,'hardware_assignment',[key]);
+    assert.equal(assignment.activity_id,liveNew); assert.equal(assignment.title,'Live new');
+    assert.equal('events' in assignment,false);
+    await db.exec('reset role');
+
+    // Replaced functions keep their grants; the helper stays private.
+    const can = async (role, fn) => (await db.query(
+      'select has_function_privilege($1::name,$2::text,\'execute\') as ok',[role,fn])).rows[0].ok;
+    for (const fn of ['public.hardware_check_in(uuid,text,text)','public.hardware_assignment(text)']) {
+      assert.equal(await can('anon',fn),true, fn);
+    }
+    for (const fn of ['public.available_stations()','public.assign_station(uuid,uuid)','public.unassign_station(uuid,uuid)',
+      'public.admin_stations()','public.set_station_mode(uuid,text)']) {
+      assert.equal(await can('authenticated',fn),true, fn);
+      assert.equal(await can('anon',fn),false, fn);
+    }
+    for (const role of ['anon','authenticated']) {
+      assert.equal(await can(role,'private.manages_station(uuid)'),false, `${role} must not call manages_station`);
+      assert.equal(await can(role,'private.organizer_add_member(uuid,uuid)'),false, `${role} must not call organizer_add_member`);
+    }
+    // The scan queue created by the migration: private, RLS on, organizer functions for authenticated only.
+    for (const fn of SCAN_PUBLIC) {
+      assert.equal(await can('authenticated',fn),true, fn);
+      assert.equal(await can('anon',fn),false, fn);
+    }
+    for (const role of ['anon','authenticated']) {
+      const table = (await db.query(
+        'select has_table_privilege($1::name,\'private.event_scan_queue\',\'select,insert,update,delete\') as ok',[role])).rows[0].ok;
+      assert.equal(table,false, `${role} must not touch private.event_scan_queue`);
+    }
+    assert.equal((await db.query(
+      "select relrowsecurity as enabled from pg_class where oid='private.event_scan_queue'::regclass")).rows[0].enabled,true);
+  } finally { await db.close(); }
+});
+
+test('a non-admin organizer owning a station can assign it, cannot switch it to enrollment', async () => {
+  const db = new PGlite({extensions:{pgcrypto}});
+  const { sudo, as } = sessionOf(db);
+  const own = '00000000-0000-0000-0000-0000000000d1';
+  const pool = '00000000-0000-0000-0000-0000000000d2';
+  try {
+    await installAuthStubs(db);
+    await db.exec(await readFile(schemaUrl,'utf8'));
+    await sudo(`insert into auth.users values ('${owner}'),('${bob}'),('${admin}');
+      insert into private.admins values ('${admin}');
+      insert into public.stations(id,label,device_secret_hash,managed_by) values
+        ('${own}','Owned',encode(extensions.digest('${key}','sha256'),'hex'),'${owner}'),
+        ('${pool}','Pool',encode(extensions.digest('pool-${key}','sha256'),'hex'),null);`);
+
+    await as(owner);
+    const event = await call(db,'save_activity',[null,details()]);
+    // Only the owned station is listed; the admin pool is not.
+    assert.deepEqual((await call(db,'available_stations')).map(s => [s.id,s.activity]),[[own,null]]);
+    assert.deepEqual(await call(db,'assign_station',[own,event.id]),
+      {assigned:true,station_id:own,activity_id:event.id,previous_activity_id:null});
+    assert.equal((await call(db,'available_stations'))[0].activity.id,event.id);
+    await assert.rejects(call(db,'assign_station',[pool,event.id]), /station unavailable/);
+    // Enrollment and the admin station list stay admin-only.
+    await assert.rejects(call(db,'set_station_mode',[own,'ENROLLMENT']), /station manager required/);
+    await assert.rejects(call(db,'admin_stations'), /administrator required/);
+    // Neither station owner nor event organizer: no removal.
+    await as(bob);
+    await assert.rejects(call(db,'unassign_station',[own,event.id]), /owner required/);
+    // An admin neither lists nor switches a station owned by an organizer.
+    await as(admin);
+    assert.deepEqual((await call(db,'admin_stations')).stations.map(s => s.id),[pool]);
+    await assert.rejects(call(db,'set_station_mode',[own,'ENROLLMENT']), /station manager required/);
+    assert.equal((await call(db,'set_station_mode',[pool,'ENROLLMENT'])).mode,'ENROLLMENT');
+    await as(null,'anon');
+    const assignment = await call(db,'hardware_assignment',[key]);
+    assert.equal(assignment.activity_id,event.id); assert.equal(assignment.mode,'EVENT');
+  } finally { await db.close(); }
+});
+
+test('event scan queue: guarded, private and identical in schema.sql and the migration', async () => {
+  const sources = { 'schema.sql': await readFile(schemaUrl,'utf8'), migration: await readFile(singleMigrationUrl,'utf8') };
+  for (const [file, sql] of Object.entries(sources)) {
+    assert.match(sql, /create table if not exists private\.event_scan_queue/);
+    assert.match(sql, /alter table private\.event_scan_queue enable row level security;/);
+    assert.match(sql, /revoke all on private\.event_scan_queue from public, anon, authenticated;/);
+    assert.doesNotMatch(sql, /grant[^;]*event_scan_queue/i, `${file}: event_scan_queue must never be granted`);
+    // The 4 organizer functions: authenticated only; the helper is never granted.
+    const anon = grantedTo(sql,'anon'), authenticated = grantedTo(sql,'authenticated');
+    for (const signature of SCAN_PUBLIC) {
+      assert.ok(authenticated.includes(signature), `${file}: ${signature} granted to authenticated`);
+      assert.ok(!anon.includes(signature), `${file}: ${signature} not granted to anon`);
+    }
+    assert.ok(!`${anon},${authenticated}`.includes('organizer_add_member'), `${file}: organizer_add_member stays private`);
+    // Authorization is checked before any read or write.
+    for (const name of ['public.activity_scan_queue', 'public.organizer_scan_alerts',
+      'public.add_scanned_participant', 'public.link_scanned_card']) {
+      const source = fnSource(sql, name);
+      assert.match(source.slice(0, source.indexOf('$$')), /security\s+definer\s+set\s+search_path\s*=\s*''/, `${file}: ${name}`);
+      const body = source.slice(source.search(/\bbegin\b/i));
+      const guard = body.search(/private\.is_organizer\(|auth\.uid\(\) is null/);
+      const firstAccess = body.search(/\b(from|update|insert|delete)\b/i);
+      assert.ok(guard >= 0 && guard < firstAccess, `${file}: ${name} must check the caller first`);
+    }
+    // Lock order: event, then the scan row.
+    for (const name of ['public.add_scanned_participant', 'public.link_scanned_card']) {
+      const source = fnSource(sql, name);
+      const eventLock = source.indexOf('from public.activities where id=p_activity_id for update');
+      assert.ok(eventLock > 0 && eventLock < source.indexOf('from private.event_scan_queue'), `${file}: ${name} lock order`);
+    }
+    // Queued after the TEST branch (TEST creates nothing) and after the member branch.
+    const checkIn = fnSource(sql, 'public.hardware_check_in');
+    const queued = checkIn.indexOf('insert into private.event_scan_queue');
+    assert.ok(queued > checkIn.indexOf("if v_act.check_in_mode='TEST'") && queued > checkIn.indexOf('if v_member then'),
+      `${file}: hardware_check_in queues only non-members of a STANDARD event`);
+    assert.match(fnSource(sql, 'public.hardware_assignment'), /delete from private\.event_scan_queue/);
+    assert.match(fnSource(sql, 'public.enroll_card'), /update private\.event_scan_queue set user_id=p_user_id, card_uid=null/);
+  }
+});
+
+test('event scan queue: unregistered and unknown cards, organizer link and add', async () => {
+  const db = new PGlite({extensions:{pgcrypto}});
+  const { sudo, as } = sessionOf(db);
+  const rowsOf = async (sql, params=[]) => { await db.exec('reset role'); return (await db.query(sql, params)).rows; };
+  const carol = '00000000-0000-0000-0000-0000000000e1';
+  const dave = '00000000-0000-0000-0000-0000000000e2';
+  const erin = '00000000-0000-0000-0000-0000000000e3';
+  const own = '00000000-0000-0000-0000-0000000000e4';
+  const pool = '00000000-0000-0000-0000-0000000000e5';
+  const poolKey = `pool-${key}`;
+  const unknownCard = '0A1B2C3D', daveCard = '0D0E0F10', strayCard = 'EE000001', poolCard = 'FF000002';
+  const hashOf = async uid => (await rowsOf(`select encode(extensions.digest($1::text,'sha256'),'hex') as h`,[uid]))[0].h;
+  try {
+    await installAuthStubs(db);
+    await db.exec(await readFile(schemaUrl,'utf8'));
+    await sudo(`insert into auth.users values ('${owner}'),('${alice}'),('${bob}'),('${admin}'),('${carol}'),('${dave}'),('${erin}');
+      insert into private.admins values ('${admin}');
+      insert into public.account_usernames(user_id,username) values
+        ('${alice}','alice_1'),('${bob}','bob_1'),('${carol}','carol_1'),('${dave}','dave_1'),('${erin}','erin_1');
+      insert into public.stations(id,label,device_secret_hash,managed_by) values
+        ('${own}','Owned',encode(extensions.digest('${key}','sha256'),'hex'),'${owner}'),
+        ('${pool}','Pool',encode(extensions.digest('${poolKey}','sha256'),'hex'),null);`);
+    await as(admin); await call(db,'enroll_card',[alice,card]);
+    // STANDARD event, window open, capacity 2.
+    await as(owner);
+    const event = await call(db,'save_activity',[null,details()]);
+    const otherEvent = await call(db,'save_activity',[null,details({title:'Other event'})]);
+    await call(db,'assign_station',[own,event.id]);
+    const queue = async () => { await as(owner); return call(db,'activity_scan_queue',[event.id]); };
+    const scan = async (uid, k=key, activityId=event.id) => { await as(null,'anon'); return call(db,'hardware_check_in',[activityId,k,uid]); };
+
+    // 1. A linked card of a non-participant: NOT_REGISTERED, queued with its account, organizer only.
+    assert.deepEqual(await scan(card),{checked_in:false,reason:'NOT_REGISTERED'});
+    assert.deepEqual(await scan(card),{checked_in:false,reason:'NOT_REGISTERED'});
+    let rows = await queue();
+    assert.equal(rows.length,1);
+    const aliceRow = rows[0];
+    assert.equal(aliceRow.kind,'NOT_REGISTERED'); assert.equal(aliceRow.user_id,alice);
+    assert.equal(aliceRow.username,'alice_1'); assert.equal(aliceRow.card_uid,null);
+    assert.equal(aliceRow.station_label,'Owned'); assert.equal(aliceRow.scan_count,2);
+    assert.ok(Date.parse(aliceRow.last_scanned_at) >= Date.parse(aliceRow.first_scanned_at));
+    await as(bob);
+    await assert.rejects(call(db,'activity_scan_queue',[event.id]), /owner required/);
+    await assert.rejects(call(db,'add_scanned_participant',[event.id,aliceRow.id]), /owner required/);
+    await assert.rejects(call(db,'link_scanned_card',[event.id,aliceRow.id,'bob_1',true]), /owner required/);
+
+    // 3a. An unknown card: UNKNOWN_CARD, queued with its plain UID.
+    assert.deepEqual(await scan(unknownCard.toLowerCase()),{checked_in:false,reason:'UNKNOWN_CARD'});
+    rows = await queue();
+    const unknownRow = rows.find(r => r.kind === 'UNKNOWN_CARD');
+    assert.equal(unknownRow.card_uid,unknownCard); assert.equal(unknownRow.user_id,null); assert.equal(unknownRow.username,null);
+
+    // 8. Alerts: pending=2 on the event, nothing for another organizer.
+    await as(owner);
+    const alerts = await call(db,'organizer_scan_alerts');
+    assert.deepEqual(alerts.map(a => [a.activity_id,a.title,a.pending]),[[event.id,'Campus workshop',2]]);
+    assert.ok(Date.parse(alerts[0].last_scanned_at) > 0);
+    await as(bob); assert.deepEqual(await call(db,'organizer_scan_alerts'),[]);
+    await as(null,'anon'); await assert.rejects(call(db,'organizer_scan_alerts'), /permission denied/);
+
+    // 2. Add, then the next scan records the arrival.
+    await as(owner);
+    await assert.rejects(call(db,'add_scanned_participant',[event.id,unknownRow.id]), /scan not found/);
+    await assert.rejects(call(db,'add_scanned_participant',[otherEvent.id,aliceRow.id]), /scan not found/);
+    await assert.rejects(call(db,'add_scanned_participant',[event.id,'00000000-0000-0000-0000-0000000000ff']), /scan not found/);
+    assert.deepEqual(await call(db,'add_scanned_participant',[event.id,aliceRow.id]),
+      {added:true,activity_id:event.id,user_id:alice});
+    assert.deepEqual((await queue()).map(r => r.id),[unknownRow.id]);
+    const joined = await rowsOf('select attendance_status from public.participations where activity_id=$1 and user_id=$2',[event.id,alice]);
+    assert.equal(joined[0].attendance_status,'JOINED', 'adding does not record the arrival');
+    const arrival = await scan(card);
+    assert.equal(arrival.checked_in,true); assert.equal(arrival.method,'RFID');
+
+    // 3b. Link only: the card belongs to carol, enrolled by the organizer; the UID is erased.
+    await as(owner);
+    await assert.rejects(call(db,'link_scanned_card',[otherEvent.id,unknownRow.id,'carol_1',false]), /scan not found/);
+    assert.deepEqual(await call(db,'link_scanned_card',[event.id,unknownRow.id,' Carol_1 ',false]),
+      {linked:true,user_id:carol,username:'carol_1',registered:false});
+    const link = await rowsOf('select user_id, enrolled_by from public.card_links where card_hash=$1',[await hashOf(unknownCard)]);
+    assert.deepEqual(link.map(l => [l.user_id,l.enrolled_by]),[[carol,owner]]);
+    assert.deepEqual(await scan(unknownCard),{checked_in:false,reason:'NOT_REGISTERED'});
+    rows = await queue();
+    const carolRow = rows.find(r => r.id === unknownRow.id);
+    assert.equal(carolRow.kind,'NOT_REGISTERED'); assert.equal(carolRow.card_uid,null);
+    assert.equal(carolRow.user_id,carol); assert.equal(carolRow.username,'carol_1'); assert.equal(carolRow.scan_count,2);
+    assert.equal((await rowsOf('select count(*)::int as n from private.event_scan_queue where card_uid is not null'))[0].n,0);
+
+    // 4. Link and register: the next scan records the arrival.
+    assert.deepEqual(await scan(daveCard),{checked_in:false,reason:'UNKNOWN_CARD'});
+    const daveRow = (await queue()).find(r => r.card_uid === daveCard);
+    assert.deepEqual(await call(db,'link_scanned_card',[event.id,daveRow.id,'dave_1',true]),
+      {linked:true,user_id:dave,username:'dave_1',registered:true});
+    assert.equal((await queue()).some(r => r.id === daveRow.id),false);
+    assert.equal((await scan(daveCard)).checked_in,true);
+    // Capacity 2 reached (alice, dave): same message as join_activity.
+    await as(owner);
+    await assert.rejects(call(db,'add_scanned_participant',[event.id,carolRow.id]), /activity is full/);
+
+    // 5. Refused links.
+    assert.deepEqual(await scan(strayCard),{checked_in:false,reason:'UNKNOWN_CARD'});
+    const strayRow = (await queue()).find(r => r.card_uid === strayCard);
+    await as(owner);
+    await assert.rejects(call(db,'link_scanned_card',[event.id,strayRow.id,'alice_1',false]), /user already has a card/);
+    await assert.rejects(call(db,'link_scanned_card',[event.id,strayRow.id,'nobody_1',false]), /username not found/);
+    await assert.rejects(call(db,'link_scanned_card',[event.id,strayRow.id,'erin',false]), /username not found/,
+      'no prefix search');
+    // Linked by an admin in the meantime: the row shows the account, the organizer can no longer link it.
+    await as(admin); await call(db,'enroll_card',[bob,strayCard]);
+    const enrolled = (await queue()).find(r => r.id === strayRow.id);
+    assert.equal(enrolled.kind,'NOT_REGISTERED'); assert.equal(enrolled.user_id,bob); assert.equal(enrolled.card_uid,null);
+    await as(owner);
+    await assert.rejects(call(db,'link_scanned_card',[event.id,strayRow.id,'erin_1',false]), /card already linked/);
+    // A scan from a station the organizer does not own (admin pool, assigned by an admin).
+    await sudo(`insert into public.station_activities(station_id,activity_id,assigned_by) values ('${pool}','${event.id}','${admin}')`);
+    assert.deepEqual(await scan(poolCard,poolKey),{checked_in:false,reason:'UNKNOWN_CARD'});
+    const poolRow = (await queue()).find(r => r.card_uid === poolCard);
+    assert.equal(poolRow.station_label,'Pool');
+    await as(owner);
+    await assert.rejects(call(db,'link_scanned_card',[event.id,poolRow.id,'erin_1',false]), /station unavailable/);
+    assert.equal((await rowsOf('select count(*)::int as n from public.card_links where user_id=$1',[erin]))[0].n,0);
+
+    // 6. TEST mode: nothing is queued.
+    await as(admin);
+    const trial = await call(db,'save_activity',[null,details({title:'User check',check_in_mode:'TEST',
+      check_in_opens_at:null,check_in_closes_at:null})]);
+    assert.equal((await call(db,'assign_station',[pool,trial.id])).previous_activity_id,event.id);
+    assert.equal((await scan('0BADCAFE',poolKey,trial.id)).checked_in,true);
+    assert.equal((await scan(unknownCard,poolKey,trial.id)).checked_in,true);
+    assert.equal((await rowsOf('select count(*)::int as n from private.event_scan_queue where activity_id=$1',[trial.id]))[0].n,0);
+
+    // 7. Purge: a COMPLETED event loses its scans at the next device poll.
+    const pending = async () => (await rowsOf('select count(*)::int as n from private.event_scan_queue where activity_id=$1',[event.id]))[0].n;
+    assert.ok(await pending() > 0);
+    await as(owner); await call(db,'set_activity_state',[event.id,'COMPLETED']);
+    await as(null,'anon'); await call(db,'hardware_assignment',[key]);
+    assert.equal(await pending(),0);
+    await as(owner); assert.deepEqual(await call(db,'organizer_scan_alerts'),[]);
+    assert.deepEqual(await call(db,'activity_scan_queue',[event.id]),[]);
+
+    // 9. Rights: no table privilege, the 4 functions closed to anon, the helper closed to all.
+    await db.exec('reset role');
+    const can = async (role, fn) => (await db.query(
+      'select has_function_privilege($1::name,$2::text,\'execute\') as ok',[role,fn])).rows[0].ok;
+    for (const role of ['anon','authenticated']) {
+      const table = (await db.query(
+        'select has_table_privilege($1::name,\'private.event_scan_queue\',\'select,insert,update,delete\') as ok',[role])).rows[0].ok;
+      assert.equal(table,false, `${role} must not touch private.event_scan_queue`);
+      assert.equal(await can(role,'private.organizer_add_member(uuid,uuid)'),false);
+    }
+    for (const fn of SCAN_PUBLIC) {
+      assert.equal(await can('anon',fn),false, fn);
+      assert.equal(await can('authenticated',fn),true, fn);
+    }
+    await as(alice);
+    await assert.rejects(db.query('select * from private.event_scan_queue'));
+  } finally { await db.close(); }
 });

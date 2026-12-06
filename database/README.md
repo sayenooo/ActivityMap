@@ -58,8 +58,9 @@ Review new functions against their explicit authorization before deployment.
 | `participations` | Unique user/event membership, soft Leave and arrival history | Own record or event organizer |
 | `chats` | One chat per activity | Current participants/organizer until expiry |
 | `messages` | Participant text messages | Same chat access; writes via checked RPC |
-| `stations` | Reusable device, hashed secret, enable flag | No direct client reads; safe metadata RPC only |
-| `station_activities` | Station ↔ event links: one station can carry several live events at once | No direct client access; RPCs `assign_station` / `unassign_station` only |
+| `stations` | Reusable device, hashed secret, enable flag, owner in `managed_by` (admin or organizer; null = shared pool of admins) | No direct client reads; safe metadata RPC only |
+| `station_activities` | Station ↔ event link: one station carries **one** event at a time (unique index on `station_id`) | No direct client access; RPCs `assign_station` / `unassign_station` only |
+| `private.event_scan_queue` | Scans to review: one row per (event, card), STANDARD events only; plain UID only for an unknown card | No privilege for API roles; RPCs `activity_scan_queue`, `add_scanned_participant`, `link_scanned_card` |
 | `card_links` | Hashed UID → account; supervised enrollment | No direct client reads/writes |
 | `private.admins` | Explicit pilot admin allowlist | Database owner only |
 
@@ -67,9 +68,17 @@ Table writes are revoked from ordinary clients. Approved RPCs check `auth.uid()`
 
 **Attendance policy:** an event with attendance enabled accepts check-in only from `check_in_opens_at` until `check_in_closes_at`. The only rules are that both are set and opening precedes closing (a table CHECK); the window may outlast the event end, and the station stays reserved until the later of the two.
 
-**Test mode (`check_in_mode = 'TEST'`, "User check"):** an admin-only mode, offered only to `private.is_admin()`. It has no check-in window (both bounds must be null) and requires attendance enabled. At a scan, every card is accepted while the event is live (`ACTIVE`, not hidden, and not `COMPLETED`/`CANCELLED`, even after `end_at`). A presence is written only when the card belongs to an active participant of that event; no registration and no account is created. Manual check-in on a test event has no window either, but the active registration is still required. Pass a test event to `COMPLETED` or unassign it when the tests are over, otherwise it keeps accepting any card on its station.
+**Test mode (`check_in_mode = 'TEST'`, "User check"):** an admin-only mode, offered only to `private.is_admin()`. It has no check-in window (both bounds must be null) and requires attendance enabled. At a scan, every card is accepted while the event is live (`ACTIVE`, not hidden, and not `COMPLETED`/`CANCELLED`, even after `end_at`). A presence is written only when the card belongs to an active participant of that event; no registration and no account is created. Manual check-in on a test event has no window either, but the active registration is still required. A test event never puts a scan in the review queue. Pass a test event to `COMPLETED` or unassign it when the tests are over, otherwise it keeps accepting any card on its station.
 
-**Multiple events per station:** a station can carry several live events. At a scan the server evaluates every live event of the station: a STANDARD event records arrival when the card's holder is registered and the window is open; a TEST event accepts any card. The station reports "accepted" if at least one event accepts; otherwise it returns the most precise refusal. Hardware-side this shows as `N events` in the title and one scan counts for all events. The legacy `stations.activity_id` column is kept but always null since `20261203_station_multi_events`.
+**One event per station:** since `20261207_station_single_event_participants`, a station carries one live event at a time. Assigning another event moves the station: the previous link is deleted, and the station's title becomes the new event's title. The server returns `409 stale assignment` to a station still holding the previous event until it reloads its assignment. At a scan, a STANDARD event records arrival when the card's holder is registered and the window is open. Otherwise the scan is refused with `UNKNOWN_CARD` (card not linked to any account) or `NOT_REGISTERED` (linked account not registered for the event), and it goes to the organizer's review queue. The legacy `stations.activity_id` column stays null.
+
+**Station owner (`managed_by`):** an organizer can assign only the stations they own. `managed_by = null` is the shared pool of admins (unchanged for existing stations). Only an admin can change a station's enrollment mode. There is no app screen for this yet: grant a station to an organizer in SQL:
+
+```sql
+update public.stations set managed_by = 'ORGANIZER_AUTH_USER_UUID' where label = 'Station 01';
+```
+
+**Participants review (organizer):** the queue is filled only on STANDARD events, including before the check-in window opens, and it is emptied when the event is no longer live. An active member's scan is recorded as arrival directly and never queued. `add_scanned_participant` works only on a queued scan of a live event (it does not record arrival; the next scan does). `link_scanned_card` links an unknown card to an exact username, only if the scanning station belongs to the organizer, the card and the target account have no card yet, and the event is live. With `register=true`, a full event refuses the registration and the link is rolled back too.
 
 Leaving changes `left_at`; it does not delete a participation. Rejoining reactivates the same user/event row and retains any arrival already recorded. Physical check-in and manual check-in share the same active-membership/window checks. First confirmation wins; duplicates preserve the first timestamp and method.
 
@@ -89,7 +98,7 @@ insert into public.stations(label, device_secret_hash)
 values ('Station 01', encode(extensions.digest('YOUR_RANDOM_DEVICE_SECRET', 'sha256'), 'hex'));
 ```
 
-Use the organizer APIs to create an attendance-enabled event and assign the station. Use the admin enrollment API with the holder present. See [hardware setup](../hardware/README.md). Do not commit real keys, card UIDs or participant exports.
+A station inserted this way has `managed_by` null, so it belongs to the shared admin pool; to give it to an organizer, see "Station owner" above. Use the organizer APIs to create an attendance-enabled event and assign the station. Use the admin enrollment API with the holder present. See [hardware setup](../hardware/README.md). Do not commit real keys, card UIDs or participant exports.
 
 To revoke a station, disable its row or rotate its hash and update the physical device. Card UID hashing limits raw identifier exposure but is not strong authentication or anonymization.
 
@@ -99,11 +108,14 @@ To revoke a station, disable its row or rotate its hash and update the physical 
 
 1. [20261203_station_modes.sql](migrations/20261203_station_modes.sql)
 2. [20261203_checkin_no_limits.sql](migrations/20261203_checkin_no_limits.sql) (removes the former time limits)
-3. [20261203_station_multi_events.sql](migrations/20261203_station_multi_events.sql) (several events per station, `check_in_mode`, `station_activities`)
+3. [20261203_station_multi_events.sql](migrations/20261203_station_multi_events.sql) (`check_in_mode`, `station_activities`)
+4. [20261207_station_single_event_participants.sql](migrations/20261207_station_single_event_participants.sql) (one event per station, station owner, review queue for scans)
 
-**Re-apply step 3 whenever an older migration (1 or 2) is replayed:** those files recreate the single-event functions and step 2 fails if a TEST event exists. The 3rd migration is re-runnable.
+**Re-apply steps 3 and 4 whenever an older migration (1 or 2) is replayed:** those files recreate the older functions. Step 4 is re-runnable.
 
-Deployment order: (1) SQL migrations above; (2) backend on Render (accepts `check_in_mode`, adds the `unassign_station` route); (3) mobile app; (4) station: nothing to flash. The new backend must not be deployed before step 1, because `unassign_station` does not exist before it. The old app and old backend keep working after step 1 (same signatures, messages and inherited fields).
+**Step 4 rule for stations that carried several events:** before applying, check them with `select station_id, count(*) from public.station_activities group by 1 having count(*) > 1;`. For each station, the migration keeps the link to the event that is still live first, then the most recently assigned one (`assigned_at desc`, then `activity_id desc`), and deletes the others. If the last assignment was a TEST event and the STANDARD event is older, the TEST event is kept: check that result before applying, and decide with the organizer if it is wrong. Then the migration creates the unique index on `station_activities(station_id)`. It changes no table column and grants no table privilege.
+
+Deployment order: (1) SQL migrations above, up to step 4; (2) backend on Render (accepts `check_in_mode`, adds the `unassign_station` route and the scan-queue routes); (3) mobile app; (4) station: nothing to flash. The new backend must not be deployed before step 1, because `unassign_station` does not exist before it. The old app and old backend keep working after step 1 (same signatures, messages and inherited fields). After step 4, the station list returns `activity` (one object or null) instead of `activities`, and `hardware_assignment` no longer returns `events`. An old mobile app therefore shows no station event until it is updated (step 3). The firmware reads the same `title`, `mode`, `check_in_open` and `reason` keys, so it does not change.
 
 For an installation already using this canonical schema, review and apply the narrow, non-destructive [20-hour chat-window migration](migrations/20261116_chat_window_20h.sql) using the Supabase SQL editor after taking a backup. It replaces only two existing chat functions; it does not reset any tables. This migration has not been run against a live project.
 

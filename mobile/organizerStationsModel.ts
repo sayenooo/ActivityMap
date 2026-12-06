@@ -1,7 +1,7 @@
 /** ActivityMap stations: pure helpers for the organizer Stations tab (no React). */
 export type StationMode = 'EVENT' | 'ENROLLMENT';
 
-/** A live event linked to a station. A station can carry several at once. */
+/** The live event linked to a station. A station carries one event at a time. */
 export type StationEvent = {
   id: string;
   title: string;
@@ -17,7 +17,7 @@ export type AdminStation = {
   enrollment_until: string | null;
   activity_id: string | null;
   activity_title: string | null;
-  activities: StationEvent[];
+  activity: StationEvent | null;
   last_scan: { card_uid: string; scanned_at: string; already_linked: boolean } | null;
 };
 
@@ -75,11 +75,20 @@ export function shouldPollStations(stations: AdminStation[], isForeground: boole
   return isForeground && stations.some(station => station.mode === 'ENROLLMENT');
 }
 
-/** One-line summary of the events a station carries. */
-export function stationEventsLabel(events: StationEvent[]): string {
-  if (events.length === 0) return 'No event assigned';
-  if (events.length === 1) return `Event: ${events[0].title}`;
-  return `${events.length} events: ${events.map(event => event.title).join(', ')}`;
+/** One-line summary of the single event a station carries. */
+export function stationEventLabel(activity: StationEvent | null): string {
+  return activity ? `Event: ${activity.title}` : 'No event assigned';
+}
+
+/** Confirmation text when assigning would take the station away from another event; null when no confirmation is needed. */
+export function moveStationPrompt(
+  stationLabel: string,
+  current: StationEvent | null,
+  targetId: string,
+  targetTitle: string,
+): string | null {
+  if (!current || current.id === targetId) return null;
+  return `${stationLabel} is used by "${current.title}". Move it to "${targetTitle}"?`;
 }
 
 /** User-facing text for a failed DELETE /stations/{id}/assignment/{activity}. */

@@ -14,7 +14,7 @@ test('calls the station, mode and card routes', () => {
 
 test('uses the pure helpers', () => {
   for (const name of ['normalizeCardUid', 'normalizeUsername', 'shouldPollStations', 'enrollErrorMessage',
-    'enrollmentSecondsLeft', 'formatCountdown', 'stationEventsLabel', 'unassignErrorMessage']) {
+    'enrollmentSecondsLeft', 'formatCountdown', 'stationEventLabel', 'unassignErrorMessage']) {
     assert.match(source, new RegExp(`import \\{[^}]*\\b${name}\\b[^}]*\\} from './organizerStationsModel'`));
   }
 });
@@ -37,15 +37,17 @@ test('shows the expected labels', () => {
 test('freezes the scanned card while typing and confirms before pausing an event station', () => {
   assert.match(source, /frozenUids/);
   assert.match(source, /Alert\.alert\(/);
-  assert.match(source, /station\.activities\.length > 0/);
+  assert.match(source, /station\.mode !== 'ENROLLMENT' && station\.activity\)/);
+  assert.doesNotMatch(source, /\bactivities\b/);
   assert.match(source, /setNow\(received\)/);
 });
 
-test('lists every event of a station, each with a confirmed Remove button', () => {
-  assert.match(source, /stationEventsLabel\(station\.activities\)/);
-  assert.match(source, /station\.activities\.map\(/);
-  assert.match(source, /accessibilityLabel=\{`Remove \$\{event\.title\} from \$\{station\.label\}`\}/);
-  assert.match(source, /onPress=\{\(\) => \{ askRemoveEvent\(station, event\); \}\}/);
+test('shows the single event of a station with a confirmed Remove button', () => {
+  assert.match(source, /stationEventLabel\(station\.activity\)/);
+  assert.match(source, /station\.activity \? \(/);
+  assert.doesNotMatch(source, /station\.activities/);
+  assert.match(source, /accessibilityLabel=\{`Remove \$\{station\.activity\.title\} from \$\{station\.label\}`\}/);
+  assert.match(source, /askRemoveEvent\(station, station\.activity\)/);
   assert.match(source, /\/assignment\/\$\{encodeURIComponent\(event\.id\)\}`/);
   assert.match(source, /'DELETE'/);
 });
@@ -69,6 +71,25 @@ test('manual link is disabled until both values are valid, and the username is s
   assert.match(source, /manualReady/);
   assert.match(source, /disabled=\{!manualReady\}/);
   assert.match(source, /replace\(\/\^@\/, ''\)/);
+});
+
+const panel = readFileSync(new URL('../OrganizerPanel.tsx', import.meta.url), 'utf8');
+
+test('Manage: one event per station, move confirmation, empty list text', () => {
+  assert.match(panel, /import \{[^}]*\bmoveStationPrompt\b[^}]*\bstationEventLabel\b[^}]*\} from '.\/organizerStationsModel'/);
+  assert.match(panel, /activity: \{ id: string; title: string; check_in_mode: 'STANDARD' \| 'TEST'; mine: boolean \} \| null;/);
+  assert.doesNotMatch(panel, /station\.activities|activities \?\? \[\]|station\.available|also: /);
+  assert.ok(panel.includes('const linked = station.activity?.id === selected.id;'));
+  assert.ok(panel.includes('stationEventLabel(station.activity)'));
+  assert.ok(panel.includes('title="Use for this event"'));
+  assert.ok(panel.includes('title="Remove from station"'));
+  assert.ok(panel.includes('moveStationPrompt(station.label, station.activity, selected.id, selected.title)'));
+  assert.ok(panel.includes("Alert.alert('Move station?', prompt, ["));
+  assert.ok(panel.includes("{ text: 'Cancel', style: 'cancel' }"));
+  assert.ok(panel.includes("{ text: 'Move', onPress: () => { void assignStation(station); } }"));
+  assert.ok(panel.includes('onPress={() => askAssignStation(station)}'));
+  assert.ok(panel.includes('You have no check-in station yet. Ask an admin to assign one to your account.'));
+  assert.ok(!panel.includes('No enabled stations are configured.'));
 });
 
 test('never logs a card ID', () => {

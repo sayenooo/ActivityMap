@@ -52,7 +52,7 @@ test('only a confirmed station admin can choose the test check-in mode', () => {
 });
 
 test('a linked station can be removed from the event', () => {
-  assert.ok(organize.includes('station.activities.some(e => e.id === selected.id)'));
+  assert.ok(organize.includes('station.activity?.id === selected.id'));
   assert.ok(organize.includes('title="Remove from station"'));
   assert.ok(organize.includes("request('/stations/' + station.id + '/assignment/' + selected.id, token, 'DELETE')"));
   assert.ok(!organize.includes('Reconfirm assignment'));
@@ -78,5 +78,5 @@ test('wizard transitions scroll to top of Organize and preserve event management
   assert.ok(organize.includes('My organized events'));
   assert.ok(organize.includes('Manually confirm arrival'));
   assert.ok(organize.includes("changeState('CANCELLED')"));
-  assert.ok(organize.includes('Assign station'));
+  assert.ok(organize.includes('Use for this event'));
 });

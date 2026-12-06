@@ -8,7 +8,7 @@ import {
   normalizeCardUid,
   normalizeUsername,
   shouldPollStations,
-  stationEventsLabel,
+  stationEventLabel,
   unassignErrorMessage,
 } from './organizerStationsModel';
 import type { AdminStation, AdminStationsPayload, StationEvent } from './organizerStationsModel';
@@ -69,9 +69,7 @@ export default function OrganizerStations({ token, request, isForeground }: Prop
       const payload = await request<AdminStationsPayload>('/admin/stations', token);
       // A newer load, or an unmounted screen, owns the state.
       if (!mounted.current || sequence !== loadSequence.current) return;
-      setStations(Array.isArray(payload?.stations)
-        ? payload.stations.map(station => ({ ...station, activities: station.activities ?? [] }))
-        : []);
+      setStations(Array.isArray(payload?.stations) ? payload.stations : []);
       setServerNow(typeof payload?.server_now === 'string' ? payload.server_now : '');
       const received = Date.now();
       setFetchedAt(received);
@@ -125,7 +123,7 @@ export default function OrganizerStations({ token, request, isForeground }: Prop
 
   function askStartEnrollment(station: AdminStation) {
     if (busy) return;
-    if (station.mode !== 'ENROLLMENT' && station.activities.length > 0) {
+    if (station.mode !== 'ENROLLMENT' && station.activity) {
       Alert.alert(
         'Start enrollment?',
         'Check-ins on this station pause for up to 15 min.',
@@ -283,24 +281,25 @@ export default function OrganizerStations({ token, request, isForeground }: Prop
                 </Text>
               </View>
             </View>
-            <Text style={styles.muted}>{stationEventsLabel(station.activities)}</Text>
-            {station.activities.map(event => (
-              <View key={event.id} style={styles.cardTop}>
+            <Text style={styles.muted}>{stationEventLabel(station.activity)}</Text>
+            {station.activity ? (
+              <View style={styles.cardTop}>
                 <Text style={styles.eventTitle} numberOfLines={2}>
-                  {event.check_in_mode === 'TEST' ? `${event.title} · User check (test)` : event.title}
+                  {station.activity.check_in_mode === 'TEST'
+                    ? `${station.activity.title} · User check (test)` : station.activity.title}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Remove ${event.title} from ${station.label}`}
+                  accessibilityLabel={`Remove ${station.activity.title} from ${station.label}`}
                   accessibilityState={{ disabled: busy !== null }}
                   disabled={busy !== null}
-                  onPress={() => { askRemoveEvent(station, event); }}
+                  onPress={() => { if (station.activity) askRemoveEvent(station, station.activity); }}
                   style={[styles.ghostButton, busy !== null && styles.disabled]}
                 >
                   <Text style={styles.ghostText}>Remove</Text>
                 </Pressable>
               </View>
-            ))}
+            ) : null}
 
             <Pressable
               accessibilityRole="button"
