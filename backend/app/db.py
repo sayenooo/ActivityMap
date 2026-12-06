@@ -6,6 +6,7 @@ from postgrest.exceptions import APIError
 from supabase import create_client
 
 from .schemas import Identity
+from .sql_reasons import KNOWN_SQL_REASONS
 
 
 def new_client(jwt: str | None = None):
@@ -53,9 +54,13 @@ def rpc(name: str, params: dict, token: str | None = None):
     except HTTPException:
         raise
     except APIError as exc:
-        # SQL uses explicit, non-sensitive errors. Never echo SQL details or secrets.
+        # Only reasons written in our own SQL functions ("already joined", "activity is full"...)
+        # are shown; any other database message (table names, constraints) stays hidden.
         status = {'42501': 403, 'P0002': 404, '23505': 409, '23514': 422, '22023': 422, 'P0001': 409}.get(exc.code)
         if status:
+            reason = str(getattr(exc, 'message', '') or '').strip()
+            if reason in KNOWN_SQL_REASONS:
+                raise HTTPException(status, f'Operation rejected: {reason}') from None
             raise HTTPException(status, 'Operation rejected; check permissions, event rules and current state') from None
         raise HTTPException(503, 'Database service unavailable') from None
     except Exception:
