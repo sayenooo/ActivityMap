@@ -12,7 +12,7 @@ A mobile-first campus activity discovery and event coordination platform, built 
 | --- | --- | --- |
 | Night Edition v341 | 4,683 / 4,683 local tests passed | iPhone Expo Go launch confirmed |
 
-> Tests ran before the interactive Expo dependency update; Android Metro export passed afterwards (929 modules). Full post-update regression, live two-account/device acceptance and physical RFID acceptance are pending. Earlier hosted GitHub Actions jobs failed before executing steps. The subsequent [main CI run](https://github.com/sayenooo/ActivityMap/actions/runs/48835980806) executed tests: API passed, mobile and database failed; no green hosted CI is claimed. This is the main integration baseline, not a new v341 candidate run.
+> Tests ran before the interactive Expo dependency update; Android Metro export passed afterwards (929 modules). Full post-update regression, live two-account/device acceptance and physical RFID acceptance are pending. Earlier hosted GitHub Actions jobs failed before executing steps. An earlier [main CI run](https://github.com/sayenooo/ActivityMap/actions/runs/48835980806) passed API but failed mobile and database. Following [main database source recovery](docs/MAIN_DB_SOURCE_RECOVERY_20261212.md), [main CI run 48838090543](https://github.com/sayenooo/ActivityMap/actions/runs/48838090543) passed all three jobs (mobile, API and database) at `f5062e8`. This verifies that main revision, not post-update v341 candidate acceptance or the live database.
 
 [**Final presentation — 14-slide outline**](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/PRESENTATION_V341.md)
 
