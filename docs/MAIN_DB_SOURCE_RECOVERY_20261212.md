@@ -16,3 +16,7 @@ This is a repository source repair, not a deployment or a migration.
 | `database/proposal/lifecycle_v300.sql` | `3dd63b40741b720e826f64108fbd93ba0c94d39c` |
 
 Verification: run the existing GitHub Actions mobile, database and API jobs. Results pending at time of commit. No changes to Supabase, Render or device configuration. Candidate branch acceptance remains separate.
+
+## Verified recovery result
+
+[Run 48838090543](https://github.com/sayenooo/ActivityMap/actions/runs/48838090543), source revision `f5062e834a2a571203fcfe7170175bedbb04f6e8`: all three jobs passed. Mobile: 4682 passed, 0 failed, 1 Windows-only PowerShell parser check skipped on Linux; dependency-free smoke 5/5. Database: 17/17 including username privacy. API job passed. These results apply to the main recovery revision, not to the separate v341 candidate or deployed Supabase. No live database migration was executed.

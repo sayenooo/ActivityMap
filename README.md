@@ -103,7 +103,11 @@ claim that the current lockfile is stale. Inspect the committed `package-lock.js
 
 Prior Metro export and iPhone launch evidence do not replace full post-update regression. Live two-account/device and physical RFID acceptance are not yet confirmed.
 
-### Main CI diagnostic (12 December 2026)
+### Main CI recovery (12 December 2026)
+
+The [recovered main revision](https://github.com/sayenooo/ActivityMap/actions/runs/48838090543) passed mobile, API and isolated database jobs: mobile 4682 passed, 0 failed, 1 Windows-only check skipped; database 17/17. See [source recovery and exact evidence](docs/MAIN_DB_SOURCE_RECOVERY_20261212.md). This is not acceptance of the separate v341 demo branch, live Supabase, or physical RFID. The earlier failures below are retained as history.
+
+### Earlier main CI diagnostic (12 December 2026)
 
 The [run at a115822](https://github.com/sayenooo/ActivityMap/actions/runs/48835980806) recorded mobile 4,674/4,682 passing tests, database 1/2 passing tests, and successful API checks. Seven mobile failures referenced missing historical README safeguards; another referenced a missing review-only lifecycle SQL file. The database test reported PostgreSQL syntax error 42601. The main schema also requires separate review: malformed declarations and repeated definitions were observed. No SQL is applied to staging or production by this documentation repair. The current candidate branch remains distinct.
 
