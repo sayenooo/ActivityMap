@@ -14,6 +14,23 @@ A mobile-first campus activity discovery and event coordination platform, built 
 
 [**Final presentation — 14-slide outline**](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/PRESENTATION_V341.md)
 
+## Engineering overview
+
+**React Native · TypeScript · Python · FastAPI · PostgreSQL · Supabase**
+
+A university team project exploring reliable, location-based social coordination, from mobile discovery to authenticated event membership and attendance.
+
+| Engineering concern | Design |
+| --- | --- |
+| Discovery | Map/list navigation, filters and event details |
+| Registration integrity | Transactional database operations and participation constraints |
+| Access control | JWT, row-level security, authorized group messaging and friendship-gated DMs |
+| Delivery and verification | Render staging API, Expo mobile candidate and documented regression evidence |
+
+[API reference](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/API_REFERENCE_V339.md) · [Data model](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/DATA_MODEL_V339.md) · [Acceptance evidence](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/RELEASE_CANDIDATE_V341.md)
+
+Results are team-level and tied to the documented candidate revisions; the current hosted CI and physical RFID acceptance limitations are stated above.
+
 ## Product
 
 | Screen | What it does |
