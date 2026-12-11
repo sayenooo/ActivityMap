@@ -12,7 +12,7 @@ A mobile-first campus activity discovery and event coordination platform, built 
 | --- | --- | --- |
 | Night Edition v341 | 4,683 / 4,683 local tests passed | iPhone Expo Go launch confirmed |
 
-> Tests ran before the interactive Expo dependency update; Android Metro export passed afterwards (929 modules). Full post-update regression, live two-account/device acceptance and physical RFID acceptance are pending. Hosted GitHub Actions jobs failed before executing steps.
+> Tests ran before the interactive Expo dependency update; Android Metro export passed afterwards (929 modules). Full post-update regression, live two-account/device acceptance and physical RFID acceptance are pending. Earlier hosted GitHub Actions jobs failed before executing steps. The subsequent [main CI run](https://github.com/sayenooo/ActivityMap/actions/runs/48835980806) executed tests: API passed, mobile and database failed; no green hosted CI is claimed. This is the main integration baseline, not a new v341 candidate run.
 
 [**Final presentation — 14-slide outline**](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/PRESENTATION_V341.md)
 
@@ -93,6 +93,21 @@ Staging API: [Health](https://activitymap-api-staging.onrender.com/health) · [R
 | [docs/](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/README.md) | Complete technical documentation |
 
 ## Version and release status
+
+### Historical safeguards and current acceptance boundary
+
+The [v120 historical record](docs/DEMO_FINAL_V120.md) is separate from the [v341 current candidate](https://github.com/sayenooo/ActivityMap/blob/feat/night-category-ux/docs/NIGHT_CATEGORY_ACCEPTANCE_V341.md). Historical organizer branches are legacy demos, not the latest integration target. Preserve uncommitted changes: do not force, reset, or delete them.
+
+The historical Expo 57 lockfile issue is not a
+claim that the current lockfile is stale. Inspect the committed `package-lock.json` with the strict lockfile gate before installation. For the older main diagnostic, run `node scripts\repair_mobile_lockfile_v174.cjs` from the repository root; it is read-only without the explicit repair flag. Prefer the current candidate runbook and do not regenerate a lockfile merely to launch the demo.
+
+Prior Metro export and iPhone launch evidence do not replace full post-update regression. Live two-account/device and physical RFID acceptance are not yet confirmed.
+
+### Main CI diagnostic (12 December 2026)
+
+The [run at a115822](https://github.com/sayenooo/ActivityMap/actions/runs/48835980806) recorded mobile 4,674/4,682 passing tests, database 1/2 passing tests, and successful API checks. Seven mobile failures referenced missing historical README safeguards; another referenced a missing review-only lifecycle SQL file. The database test reported PostgreSQL syntax error 42601. The main schema also requires separate review: malformed declarations and repeated definitions were observed. No SQL is applied to staging or production by this documentation repair. The current candidate branch remains distinct.
+
+
 
 The default main branch is the earlier integration baseline. The current demo is on `feat/night-category-ux` ([PR #62](https://github.com/sayenooo/ActivityMap/pull/62)), based on [PR #60](https://github.com/sayenooo/ActivityMap/pull/60) and [PR #59](https://github.com/sayenooo/ActivityMap/pull/59). PR #61 is a separate historical category prototype. The current candidate is not merged or published as a native store release. Preserve local changes and use the current runbook instead of historical database setup instructions.
 
