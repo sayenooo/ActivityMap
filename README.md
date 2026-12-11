@@ -1,5 +1,7 @@
 # ActivityMap
 
+![Project overview — ActivityMap](docs/portfolio-cover.svg)
+
 **Discover activities. Join people. Make plans together.**
 
 A mobile-first campus activity discovery and event coordination platform, built as a Software Engineering semester project. Find activities, join eligible events, coordinate with participants, organize meetups, and manage attendance.
