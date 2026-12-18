@@ -38,7 +38,8 @@ test('Expo Go remains configurable without Google Maps native key', () => {
 });
 
 test('native Google Maps key comes from the build environment, never app.json', () => {
-  const key = 'AIza-staging-placeholder-not-a-real-key';
+  // Synthetic config-propagation fixture, not a provider credential.
+  const key = 'test-only-maps-value';
   const old = process.env.ACTIVITYMAP_ANDROID_GOOGLE_MAPS_API_KEY;
   try {
     process.env.ACTIVITYMAP_ANDROID_GOOGLE_MAPS_API_KEY = key;
